@@ -309,6 +309,20 @@ begin
 end;
 $rate_limit$;
 
+create or replace function public.is_auth_session_active(p_session_id uuid,p_user_id uuid)
+returns boolean language sql stable security definer
+set search_path=pg_catalog,public,auth as $session$
+  select p_user_id=auth.uid() and exists (
+    select 1 from auth.sessions s
+    where s.id=p_session_id and s.user_id=p_user_id
+      and (s.not_after is null or s.not_after>now())
+      and exists (
+        select 1 from auth.refresh_tokens rt
+        where rt.session_id=s.id and coalesce(rt.revoked,false)=false
+      )
+  );
+$session$;
+
 create or replace function public.has_permission(p_permission text,p_organization_id uuid default null)
 returns boolean language sql stable security definer
 set search_path=pg_catalog,public,auth as $permission$
@@ -831,6 +845,10 @@ grant execute on function public.accept_org_invitation(text,uuid),public.reject_
 revoke execute on function public.consume_identity_rate_limit(text,integer,integer)
   from public,anon,authenticated,egvox_api;
 grant execute on function public.consume_identity_rate_limit(text,integer,integer) to egvox_api;
+
+revoke execute on function public.is_auth_session_active(uuid,uuid)
+  from public,anon,authenticated,egvox_api;
+grant execute on function public.is_auth_session_active(uuid,uuid) to egvox_api;
 
 revoke execute on function public.provision_platform_role(uuid,text,text),
   public.provision_resource_assignment(uuid,text,uuid,uuid,text,text),
