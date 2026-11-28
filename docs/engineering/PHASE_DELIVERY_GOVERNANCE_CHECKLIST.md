@@ -162,3 +162,15 @@ Phase 01 remains IN PROGRESS until the CI run and closure evidence are verified.
 - [ ] Latest exact-commit CI including all ordered migrations, pgTAP and backend tests.
 - [ ] Hosted Supabase Auth/SMTP configuration remains UNVERIFIED and is intentionally not mutated.
 - [ ] Phase 02 remains IN PROGRESS; Phase 03 remains blocked.
+
+
+## Phase 02 closure continuation — 2026-11-29 (02F–02J)
+
+- [x] Existing local Supabase CI evidence: disposable stack startup and original migration reset succeeded; original pgTAP suite reported 28/28 PASS on commit `67c9abf92b72ad51a9ee8058c81fff169d823cea`.
+- [x] Provider-neutral invitation email adapter, SMTP TLS configuration, bounded retry, fragment-token link and sanitized delivery status implemented.
+- [x] Invitation delivery outbox has RLS and grants restricted to `egvox_api`; separate pgTAP checks cover the boundary and no-token storage design.
+- [x] Verification submission requires idempotency key; SHA-256 digests and unique index provide deterministic replay protection. Frontend and BFF pass a stable key.
+- [x] Added focused tests for email retry, provider-not-configured, template escaping, token secrecy, frontend BFF and idempotency contract.
+- [ ] Exact latest-main CI must pass the original 28 pgTAP assertions plus invitation-delivery and verification-idempotency suites, all backend pytest/static checks, and frontend/security checks.
+- [ ] Hosted SMTP/Auth settings remain UNVERIFIED; no hosted configuration or database mutation is authorized in this task.
+- [ ] Phase 02 remains IN PROGRESS until exact-commit evidence and release-only prerequisites are reconciled. Phase 03 is blocked.

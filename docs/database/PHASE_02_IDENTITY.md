@@ -82,3 +82,11 @@ The pgTAP suite now declares 28 assertions. Runtime success remains pending the 
 Ordered migration `20261129000100_invitation_email_delivery.sql` adds `organization_invitation_deliveries`. RLS is enabled; PUBLIC, anon and authenticated have no table privileges; only `egvox_api` receives SELECT/INSERT/UPDATE. Rows are keyed by invitation and contain status, bounded attempt count, sanitized error code, attempt/sent timestamps. No raw token, invitation URL, recipient message body or provider response is persisted. The route stores the status after a bounded send attempt. A resend rotates the token and attempts delivery again.
 
 Local validation command: `supabase db reset`; then `supabase test db supabase/tests/phase02_identity_rls.test.sql`. The initial disposable-stack evidence on commit `67c9abf92b72ad51a9ee8058c81fff169d823cea` recorded the original migration reset PASS and 28/28 pgTAP PASS; the new ordered delivery migration requires a fresh exact-commit run before final closure. No hosted migration was applied.
+
+
+## Ordered operational migrations
+
+- `20261129000100_invitation_email_delivery.sql`: backend-only delivery status table with RLS policy for `egvox_api`, no client grants, sanitized status/error metadata only.
+- `20261129000200_verification_idempotency.sql`: adds SHA-256 key/request digests and a unique per-submitter idempotency index to verification cases. Raw keys and request payloads are not stored.
+
+CI runs the original 28-assertion identity pgTAP suite plus separate invitation-delivery and verification-idempotency pgTAP suites. The original 28/28 result was observed on an earlier exact commit; all ordered migrations and all three suites must pass again on the final commit before Phase 02 closure.

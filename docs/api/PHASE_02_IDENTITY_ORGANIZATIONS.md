@@ -28,3 +28,10 @@ All protected routes require a verified Supabase access JWT. PostgreSQL permissi
 - API responses never return the raw invitation token. They return invitation metadata and `delivery: { status, attempts, error_code }`; the invitation list exposes delivery status/attempt count.
 - The backend retries transient delivery errors up to three attempts. A later authorized resend rotates the one-time token and retries delivery.
 - Delivery persistence is backend-only and stores status, attempt count, sanitized error code and timestamps only; it never stores token, URL, message body or provider response.
+
+
+## Invitation delivery and submission idempotency
+
+Invitation create/resend returns invitation metadata and delivery status only; the raw token is not returned. The provider-neutral backend adapter sends the invitation email and records status/attempt count. The delivery link targets `/accept-invitation#token=...`, matching the existing UI fragment parser. Without SMTP configuration the API reports `failed/provider_not_configured`.
+
+`POST /verification/submissions` requires an `Idempotency-Key` header (8–128 URL-safe characters). The backend stores only SHA-256 digests of the key and canonical request body. Repeating the same key and payload returns the original submission; reusing the key with a different payload returns HTTP 409. Missing/invalid keys return HTTP 428. The frontend retains the same key while retrying the same onboarding submission, and the BFF forwards the header to FastAPI.

@@ -64,3 +64,12 @@ See `docs/security/PHASE_02_MFA_RECOVERY_RUNBOOK.md`. Supabase Auth does not iss
 - Automated tests cover retry bounds, provider-not-configured behavior, escaping, URL fragment handling and token non-disclosure.
 
 Hosted SMTP and hosted Auth configuration remain UNVERIFIED and require separate release authorization.
+
+
+## Invitation delivery and idempotency controls — 2026-11-29
+
+- SMTP adapter is behind an `EmailProvider` protocol, defaults to TLS, validates transport configuration, uses a bounded three-attempt retry, and persists only sanitized error codes.
+- One-time invitation token is placed in the URL fragment on the existing accept-invitation route. Raw token is not returned by API, persisted in the outbox, or logged.
+- Delivery outbox table RLS grants access only to `egvox_api`; pgTAP suite asserts no authenticated table privileges and no sensitive token/URL/body columns.
+- Verification submission requires an idempotency key; raw key and payload are not persisted. The database keeps only digests and enforces unique key per submitter.
+- Invitation create is unique per pending organization/email; resend rotates the one-time token; accept is row-locked and single-use. Onboarding registration identifier uniqueness is enforced by DB constraints.

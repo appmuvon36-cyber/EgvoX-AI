@@ -196,3 +196,17 @@ The previous local Supabase attempt failed because the original SQL was incomple
 - `docs/api/PHASE_02_IDENTITY_ORGANIZATIONS.md`, `docs/database/PHASE_02_IDENTITY.md`, `docs/security/PHASE_02_SECURITY.md`, this audit, and the governance checklist.
 
 No Phase 03 work was started.
+
+
+## 13. Idempotency and frontend boundary closure — 2026-11-29
+
+- Verification submission now requires `Idempotency-Key`. FastAPI hashes the key and canonical request payload, stores only those digests, replays the original submission for the same key/payload, and rejects key reuse with a different payload (409).
+- Existing onboarding screens generate a stable key for the submission attempt. The same-origin FastAPI BFF explicitly forwards the header. A frontend static contract test verifies this path.
+- Invitation create/resend now uses a provider-neutral email adapter with bounded retry and a private delivery status table. The email URL uses the existing fragment-token accept page. API responses do not expose raw tokens.
+- The outbox has an explicit RLS policy for `egvox_api`; client roles have no privileges. Separate pgTAP tests verify the policy, grants and absence of sensitive columns.
+- Latest frontend CI previously passed ESLint, TypeScript and Next.js build on commit `3469114886cc3781b3f4b62147384b068f65a906`; after the additional delivery/idempotency changes a fresh exact-main run is required.
+- The original local Supabase run confirmed the first migration and 28/28 pgTAP assertions on commit `67c9abf92b72ad51a9ee8058c81fff169d823cea`. Later ordered migrations require fresh validation on the final commit.
+- Hosted SMTP/Auth configuration remains unverified and is not mutated. Manual dual-control MFA recovery remains the documented operational recovery path; no AAL2 bypass was introduced.
+- Universal idempotency-key replay storage is not introduced for all mutations. Domain constraints/row-locked one-time transitions protect registration/invitation paths; verification submission has explicit replay semantics. If future endpoint semantics require replay, add endpoint-scoped keys with matching transaction semantics.
+
+**Current phase status: IN PROGRESS** pending final exact-commit CI across all migrations and suites, and any external release-only hosted configuration verification. Phase 03 remains blocked.
