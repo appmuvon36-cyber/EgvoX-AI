@@ -1,5 +1,5 @@
 from functools import lru_cache
-from pydantic import AnyHttpUrl
+from pydantic import AnyHttpUrl, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -20,6 +20,15 @@ class Settings(BaseSettings):
     smtp_use_starttls: bool = True
     smtp_use_ssl: bool = False
     smtp_timeout_seconds: int = 10
+
+    @model_validator(mode="after")
+    def validate_smtp_transport(self):
+        if self.smtp_host:
+            if self.smtp_use_ssl == self.smtp_use_starttls:
+                raise ValueError("Configure exactly one SMTP transport: SSL or STARTTLS")
+            if self.smtp_username and not self.smtp_password:
+                raise ValueError("SMTP_PASSWORD is required when SMTP_USERNAME is configured")
+        return self
 
     @property
     def issuer(self) -> str:
