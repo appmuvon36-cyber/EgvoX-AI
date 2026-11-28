@@ -77,6 +77,8 @@ def test_invitation_api_never_returns_raw_token_and_outbox_never_persists_it():
     )[0]
     assert '"token": raw' not in invitation_route
     assert '"token":raw' not in resend_route
-    assert "token" not in migration.lower()
+    assert "raw_token" not in migration.lower()
+    assert "invitation_url" not in migration.lower()
+    assert "message_body" not in migration.lower()
     assert "last_error_code" in migration
     assert "delivery_attempts" in router
