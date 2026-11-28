@@ -51,11 +51,34 @@ def verify_token(token: str) -> dict[str, Any]:
     except (InvalidTokenError, PyJWKClientError, KeyError, ValueError) as exc:
         raise HTTPException(401, "Invalid or expired access token") from exc
 
-async def require_actor(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> Actor:
+async def require_actor(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> Actor:
     if not credentials or credentials.scheme.lower() != "bearer":
         raise HTTPException(401, "Authentication required")
     claims = verify_token(credentials.credentials)
-    return Actor(str(claims["sub"]), str(claims.get("email", "")).lower(),
+    try:
+        user_id = str(UUID(str(claims["sub"])))
+        session_id = str(UUID(str(claims["session_id"])))
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise HTTPException(401, "Access token is missing a valid user or session identifier") from exc
+
+    # JWT signature/expiry validation is necessary but not sufficient after logout.
+    # Check the live Supabase session and its refresh-token revocation state on every request.
+    pool = request.app.state.pool
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute("SET LOCAL ROLE egvox_api")
+            await conn.execute(
+                "SELECT set_config('request.jwt.claims',$1,true)",
+                json.dumps(claims, separators=(",", ":")),
+            )
+            await conn.execute("SELECT set_config('request.jwt.claim.sub',$1,true)", user_id)
+            active = await conn.fetchval(
+                "SELECT public.is_auth_session_active($1::uuid,$2::uuid)",
+                session_id, user_id,
+            )
+    if not active:
+        raise HTTPException(401, "Session has expired or been revoked")
+    return Actor(user_id, str(claims.get("email", "")).lower(),
         str(claims.get("aal", "aal1")), claims)
 
 async def enforce_rate_limit(request: Request, actor: Actor, action: str, limit: int, window_seconds: int) -> None:
