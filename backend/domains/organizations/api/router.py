@@ -2,6 +2,7 @@ import hashlib,secrets,re,json
 import asyncpg
 from datetime import datetime,timedelta,timezone
 from uuid import UUID,uuid4
+from fastapi import Header
 from fastapi import APIRouter,Depends,HTTPException,File,UploadFile
 from pydantic import BaseModel,Field,EmailStr,AnyUrl
 import httpx
@@ -281,14 +282,40 @@ async def member_status(oid:UUID,mid:UUID,p:MemberStatus,a:Actor=Depends(require
         jsonb_build_object('organization_id',$2::uuid,'status',$3))""",mid,oid,p.status)
     return {"status":p.status}
 @router.post("/verification/submissions",status_code=201,response_model=VerificationSubmissionResponse)
-async def submit_verification(p:VerificationInput,_rate=Depends(rate_limit("verification.submit",5,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def submit_verification(
+    p:VerificationInput,
+    idempotency_key:str|None=Header(default=None,alias="Idempotency-Key"),
+    _rate=Depends(rate_limit("verification.submit",5,3600)),
+    a:Actor=Depends(require_actor),
+    db=Depends(db_connection),
+):
+    if not idempotency_key or not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}",idempotency_key):
+        raise HTTPException(428,"A valid Idempotency-Key header is required")
     sid=a.user_id if p.subject_type=="freelancer" else p.subject_id
     if not sid: raise HTTPException(422,"Organization subject_id is required")
     if p.subject_type=="freelancer" and p.subject_id and str(p.subject_id)!=a.user_id: raise HTTPException(403,"Cannot submit for another user")
     if p.subject_type=="organization": await require_permission(db,a,"verification.submit",str(sid))
-    row=await db.fetchrow("""insert into public.verification_cases(subject_type,subject_id,case_type,status,notes,submitted_by,submitted_at) values($1,$2::uuid,$3,'submitted',$4,$5::uuid,now()) returning id::text,status,created_at,submitted_at""",p.subject_type,sid,p.case_type,p.notes,a.user_id)
+    request_json=json.dumps(p.model_dump(mode="json"),sort_keys=True,separators=(",",":"))
+    key_hash=hashlib.sha256(idempotency_key.encode()).hexdigest()
+    request_hash=hashlib.sha256(request_json.encode()).hexdigest()
+    row=await db.fetchrow("""insert into public.verification_cases(
+        subject_type,subject_id,case_type,status,notes,submitted_by,submitted_at,idempotency_key_hash,request_hash
+        ) values($1,$2::uuid,$3,'submitted',$4,$5::uuid,now(),$6,$7)
+        on conflict(submitted_by,idempotency_key_hash) where idempotency_key_hash is not null do nothing
+        returning id::text,status,created_at,submitted_at,request_hash""",
+        p.subject_type,sid,p.case_type,p.notes,a.user_id,key_hash,request_hash)
+    if not row:
+        row=await db.fetchrow("""select id::text,status,created_at,submitted_at,request_hash
+            from public.verification_cases where submitted_by=$1::uuid and idempotency_key_hash=$2""",
+            a.user_id,key_hash)
+        if not row: raise HTTPException(409,"Idempotency request could not be resolved")
+        if row["request_hash"]!=request_hash:
+            raise HTTPException(409,"Idempotency-Key was already used with a different request")
+        return {k:v for k,v in dict(row).items() if k!="request_hash"}
     await db.execute("select public.write_audit_event('verification.submitted','verification_case',$1::uuid,'{}'::jsonb)",row["id"])
-    return dict(row)
+    result=dict(row)
+    result.pop("request_hash",None)
+    return result
 @router.post("/verification/drafts",status_code=201,response_model=VerificationSubmissionResponse)
 async def create_verification_draft(p:VerificationInput,_rate=Depends(rate_limit("verification.draft",10,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     sid=a.user_id if p.subject_type=="freelancer" else p.subject_id
