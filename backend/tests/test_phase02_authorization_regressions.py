@@ -38,3 +38,20 @@ def test_verification_document_download_is_owner_or_reviewer_scoped():
     assert "public.has_permission('verification.read',c.subject_id)" in route
     assert "public.has_permission('verification.review',null)" in route
     assert "document_id,case_id,a.user_id" in route
+
+def test_durable_rate_limit_is_backend_only_and_applied_to_sensitive_mutations():
+    function = MIGRATION.split(
+        "create or replace function public.consume_identity_rate_limit(", 1
+    )[1].split("create or replace function public.has_permission", 1)[0]
+    assert "on conflict(user_id,action,window_started_at)" in function
+    assert "return v_hits <= p_limit" in function
+    assert "alter table public.identity_rate_limits enable row level security" in MIGRATION
+    assert "public.consume_identity_rate_limit(text,integer,integer) to egvox_api" in MIGRATION
+    assert "public.consume_identity_rate_limit(text,integer,integer) to authenticated" not in MIGRATION
+    security = (ROOT / "backend/shared/security.py").read_text()
+    assert "public.consume_identity_rate_limit($1,$2,$3)" in security
+    for action in (
+        "organization.onboard", "organization.invite", "organization.invitation_resend",
+        "verification.submit", "verification.draft", "verification.document_upload",
+    ):
+        assert action in ORG_ROUTER
