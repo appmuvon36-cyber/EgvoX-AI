@@ -71,7 +71,7 @@ The existing root App Router and Phase 01 design system were preserved. No secon
 3. **Invitation delivery:** no email provider integration; invite links are returned to the authorized organization administrator for manual delivery.
 4. **Rate limiting and idempotency:** no durable rate-limiting layer; verification submissions do not yet accept a client idempotency key. Organization registration uniqueness and invitation uniqueness are protected by database constraints.
 5. **Database execution evidence:** the migration is a repository artifact only. It has not been applied to local Supabase or hosted production; PostgreSQL role creation, policy behavior, trigger execution and storage bucket validation still require isolated Supabase CLI execution.
-6. **CI final state:** final CI for the exact latest commit must complete successfully. An earlier CI run caught a frontend TypeScript issue in the organization terms checkbox; the misplaced checkbox was corrected, and later commits must be revalidated.
+6. **CI final state:** CI run #46179500782 for exact commit `ad1b1c1d017544be07e019ae5b8a806bb26fe4cc` completed successfully. Backend static checks, 16 focused tests, static migration validation, ESLint, TypeScript, Next.js production build, Gitleaks, Semgrep and Trivy all passed. Earlier run #46164107238 caught an undefined invitation-token state reference; it was corrected in commit `ad1b1c1d017544be07e019ae5b8a806bb26fe4cc` and verified by the successful run.
 7. **No real-world validation:** by instruction, no live Auth, real user, customer document, production smoke test, staging or deployment has been performed.
 
 ## 6. Validation evidence
@@ -83,7 +83,7 @@ Engineering workflow includes:
 - Frontend ESLint, TypeScript and Next.js production build.
 - Existing Trivy, Semgrep and Gitleaks CI jobs.
 
-Only checks whose CI job completes successfully on the exact final commit may be reported as PASS. No local command is claimed as run because no repository checkout/Supabase CLI was available in the execution environment. No migration was applied.
+CI evidence on exact commit `ad1b1c1d017544be07e019ae5b8a806bb26fe4cc` (run `46179500782`): backend Ruff/compileall PASS; pytest `16 passed, 1 warning`; static migration validator PASS; ESLint PASS (0 errors; existing warnings); TypeScript PASS; Next.js production build PASS; Gitleaks PASS; Semgrep PASS; Trivy PASS. The test warning is PyJWT's intentionally short test key in `test_unconfigured_hs256_is_rejected`, not a production secret. The SQL pgTAP file was not executed because Supabase CLI/isolated Postgres was unavailable. No migration was applied.
 
 ## 7. Conclusion
 
