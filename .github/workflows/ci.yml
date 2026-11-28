@@ -122,6 +122,8 @@ jobs:
         run: supabase db reset
       - name: Run Phase 02 pgTAP security tests
         run: supabase test db supabase/tests/phase02_identity_rls.test.sql
+      - name: Run Phase 02 invitation delivery pgTAP tests
+        run: supabase test db supabase/tests/phase02_invitation_delivery.test.sql
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
