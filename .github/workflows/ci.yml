@@ -111,7 +111,13 @@ jobs:
         with:
           version: 2.81.3
       - name: Start isolated local Supabase stack
-        run: supabase start
+        run: |
+          # Supabase CLI prints generated local JWT/storage keys on success.
+          # Keep those ephemeral credentials out of public Actions logs.
+          if ! supabase start > "${RUNNER_TEMP}/supabase-start.log" 2>&1; then
+            echo "Local Supabase startup failed; detailed startup output is withheld to avoid exposing generated credentials."
+            exit 1
+          fi
       - name: Apply repository migrations to disposable local database
         run: supabase db reset
       - name: Run Phase 02 pgTAP security tests
