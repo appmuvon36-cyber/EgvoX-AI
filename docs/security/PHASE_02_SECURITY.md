@@ -34,3 +34,9 @@ No production migration, Auth configuration mutation, Storage write, staging dep
 - Added source-level regression tests and a pgTAP assertion for the private invitation function grant.
 
 These code fixes are committed but must pass the new exact-commit CI and isolated PostgreSQL/pgTAP execution before being called runtime-verified. No hosted migration was applied.
+
+## Durable mutation rate limits
+
+A backend-only `identity_rate_limits` table and atomic fixed-window counter function now enforce per-actor quotas for organization onboarding, invitation creation/resend, verification drafts/submissions and document uploads. The counter function is SECURITY DEFINER with a fixed search_path, but EXECUTE is revoked from PUBLIC/anon/authenticated and granted only to `egvox_api`. The table has RLS enabled and no client grants. FastAPI consumes quota in a separate committed database transaction so a later business-operation rollback cannot erase the rate-limit hit. Current policy windows are defined at the endpoint dependency and return HTTP 429 with Retry-After.
+
+The migration and policy require isolated local Supabase execution; no production change was made.
