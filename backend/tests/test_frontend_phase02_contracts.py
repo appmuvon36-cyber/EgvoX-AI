@@ -15,6 +15,10 @@ def test_phase02_auth_surfaces_use_same_origin_bff_and_typed_api():
     assert "credentials: 'same-origin'" in api
     bff = (ROOT / "app/api/v1/[...path]/route.ts").read_text()
     assert "headers.set('idempotency-key', idempotencyKey)" in bff
+    organizations = (ROOT / "app/account/organizations/page.tsx").read_text()
+    assert "delivery_status" in organizations
+    assert "r.token" not in organizations
+    assert "inviteUrl" not in organizations
 
 
 def test_onboarding_verification_submissions_send_stable_idempotency_keys():
