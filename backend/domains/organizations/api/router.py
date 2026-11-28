@@ -56,6 +56,8 @@ class InvitationResponse(BaseModel):
     status: str
     expires_at: datetime
     created_at: datetime | None = None
+    delivery_status: str | None = None
+    delivery_attempts: int | None = None
 
 class InvitationListResponse(BaseModel):
     items: list[InvitationResponse]
