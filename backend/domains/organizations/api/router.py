@@ -185,12 +185,13 @@ async def accept(p:TokenInput,a:Actor=Depends(require_actor),db=Depends(db_conne
 async def accept_org_member(oid:UUID,p:TokenInput,a:Actor=Depends(require_actor),db=Depends(db_connection)):
     digest=hashlib.sha256(p.token.encode()).hexdigest()
     try:
-        org_id=await db.fetchval("select public.accept_org_invitation($1)",digest)
+        # The expected organization is checked inside the locked SQL transition
+        # before membership creation; never accept first and compare afterwards.
+        org_id=await db.fetchval("select public.accept_org_invitation($1,$2::uuid)",digest,oid)
     except asyncpg.PostgresError as exc:
         if exc.sqlstate in {"42501","22023"}: raise HTTPException(403,"Invitation is invalid, expired, or not addressed to this account") from exc
         if exc.sqlstate=="23505": raise HTTPException(409,"This account is already a member of the organization") from exc
         raise
-    if str(org_id)!=str(oid): raise HTTPException(403,"Invitation belongs to another organization")
     return {"status":"accepted","organization_id":str(org_id)}
 
 @router.post("/organizations/invitations/reject")
@@ -296,7 +297,16 @@ async def upload_document(case_id:UUID,file:UploadFile=File(...),a:Actor=Depends
 @router.get("/verification/{case_id}/documents",response_model=VerificationDocumentListResponse)
 async def list_verification_documents(case_id:UUID,a:Actor=Depends(require_actor),db=Depends(db_connection)):
     rows=await db.fetch("""select d.id::text,d.original_filename,d.mime_type,d.size_bytes,d.created_at
-        from public.verification_documents d where d.case_id=$1::uuid order by d.created_at desc""",case_id)
+        from public.verification_documents d
+        join public.verification_cases c on c.id=d.case_id
+        where d.case_id=$1::uuid and (
+          c.submitted_by=$2::uuid
+          or (c.subject_type='freelancer' and c.subject_id=$2::uuid)
+          or (c.subject_type='organization'
+            and exists(select 1 from public.user_preferences up where up.user_id=$2::uuid and up.active_organization_id=c.subject_id)
+            and public.has_permission('verification.read',c.subject_id))
+          or public.has_permission('verification.review',null)
+        ) order by d.created_at desc""",case_id,a.user_id)
     return {"items":[dict(row) for row in rows]}
 
 @router.get("/verification/{case_id}/documents/{document_id}/download")
@@ -305,7 +315,14 @@ async def download_document(case_id:UUID,document_id:UUID,a:Actor=Depends(requir
     if not key: raise HTTPException(503,"Private storage is not configured")
     row=await db.fetchrow("""select d.storage_path from public.verification_documents d
         join public.verification_cases c on c.id=d.case_id
-        where d.id=$1::uuid and c.id=$2::uuid""",document_id,case_id)
+        where d.id=$1::uuid and c.id=$2::uuid and (
+          c.submitted_by=$3::uuid
+          or (c.subject_type='freelancer' and c.subject_id=$3::uuid)
+          or (c.subject_type='organization'
+            and exists(select 1 from public.user_preferences up where up.user_id=$3::uuid and up.active_organization_id=c.subject_id)
+            and public.has_permission('verification.read',c.subject_id))
+          or public.has_permission('verification.review',null)
+        )""",document_id,case_id,a.user_id)
     if not row: raise HTTPException(404,"Verification document not found")
     base=str(settings.supabase_url).rstrip("/")
     async with httpx.AsyncClient(timeout=20) as client:
