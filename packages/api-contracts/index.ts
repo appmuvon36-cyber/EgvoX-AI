@@ -64,6 +64,8 @@ export interface InvitationDTO {
   status: 'pending' | 'accepted' | 'rejected' | 'revoked' | 'expired';
   expires_at: string;
   created_at: string | null;
+  delivery_status?: 'pending' | 'sent' | 'failed' | null;
+  delivery_attempts?: number | null;
 }
 
 export interface VerificationCaseDTO {
