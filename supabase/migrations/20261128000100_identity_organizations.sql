@@ -330,9 +330,11 @@ set search_path=pg_catalog,public,auth as $$
   );
 $$;
 
-create or replace function public.accept_org_invitation(p_token_hash text)
+create or replace function public.accept_org_invitation(
+  p_token_hash text,p_expected_organization_id uuid default null
+)
 returns uuid language plpgsql security definer
-set search_path=pg_catalog,public,auth as $$
+set search_path=pg_catalog,public,auth as $
 declare
   v_inv public.organization_invitations%rowtype;
   v_uid uuid := auth.uid();
@@ -345,7 +347,14 @@ begin
   end if;
   select * into v_inv from public.organization_invitations
     where token_hash=p_token_hash for update;
-  if not found or v_inv.status<>'pending' or v_inv.expires_at<=now() then
+  if not found then
+    raise exception 'invitation invalid or expired' using errcode='22023';
+  end if;
+  -- Bind the path organization to the invitation before any membership mutation.
+  if p_expected_organization_id is not null and v_inv.organization_id<>p_expected_organization_id then
+    raise exception 'invitation organization mismatch' using errcode='42501';
+  end if;
+  if v_inv.status<>'pending' or v_inv.expires_at<=now() then
     raise exception 'invitation invalid or expired' using errcode='22023';
   end if;
   if lower(v_inv.email)<>v_email then
@@ -742,7 +751,7 @@ grant select on public.audit_events to egvox_api;
 revoke execute on function public.has_permission(text,uuid),
   public.is_active_org_member(uuid),public.organization_owner_role_valid(uuid,text),
   public.has_resource_permission(text,text,uuid,uuid),
-  public.accept_org_invitation(text),public.reject_org_invitation(text),
+  public.accept_org_invitation(text,uuid),public.reject_org_invitation(text),
   public.mutate_org_invitation(uuid,uuid,text,text),public.submit_verification_case(uuid),
   public.review_verification_case(uuid,text,text),public.write_audit_event(text,text,uuid,jsonb)
   from public,anon,authenticated,egvox_api;
@@ -750,7 +759,7 @@ grant execute on function public.has_permission(text,uuid),
   public.is_active_org_member(uuid),public.organization_owner_role_valid(uuid,text),
   public.has_resource_permission(text,text,uuid,uuid)
   to authenticated,egvox_api;
-grant execute on function public.accept_org_invitation(text),public.reject_org_invitation(text),
+grant execute on function public.accept_org_invitation(text,uuid),public.reject_org_invitation(text),
   public.mutate_org_invitation(uuid,uuid,text,text),public.submit_verification_case(uuid),
   public.review_verification_case(uuid,text,text),public.write_audit_event(text,text,uuid,jsonb)
   to egvox_api;
