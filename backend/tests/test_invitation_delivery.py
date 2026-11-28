@@ -55,7 +55,7 @@ async def test_missing_provider_does_not_claim_delivery_or_retry():
 def test_invitation_template_escapes_content_and_encodes_token():
     token = "raw/token?&value"
     url = invitation_link("https://egvox.ai/", token)
-    assert url == "https://egvox.ai/invitations/accept?token=raw%2Ftoken%3F%26value"
+    assert url == "https://egvox.ai/accept-invitation#token=raw%2Ftoken%3F%26value"
     mail = invitation_email(
         "member@example.test", "<Acme & Co>", "enterprise_member", url,
         "2026-12-01T00:00:00+00:00",
