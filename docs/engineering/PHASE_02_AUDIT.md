@@ -90,3 +90,37 @@ CI evidence on exact commit `ad1b1c1d017544be07e019ae5b8a806bb26fe4cc` (run `461
 **Phase 02 remains IN PROGRESS.** The nine implementation areas now have code and migration artifacts, but the phase cannot be called COMPLETE while MFA recovery, hosted configuration, invitation delivery, rate limiting/idempotency and isolated database execution/CI evidence remain open.
 
 Phase 03 — Public Website & CMS is not started and must remain blocked until the Phase 02 exit criteria are evidenced.
+## 8. Follow-up security remediation — 2026-11-29
+
+A fresh read-only audit of the hosted Supabase project and latest `main` was performed before this follow-up. The project still has **zero public application tables, zero application RLS policies and zero Storage buckets**; the Phase 02 migration remains unapplied. The existing `public.rls_auto_enable()` SECURITY DEFINER function remains executable by `anon` and `authenticated` until the reviewed migration is separately authorized and applied. No hosted DDL or Storage/Auth mutation was performed.
+
+Two concrete authorization defects were found and fixed in the repository:
+
+1. **Invitation path organization mismatch:** `POST /organizations/{id}/members` previously accepted the invitation (and created membership) before comparing the returned organization ID to the path ID. The check now occurs inside the locked `accept_org_invitation(token_hash, expected_organization_id)` database transition, before membership insertion. The generic accept route uses the same function's default-null expected organization.
+2. **Verification document IDOR:** document list and signed-download endpoints previously queried metadata using case/document IDs without checking whether the actor owned the case, had active organization context plus `verification.read`, or held the privileged reviewer permission. Both queries now enforce those checks before returning metadata or requesting a signed URL. Reviewer access goes through the existing MFA-enforcing permission helper.
+
+Regression evidence added:
+- `backend/tests/test_phase02_authorization_regressions.py` — static regression tests for both defects.
+- `supabase/tests/phase02_identity_rls.test.sql` — asserts the two-argument invitation function is not executable by browser-authenticated clients and is executable by `egvox_api`.
+- `backend/scripts/validate_migration.py` — checks the expected-organization guard is present in the migration.
+
+Commits:
+- `754be041b1ec14501d99f2089e298bfd1dcf2484` — FastAPI authorization fixes.
+- `dbbbf8e390a6c848c77d5a5a0b62ae3b91b23979` — migration invitation binding.
+- `8e6aa23df2541ba7add688cfe3d3d2574ad41831` — pgTAP privilege assertion.
+- `e77c51c4e4b50445b128c4f308bf5b56cbb74053` — static migration validator.
+- `e9e47e75c7c126f94323ddb616b06bffe9f458e1` — regression tests.
+
+The latest commit's CI has not yet returned at the time of this record. The container runtime cannot resolve GitHub for a local clone, so no local test command is claimed. The previous CI result on the earlier commit does not substitute for CI on this exact revision.
+
+## 9. Remaining Phase 02 blockers
+
+The following are still open and are not represented as completed:
+- Isolated local Supabase execution of the full migration and 22 pgTAP assertions.
+- A secure, auditable privileged-account factor-loss recovery workflow; a second TOTP factor alone is not a complete recovery procedure.
+- Hosted Supabase Auth email templates, SMTP, redirect allowlist, password policy, MFA and JWT lifetime configuration (release-only settings; not modified).
+- Invitation email delivery provider and durable delivery process.
+- Durable API rate limiting and idempotency for verification submission/mutation requests.
+- Production database role assumption and private Storage bucket creation are not verified because the migration has not been applied.
+
+**Phase 02 remains IN PROGRESS.** The two authorization defects above are fixed in code, but completion still requires isolated database/CI evidence and closure of the remaining operational/security gaps. Phase 03 remains blocked.
