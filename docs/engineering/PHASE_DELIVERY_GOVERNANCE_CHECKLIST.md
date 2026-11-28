@@ -132,8 +132,8 @@ Phase 01 remains IN PROGRESS until the CI run and closure evidence are verified.
 - [ ] MFA recovery codes or complete automated factor-loss recovery procedure — outstanding blocker.
 - [ ] Hosted Supabase Auth/SMTP/redirect/JWT/MFA and database-role configuration — requires separate authorized production configuration.
 - [ ] Invitation email delivery and durable rate limiting/idempotency — outstanding operational gaps.
-- [ ] Run migration and RLS tests against an isolated local Supabase instance — pending CLI/runtime access; production migration remains prohibited.
-- [ ] Final CI for the exact latest `main` commit — pending.
+- [ ] Run migration and RLS pgTAP tests against an isolated local Supabase instance — pending Supabase CLI/runtime access; static migration validation passed; production migration remains prohibited.
+- [x] CI run `46179500782` on commit `ad1b1c1d017544be07e019ae5b8a806bb26fe4cc`: backend static checks, 16 pytest tests, static migration validation, ESLint, TypeScript, Next.js build, Gitleaks, Semgrep and Trivy all passed.
 - [ ] Phase 02 COMPLETE — blocked until the above implementation and validation gaps are closed.
 
 ### Phase 02 evidence and boundary
@@ -144,4 +144,5 @@ Phase 01 remains IN PROGRESS until the CI run and closure evidence are verified.
 - Static migration validator: `backend/scripts/validate_migration.py`.
 - API, database, architecture and security docs: `docs/api/PHASE_02_IDENTITY.md`, `docs/database/PHASE_02_IDENTITY.md`, `docs/architecture/PHASE_02_IDENTITY.md`, `docs/security/PHASE_02_SECURITY.md`.
 - Detailed audit and open blockers: `docs/engineering/PHASE_02_AUDIT.md`.
-- Phase status: **IN PROGRESS**. Do not begin Phase 03 until the remaining Phase 02 gaps have implementation and CI/database evidence.
+- Exact commit CI evidence: `ad1b1c1d017544be07e019ae5b8a806bb26fe4cc`, run `46179500782` — success. The documentation-only follow-up is commit `18c549a39a1d9ffe32a6e427b9bd96070d0946ca`; no code changed after the successful CI run.
+- Phase status: **IN PROGRESS**. Do not begin Phase 03 until the remaining Phase 02 gaps have implementation and isolated database evidence.
