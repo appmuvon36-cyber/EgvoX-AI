@@ -58,6 +58,27 @@ async def require_actor(credentials: HTTPAuthorizationCredentials | None = Depen
     return Actor(str(claims["sub"]), str(claims.get("email", "")).lower(),
         str(claims.get("aal", "aal1")), claims)
 
+async def enforce_rate_limit(request: Request, actor: Actor, action: str, limit: int, window_seconds: int) -> None:
+    """Consume a durable per-actor fixed-window quota in its own committed transaction."""
+    pool = request.app.state.pool
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute("SET LOCAL ROLE egvox_api")
+            await conn.execute("SELECT set_config('request.jwt.claims',$1,true)",
+                json.dumps(actor.claims, separators=(",", ":")))
+            await conn.execute("SELECT set_config('request.jwt.claim.sub',$1,true)", actor.user_id)
+            allowed = await conn.fetchval(
+                "SELECT public.consume_identity_rate_limit($1,$2,$3)",
+                action, limit, window_seconds,
+            )
+    if not allowed:
+        raise HTTPException(429, "Rate limit exceeded", headers={"Retry-After": str(window_seconds)})
+
+def rate_limit(action: str, limit: int, window_seconds: int):
+    async def dependency(request: Request, actor: Actor = Depends(require_actor)):
+        await enforce_rate_limit(request, actor, action, limit, window_seconds)
+    return dependency
+
 async def db_connection(request: Request, actor: Actor = Depends(require_actor)):
     pool = request.app.state.pool
     async with pool.acquire() as conn:
