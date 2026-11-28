@@ -1,6 +1,6 @@
 create extension if not exists pgtap with schema extensions;
 begin;
-select plan(26);
+select plan(28);
 select has_table('public','profiles','profiles table exists');
 select has_table('public','user_preferences','user preferences table exists');
 select has_table('public','organizations','organizations table exists');
@@ -23,6 +23,8 @@ select ok((select not has_function_privilege('authenticated','public.accept_org_
 select ok((select has_function_privilege('egvox_api','public.accept_org_invitation(text,uuid)','EXECUTE')),'FastAPI can accept organization-bound invitations');
 select ok((select not has_function_privilege('authenticated','public.consume_identity_rate_limit(text,integer,integer)','EXECUTE')),'browser clients cannot consume backend rate limits');
 select ok((select has_function_privilege('egvox_api','public.consume_identity_rate_limit(text,integer,integer)','EXECUTE')),'FastAPI can consume durable identity rate limits');
+select ok((select not has_function_privilege('authenticated','public.is_auth_session_active(uuid,uuid)','EXECUTE')),'browser clients cannot inspect server session state');
+select ok((select has_function_privilege('egvox_api','public.is_auth_session_active(uuid,uuid)','EXECUTE')),'FastAPI can validate live Supabase session state');
 select ok((select has_table_privilege('egvox_api','public.organizations','INSERT')),'private FastAPI role can create organizations through RLS');
 select ok((select not has_function_privilege('authenticated','public.submit_verification_case(uuid)','EXECUTE')),'browser clients cannot submit verification outside FastAPI');
 select ok((select not has_function_privilege('authenticated','public.write_audit_event(text,text,uuid,jsonb)','EXECUTE')),'browser clients cannot forge audit events');
