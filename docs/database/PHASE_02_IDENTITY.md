@@ -53,3 +53,7 @@ Before any production DDL:
 4. Validate the migration against a disposable/local Supabase instance and run `supabase/tests/phase02_identity_rls.test.sql`.
 5. Confirm Auth trigger compatibility, RLS role membership, storage bucket constraints and rollback plan.
 6. Obtain explicit release authorization. This phase did not apply the migration or modify production data.
+
+## Invitation acceptance organization binding
+
+`accept_org_invitation(p_token_hash text, p_expected_organization_id uuid default null)` performs the expected-organization comparison after locking the invitation row and before membership insertion. The organization-path API supplies the path UUID; the generic invitation accept endpoint passes the default null. Only `egvox_api` can execute the mutation function. The pgTAP suite asserts the browser role cannot execute it and the backend role can.
