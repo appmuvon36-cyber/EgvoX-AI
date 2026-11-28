@@ -22,6 +22,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   if (contentType) headers.set('content-type', contentType);
   headers.set('authorization', `Bearer ${access}`);
   headers.set('x-request-id', request.headers.get('x-request-id') || crypto.randomUUID());
+  const idempotencyKey = request.headers.get('idempotency-key');
+  if (idempotencyKey) headers.set('idempotency-key', idempotencyKey);
   const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.arrayBuffer();
   try {
     const upstream = await fetch(target, { method: request.method, headers, body, cache: 'no-store' });
