@@ -7,6 +7,7 @@ from pydantic import BaseModel,Field,EmailStr,AnyUrl
 import httpx
 from shared.config import settings
 from shared.security import Actor,db_connection,require_actor,require_permission,rate_limit
+from shared.email_delivery import SMTPEmailProvider, deliver_with_retry, invitation_email, invitation_link
 
 router=APIRouter(tags=["organizations"])
 class OrgInput(BaseModel):
@@ -143,13 +144,47 @@ async def members(oid:UUID,a:Actor=Depends(require_actor),db=Depends(db_connecti
     await require_permission(db,a,"organization.members.read",str(oid))
     rows=await db.fetch("""select m.id::text,m.user_id::text,p.display_name,m.role_id,m.status,m.created_at from public.organization_members m join public.profiles p on p.id=m.user_id where m.organization_id=$1::uuid order by m.created_at""",oid)
     return {"items":[dict(r) for r in rows]}
+async def _send_invitation_email(db, invitation: dict, organization_id: UUID, raw_token: str) -> dict:
+    org_name = await db.fetchval(
+        "select legal_name from public.organizations where id=$1::uuid", organization_id
+    )
+    if not org_name:
+        raise HTTPException(404, "Organization not found")
+    # The outbox stores status only. Raw tokens and invitation URLs never enter PostgreSQL.
+    await db.execute(
+        """insert into public.organization_invitation_deliveries(invitation_id,status,attempt_count,last_error_code,last_attempt_at,sent_at)
+        values($1::uuid,'pending',0,null,null,null)
+        on conflict(invitation_id) do update set status='pending',attempt_count=0,
+          last_error_code=null,last_attempt_at=null,sent_at=null,updated_at=now()""",
+        invitation["id"],
+    )
+    url = invitation_link(settings.public_web_url, raw_token)
+    message = invitation_email(
+        invitation["email"], org_name, invitation["role_id"], url,
+        invitation["expires_at"].isoformat(),
+    )
+    status, attempts, error_code = await deliver_with_retry(SMTPEmailProvider(), message, max_attempts=3)
+    await db.execute(
+        """update public.organization_invitation_deliveries
+        set status=$2,attempt_count=$3,last_error_code=$4,last_attempt_at=now(),
+            sent_at=case when $2='sent' then now() else null end,updated_at=now()
+        where invitation_id=$1::uuid""",
+        invitation["id"], status, attempts, error_code,
+    )
+    return {"status": status, "attempts": attempts, "error_code": error_code}
+
+
 @router.get("/organizations/{oid}/invitations",response_model=InvitationListResponse)
 async def list_invitations(oid: UUID, a: Actor = Depends(require_actor), db=Depends(db_connection)):
     await require_permission(db, a, "organization.members.read", str(oid))
-    rows = await db.fetch("""select id::text,email,role_id,case when status='pending' and expires_at<=now() then 'expired' else status end status,expires_at,created_at
-        from public.organization_invitations where organization_id=$1::uuid
-        order by created_at desc""", oid)
+    rows = await db.fetch("""select i.id::text,i.email,i.role_id,
+        case when i.status='pending' and i.expires_at<=now() then 'expired' else i.status end status,
+        i.expires_at,i.created_at,d.status delivery_status,d.attempt_count delivery_attempts
+        from public.organization_invitations i
+        left join public.organization_invitation_deliveries d on d.invitation_id=i.id
+        where i.organization_id=$1::uuid order by i.created_at desc""", oid)
     return {"items": [dict(row) for row in rows]}
+
 
 @router.post("/organizations/{oid}/invitations",status_code=201)
 async def invite(oid: UUID, p: InviteInput, _rate=Depends(rate_limit("organization.invite",10,3600)), a: Actor = Depends(require_actor), db=Depends(db_connection)):
@@ -168,7 +203,13 @@ async def invite(oid: UUID, p: InviteInput, _rate=Depends(rate_limit("organizati
     except asyncpg.UniqueViolationError as exc:
         raise HTTPException(409, "A pending invitation already exists for this email") from exc
     await db.execute("select public.write_audit_event('organization.invitation_created','invitation',$1::uuid,'{}'::jsonb)",row["id"])
-    return {"invitation": dict(row), "token": raw}
+    delivery = await _send_invitation_email(db, dict(row), oid, raw)
+    await db.execute(
+        "select public.write_audit_event('organization.invitation_delivery_'||$2,'invitation',$1::uuid,jsonb_build_object('attempts',$3,'error_code',$4))",
+        row["id"], delivery["status"], delivery["attempts"], delivery["error_code"],
+    )
+    return {"invitation": dict(row), "delivery": delivery}
+
 
 @router.post("/organizations/invitations/accept")
 async def accept(p:TokenInput,a:Actor=Depends(require_actor),db=Depends(db_connection)):
@@ -222,8 +263,15 @@ async def resend(oid:UUID,iid:UUID,_rate=Depends(rate_limit("organization.invita
         if exc.sqlstate=="22023": raise HTTPException(422,"Invalid invitation action") from exc
         raise
     if not ok: raise HTTPException(404,"Invitation cannot be resent")
-    row=await db.fetchrow("select id::text,email,role_id,expires_at from public.organization_invitations where id=$1::uuid",iid)
-    return {"invitation":dict(row),"token":raw}
+    row=await db.fetchrow("""select id::text,email,role_id,expires_at,organization_id::text
+        from public.organization_invitations where id=$1::uuid and organization_id=$2::uuid""",iid,oid)
+    if not row: raise HTTPException(404,"Invitation not found")
+    delivery=await _send_invitation_email(db,dict(row),oid,raw)
+    await db.execute(
+        "select public.write_audit_event('organization.invitation_delivery_'||$2,'invitation',$1::uuid,jsonb_build_object('attempts',$3,'error_code',$4))",
+        iid,delivery["status"],delivery["attempts"],delivery["error_code"],
+    )
+    return {"invitation":{"id":row["id"],"email":row["email"],"role_id":row["role_id"],"expires_at":row["expires_at"]},"delivery":delivery}
 @router.patch("/organizations/{oid}/members/{mid}")
 async def member_status(oid:UUID,mid:UUID,p:MemberStatus,a:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,a,"organization.members.manage",str(oid))
