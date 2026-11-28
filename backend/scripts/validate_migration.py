@@ -52,6 +52,10 @@ for path in files:
         "create or replace function public.consume_identity_rate_limit",
         "public.consume_identity_rate_limit(text,integer,integer)",
         "alter table public.identity_rate_limits enable row level security",
+        "create or replace function public.is_auth_session_active",
+        "auth.sessions s",
+        "auth.refresh_tokens rt",
+        "s.not_after is null or s.not_after>now()",
     ):
         if invariant not in lowered:
             raise SystemExit(f"Missing required security invariant '{invariant}': {path}")
