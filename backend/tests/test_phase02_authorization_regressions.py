@@ -61,7 +61,7 @@ def test_rbac_resolver_checks_role_permissions_membership_context_and_mfa():
         "create or replace function public.has_permission(", 1
     )[1].split("create or replace function public.has_resource_permission", 1)[0]
     assert "join public.role_permissions rp on rp.role_id=r.id" in resolver
-    assert "join public.organization_members m" in resolver
+    assert "from public.organization_members m" in resolver
     assert "active_organization_id=p_organization_id" in resolver
     assert "coalesce(auth.jwt()->>'aal','aal1')='aal2'" in resolver
     assert "amr.value->>'method'='totp'" in resolver
