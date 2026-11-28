@@ -17,10 +17,10 @@
 ## Recovery and operational limitations
 
 - The UI supports enrolling a second TOTP factor as a backup. No recovery-code storage/verification or self-service factor-loss recovery workflow has been implemented. If all factors are lost, account recovery requires a separately verified support procedure and privileged manual identity review; this operational procedure is not yet automated or evidenced. This remains a Phase 02 gap.
-- Invitation creation/resend returns a one-time link to the authorized administrator. SMTP/email delivery is not configured; no invitation email is sent by this implementation.
+- Invitation creation/resend now invokes the provider-neutral backend email adapter. SMTP is configurable with server-only environment variables; without SMTP_HOST and SMTP_FROM the invitation remains pending with delivery status failed/provider_not_configured and no raw token is returned. Delivery status is stored without token/URL/body, and bounded retry plus authorized resend are supported.
 - Global sign-out invalidates refresh sessions. An already-issued access JWT remains cryptographically valid until its expiry; the local config is 15 minutes, but production Auth JWT expiry/session settings have not been changed or verified.
 - Production database role membership (`postgres` assuming `egvox_api`), Auth email templates, SMTP, redirect allowlist, password policy, TOTP settings and JWT expiry must be verified/configured in the hosted Supabase project before release.
-- Rate limiting and durable idempotency keys for every mutation are not yet implemented. Organization onboarding and invitation uniqueness are protected by constraints/transactions, but verification submission has no client idempotency key.
+- Durable fixed-window rate limits protect organization onboarding, invitation create/resend, verification draft/submission and document upload. Invitation uniqueness and acceptance are transaction/constraint protected. A universal client idempotency-key store for every mutation is not implemented; verification submission deduplicates via existing case-state constraints only where defined, so full arbitrary replay protection remains an open gap.
 - No live Auth, user, storage, or production database tests were run. The migration has not been applied.
 
 ## Release boundary
@@ -53,3 +53,14 @@ The function uses a fixed search_path, binds the subject to `auth.uid()`, and is
 ## Privileged MFA factor-loss recovery
 
 See `docs/security/PHASE_02_MFA_RECOVERY_RUNBOOK.md`. Supabase Auth does not issue native recovery codes. Users should enroll a second independent TOTP factor while they still have AAL2. If all factors are lost, recovery is a manual dual-control support process; no MFA bypass or direct table mutation is permitted. This procedure is documented but is not an automated self-service workflow.
+
+
+## Invitation delivery implementation — 2026-11-29
+
+- `backend/shared/email_delivery.py` defines the provider-neutral `EmailProvider` protocol, SMTP transport, escaped invitation template, fragment-based secure acceptance link, and bounded three-attempt retry.
+- Invitation create/resend routes send through the adapter and return delivery status only. Raw tokens are never returned in API JSON, logged, or persisted to the delivery table. The existing accept page reads the fragment token and submits it to FastAPI after sign-in.
+- `organization_invitation_deliveries` is an RLS-enabled backend-only status table introduced by ordered migration `20261129000100_invitation_email_delivery.sql`.
+- Without SMTP configuration, API response is explicit `failed/provider_not_configured`; no false success is reported. Release configuration variables are in `backend/.env.example`.
+- Automated tests cover retry bounds, provider-not-configured behavior, escaping, URL fragment handling and token non-disclosure.
+
+Hosted SMTP and hosted Auth configuration remain UNVERIFIED and require separate release authorization.

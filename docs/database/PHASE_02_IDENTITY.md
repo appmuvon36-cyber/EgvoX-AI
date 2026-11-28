@@ -75,3 +75,10 @@ It requires an active profile, active membership, and matching active organizati
 `public.is_auth_session_active(session_id,user_id)` checks `auth.sessions` and `auth.refresh_tokens`, including `not_after` and revocation state. The function is SECURITY DEFINER with a fixed search_path and is executable only by `egvox_api`. FastAPI invokes it during actor resolution, before any protected operation.
 
 The pgTAP suite now declares 28 assertions. Runtime success remains pending the exact-commit disposable local Supabase run.
+
+
+## Invitation delivery state
+
+Ordered migration `20261129000100_invitation_email_delivery.sql` adds `organization_invitation_deliveries`. RLS is enabled; PUBLIC, anon and authenticated have no table privileges; only `egvox_api` receives SELECT/INSERT/UPDATE. Rows are keyed by invitation and contain status, bounded attempt count, sanitized error code, attempt/sent timestamps. No raw token, invitation URL, recipient message body or provider response is persisted. The route stores the status after a bounded send attempt. A resend rotates the token and attempts delivery again.
+
+Local validation command: `supabase db reset`; then `supabase test db supabase/tests/phase02_identity_rls.test.sql`. The initial disposable-stack evidence on commit `67c9abf92b72ad51a9ee8058c81fff169d823cea` recorded the original migration reset PASS and 28/28 pgTAP PASS; the new ordered delivery migration requires a fresh exact-commit run before final closure. No hosted migration was applied.

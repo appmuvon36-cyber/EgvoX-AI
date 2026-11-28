@@ -149,3 +149,50 @@ The previous local Supabase attempt failed because the original SQL was incomple
 - End-to-end frontend/API behavior remains limited to code and CI evidence; no real-user, production smoke or staging testing was performed.
 
 **Phase 02 remains IN PROGRESS.** The authorization, RBAC, rate-limit and live-session controls are implemented in code, but the local database test gate and external Auth/email operational configuration remain open. Phase 03 remains blocked.
+
+
+## 12. 02F–02J completion continuation — 2026-11-29
+
+### 02F — local database
+
+- CI job `FastAPI identity tests and isolated Supabase migration checks` successfully started disposable Supabase and ran `supabase db reset` on commit `67c9abf92b72ad51a9ee8058c81fff169d823cea`.
+- That run applied `20261128000100_identity_organizations.sql` and executed `supabase test db supabase/tests/phase02_identity_rls.test.sql`: **Files=1, Tests=28, Result: PASS**.
+- Later CI runs were cancelled by subsequent direct commits while another migration reset was running; therefore this evidence does not yet cover the new invitation-delivery migration. Exact latest-main validation is still required.
+
+### 02G — backend / invitation email
+
+- Added `backend/shared/email_delivery.py`: provider-neutral async interface, SMTP STARTTLS/SSL transport, escaped email template, URL-fragment token, bounded retries, and sanitized error codes.
+- Added `organization_invitation_deliveries` ordered migration. Status/attempt metadata only; no token, URL, message body, or provider response. RLS and grants restrict it to `egvox_api`.
+- Create/resend endpoints now send email, return delivery status instead of raw token, and record a sanitized audit event. The existing `/accept-invitation` page reads the fragment token, matching the delivered link.
+- Added automated tests for retries, missing provider, HTML escaping, URL encoding and token secrecy.
+- Durable rate limits are implemented for selected sensitive mutations. A universal idempotency-key store across every mutation is not implemented and remains a scoped gap; do not claim arbitrary replay safety.
+
+### 02H — frontend
+
+- Existing authentication, onboarding and account surfaces remain on same-origin Auth BFF and typed FastAPI client. The invitation accept route uses the existing fragment-based token flow.
+- No UI redesign, direct browser business-table CRUD, real-user test, browser acceptance test or staging test was performed.
+- Automated frontend contract coverage for every screen/response lifecycle is still not complete; current ESLint/typecheck/build are not a substitute for those missing contracts.
+
+### 02I — operational security
+
+- SMTP variables documented in `backend/.env.example`: `PUBLIC_WEB_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_STARTTLS`, `SMTP_USE_SSL`, `SMTP_TIMEOUT_SECONDS`.
+- MFA factor-loss runbook remains manual dual-control. No self-service bypass or AAL2 weakening introduced.
+- Hosted Supabase Auth settings and SMTP credentials remain UNVERIFIED; no hosted Auth/database/storage mutation performed.
+
+### 02J — current gate
+
+- Latest main at the time of this audit record must be revalidated by CI after all changes above.
+- The previous completed CI on commit `3469114886cc3781b3f4b62147384b068f65a906` passed Trivy, Gitleaks, Semgrep, ESLint, TypeScript and Next.js build, but the backend/Supabase job was cancelled by subsequent commits during migration reset.
+- Phase 02 remains **IN PROGRESS** until latest exact-commit CI completes all backend tests, ordered migrations and pgTAP; frontend contracts are expanded; and remaining hosted/release-only and idempotency gaps are transparently addressed.
+
+### Files added/changed in this continuation
+
+- `backend/shared/email_delivery.py`
+- `backend/shared/config.py`, `backend/.env.example`
+- `backend/domains/organizations/api/router.py`
+- `backend/tests/test_invitation_delivery.py`
+- `backend/scripts/validate_migration.py`
+- `supabase/migrations/20261129000100_invitation_email_delivery.sql`
+- `docs/api/PHASE_02_IDENTITY_ORGANIZATIONS.md`, `docs/database/PHASE_02_IDENTITY.md`, `docs/security/PHASE_02_SECURITY.md`, this audit, and the governance checklist.
+
+No Phase 03 work was started.

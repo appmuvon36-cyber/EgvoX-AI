@@ -146,3 +146,19 @@ Phase 01 remains IN PROGRESS until the CI run and closure evidence are verified.
 - Detailed audit and open blockers: `docs/engineering/PHASE_02_AUDIT.md`.
 - Exact commit CI evidence: `ad1b1c1d017544be07e019ae5b8a806bb26fe4cc`, run `46179500782` — success. The documentation-only follow-up is commit `18c549a39a1d9ffe32a6e427b9bd96070d0946ca`; no code changed after the successful CI run.
 - Phase status: **IN PROGRESS**. Do not begin Phase 03 until the remaining Phase 02 gaps have implementation and isolated database evidence.
+
+
+## Phase 02 02F–02J continuation record — 2026-11-29
+
+- [x] Existing Phase 02 migration was executed by disposable local Supabase CI; its 28 pgTAP assertions passed on commit `67c9abf92b72ad51a9ee8058c81fff169d823cea`.
+- [x] Added a second ordered migration for private invitation delivery status; exact-main migration+pgTAP rerun remains required after this addition.
+- [x] Added provider-neutral email adapter with SMTP transport, secure fragment link, escaped template, three-attempt retry and sanitized status/error persistence.
+- [x] Removed raw invitation token from create/resend API responses; token is never persisted in delivery metadata.
+- [x] Added automated isolated provider tests for retry, provider-not-configured, escaping and token secrecy.
+- [x] Added server-only SMTP environment documentation.
+- [x] Preserved manual dual-control MFA recovery and AAL2 enforcement; no bypass or self-escalation path.
+- [ ] Universal idempotency-key persistence/replay semantics for all mutation endpoints.
+- [ ] Complete automated frontend contract coverage for all identity/organization pages and error/loading/permission states.
+- [ ] Latest exact-commit CI including all ordered migrations, pgTAP and backend tests.
+- [ ] Hosted Supabase Auth/SMTP configuration remains UNVERIFIED and is intentionally not mutated.
+- [ ] Phase 02 remains IN PROGRESS; Phase 03 remains blocked.
