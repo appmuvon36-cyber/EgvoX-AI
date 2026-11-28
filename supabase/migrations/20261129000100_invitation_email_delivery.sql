@@ -18,6 +18,8 @@ create index if not exists organization_invitation_deliveries_status_idx
     where status in ('pending','failed');
 
 alter table public.organization_invitation_deliveries enable row level security;
+create policy invitation_delivery_backend_all on public.organization_invitation_deliveries
+    for all to egvox_api using (true) with check (true);
 revoke all on public.organization_invitation_deliveries from public, anon, authenticated;
 grant select, insert, update on public.organization_invitation_deliveries to egvox_api;
 
