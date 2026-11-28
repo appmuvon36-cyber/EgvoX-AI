@@ -6,7 +6,7 @@ from fastapi import APIRouter,Depends,HTTPException,File,UploadFile
 from pydantic import BaseModel,Field,EmailStr,AnyUrl
 import httpx
 from shared.config import settings
-from shared.security import Actor,db_connection,require_actor,require_permission
+from shared.security import Actor,db_connection,require_actor,require_permission,rate_limit
 
 router=APIRouter(tags=["organizations"])
 class OrgInput(BaseModel):
@@ -104,7 +104,7 @@ class DecisionInput(BaseModel):
     reason:str|None=None
 
 @router.post("/onboarding/organizations",status_code=201,response_model=OrganizationResponse)
-async def onboard_org(p:OrgInput,a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def onboard_org(p:OrgInput,_rate=Depends(rate_limit("organization.onboard",5,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     if not p.terms_accepted: raise HTTPException(422,"Organization terms must be accepted")
     if await db.fetchval("select status from public.profiles where id=$1::uuid",a.user_id)!="active": raise HTTPException(403,"Active profile required")
     existing=await db.fetchrow("""select id::text,kind,legal_name,verification_status,created_at
@@ -152,7 +152,7 @@ async def list_invitations(oid: UUID, a: Actor = Depends(require_actor), db=Depe
     return {"items": [dict(row) for row in rows]}
 
 @router.post("/organizations/{oid}/invitations",status_code=201)
-async def invite(oid: UUID, p: InviteInput, a: Actor = Depends(require_actor), db=Depends(db_connection)):
+async def invite(oid: UUID, p: InviteInput, _rate=Depends(rate_limit("organization.invite",10,3600)), a: Actor = Depends(require_actor), db=Depends(db_connection)):
     await require_permission(db, a, "organization.members.invite", str(oid))
     if p.role_id not in {"vendor_admin", "vendor_project_manager", "enterprise_member"}:
         raise HTTPException(422, "Invitation role is not assignable")
@@ -213,7 +213,7 @@ async def revoke(oid:UUID,iid:UUID,a:Actor=Depends(require_actor),db=Depends(db_
     if not ok: raise HTTPException(404,"Pending invitation not found")
     return {"status":"revoked"}
 @router.post("/organizations/{oid}/invitations/{iid}/resend")
-async def resend(oid:UUID,iid:UUID,a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def resend(oid:UUID,iid:UUID,_rate=Depends(rate_limit("organization.invitation_resend",5,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     raw=secrets.token_urlsafe(40); digest=hashlib.sha256(raw.encode()).hexdigest()
     try:
         ok=await db.fetchval("select public.mutate_org_invitation($1::uuid,$2::uuid,'resend',$3)",oid,iid,digest)
@@ -233,7 +233,7 @@ async def member_status(oid:UUID,mid:UUID,p:MemberStatus,a:Actor=Depends(require
         jsonb_build_object('organization_id',$2::uuid,'status',$3))""",mid,oid,p.status)
     return {"status":p.status}
 @router.post("/verification/submissions",status_code=201,response_model=VerificationSubmissionResponse)
-async def submit_verification(p:VerificationInput,a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def submit_verification(p:VerificationInput,_rate=Depends(rate_limit("verification.submit",5,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     sid=a.user_id if p.subject_type=="freelancer" else p.subject_id
     if not sid: raise HTTPException(422,"Organization subject_id is required")
     if p.subject_type=="freelancer" and p.subject_id and str(p.subject_id)!=a.user_id: raise HTTPException(403,"Cannot submit for another user")
@@ -242,7 +242,7 @@ async def submit_verification(p:VerificationInput,a:Actor=Depends(require_actor)
     await db.execute("select public.write_audit_event('verification.submitted','verification_case',$1::uuid,'{}'::jsonb)",row["id"])
     return dict(row)
 @router.post("/verification/drafts",status_code=201,response_model=VerificationSubmissionResponse)
-async def create_verification_draft(p:VerificationInput,a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def create_verification_draft(p:VerificationInput,_rate=Depends(rate_limit("verification.draft",10,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     sid=a.user_id if p.subject_type=="freelancer" else p.subject_id
     if not sid: raise HTTPException(422,"Organization subject_id is required")
     if p.subject_type=="freelancer" and p.subject_id and str(p.subject_id)!=a.user_id: raise HTTPException(403,"Cannot create a draft for another user")
@@ -266,7 +266,7 @@ async def verification_status(a:Actor=Depends(require_actor),db=Depends(db_conne
     rows=await db.fetch("""select id::text,subject_type,subject_id::text,case_type,status,review_reason,created_at,submitted_at,reviewed_at from public.verification_cases where submitted_by=$1::uuid or subject_id=$1::uuid or (subject_type='organization' and exists(select 1 from public.organization_members m join public.user_preferences up on up.user_id=m.user_id and up.active_organization_id=m.organization_id where m.organization_id=verification_cases.subject_id and m.user_id=$1::uuid and m.status='active')) order by created_at desc""",a.user_id)
     return {"items":[dict(r) for r in rows]}
 @router.post("/verification/{case_id}/documents",status_code=201)
-async def upload_document(case_id:UUID,file:UploadFile=File(...),a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def upload_document(case_id:UUID,file:UploadFile=File(...),_rate=Depends(rate_limit("verification.document_upload",20,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     key=settings.supabase_service_role_key
     if not key: raise HTTPException(503,"Private storage is not configured")
     if file.content_type not in {"application/pdf","image/jpeg","image/png"}: raise HTTPException(415,"Only PDF, JPEG and PNG are accepted")
