@@ -57,3 +57,7 @@ Before any production DDL:
 ## Invitation acceptance organization binding
 
 `accept_org_invitation(p_token_hash text, p_expected_organization_id uuid default null)` performs the expected-organization comparison after locking the invitation row and before membership insertion. The organization-path API supplies the path UUID; the generic invitation accept endpoint passes the default null. Only `egvox_api` can execute the mutation function. The pgTAP suite asserts the browser role cannot execute it and the backend role can.
+
+## Durable rate limiting
+
+The migration adds `identity_rate_limits` with per-user/action/fixed-window counters and an indexed expiry timestamp. `consume_identity_rate_limit(text,integer,integer)` performs an atomic upsert and periodically removes counters older than two days. It runs with a fixed search_path and is executable only by `egvox_api`; the table has RLS enabled and no browser grants. FastAPI consumes quotas in a separate transaction before protected mutations.
