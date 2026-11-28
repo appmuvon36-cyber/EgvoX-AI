@@ -311,22 +311,48 @@ $rate_limit$;
 
 create or replace function public.has_permission(p_permission text,p_organization_id uuid default null)
 returns boolean language sql stable security definer
-set search_path=pg_catalog,public,auth as $$
+set search_path=pg_catalog,public,auth as $permission$
   select exists (
     select 1 from public.profiles p where p.id=auth.uid() and p.status='active'
   ) and (
-    not exists (
-      select 1 from public.user_role_assignments u join public.roles r on r.id=u.role_id
-      where u.user_id=auth.uid() and u.organization_id is null
-        and u.status='active' and r.scope='platform'
+    exists (
+      select 1
+      from public.user_role_assignments ura
+      join public.roles r on r.id=ura.role_id
+      join public.role_permissions rp on rp.role_id=r.id
+      where ura.user_id=auth.uid() and ura.organization_id is null
+        and ura.status='active' and r.scope in ('persona','platform')
+        and rp.permission_id=p_permission
+        and (p_organization_id is null or exists (
+          select 1 from public.user_preferences up
+          where up.user_id=auth.uid() and up.active_organization_id=p_organization_id
+        ))
+        and (r.scope<>'platform' or (
+          coalesce(auth.jwt()->>'aal','aal1')='aal2'
+          and exists (
+            select 1 from jsonb_array_elements(coalesce(auth.jwt()->'amr','[]'::jsonb)) as amr(value)
+            where amr.value->>'method'='totp'
+              and case
+                when coalesce(amr.value->>'timestamp','')<>'' and amr.value->>'timestamp' !~ '[^0-9]'
+                then (amr.value->>'timestamp')::bigint between
+                  extract(epoch from now()-interval '10 minutes')::bigint and
+                  extract(epoch from now()+interval '30 seconds')::bigint
+                else false
+              end
+          )
+        ))
     )
-    or (
-      coalesce(auth.jwt()->>'aal','aal1')='aal2'
-      and exists (
-        select 1 from jsonb_array_elements(coalesce(auth.jwt()->'amr','[]'::jsonb)) as amr(value)
-        where amr.value->>'method'='totp'
-          and coalesce(amr.value->>'timestamp','') ~ '^[0-9]+'
-$$;
+    or (p_organization_id is not null and exists (
+      select 1
+      from public.organization_members m
+      join public.roles r on r.id=m.role_id
+      join public.role_permissions rp on rp.role_id=r.id
+      join public.user_preferences up on up.user_id=m.user_id and up.active_organization_id=m.organization_id
+      where m.user_id=auth.uid() and m.organization_id=p_organization_id
+        and m.status='active' and r.scope='organization' and rp.permission_id=p_permission
+    ))
+  );
+$permission$;
 
 create or replace function public.has_resource_permission(
   p_permission text,p_resource_type text,p_resource_id uuid,p_organization_id uuid
