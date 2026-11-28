@@ -55,3 +55,14 @@ def test_durable_rate_limit_is_backend_only_and_applied_to_sensitive_mutations()
         "verification.submit", "verification.draft", "verification.document_upload",
     ):
         assert action in ORG_ROUTER
+
+def test_rbac_resolver_checks_role_permissions_membership_context_and_mfa():
+    resolver = MIGRATION.split(
+        "create or replace function public.has_permission(", 1
+    )[1].split("create or replace function public.has_resource_permission", 1)[0]
+    assert "join public.role_permissions rp on rp.role_id=r.id" in resolver
+    assert "join public.organization_members m" in resolver
+    assert "active_organization_id=p_organization_id" in resolver
+    assert "coalesce(auth.jwt()->>'aal','aal1')='aal2'" in resolver
+    assert "amr.value->>'method'='totp'" in resolver
+    assert "interval '10 minutes'" in resolver
