@@ -66,3 +66,17 @@ def test_rbac_resolver_checks_role_permissions_membership_context_and_mfa():
     assert "coalesce(auth.jwt()->>'aal','aal1')='aal2'" in resolver
     assert "amr.value->>'method'='totp'" in resolver
     assert "interval '10 minutes'" in resolver
+
+def test_fastapi_checks_live_supabase_session_revocation():
+    function = MIGRATION.split(
+        "create or replace function public.is_auth_session_active(", 1
+    )[1].split("create or replace function public.consume_identity_rate_limit", 1)[0]
+    assert "auth.sessions s" in function
+    assert "auth.refresh_tokens rt" in function
+    assert "s.not_after is null or s.not_after>now()" in function
+    assert "rt.session_id=s.id" in function
+    assert "coalesce(rt.revoked,false)=false" in function
+    security = (ROOT / "backend/shared/security.py").read_text()
+    assert 'claims["session_id"]' in security
+    assert "public.is_auth_session_active($1::uuid,$2::uuid)" in security
+    assert "Session has expired or been revoked" in security
