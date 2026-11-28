@@ -11,7 +11,7 @@ for path in files:
     lowered = sql.lower()
     if sql.count("$$") % 2:
         raise SystemExit(f"Unbalanced dollar-quoted function delimiters: {path}")
-    if re.search(r"\bas\s+\$(?!\$)", sql):
+    if re.search(r"\bas\s+\$(?=\s|;|$)", sql):
         raise SystemExit(f"Invalid single-dollar function delimiter: {path}")
     if len(re.findall(r"(?im)^begin;", sql)) != 1 or len(re.findall(r"(?im)^commit;", sql)) != 1:
         raise SystemExit(f"Migration must have exactly one transaction boundary: {path}")
