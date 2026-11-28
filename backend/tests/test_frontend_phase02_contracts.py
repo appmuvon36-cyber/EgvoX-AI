@@ -13,6 +13,8 @@ def test_phase02_auth_surfaces_use_same_origin_bff_and_typed_api():
     assert "fetch('/api/auth/'" in api
     assert "fetch('/api/v1/'" in api
     assert "credentials: 'same-origin'" in api
+    bff = (ROOT / "app/api/v1/[...path]/route.ts").read_text()
+    assert "headers.set('idempotency-key', idempotencyKey)" in bff
 
 
 def test_onboarding_verification_submissions_send_stable_idempotency_keys():
