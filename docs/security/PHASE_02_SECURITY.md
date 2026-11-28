@@ -40,3 +40,16 @@ These code fixes are committed but must pass the new exact-commit CI and isolate
 A backend-only `identity_rate_limits` table and atomic fixed-window counter function now enforce per-actor quotas for organization onboarding, invitation creation/resend, verification drafts/submissions and document uploads. The counter function is SECURITY DEFINER with a fixed search_path, but EXECUTE is revoked from PUBLIC/anon/authenticated and granted only to `egvox_api`. The table has RLS enabled and no client grants. FastAPI consumes quota in a separate committed database transaction so a later business-operation rollback cannot erase the rate-limit hit. Current policy windows are defined at the endpoint dependency and return HTTP 429 with Retry-After.
 
 The migration and policy require isolated local Supabase execution; no production change was made.
+
+## Live session invalidation
+
+FastAPI now checks the signed JWT's `sub` and `session_id` against Supabase Auth on every protected request. The private `public.is_auth_session_active(session_id,user_id)` SECURITY DEFINER function verifies:
+- The session belongs to the authenticated subject.
+- `auth.sessions.not_after` is null or still in the future.
+- At least one refresh token for that session remains unrevoked.
+
+The function uses a fixed search_path, binds the subject to `auth.uid()`, and is executable only by `egvox_api`. A missing, expired or revoked session is rejected with HTTP 401 before the actor context is created. This supplements JWT signature, issuer, audience and expiry validation.
+
+## Privileged MFA factor-loss recovery
+
+See `docs/security/PHASE_02_MFA_RECOVERY_RUNBOOK.md`. Supabase Auth does not issue native recovery codes. Users should enroll a second independent TOTP factor while they still have AAL2. If all factors are lost, recovery is a manual dual-control support process; no MFA bypass or direct table mutation is permitted. This procedure is documented but is not an automated self-service workflow.

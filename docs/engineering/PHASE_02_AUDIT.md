@@ -124,3 +124,28 @@ The following are still open and are not represented as completed:
 - Production database role assumption and private Storage bucket creation are not verified because the migration has not been applied.
 
 **Phase 02 remains IN PROGRESS.** The two authorization defects above are fixed in code, but completion still requires isolated database/CI evidence and closure of the remaining operational/security gaps. Phase 03 remains blocked.
+
+## 10. RBAC, session and database follow-up — 2026-11-29
+
+The isolated-migration CI attempt exposed that the original baseline migration contained an incomplete `has_permission()` SQL body. The resolver is now rebuilt to check active profiles, persona/platform role assignments, organization memberships, role_permissions, explicit active organization context and recent TOTP/AAL2 for privileged platform roles. The migration was reconstructed from the clean pre-remediation Git baseline rather than retaining duplicated/truncated edits.
+
+Additional code changes now include:
+- Atomic expected-organization binding for invitation acceptance.
+- Case-owner, active-organization and reviewer authorization on verification document listing and signed download.
+- Backend-only durable fixed-window rate limits for onboarding, invitation creation/resend, verification drafts/submissions and document uploads.
+- Live Supabase session validation on every FastAPI request using `auth.sessions.not_after` and the presence of an unrevoked refresh token. The private function is executable only by `egvox_api`.
+- 28 pgTAP assertions are declared, including backend-only grants for the session and rate-limit functions.
+- A dedicated source-level regression test file covers invitation binding, verification document authorization, RBAC resolution, rate limiting and session revocation.
+
+The previous local Supabase attempt failed because the original SQL was incomplete. The corrected migration has not yet completed a successful isolated local Supabase + pgTAP run at the time of this update. Do not interpret the earlier frontend/security scan successes as database validation.
+
+## 11. Remaining Phase 02 blockers
+
+- Successful exact-commit CI run applying the complete migration to disposable local Supabase and executing all 28 pgTAP assertions.
+- Hosted Supabase Auth configuration (SMTP/email templates, redirect allowlist, password policy, MFA policy and JWT lifetime) remains unverified and intentionally unchanged.
+- Invitation email delivery requires an approved SMTP/provider configuration; the current implementation must not claim automated delivery.
+- MFA factor-loss recovery is documented as a dual-control manual procedure, not a self-service recovery feature. Supabase Auth does not provide native recovery codes.
+- Production migration, private bucket creation and backend database-role assumption remain unapplied/unverified by design; no production DDL or deployment was authorized.
+- End-to-end frontend/API behavior remains limited to code and CI evidence; no real-user, production smoke or staging testing was performed.
+
+**Phase 02 remains IN PROGRESS.** The authorization, RBAC, rate-limit and live-session controls are implemented in code, but the local database test gate and external Auth/email operational configuration remain open. Phase 03 remains blocked.

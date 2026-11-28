@@ -72,3 +72,9 @@ Every protected request requires a Supabase bearer JWT verified by FastAPI. Orga
 ## OpenAPI
 
 FastAPI exposes its generated OpenAPI schema from the same API runtime. The typed contracts are implemented in `backend/domains/identity/api/router.py` and `backend/domains/organizations/api/router.py`. No separate API service was introduced.
+
+## Session and rate-limit response behavior
+
+FastAPI validates the Supabase JWT and then verifies the live `session_id` against Supabase Auth session and refresh-token state. Missing, expired or revoked sessions return HTTP 401 before route authorization. Organization authorization continues to require explicit active organization context.
+
+Protected onboarding, invitation and verification mutations consume backend-only PostgreSQL rate-limit counters. Exceeded quotas return HTTP 429 with a `Retry-After` header. The counters are not accessible to browser roles.

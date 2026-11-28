@@ -61,3 +61,17 @@ Before any production DDL:
 ## Durable rate limiting
 
 The migration adds `identity_rate_limits` with per-user/action/fixed-window counters and an indexed expiry timestamp. `consume_identity_rate_limit(text,integer,integer)` performs an atomic upsert and periodically removes counters older than two days. It runs with a fixed search_path and is executable only by `egvox_api`; the table has RLS enabled and no browser grants. FastAPI consumes quotas in a separate transaction before protected mutations.
+
+## RBAC permission resolver
+
+`public.has_permission(permission, organization_id)` now resolves permission through `role_permissions` and the authoritative assignment source:
+- `user_role_assignments` for freelancer personas and platform roles.
+- `organization_members` for organization-scoped roles.
+
+It requires an active profile, active membership, and matching active organization context for organization access. Platform-scoped roles require AAL2 and a TOTP AMR timestamp within the recent-authentication window. User-editable metadata is not consulted.
+
+## Live session validation
+
+`public.is_auth_session_active(session_id,user_id)` checks `auth.sessions` and `auth.refresh_tokens`, including `not_after` and revocation state. The function is SECURITY DEFINER with a fixed search_path and is executable only by `egvox_api`. FastAPI invokes it during actor resolution, before any protected operation.
+
+The pgTAP suite now declares 28 assertions. Runtime success remains pending the exact-commit disposable local Supabase run.
