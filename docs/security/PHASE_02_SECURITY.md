@@ -26,3 +26,11 @@
 ## Release boundary
 
 No production migration, Auth configuration mutation, Storage write, staging deployment, production deployment, production smoke test or real-user test was performed. The reviewed migration must pass local Supabase/RLS tests and a separate security review before an explicitly authorized release.
+
+## 2026-11-29 authorization regression fixes
+
+- Invitation acceptance through the organization-path endpoint now passes the expected organization ID into the row-locked database transition. The SQL function rejects a mismatch before inserting a membership; the previous accept-then-compare ordering has been removed.
+- Verification document listing and signed-download lookup now require case ownership, active organization context plus `verification.read`, or privileged reviewer permission. Privileged reviewer access remains subject to the existing recent TOTP/AAL2 permission enforcement.
+- Added source-level regression tests and a pgTAP assertion for the private invitation function grant.
+
+These code fixes are committed but must pass the new exact-commit CI and isolated PostgreSQL/pgTAP execution before being called runtime-verified. No hosted migration was applied.
