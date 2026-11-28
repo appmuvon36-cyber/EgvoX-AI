@@ -117,4 +117,4 @@ async def deliver_with_retry(
 
 
 def invitation_link(base_url: str, token: str) -> str:
-    return f"{base_url.rstrip('/')}/invitations/accept?token={quote(token, safe='')}"
+    # Keep the one-time token in the URL fragment: it is not sent in HTTP requests or referrers.\n    return f"{base_url.rstrip('/')}/accept-invitation#token={quote(token, safe='')}"
