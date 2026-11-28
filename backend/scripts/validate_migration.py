@@ -71,5 +71,14 @@ for path in files:
         ):
             if invariant not in lowered:
                 raise SystemExit(f"Missing invitation delivery security invariant '{invariant}': {path}")
+    elif path.name == "20261129000200_verification_idempotency.sql":
+        for invariant in (
+            "add column if not exists idempotency_key_hash text",
+            "add column if not exists request_hash text",
+            "create unique index if not exists verification_cases_idempotency_actor_key_uidx",
+            "verification_cases_idempotency_hash_check",
+        ):
+            if invariant not in lowered:
+                raise SystemExit(f"Missing verification idempotency invariant '{invariant}': {path}")
 
 print(f"Static migration checks passed for {len(files)} file(s).")
