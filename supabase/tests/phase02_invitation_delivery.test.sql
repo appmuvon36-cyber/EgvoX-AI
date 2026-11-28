@@ -1,6 +1,6 @@
 create extension if not exists pgtap with schema extensions;
 begin;
-select plan(9);
+select plan(10);
 select has_table('public','organization_invitation_deliveries','invitation delivery status table exists');
 select ok((select relrowsecurity from pg_class where oid='public.organization_invitation_deliveries'::regclass),'invitation delivery RLS enabled');
 select ok((select not has_table_privilege('authenticated','public.organization_invitation_deliveries','SELECT')),'browser authenticated cannot read delivery status');
