@@ -21,28 +21,29 @@ for path in files:
         raise SystemExit(f"Verification decisions must not bypass the audited MFA RPC: {path}")
     if "create policy verification_review" in lowered:
         raise SystemExit(f"Verification decisions must not have a direct update policy: {path}")
-    if "create role egvox_api nologin" not in lowered or "grant egvox_api to postgres" not in lowered:
-        raise SystemExit(f"Private FastAPI database role is missing: {path}")
-    if "grant select,insert on public.organizations to authenticated" in lowered:
-        raise SystemExit(f"Browser authenticated role must not mutate organizations: {path}")
-    if "grant select,insert on public.verification_cases to authenticated" in lowered:
-        raise SystemExit(f"Browser authenticated role must not mutate verification cases: {path}")
-    for table in (
-        "profiles", "user_preferences", "organizations", "organization_members",
-        "organization_invitations", "roles", "permissions", "role_permissions",
-        "user_role_assignments", "resource_assignments", "verification_cases",
-        "verification_documents", "audit_events", "identity_rate_limits",
-    ):
-        if f"alter table public.{table} enable row level security" not in lowered:
-            raise SystemExit(f"RLS is not enabled for {table}: {path}")
-    for invariant in (
+    if path.name == "20261128000100_identity_organizations.sql":
+        if "create role egvox_api nologin" not in lowered or "grant egvox_api to postgres" not in lowered:
+            raise SystemExit(f"Private FastAPI database role is missing: {path}")
+        if "grant select,insert on public.organizations to authenticated" in lowered:
+            raise SystemExit(f"Browser authenticated role must not mutate organizations: {path}")
+        if "grant select,insert on public.verification_cases to authenticated" in lowered:
+            raise SystemExit(f"Browser authenticated role must not mutate verification cases: {path}")
+        for table in (
+            "profiles", "user_preferences", "organizations", "organization_members",
+            "organization_invitations", "roles", "permissions", "role_permissions",
+            "user_role_assignments", "resource_assignments", "verification_cases",
+            "verification_documents", "audit_events", "identity_rate_limits",
+        ):
+            if f"alter table public.{table} enable row level security" not in lowered:
+                raise SystemExit(f"RLS is not enabled for {table}: {path}")
+        invariants = (
         "create or replace function public.has_resource_permission",
         "create or replace function public.provision_resource_assignment",
         "email_confirmed_at is not null",
         "recent mfa re-authentication required",
         "r.scope<>'platform'",
         "join public.role_permissions rp on rp.role_id=r.id",
-        "join public.organization_members m",
+        "from public.organization_members m",
         "active_organization_id=p_organization_id",
         "now()+interval '30 seconds'",
         "verification-private bucket security mismatch",
@@ -56,8 +57,19 @@ for path in files:
         "auth.sessions s",
         "auth.refresh_tokens rt",
         "s.not_after is null or s.not_after>now()",
-    ):
-        if invariant not in lowered:
-            raise SystemExit(f"Missing required security invariant '{invariant}': {path}")
+        )
+        for invariant in invariants:
+            if invariant not in lowered:
+                raise SystemExit(f"Missing required security invariant '{invariant}': {path}")
+    elif path.name == "20261129000100_invitation_email_delivery.sql":
+        for invariant in (
+            "references public.organization_invitations(id) on delete cascade",
+            "enable row level security",
+            "revoke all on public.organization_invitation_deliveries from public, anon, authenticated",
+            "grant select, insert, update on public.organization_invitation_deliveries to egvox_api",
+            "last_error_code",
+        ):
+            if invariant not in lowered:
+                raise SystemExit(f"Missing invitation delivery security invariant '{invariant}': {path}")
 
 print(f"Static migration checks passed for {len(files)} file(s).")
