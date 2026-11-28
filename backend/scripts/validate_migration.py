@@ -31,7 +31,7 @@ for path in files:
         "profiles", "user_preferences", "organizations", "organization_members",
         "organization_invitations", "roles", "permissions", "role_permissions",
         "user_role_assignments", "resource_assignments", "verification_cases",
-        "verification_documents", "audit_events",
+        "verification_documents", "audit_events", "identity_rate_limits",
     ):
         if f"alter table public.{table} enable row level security" not in lowered:
             raise SystemExit(f"RLS is not enabled for {table}: {path}")
@@ -46,6 +46,9 @@ for path in files:
         "p_expected_organization_id uuid",
         "v_inv.organization_id<>p_expected_organization_id",
         "public.accept_org_invitation(text,uuid)",
+        "create or replace function public.consume_identity_rate_limit",
+        "public.consume_identity_rate_limit(text,integer,integer)",
+        "alter table public.identity_rate_limits enable row level security",
     ):
         if invariant not in lowered:
             raise SystemExit(f"Missing required security invariant '{invariant}': {path}")
