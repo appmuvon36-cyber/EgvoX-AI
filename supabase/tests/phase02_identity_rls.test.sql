@@ -1,3 +1,4 @@
+create extension if not exists pgtap with schema extensions;
 begin;
 select plan(22);
 select has_table('public','profiles','profiles table exists');
