@@ -75,6 +75,7 @@ def test_application_dml_is_private_to_fastapi_database_role():
 def test_all_platform_permission_paths_require_recent_mfa():
     root = Path(__file__).resolve().parents[2]
     sql = (root / "supabase/migrations/20261128000100_identity_organizations.sql").read_text().lower()
-    assert re.search(r"r\.scope\s*=\s*'platform'", sql)
+    assert re.search(r"r\.scope\s+in\s*\('persona'\s*,\s*'platform'\)", sql)
+    assert re.search(r"r\.scope\s*<>\s*'platform'\s+or", sql)
     assert "coalesce(auth.jwt()->>'aal','aal1')='aal2'" in sql
     assert "now()+interval '30 seconds'" in sql
