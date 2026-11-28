@@ -1,11 +1,14 @@
 create extension if not exists pgtap with schema extensions;
 begin;
-select plan(7);
+select plan(9);
 select has_table('public','organization_invitation_deliveries','invitation delivery status table exists');
 select ok((select relrowsecurity from pg_class where oid='public.organization_invitation_deliveries'::regclass),'invitation delivery RLS enabled');
 select ok((select not has_table_privilege('authenticated','public.organization_invitation_deliveries','SELECT')),'browser authenticated cannot read delivery status');
-select ok((select not has_table_privilege('authenticated','public.organization_invitation_deliveries','INSERT,UPDATE')),'browser authenticated cannot mutate delivery status');
-select ok((select has_table_privilege('egvox_api','public.organization_invitation_deliveries','SELECT,INSERT,UPDATE')),'FastAPI role can manage delivery status');
+select ok((select not has_table_privilege('authenticated','public.organization_invitation_deliveries','INSERT')),'browser authenticated cannot insert delivery status');
+select ok((select not has_table_privilege('authenticated','public.organization_invitation_deliveries','UPDATE')),'browser authenticated cannot update delivery status');
+select ok((select has_table_privilege('egvox_api','public.organization_invitation_deliveries','SELECT')),'FastAPI role can read delivery status');
+select ok((select has_table_privilege('egvox_api','public.organization_invitation_deliveries','INSERT')),'FastAPI role can insert delivery status');
+select ok((select has_table_privilege('egvox_api','public.organization_invitation_deliveries','UPDATE')),'FastAPI role can update delivery status');
 select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='organization_invitation_deliveries' and policyname='invitation_delivery_backend_all' and 'egvox_api'=any(roles)),'only FastAPI role receives the delivery RLS policy');
 select ok(not exists(select 1 from information_schema.columns where table_schema='public' and table_name='organization_invitation_deliveries' and column_name in ('raw_token','token','invitation_url','message_body','provider_response')),'delivery metadata contains no token, URL, message body or provider response');
 select * from finish();
