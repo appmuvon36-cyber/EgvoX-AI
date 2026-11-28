@@ -65,6 +65,8 @@ for path in files:
         for invariant in (
             "references public.organization_invitations(id) on delete cascade",
             "enable row level security",
+            "create policy invitation_delivery_backend_all on public.organization_invitation_deliveries",
+            "for all to egvox_api using (true) with check (true)",
             "revoke all on public.organization_invitation_deliveries from public, anon, authenticated",
             "grant select, insert, update on public.organization_invitation_deliveries to egvox_api",
             "last_error_code",
