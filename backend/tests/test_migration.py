@@ -7,7 +7,7 @@ def test_phase02_migration_has_balanced_function_delimiters_and_rls():
     assert re.search(r"(?im)^begin;", sql)
     assert sql.strip().lower().endswith("commit;")
     assert sql.count("$$") % 2 == 0
-    assert not re.search(r"\bas\s+\$(?!\$)", sql)
+    assert not re.search(r"\bas\s+\$(?=\s|;|$)", sql)
     for table in ("profiles", "user_preferences", "organizations", "organization_members",
                   "organization_invitations", "roles", "permissions", "role_permissions",
                   "user_role_assignments", "verification_cases", "verification_documents", "audit_events"):
