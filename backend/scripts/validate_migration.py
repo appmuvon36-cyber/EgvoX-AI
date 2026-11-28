@@ -43,6 +43,9 @@ for path in files:
         "r.scope='platform'",
         "now()+interval '30 seconds'",
         "verification-private bucket security mismatch",
+        "p_expected_organization_id uuid",
+        "v_inv.organization_id<>p_expected_organization_id",
+        "public.accept_org_invitation(text,uuid)",
     ):
         if invariant not in lowered:
             raise SystemExit(f"Missing required security invariant '{invariant}': {path}")
