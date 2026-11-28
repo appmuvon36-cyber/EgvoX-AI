@@ -11,6 +11,15 @@ class Settings(BaseSettings):
     supabase_service_role_key: str | None = None
     cors_origins: list[str] = ["https://egvox.ai"]
     verification_max_upload_bytes: int = 10 * 1024 * 1024
+    public_web_url: str = "https://egvox.ai"
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None
+    smtp_use_starttls: bool = True
+    smtp_use_ssl: bool = False
+    smtp_timeout_seconds: int = 10
 
     @property
     def issuer(self) -> str:
