@@ -138,3 +138,9 @@ def test_identity_profile_preferences_and_live_session_contracts_are_server_reso
 def test_all_invitation_accept_paths_are_rate_limited():
     assert 'async def accept(p:TokenInput,_rate=Depends(rate_limit("organization.invitation_accept",10,3600))' in ORG_ROUTER
     assert 'async def accept_org_member(oid:UUID,p:TokenInput,_rate=Depends(rate_limit("organization.invitation_accept",10,3600))' in ORG_ROUTER
+
+
+def test_optional_organization_website_is_normalized_before_fastapi_validation():
+    onboarding = (ROOT / "apps/web/marketplace/IdentityOnboardingViews.tsx").read_text()
+    assert "website:v.website.trim()||null" in onboarding
+    assert "trading_name:v.trading_name.trim()||null" in onboarding
