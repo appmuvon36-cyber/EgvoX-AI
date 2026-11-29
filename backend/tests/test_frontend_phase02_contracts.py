@@ -69,7 +69,8 @@ def test_phase02_api_router_routes_are_covered_by_current_contract_inventory():
     organizations = (ROOT / "backend/domains/organizations/api/router.py").read_text()
     api_docs = (ROOT / "docs/api/PHASE_02_IDENTITY_ORGANIZATIONS.md").read_text()
     for route in ('"/me"', '"/me/roles"', '"/onboarding/freelancer"', '"/sessions"'):
-        assert route in identity and route in api_docs
+        assert route in identity
+        assert route.strip('"') in api_docs
     for route in (
         '"/onboarding/organizations"', '"/organizations"', '"/organizations/{oid}/context"',
         '"/organizations/{oid}/members"', '"/organizations/{oid}/invitations"',
