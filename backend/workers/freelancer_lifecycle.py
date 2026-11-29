@@ -433,7 +433,7 @@ async def reconcile_storage(conn: asyncpg.Connection, job: asyncpg.Record, stora
       order by updated_at limit 100
     """)
     for row in rows:
-        paths = [row["preview_storage_path"]]
+        paths = [row["storage_path"], row["preview_storage_path"]]
         if row["media_kind"] == "video":
             paths.append(row["thumbnail_storage_path"])
         missing = []
@@ -478,9 +478,34 @@ async def reconcile_storage(conn: asyncpg.Connection, job: asyncpg.Record, stora
             """, row["id"], f"video-transcode:{row['id']}:{row['media_version']}:reconcile",
                 json.dumps({"media_version": row["media_version"], "reconciled": True}))
             await record_event(conn, job, "storage.video_job_requeued", {"asset_id": row["id"]})
+    documents = await conn.fetch("""
+      select id::text,freelancer_user_id::text,storage_path,document_status
+      from public.rights_evidence_documents
+      where document_status in ('pending','under_review','approved') and purged_at is null
+      order by updated_at limit 100
+    """)
+    missing_documents = 0
+    for document in documents:
+        if not safe_storage_path(document["storage_path"], document["freelancer_user_id"], document["id"]):
+            raise RuntimeError("Evidence reconciliation encountered an invalid server-side object path")
+        if not await storage.exists(EVIDENCE_BUCKET, document["storage_path"]):
+            missing_documents += 1
+            await conn.execute("""
+              update public.rights_evidence_documents set document_status='rejected',
+                reviewer_reason='Private evidence object missing during storage reconciliation',updated_at=now()
+              where id=$1::uuid
+            """, document["id"])
+            await conn.execute("""
+              update public.portfolio_assets set rights_status='expired',moderation_status='archived',
+                media_processing_status='expired',storage_purge_pending=true,
+                retention_until=greatest(retention_until,now()+interval '30 days'),updated_at=now()
+              where rights_evidence_document_id=$1::uuid and rights_status='active'
+            """, document["id"])
+            await record_event(conn, job, "storage.evidence_missing", {"document_id": document["id"]})
     await enqueue_due_jobs(conn)
     await record_event(conn, job, "storage.reconciliation_completed", {
         "checked_ready_assets": len(rows), "stale_processing_assets": len(stale),
+        "checked_evidence_documents": len(documents), "missing_evidence_documents": missing_documents,
     })
 
 
