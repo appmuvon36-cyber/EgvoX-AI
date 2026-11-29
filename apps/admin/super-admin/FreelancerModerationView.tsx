@@ -2,7 +2,6 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import {egvoxApi} from '@/lib/egvox-api';
 import type {FreelancerModerationItemDTO,FreelancerModerationDecisionRequestDTO} from '@/packages/api-contracts';
-type Resource='profile'|'listing'|'portfolio'|'skill';
 type Item=FreelancerModerationItemDTO;
 export const FreelancerModerationView:React.FC=()=>{
  const [items,setItems]=useState<Item[]>([]);const [type,setType]=useState('');const [status,setStatus]=useState('');const [role,setRole]=useState('');const [reasons,setReasons]=useState<Record<string,string>>({});
