@@ -4,7 +4,7 @@
 
 Public website / Super Admin UI → typed TypeScript API client → same-origin Next.js BFF (`/api/v1/*`) → existing FastAPI modular monolith → Supabase PostgreSQL.
 
-The content API is registered in the existing `backend/app/main.py` under `/api/v1`; it is not a new service. Database access uses backend role `egvox_api`. Browser code does not query Supabase business tables.
+Featured image uploads pass through authenticated FastAPI, which validates and re-encodes image content before using the backend-only Supabase Storage service credential. The public bucket is read-only to browsers. The content API is registered in the existing `backend/app/main.py` under `/api/v1`; it is not a new service. Database access uses backend role `egvox_api`. Browser code does not query Supabase business tables.
 
 ## Domain boundary
 
@@ -21,7 +21,7 @@ Phase 03 manages editorial content and captures an initial enterprise inquiry on
 
 ## Publication lifecycle
 
-Draft → published immediately or scheduled → published by backend once due → archived. Every mutation and automatic scheduled transition writes a content audit event. Public list/detail APIs expose only published and due records for a valid locale.
+Draft → published immediately or scheduled → published by backend once due → archived. Every mutation, media upload and automatic scheduled transition writes a content audit event. Public list/detail APIs expose only published and due records for a valid locale.
 
 ## Public preview
 
