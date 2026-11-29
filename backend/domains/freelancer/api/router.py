@@ -74,9 +74,11 @@ class ProfileInput(BaseModel):
     roles: list[RoleInput]=Field(min_length=1,max_length=3)
     @model_validator(mode="after")
     def validate_roles(self):
+        if _contains_commercial_text([self.headline,self.biography,self.city,self.coverage,self.service_scope,self.exclusions]): raise ValueError("Public profile text cannot contain commercial terms")
         ids=[r.role_id for r in self.roles]
         if len(ids)!=len(set(ids)): raise ValueError("Freelancer roles must be unique")
         for r in self.roles:
+            if _contains_commercial_text(r.role_details): raise ValueError("Role details cannot contain commercial terms")
             unknown=set(r.role_details)-ROLE_KEYS[r.role_id]
             if unknown: raise ValueError("Unsupported role profile fields: "+", ".join(sorted(unknown)))
             if r.role_id=="freelancer_qa_specialist" and not str(r.role_details.get("conflict_declaration","")).strip():
@@ -110,7 +112,7 @@ class ListingInput(BaseModel):
     exclusions: str=Field(default="",max_length=3000)
     @model_validator(mode="after")
     def no_price(self):
-        if _has_commercial(self.technical_details): raise ValueError("Commercial terms are prohibited in public listings")
+        if _has_commercial(self.technical_details) or _contains_commercial_text([self.title,self.summary,self.description,self.capability_tags,self.equipment_tools,self.qualifications,self.service_scope,self.exclusions,self.technical_details]): raise ValueError("Commercial terms are prohibited in public listings")
         return self
 
 class ListingPatch(BaseModel):
@@ -131,7 +133,7 @@ class ListingPatch(BaseModel):
     exclusions: str|None=Field(default=None,max_length=3000)
     @model_validator(mode="after")
     def no_price(self):
-        if self.technical_details is not None and _has_commercial(self.technical_details):
+        if _has_commercial(self.technical_details) or _contains_commercial_text(self.model_dump(exclude_unset=True)):
             raise ValueError("Commercial terms are prohibited in public listings")
         return self
 
@@ -177,7 +179,9 @@ async def _event(db,kind,rid,owner,old,new,decision,reason,moderator=None):
 async def get_profile(actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.profile.read")
     p=await db.fetchrow("select * from public.freelancer_profiles where user_id=$1::uuid",actor.user_id)
-    if not p: return {"profile":None,"roles":[],"skills":[]}
+    available=await db.fetch("select role_id from public.user_role_assignments where user_id=$1::uuid and organization_id is null and status='active' and role_id=any($2::text[]) order by role_id",actor.user_id,list(ROLE_KEYS))
+    available_roles=[r["role_id"] for r in available]
+    if not p: return {"profile":None,"roles":[],"skills":[],"available_roles":available_roles}
     roles=await db.fetch("select role_id,role_details,qualification_status,updated_at from public.freelancer_profile_roles where user_id=$1::uuid order by role_id",actor.user_id)
     skills=await db.fetch("select id::text,skill_code,display_name,category,verification_status,evidence_reference from public.freelancer_skills where user_id=$1::uuid order by display_name",actor.user_id)
     profile=dict(p)
@@ -187,7 +191,7 @@ async def get_profile(actor:Actor=Depends(require_actor),db=Depends(db_connectio
         item=dict(r)
         if isinstance(item.get("role_details"),str): item["role_details"]=json.loads(item["role_details"])
         role_items.append(item)
-    return {"profile":profile,"roles":role_items,"skills":[dict(s) for s in skills]}
+    return {"profile":profile,"roles":role_items,"skills":[dict(s) for s in skills],"available_roles":available_roles}
 
 @router.put("/freelancer/profile")
 async def save_profile(payload:ProfileInput,_rate=Depends(rate_limit("freelancer.profile_write",20,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
@@ -213,6 +217,7 @@ async def save_profile(payload:ProfileInput,_rate=Depends(rate_limit("freelancer
             values($1::uuid,$2,$3::jsonb) on conflict(user_id,role_id) do update set
             role_details=excluded.role_details,qualification_status='unverified',updated_at=now()""",
             actor.user_id,r.role_id,json.dumps(r.role_details))
+        await db.execute("delete from public.freelancer_profile_roles where user_id=$1::uuid and not (role_id=any($2::text[]))",actor.user_id,[r.role_id for r in payload.roles])
         await _event(db,"profile",actor.user_id,actor.user_id,None,"draft","profile.updated",None)
     return {"status":"draft"}
 
@@ -420,6 +425,7 @@ async def public_services(role:Role|None=Query(default=None),category:str|None=Q
         item=dict(row)
         for key in ("technical_details","coverage"):
             if isinstance(item.get(key),str): item[key]=json.loads(item[key])
+        item["technical_details"]=_public_role_details(item["role_id"],item.get("technical_details"))
         items.append(item)
     return {"items":items,"limit":limit,"offset":offset}
 
@@ -439,8 +445,9 @@ async def public_service(slug:str,db=Depends(public_db_connection)):
     out=dict(row)
     for key in ("technical_details","coverage"):
         if isinstance(out.get(key),str): out[key]=json.loads(out[key])
+    out["technical_details"]=_public_role_details(out["role_id"],out.get("technical_details"))
     out["skills"]=[dict(s) for s in skills]
-    out["portfolio_previews"]=[{"id":a["id"],"preview_endpoint":f"/api/v1/public/freelancers/portfolio/{a['id']}/preview-url"} for a in assets]
+    out["portfolio_previews"]=[{"id":a["id"],"preview_endpoint":f"/api/v1/public/freelancers/portfolio/{a['id']}/preview"} for a in assets]
     out["recruit_path"]="/login?next=%2Fworkspace"
     return out
 
