@@ -1,1 +1,1 @@
-export { egvoxApi, egvoxAuth } from '@/packages/api-client-ts';
+export { egvoxApi, egvoxAuth, egvoxPublicApi } from '@/packages/api-client-ts';
