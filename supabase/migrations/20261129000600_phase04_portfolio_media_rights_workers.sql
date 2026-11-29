@@ -190,7 +190,13 @@ create policy portfolio_events_api_select on public.portfolio_lifecycle_events f
  using (public.has_permission('freelancer.moderation.read',null));
 drop policy if exists portfolio_events_api_insert on public.portfolio_lifecycle_events;
 create policy portfolio_events_api_insert on public.portfolio_lifecycle_events for insert to egvox_api
- with check (public.has_permission('freelancer.moderation.decide',null));
+ with check (
+   public.has_permission('freelancer.moderation.decide',null)
+   or (resource_type='portfolio_asset' and exists(select 1 from public.portfolio_assets a
+       where a.id=resource_id and a.freelancer_user_id=auth.uid()))
+   or (resource_type='rights_evidence_document' and exists(select 1 from public.rights_evidence_documents d
+       where d.id=resource_id and d.freelancer_user_id=auth.uid()))
+ );
 
 drop policy if exists portfolio_assets_worker_all on public.portfolio_assets;
 create policy portfolio_assets_worker_all on public.portfolio_assets for all to egvox_worker
