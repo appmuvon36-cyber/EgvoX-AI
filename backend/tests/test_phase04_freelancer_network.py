@@ -116,16 +116,19 @@ def test_public_projection_only_exposes_role_allowlisted_fields():
 
 
 def test_rights_manifest_requires_explicit_consent_and_future_expiry():
-    RightsInput(listing_id="11111111-1111-4111-8111-111111111111", ownership_basis="created_by_uploader", consent_confirmed=True,
+    RightsInput(listing_id="11111111-1111-4111-8111-111111111111", evidence_document_id="22222222-2222-4222-8222-222222222222",
+        ownership_basis="created_by_uploader", ownership_confirmed=True, consent_confirmed=True, permission_to_publish_preview=True,
         license_identifier="portfolio-original", permitted_purpose=["public_portfolio_preview"],
         rights_evidence_reference="rights-record-001",
         consent_expires_at=datetime.now(timezone.utc)+timedelta(days=30))
     with pytest.raises(ValidationError):
-        RightsInput(listing_id="11111111-1111-4111-8111-111111111111", ownership_basis="created_by_uploader", consent_confirmed=False,
+        RightsInput(listing_id="11111111-1111-4111-8111-111111111111", evidence_document_id="22222222-2222-4222-8222-222222222222",
+            ownership_basis="created_by_uploader", ownership_confirmed=True, consent_confirmed=False, permission_to_publish_preview=True,
             license_identifier="portfolio-original", permitted_purpose=["public_portfolio_preview"],
             rights_evidence_reference="rights-record-001")
     with pytest.raises(ValidationError):
-        RightsInput(listing_id="11111111-1111-4111-8111-111111111111", ownership_basis="licensed", consent_confirmed=True,
+        RightsInput(listing_id="11111111-1111-4111-8111-111111111111", evidence_document_id="22222222-2222-4222-8222-222222222222",
+            ownership_basis="licensed", ownership_confirmed=True, consent_confirmed=True, permission_to_publish_preview=True,
             license_identifier="license-001", permitted_purpose=["public_portfolio_preview"],
             rights_evidence_reference="rights-record-001",
             consent_expires_at=datetime.now(timezone.utc)-timedelta(days=1))
