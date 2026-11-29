@@ -139,8 +139,8 @@ export default function ResourcesPage() {
           <li>
             •{' '}
             {locale === 'id'
-              ? 'Pastikan resolusi minimum 1080p dan frame rate sesuai versi spesifikasi proyek.'
-              : 'Maintain minimum 1080p resolution and frame rate matching the locked project spec version.'}
+              ? 'Saat project dibuka, ikuti resolusi dan frame rate yang tercantum pada spesifikasi resmi project tersebut.'
+              : 'When a project is opened, follow the resolution and frame rate stated in its official project specification.'}
           </li>
           <li>
             •{' '}
@@ -151,8 +151,8 @@ export default function ResourcesPage() {
           <li>
             •{' '}
             {locale === 'id'
-              ? 'Unggah hanya melalui sesi private upload resmi agar checksum SHA-256 tercatat.'
-              : 'Submit footage strictly through official private upload sessions to record SHA-256 checksums.'}
+              ? 'Pengiriman media privat belum tersedia melalui website publik. Ikuti instruksi upload khusus project hanya setelah workflow tersebut diaktifkan.'
+              : 'Private media submission is not available through the public website. Follow project-specific upload instructions only after that workflow is enabled.'}
           </li>
         </ul>
       </div>
