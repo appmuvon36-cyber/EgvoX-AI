@@ -74,7 +74,7 @@ def test_public_routes_use_backend_only_connection_and_rate_limit():
 
 def test_every_cms_write_and_inquiry_read_uses_server_permission():
     for permission in ("content.read", "content.create", "content.update",
-                       "content.publish", "content.archive",
+                       "content.publish", "content.archive", "content.media.upload",
                        "enterprise.inquiry.read", "enterprise.inquiry.update"):
         assert f'require_permission(db,actor,"{permission}")' in ROUTER
 
@@ -160,3 +160,13 @@ def test_media_upload_is_permission_gated_and_server_side():
     assert 'require_permission(db,actor,"content.media.upload")' in ROUTER
     assert "supabase_service_role_key" in ROUTER
     assert "storage/v1/object/egvox-public-content" in ROUTER
+
+
+
+def test_public_content_uses_safe_projection_and_locale_fallback():
+    assert "PUBLIC_CONTENT_SELECT" in ROUTER
+    assert "translated.locale=$1" in ROUTER
+    assert "case when $3='en' then 'id' else 'en' end" in ROUTER
+    public_projection = ROUTER.split("PUBLIC_CONTENT_SELECT=", 1)[1].split("CONTENT_COLUMNS=", 1)[0]
+    assert "created_by" not in public_projection
+    assert "updated_by" not in public_projection
