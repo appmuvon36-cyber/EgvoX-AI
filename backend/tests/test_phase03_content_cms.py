@@ -141,7 +141,7 @@ def test_featured_image_upload_rejects_mime_mismatch_svg_and_oversize():
         sanitize_featured_image(b"<svg xmlns='http://www.w3.org/2000/svg'></svg>", "image/svg+xml")
     assert svg.value.status_code == 415
     with pytest.raises(HTTPException) as oversized:
-        sanitize_featured_image(b"x" * (5 * 1024 * 1024 + 1), "image/png")
+        sanitize_featured_image(b"x" * (4 * 1024 * 1024 + 1), "image/png")
     assert oversized.value.status_code == 413
 
 
