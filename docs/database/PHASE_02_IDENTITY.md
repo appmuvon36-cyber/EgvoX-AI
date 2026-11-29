@@ -90,3 +90,17 @@ Local validation command: `supabase db reset`; then `supabase test db supabase/t
 - `20261129000200_verification_idempotency.sql`: adds SHA-256 key/request digests and a unique per-submitter idempotency index to verification cases. Raw keys and request payloads are not stored.
 
 CI runs the original 28-assertion identity pgTAP suite plus separate invitation-delivery and verification-idempotency pgTAP suites. The original 28/28 result was observed on an earlier exact commit; all ordered migrations and all three suites must pass again on the final commit before Phase 02 closure.
+
+## Exact-main local validation evidence — 2026-11-29
+
+CI run [46184472243](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46184472243), commit `b1c6709bbb56a9d1c17d0bc6df2894649bbffd03`, completed successfully. Disposable local Supabase startup and ordered application of all three repository migrations passed.
+
+- `phase02_identity_rls.test.sql`: 28/28 PASS.
+- `phase02_invitation_delivery.test.sql`: 10/10 PASS.
+- `phase02_verification_idempotency.test.sql`: 4/4 PASS.
+- Total: 42/42 pgTAP assertions PASS.
+- `backend/scripts/validate_migration.py`: static validation passed for 3 migration files.
+
+This evidence supersedes earlier notes that awaited exact-commit validation. It does not imply the migrations were applied to hosted Supabase. The hosted `public` schema was read-only checked on 2026-11-29 and returned zero application tables; no production DDL or Storage mutation was performed.
+
+Hosted schema/RLS/storage provisioning and production database-role assumption remain release prerequisites requiring a separately authorized migration plan and verification.
