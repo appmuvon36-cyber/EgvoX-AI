@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import os
+import shutil
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -512,6 +513,10 @@ async def fail_job(conn: asyncpg.Connection, job: asyncpg.Record, error: Excepti
 async def run_worker() -> None:
     if not settings.database_url:
         raise RuntimeError("DATABASE_URL is required for lifecycle worker")
+    if not settings.supabase_service_role_key:
+        raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY is required by the private lifecycle worker")
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        raise RuntimeError("FFmpeg and ffprobe binaries must be installed in the existing backend runtime")
     worker_id = uuid4()
     pool = await asyncpg.create_pool(
         settings.database_url, min_size=1, max_size=3, command_timeout=60,
