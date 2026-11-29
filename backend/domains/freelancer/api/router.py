@@ -482,6 +482,15 @@ class PublicCatalogResponse(BaseModel):
     limit: int
     offset: int
 
+class PublicFreelancer(BaseModel):
+    public_handle: str
+    headline: str
+    biography: str
+    experience_years: float
+    country_code: str
+    city: str
+    coverage: list[str] = Field(default_factory=list)
+
 class PublicProfileServiceDTO(BaseModel):
     slug: str
     role_id: Role
