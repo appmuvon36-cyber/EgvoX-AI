@@ -115,7 +115,8 @@ jobs:
           # Supabase CLI prints generated local JWT/storage keys on success.
           # Keep those ephemeral credentials out of public Actions logs.
           if ! supabase start > "${RUNNER_TEMP}/supabase-start.log" 2>&1; then
-            echo "Local Supabase startup failed; detailed startup output is withheld to avoid exposing generated credentials."
+            echo "Local Supabase startup failed. Sanitized diagnostic lines:"
+            grep -Ei 'error|failed|failure|cannot|unable|denied|not found|timeout|exited' "${RUNNER_TEMP}/supabase-start.log" | tail -n 40 | sed -E 's/eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+/[REDACTED_JWT]/g; s/((ANON|SERVICE_ROLE|PUBLISHABLE|SECRET|JWT|POSTGRES|PASSWORD)[A-Z0-9_]*[=:][[:space:]]*)[^[:space:]]+/\\1[REDACTED]/Ig'
             exit 1
           fi
       - name: Apply repository migrations to disposable local database

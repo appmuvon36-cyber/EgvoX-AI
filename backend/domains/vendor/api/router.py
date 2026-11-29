@@ -203,6 +203,8 @@ class PublicProjectDTO(BaseModel):
     vendor_name: str
     vendor_country: str
     vendor_verified: bool
+    expired: bool
+    applications_open: bool
 
 class PublicProjectListDTO(BaseModel):
     items: list[PublicProjectDTO]
@@ -535,7 +537,9 @@ async def public_projects(q: str|None=Query(default=None,max_length=120),categor
     rows=await db.fetch("""select p.id::text,p.slug,p.title,p.summary,p.description,p.activity_category,p.activity_subcategory,p.collection_requirements,
       p.target_quantity,p.quantity_unit,p.target_duration_days,p.geography,p.location_constraints,p.capture_specification,
       p.privacy_consent_requirements,p.annotation_qa_requirements,p.acceptance_criteria,p.device_requirements,p.deadline,
-      p.application_closes_at,p.published_at,p.published_version,o.legal_name vendor_name,o.country_code vendor_country,true as vendor_verified
+      p.application_closes_at,p.published_at,p.published_version,o.legal_name vendor_name,o.country_code vendor_country,true as vendor_verified,
+      (p.deadline is not null and p.deadline<=now()) as expired,
+      (coalesce(p.deadline>now(),true) and coalesce(p.application_closes_at>now(),true)) as applications_open
       from public.project_listings p join public.organizations o on o.id=p.organization_id where p.status in ('published','active') and p.published_version is not null
       and o.kind='vendor' and o.verification_status='approved' and o.catalog_publishing_enabled=true
       and (o.verification_expires_at is null or o.verification_expires_at>now())
@@ -548,7 +552,9 @@ async def public_project_detail(slug: str,_rate=Depends(public_rate_limit("proje
     row=await db.fetchrow("""select p.id::text,p.slug,p.title,p.summary,p.description,p.activity_category,p.activity_subcategory,p.collection_requirements,
       p.target_quantity,p.quantity_unit,p.target_duration_days,p.geography,p.location_constraints,p.capture_specification,
       p.privacy_consent_requirements,p.annotation_qa_requirements,p.acceptance_criteria,p.device_requirements,p.deadline,
-      p.application_closes_at,p.published_at,p.published_version,o.legal_name vendor_name,o.country_code vendor_country,true as vendor_verified
+      p.application_closes_at,p.published_at,p.published_version,o.legal_name vendor_name,o.country_code vendor_country,true as vendor_verified,
+      (p.deadline is not null and p.deadline<=now()) as expired,
+      (coalesce(p.deadline>now(),true) and coalesce(p.application_closes_at>now(),true)) as applications_open
       from public.project_listings p join public.organizations o on o.id=p.organization_id where p.slug=$1
       and p.status in ('published','active') and p.published_version is not null and o.kind='vendor'
       and o.verification_status='approved' and o.catalog_publishing_enabled=true

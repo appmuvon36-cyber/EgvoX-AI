@@ -22,7 +22,6 @@ export const ProjectCatalogView: React.FC<{ initialQuery?: string; initialCatego
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
-    setLoading(true);
     egvoxPublicApi<{items:Project[]}>('public/projects' + (query.trim() ? '?q=' + encodeURIComponent(query.trim()) : ''))
       .then(data => { if (active) { setItems(data.items || []); setError(''); } })
       .catch(e => { if (active) setError(e instanceof Error ? e.message : 'Catalog unavailable'); })

@@ -12,7 +12,7 @@ type Project = {
   location_constraints:Record<string,unknown>; capture_specification:Record<string,unknown>;
   privacy_consent_requirements:Record<string,unknown>; annotation_qa_requirements:Record<string,unknown>;
   acceptance_criteria:string[]; device_requirements:Record<string,unknown>; deadline:string|null;
-  application_closes_at:string|null; vendor_name:string; vendor_country:string; vendor_verified:boolean;
+  application_closes_at:string|null; vendor_name:string; vendor_country:string; vendor_verified:boolean; expired:boolean; applications_open:boolean;
 };
 
 export const ProjectDetailView: React.FC<{slug:string}> = ({slug}) => {
@@ -25,9 +25,8 @@ export const ProjectDetailView: React.FC<{slug:string}> = ({slug}) => {
   if(loading)return <main className="mx-auto max-w-5xl px-4 py-12"><div className="h-64 animate-pulse rounded-2xl bg-[var(--egvox-bg-subtle)]"/></main>;
   if(!project)return <main className="mx-auto max-w-4xl px-4 py-12"><Link href="/marketplace/projects" className="text-sm text-[#027F86]">← {isId?'Katalog Project':'Project catalog'}</Link><div className="mt-6 rounded-2xl border p-8 text-center"><h1 className="text-xl font-bold">{isId?'Project tidak ditemukan atau tidak lagi tersedia':'Project not found or no longer available'}</h1><p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">{error}</p></div></main>;
   const closes=project.application_closes_at?new Date(project.application_closes_at):null;
-  const deadline=project.deadline?new Date(project.deadline):null;
-  const expired=!!deadline && deadline.getTime()<Date.now();
-  const closed=expired || (!!closes && closes.getTime()<Date.now());
+  const expired=project.expired;
+  const closed=expired || !project.applications_open;
   return <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
     <Link href="/marketplace/projects" className="inline-flex items-center gap-2 text-sm font-semibold text-[#027F86]"><ArrowLeft className="h-4 w-4"/>{isId?'Kembali ke Katalog':'Back to catalog'}</Link>
     <div className="mt-6 rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-6 sm:p-8">

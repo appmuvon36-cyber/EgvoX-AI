@@ -108,6 +108,7 @@ def test_public_project_dto_excludes_private_vendor_and_financial_fields():
     assert "registration_identifier" not in fields
     assert "collection_requirements" in fields
     assert "vendor_verified" in fields
+    assert "expired" in fields and "applications_open" in fields
 
 
 def test_specification_requirement_markers_are_explicit_and_bounded():
