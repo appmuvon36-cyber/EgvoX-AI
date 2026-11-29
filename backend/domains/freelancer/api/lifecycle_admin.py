@@ -93,6 +93,17 @@ async def retry_lifecycle_job(
               where id=$1::uuid
             """, job["resource_id"])
             payload["media_version"] = asset["media_version"]
+        elif job["job_type"] in {"consent_expiry", "portfolio_expiry"}:
+            due = await db.fetchval("""
+              select exists(select 1 from public.portfolio_assets
+                where id=$1::uuid and rights_status='active' and (
+                  (consent_expires_at is not null and consent_expires_at<=now())
+                  or (preview_expires_at is not null and preview_expires_at<=now())
+                  or (scheduled_takedown_at is not null and scheduled_takedown_at<=now())
+                ))
+            """, job["resource_id"])
+            if not due:
+                raise HTTPException(409, "Portfolio expiry or scheduled takedown is not due")
         elif job["job_type"] == "storage_purge":
             if asset["rights_status"] not in {"revoked", "expired", "takedown"} or not asset["storage_purge_pending"]:
                 raise HTTPException(409, "Portfolio asset is not eligible for purge")
@@ -108,12 +119,22 @@ async def retry_lifecycle_job(
         """, job["resource_id"])
         if not document:
             raise HTTPException(404, "Rights evidence document not found")
-        if job["job_type"] != "storage_purge" or document["document_status"] not in {"revoked", "expired"}:
-            raise HTTPException(409, "Evidence document is not eligible for purge")
-        if document["legal_hold"] or document["retention_until"] > datetime.now(timezone.utc):
-            raise HTTPException(409, "Evidence retention or legal hold blocks purge")
-        if document["purged_at"]:
-            raise HTTPException(409, "Evidence document is already purged")
+        if job["job_type"] == "evidence_expiry":
+            due = await db.fetchval("""
+              select exists(select 1 from public.rights_evidence_documents
+                where id=$1::uuid and document_status='approved' and expires_at<=now())
+            """, job["resource_id"])
+            if not due:
+                raise HTTPException(409, "Evidence expiry is not due")
+        elif job["job_type"] == "storage_purge":
+            if document["document_status"] not in {"revoked", "expired"}:
+                raise HTTPException(409, "Evidence document is not eligible for purge")
+            if document["legal_hold"] or document["retention_until"] > datetime.now(timezone.utc):
+                raise HTTPException(409, "Evidence retention or legal hold blocks purge")
+            if document["purged_at"]:
+                raise HTTPException(409, "Evidence document is already purged")
+        else:
+            raise HTTPException(409, "Unsupported evidence lifecycle recovery target")
         payload["document_version"] = document["document_version"]
     elif job["resource_type"] == "system" and job["job_type"] == "storage_reconcile":
         pass
