@@ -21,4 +21,4 @@ ignore=["B008"]
 
 [tool.setuptools.packages.find]
 where=["."]
-include=["app*","domains*","shared*"]
+include=["app*","domains*","shared*","workers*"]
