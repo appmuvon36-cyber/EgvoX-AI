@@ -1,6 +1,6 @@
 create extension if not exists pgtap with schema extensions;
 begin;
-select plan(23);
+select plan(28);
 select has_table('public','public_content','public CMS content table exists');
 select has_table('public','enterprise_inquiries','private enterprise inquiry table exists');
 select has_table('public','public_inquiry_rate_limits','public intake rate limit table exists');
@@ -19,10 +19,16 @@ select ok(has_table_privilege('egvox_api','public.public_content','INSERT'),'Fas
 select ok(has_table_privilege('egvox_api','public.enterprise_inquiries','INSERT'),'FastAPI can persist public inquiries through RLS');
 select ok(has_table_privilege('egvox_api','public.enterprise_inquiries','SELECT'),'FastAPI can read inquiries through permission-scoped RLS');
 select ok(exists(select 1 from public.permissions where id='content.publish'),'content publish permission is registered');
+select ok(exists(select 1 from public.permissions where id='content.media.upload'),'CMS media upload permission is registered');
 select ok(exists(select 1 from public.permissions where id='enterprise.inquiry.read'),'enterprise inquiry read permission is registered');
 select ok(exists(select 1 from public.role_permissions where role_id='super_admin' and permission_id='content.publish'),'Super Admin receives publish permission');
+select ok(exists(select 1 from public.role_permissions where role_id='super_admin' and permission_id='content.media.upload'),'Super Admin receives CMS media upload permission');
 select ok(exists(select 1 from public.role_permissions where role_id='super_admin' and permission_id='enterprise.inquiry.read'),'Super Admin receives inquiry read permission');
 select ok((select count(*)>=2 from public.public_content where content_type='faq' and status='published' and locale in ('id','en')),'published FAQ editorial content is seeded');
 select ok((select count(*)>=2 from public.public_content where content_type='landing_section' and status='published' and locale in ('id','en')),'published landing editorial content is seeded');
+select ok(exists(select 1 from storage.buckets where id='egvox-public-content' and public=true),'CMS featured image bucket exists and is public-read');
+select ok(not has_table_privilege('egvox_api','public.content_audit_events','UPDATE'),'backend role cannot update immutable audit events');
+select ok(not has_table_privilege('egvox_api','public.content_audit_events','DELETE'),'backend role cannot delete immutable audit events');
+select ok(exists(select 1 from pg_constraint where conrelid='public.public_content'::regclass and contype='u' and pg_get_constraintdef(oid) like '%(content_type, slug)%'),'localized content shares one slug across locales');
 select * from finish();
 rollback;
