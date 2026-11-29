@@ -151,16 +151,19 @@ class StorageClient:
 
     async def delete(self, bucket: str, paths: list[str]) -> None:
         safe = [path for path in paths if path and not path.startswith("/") and ".." not in path.split("/")]
-        if not safe:
+        existing = []
+        for path in safe:
+            if await self.exists(bucket, path):
+                existing.append(path)
+        if not existing:
             return
         async with httpx.AsyncClient(timeout=45) as client:
             response = await client.delete(
                 f"{self.base}/storage/v1/object/{bucket}", headers=self.headers,
-                json={"prefixes": safe},
+                json={"prefixes": existing},
             )
         if response.status_code not in (200, 204):
             raise RuntimeError(f"Private object purge failed ({response.status_code})")
-
 
 async def enqueue_due_jobs(conn: asyncpg.Connection) -> None:
     # The scheduler only enqueues due lifecycle events; request-time eligibility checks remain authoritative.
@@ -275,16 +278,31 @@ def _write_watermark(path: str) -> None:
 
 async def transcode_video(conn: asyncpg.Connection, job: asyncpg.Record, storage: StorageClient) -> None:
     asset = await conn.fetchrow("""
-      select id::text,freelancer_user_id::text,storage_path,original_filename,mime_type,
-        media_version,rights_status,retention_until
-      from public.portfolio_assets where id=$1::uuid for update
+      select a.id::text,a.freelancer_user_id::text,a.storage_path,a.original_filename,a.mime_type,
+        a.media_version,a.rights_status,a.retention_until,a.consent_expires_at,a.preview_expires_at,
+        a.scheduled_takedown_at,a.rights_evidence_document_id,d.document_status evidence_status,
+        d.expires_at evidence_expires_at
+      from public.portfolio_assets a
+      left join public.rights_evidence_documents d on d.id=a.rights_evidence_document_id
+      where a.id=$1::uuid for update
     """, job["resource_id"])
     if not asset:
         raise RuntimeError("Portfolio asset no longer exists")
     await conn.execute("update public.portfolio_assets set media_processing_status='processing',media_error=null,updated_at=now() where id=$1::uuid", job["resource_id"])
-    if asset["rights_status"] != "active":
+    now = datetime.now(timezone.utc)
+    rights_invalid = (
+        asset["rights_status"] != "active"
+        or (asset["consent_expires_at"] and asset["consent_expires_at"] <= now)
+        or (asset["preview_expires_at"] and asset["preview_expires_at"] <= now)
+        or (asset["scheduled_takedown_at"] and asset["scheduled_takedown_at"] <= now)
+        or asset["evidence_status"] != "approved"
+        or (asset["evidence_expires_at"] and asset["evidence_expires_at"] <= now)
+    )
+    if rights_invalid:
         await conn.execute("""
-          update public.portfolio_assets set media_processing_status='expired',updated_at=now()
+          update public.portfolio_assets set rights_status='expired',moderation_status='archived',
+            media_processing_status='expired',storage_purge_pending=true,
+            retention_until=greatest(retention_until,now()+interval '30 days'),updated_at=now()
           where id=$1::uuid
         """, job["resource_id"])
         return
@@ -378,14 +396,16 @@ async def purge_resource(conn: asyncpg.Connection, job: asyncpg.Record, storage:
     rid = job["resource_id"]
     if job["resource_type"] == "portfolio_asset":
         row = await conn.fetchrow("""
-          select id::text,freelancer_user_id::text,storage_path,preview_storage_path,thumbnail_storage_path,
-            rights_status,retention_until,legal_hold,storage_purge_pending,media_version
-          from public.portfolio_assets where id=$1::uuid for update
+          select a.id::text,a.freelancer_user_id::text,a.storage_path,a.preview_storage_path,a.thumbnail_storage_path,
+            a.rights_status,a.retention_until,a.legal_hold,a.storage_purge_pending,a.media_version,
+            d.legal_hold evidence_legal_hold
+          from public.portfolio_assets a left join public.rights_evidence_documents d on d.id=a.rights_evidence_document_id
+          where a.id=$1::uuid for update
         """, rid)
         if not row or not row["storage_purge_pending"]:
             return
-        if row["legal_hold"] or row["retention_until"] > datetime.now(timezone.utc):
-            raise RuntimeError("Portfolio retention or legal hold blocks object purge")
+        if row["legal_hold"] or row["evidence_legal_hold"] or row["retention_until"] > datetime.now(timezone.utc):
+            raise RuntimeError("Portfolio or associated evidence retention/legal hold blocks object purge")
         if row["rights_status"] not in {"revoked","expired","takedown"}:
             raise RuntimeError("Portfolio rights state does not permit object purge")
         paths = [row["storage_path"], row["preview_storage_path"], row["thumbnail_storage_path"]]
