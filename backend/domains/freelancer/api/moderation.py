@@ -78,7 +78,15 @@ async def moderation_queue(resource_type:Resource|None=Query(default=None),statu
           'redistribution_rights',a.redistribution_rights,'ai_training_allowed',a.ai_training_allowed,
           'restriction_notes',a.restriction_notes,'rights_evidence_reference',a.rights_evidence_reference,
           'data_rights_manifest',a.data_rights_manifest,'anonymized',a.anonymized,
-          'consent_expires_at',a.consent_expires_at,'rights_status',a.rights_status,'storage_purge_pending',a.storage_purge_pending) review_details
+          'consent_expires_at',a.consent_expires_at,'preview_expires_at',a.preview_expires_at,
+          'rights_status',a.rights_status,'storage_purge_pending',a.storage_purge_pending,
+          'media_kind',a.media_kind,'media_processing_status',a.media_processing_status,
+          'media_error',a.media_error,'media_duration_seconds',a.media_duration_seconds,
+          'media_width',a.media_width,'media_height',a.media_height,
+          'permission_to_publish_preview',a.permission_to_publish_preview,
+          'permission_to_redistribute',a.permission_to_redistribute,
+          'permission_for_commercial_use',a.permission_for_commercial_use,
+          'rights_evidence_document_id',a.rights_evidence_document_id) review_details
         from public.portfolio_assets a left join public.service_listings l on l.id=a.listing_id
         where a.moderation_status in ('pending','under_review','changes_requested','suspended')
         and ($1::text is null or a.moderation_status=$1) and ($2::text is null or l.role_id=$2) order by a.created_at limit $3""",status,role_id,limit);items.extend(dict(r) for r in rows)
