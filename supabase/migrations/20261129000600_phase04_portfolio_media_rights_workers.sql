@@ -151,7 +151,10 @@ alter table public.portfolio_lifecycle_events enable row level security;
 
 drop policy if exists rights_evidence_api_select on public.rights_evidence_documents;
 create policy rights_evidence_api_select on public.rights_evidence_documents for select to egvox_api
- using (freelancer_user_id=auth.uid() or public.has_permission('freelancer.moderation.read',null));
+ using (freelancer_user_id=auth.uid()
+   or public.has_permission('freelancer.moderation.read',null)
+   or (document_status='approved' and revoked_at is null and purged_at is null
+     and (expires_at is null or expires_at>now())));
 drop policy if exists rights_evidence_api_insert on public.rights_evidence_documents;
 create policy rights_evidence_api_insert on public.rights_evidence_documents for insert to egvox_api
  with check (freelancer_user_id=auth.uid() and uploaded_by=auth.uid());
