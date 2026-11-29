@@ -2,7 +2,7 @@
 -- Applies only to the repository's disposable/local migration workflow unless separately authorized.
 begin;
 
-create table public.public_content (
+create table if not exists public.public_content (
   id uuid primary key default gen_random_uuid(),
   content_type text not null check (content_type in ('landing_section','faq','resource')),
   slug text not null check (slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$' and length(slug) between 2 and 120),
@@ -21,18 +21,18 @@ create table public.public_content (
   updated_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique(content_type,slug,locale),
+  unique(content_type,slug),
   check ((status <> 'scheduled') or publish_at is not null),
   check ((status <> 'published') or published_at is not null)
 );
-create index public_content_public_order_idx
+create index if not exists public_content_public_order_idx
   on public.public_content(content_type,locale,sort_order, published_at desc)
   where status='published';
-create index public_content_schedule_idx
+create index if not exists public_content_schedule_idx
   on public.public_content(publish_at)
   where status='scheduled';
 
-create table public.enterprise_inquiries (
+create table if not exists public.enterprise_inquiries (
   id uuid primary key default gen_random_uuid(),
   company_name text not null check (length(trim(company_name)) between 2 and 180),
   country text not null check (length(trim(country)) between 2 and 80),
@@ -57,16 +57,16 @@ create index enterprise_inquiries_status_created_idx
   on public.enterprise_inquiries(status,created_at desc);
 
 -- Fixed-window abuse controls use a one-way digest; raw IP/user-agent is never stored.
-create table public.public_inquiry_rate_limits (
+create table if not exists public.public_inquiry_rate_limits (
   key_hash text not null check (key_hash ~ '^[a-f0-9]{64}$'),
   window_started_at timestamptz not null,
   hit_count integer not null check (hit_count > 0),
   primary key(key_hash,window_started_at)
 );
-create index public_inquiry_rate_limits_window_idx
+create index if not exists public_inquiry_rate_limits_window_idx
   on public.public_inquiry_rate_limits(window_started_at);
 
-create table public.content_audit_events (
+create table if not exists public.content_audit_events (
   id bigint generated always as identity primary key,
   actor_user_id uuid references public.profiles(id) on delete set null,
   action text not null check (action in (
@@ -104,6 +104,7 @@ alter table public.enterprise_inquiries enable row level security;
 alter table public.public_inquiry_rate_limits enable row level security;
 alter table public.content_audit_events enable row level security;
 
+drop policy if exists public_content_api_read on public.public_content;
 create policy public_content_api_read on public.public_content
   for select to egvox_api
   using (
@@ -111,9 +112,11 @@ create policy public_content_api_read on public.public_content
     or (status='scheduled' and publish_at is not null and publish_at<=now()))
     or public.has_permission('content.read',null)
   );
+drop policy if exists public_content_admin_insert on public.public_content;
 create policy public_content_admin_insert on public.public_content
   for insert to egvox_api
   with check (public.has_permission('content.create',null));
+drop policy if exists public_content_admin_update on public.public_content;
 create policy public_content_admin_update on public.public_content
   for update to egvox_api
   using (
@@ -127,22 +130,28 @@ create policy public_content_admin_update on public.public_content
     or public.has_permission('content.archive',null)
   );
 -- Scheduled publication is a narrowly-scoped backend transition, not a browser capability.
+drop policy if exists public_content_due_publish on public.public_content;
 create policy public_content_due_publish on public.public_content
   for update to egvox_api
   using (status='scheduled' and publish_at is not null and publish_at<=now())
   with check (status='published' and published_at is not null);
 
+drop policy if exists enterprise_inquiries_backend_insert on public.enterprise_inquiries;
 create policy enterprise_inquiries_backend_insert on public.enterprise_inquiries
   for insert to egvox_api with check (consent_to_contact=true);
+drop policy if exists enterprise_inquiries_admin_read on public.enterprise_inquiries;
 create policy enterprise_inquiries_admin_read on public.enterprise_inquiries
   for select to egvox_api using (public.has_permission('enterprise.inquiry.read',null));
+drop policy if exists enterprise_inquiries_admin_update on public.enterprise_inquiries;
 create policy enterprise_inquiries_admin_update on public.enterprise_inquiries
   for update to egvox_api
   using (public.has_permission('enterprise.inquiry.update',null))
   with check (public.has_permission('enterprise.inquiry.update',null));
 
+drop policy if exists public_inquiry_rate_limits_backend_all on public.public_inquiry_rate_limits;
 create policy public_inquiry_rate_limits_backend_all on public.public_inquiry_rate_limits
   for all to egvox_api using (true) with check (true);
+drop policy if exists content_audit_backend_all on public.content_audit_events;
 create policy content_audit_backend_all on public.content_audit_events
   for all to egvox_api using (true) with check (true);
 
