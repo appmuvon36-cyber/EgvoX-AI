@@ -31,6 +31,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const contentType = request.headers.get('content-type');
   if (contentType) headers.set('content-type', contentType);
   if (access && !isPublicRoute) headers.set('authorization', `Bearer ${access}`);
+  if (publicInquiry) headers.set('origin', request.nextUrl.origin);
   headers.set('x-request-id', request.headers.get('x-request-id') || crypto.randomUUID());
   const idempotencyKey = request.headers.get('idempotency-key');
   if (idempotencyKey) headers.set('idempotency-key', idempotencyKey);
