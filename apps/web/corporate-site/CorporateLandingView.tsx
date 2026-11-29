@@ -296,17 +296,11 @@ const INDUSTRY_SECURITY_CONTROLS = [
 export const CorporateLandingView: React.FC = () => {
   const {
     locale,
-    savedSlugs,
-    toggleSaved,
-    openProposalModal,
-    openRecruitModal,
   } = useAppState();
   const t = dictionaries[locale];
 
   const [benefitPersona, setBenefitPersona] = useState<'contributor' | 'vendor' | 'enterprise'>('contributor');
   const [catalogTab, setCatalogTab] = useState<'projects' | 'freelancers'>('projects');
-  const [modalityFilter, setModalityFilter] = useState<'Semua' | 'Video' | 'Gambar' | 'Multimodal'>('Semua');
-  const [freelancerRoleTab, setFreelancerRoleTab] = useState<'Semua' | 'Video Contributor' | 'Data Annotator' | 'QA Specialist'>('Semua');
   const [activeAnnotationId, setActiveAnnotationId] = useState<string>('cooking');
   const [showOverlayBoxes, setShowOverlayBoxes] = useState<boolean>(true);
   const [activePipelineStageId, setActivePipelineStageId] = useState<string>('trim');
@@ -343,9 +337,6 @@ export const CorporateLandingView: React.FC = () => {
     return () => { active = false; };
   }, [locale]);
 
-  // Phase 04/05 catalogs are not implemented yet; never expose local fixture inventory.
-  const allProjects: never[] = [];
-  const allServices: never[] = [];
 
   const activeAnnotation =
     ANNOTATION_EXAMPLES.find((a) => a.id === activeAnnotationId) ||
@@ -872,66 +863,15 @@ export const CorporateLandingView: React.FC = () => {
           </div>
         </div>
 
-        {/* Sub-bar filters + Explicit More Projects / More Freelancers Link */}
-        {catalogTab === 'projects' ? (
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(['Semua', 'Video', 'Gambar', 'Multimodal'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setModalityFilter(m)}
-                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                    modalityFilter === m
-                      ? 'bg-[#027F86] text-white'
-                      : 'border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] text-[var(--egvox-text-secondary)] hover:bg-[var(--egvox-bg-subtle)]'
-                  }`}
-                >
-                  {m === 'Semua'
-                    ? locale === 'id'
-                      ? 'Semua'
-                      : 'All'
-                    : m === 'Gambar' && locale === 'en'
-                    ? 'Image'
-                    : m}
-                </button>
-              ))}
-            </div>
-            <Link
-              href="/marketplace/projects"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#027F86] dark:text-[#04B8B4] hover:underline"
-            >
-              <span>{t.landing.moreProjects}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        ) : (
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(['Semua', 'Video Contributor', 'Data Annotator', 'QA Specialist'] as const).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setFreelancerRoleTab(r)}
-                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                    freelancerRoleTab === r
-                      ? 'bg-[#027F86] text-white'
-                      : 'border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] text-[var(--egvox-text-secondary)] hover:bg-[var(--egvox-bg-subtle)]'
-                  }`}
-                >
-                  {r === 'Semua' ? (locale === 'id' ? 'Semua' : 'All') : r}
-                </button>
-              ))}
-            </div>
-            <Link
-              href="/marketplace/services"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#027F86] dark:text-[#04B8B4] hover:underline"
-            >
-              <span>{t.landing.moreFreelancers}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        )}
+        <div className="mt-6 flex justify-end">
+          <Link
+            href={catalogTab === 'projects' ? '/marketplace/projects' : '/marketplace/services'}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#027F86] dark:text-[#04B8B4] hover:underline"
+          >
+            <span>{catalogTab === 'projects' ? t.landing.moreProjects : t.landing.moreFreelancers}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
 
         <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           <div className="col-span-full rounded-2xl border border-dashed border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-8 text-center">
