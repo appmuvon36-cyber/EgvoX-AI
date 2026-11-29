@@ -5,7 +5,7 @@ from io import BytesIO
 from typing import Literal
 from uuid import UUID, uuid4
 import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, Response
 from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from shared.config import settings
@@ -157,7 +157,14 @@ async def get_profile(actor:Actor=Depends(require_actor),db=Depends(db_connectio
     if not p: return {"profile":None,"roles":[],"skills":[]}
     roles=await db.fetch("select role_id,role_details,qualification_status,updated_at from public.freelancer_profile_roles where user_id=$1::uuid order by role_id",actor.user_id)
     skills=await db.fetch("select id::text,skill_code,display_name,category,verification_status,evidence_reference from public.freelancer_skills where user_id=$1::uuid order by display_name",actor.user_id)
-    return {"profile":dict(p),"roles":[dict(r) for r in roles],"skills":[dict(s) for s in skills]}
+    profile=dict(p)
+    if isinstance(profile.get("coverage"),str): profile["coverage"]=json.loads(profile["coverage"])
+    role_items=[]
+    for r in roles:
+        item=dict(r)
+        if isinstance(item.get("role_details"),str): item["role_details"]=json.loads(item["role_details"])
+        role_items.append(item)
+    return {"profile":profile,"roles":role_items,"skills":[dict(s) for s in skills]}
 
 @router.put("/freelancer/profile")
 async def save_profile(payload:ProfileInput,_rate=Depends(rate_limit("freelancer.profile_write",20,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
@@ -385,7 +392,13 @@ async def public_services(role:Role|None=Query(default=None),category:str|None=Q
     and ($2::text is null or $2=any(l.capability_tags))
     and ($3::text is null or l.title ilike '%'||$3||'%' or l.summary ilike '%'||$3||'%' or $3=any(l.capability_tags))
     order by l.published_at desc,l.id limit $4 offset $5""",role,category,q,limit,offset)
-    return {"items":[dict(r) for r in rows],"limit":limit,"offset":offset}
+    items=[]
+    for row in rows:
+        item=dict(row)
+        for key in ("technical_details","coverage"):
+            if isinstance(item.get(key),str): item[key]=json.loads(item[key])
+        items.append(item)
+    return {"items":items,"limit":limit,"offset":offset}
 
 @router.get("/public/services/{slug}")
 async def public_service(slug:str,db=Depends(public_db_connection)):
@@ -400,7 +413,10 @@ async def public_service(slug:str,db=Depends(public_db_connection)):
     assets=await db.fetch("""select a.id::text from public.portfolio_assets a where a.listing_id=$1::uuid
     and a.moderation_status='approved' and a.rights_status='active' and a.consent_confirmed
     and (a.consent_expires_at is null or a.consent_expires_at>now()) order by a.created_at desc limit 6""",row["id"])
-    out=dict(row);out["skills"]=[dict(s) for s in skills]
+    out=dict(row)
+    for key in ("technical_details","coverage"):
+        if isinstance(out.get(key),str): out[key]=json.loads(out[key])
+    out["skills"]=[dict(s) for s in skills]
     out["portfolio_previews"]=[{"id":a["id"],"preview_endpoint":f"/api/v1/public/freelancers/portfolio/{a['id']}/preview-url"} for a in assets]
     out["recruit_path"]="/login?next=%2Fworkspace"
     return out
@@ -413,9 +429,11 @@ async def public_freelancer(username:str,db=Depends(public_db_connection)):
     services=await db.fetch("""select slug,role_id,title,summary,capability_tags,availability_status,capacity_units,capacity_period
     from public.service_listings where freelancer_user_id=(select user_id from public.freelancer_profiles where public_handle=$1)
     and status='published' order by published_at desc limit 50""",username)
-    return {"profile":dict(row),"services":[dict(s) for s in services]}
+    profile=dict(row)
+    if isinstance(profile.get("coverage"),str): profile["coverage"]=json.loads(profile["coverage"])
+    return {"profile":profile,"services":[dict(s) for s in services]}
 
-@router.get("/public/freelancers/portfolio/{asset_id}/preview-url")
+@router.get("/public/freelancers/portfolio/{asset_id}/preview")
 async def public_portfolio_preview(asset_id:UUID,db=Depends(public_db_connection)):
     row=await db.fetchrow("""select a.preview_storage_path from public.portfolio_assets a
     join public.service_listings l on l.id=a.listing_id join public.freelancer_profiles p on p.user_id=a.freelancer_user_id
@@ -424,13 +442,11 @@ async def public_portfolio_preview(asset_id:UUID,db=Depends(public_db_connection
     if not row: raise HTTPException(404,"Portfolio preview is not public")
     if not settings.supabase_url or not settings.supabase_service_role_key: raise HTTPException(503,"Portfolio preview is not configured")
     base=str(settings.supabase_url).rstrip("/")
-    headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}","Content-Type":"application/json"}
-    async with httpx.AsyncClient(timeout=15) as client:
-        res=await client.post(f"{base}/storage/v1/object/sign/egvox-freelancer-portfolio/{row['preview_storage_path']}",headers=headers,json={"expiresIn":60})
+    headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}"}
+    async with httpx.AsyncClient(timeout=20) as client:
+        res=await client.get(f"{base}/storage/v1/object/egvox-freelancer-portfolio/{row['preview_storage_path']}",headers=headers)
     if res.status_code!=200: raise HTTPException(502,"Portfolio preview unavailable")
-    signed=res.json().get("signedURL")
-    if not signed: raise HTTPException(502,"Preview URL unavailable")
-    return {"url":signed if signed.startswith("https://") else base+"/storage/v1"+signed,"expires_in":60,"media_type":"image/webp"}
+    return Response(content=res.content,media_type="image/webp",headers={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"})
 
 @router.get("/admin/freelancer/moderation")
 async def moderation_queue(resource_type:Resource|None=Query(default=None),status:str|None=Query(default=None,max_length=40),role_id:Role|None=Query(default=None),limit:int=Query(default=50,ge=1,le=200),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
