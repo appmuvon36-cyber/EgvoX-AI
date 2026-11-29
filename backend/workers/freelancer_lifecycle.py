@@ -328,7 +328,7 @@ async def expire_resource(conn: asyncpg.Connection, job: asyncpg.Record) -> None
             await record_event(conn, job, "portfolio.expired", {"public_access": "blocked"})
     else:
         row = await conn.fetchrow("""
-          select id,portfolio_asset_id,document_status,retention_until
+          select id,document_status,retention_until
           from public.rights_evidence_documents where id=$1::uuid for update
         """, rid)
         if not row:
@@ -338,12 +338,11 @@ async def expire_resource(conn: asyncpg.Connection, job: asyncpg.Record) -> None
               update public.rights_evidence_documents set document_status='expired',updated_at=now()
               where id=$1::uuid
             """, rid)
-            if row["portfolio_asset_id"]:
-                await conn.execute("""
-                  update public.portfolio_assets set rights_status='expired',moderation_status='archived',
-                    media_processing_status='expired',storage_purge_pending=true,updated_at=now()
-                  where id=$1::uuid
-                """, row["portfolio_asset_id"])
+            await conn.execute("""
+              update public.portfolio_assets set rights_status='expired',moderation_status='archived',
+                media_processing_status='expired',storage_purge_pending=true,updated_at=now()
+              where rights_evidence_document_id=$1::uuid and rights_status='active'
+            """, rid)
             await record_event(conn, job, "rights_evidence.expired", {"public_access": "blocked"})
 
 
@@ -372,8 +371,7 @@ async def purge_resource(conn: asyncpg.Connection, job: asyncpg.Record, storage:
         await record_event(conn, job, "portfolio.objects_purged", {"object_count": len([p for p in paths if p])})
     else:
         row = await conn.fetchrow("""
-          select id::text,freelancer_user_id::text,storage_path,document_status,retention_until,legal_hold,
-            portfolio_asset_id,purged_at
+          select id::text,freelancer_user_id::text,storage_path,document_status,retention_until,legal_hold,purged_at
           from public.rights_evidence_documents where id=$1::uuid for update
         """, rid)
         if not row or row["purged_at"]:
@@ -382,13 +380,13 @@ async def purge_resource(conn: asyncpg.Connection, job: asyncpg.Record, storage:
             raise RuntimeError("Evidence retention or legal hold blocks document purge")
         if row["document_status"] not in {"revoked","expired"}:
             raise RuntimeError("Evidence document state does not permit purge")
-        if row["portfolio_asset_id"]:
-            active = await conn.fetchval("""
-              select exists(select 1 from public.portfolio_assets
-                where id=$1::uuid and rights_status='active' and moderation_status in ('approved','under_review'))
-            """, row["portfolio_asset_id"])
-            if active:
-                raise RuntimeError("Evidence document is still a dependency of an active portfolio asset")
+        active = await conn.fetchval("""
+          select exists(select 1 from public.portfolio_assets
+            where rights_evidence_document_id=$1::uuid and rights_status='active'
+              and moderation_status in ('approved','under_review'))
+        """, rid)
+        if active:
+            raise RuntimeError("Evidence document is still a dependency of an active portfolio asset")
         if not safe_storage_path(row["storage_path"], row["freelancer_user_id"], row["id"]):
             raise RuntimeError("Evidence object path failed ownership validation")
         await storage.delete(EVIDENCE_BUCKET, [row["storage_path"]])
