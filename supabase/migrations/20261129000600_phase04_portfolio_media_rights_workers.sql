@@ -75,7 +75,6 @@ $;
 create table if not exists public.rights_evidence_documents (
   id uuid primary key default gen_random_uuid(),
   freelancer_user_id uuid not null references public.freelancer_profiles(user_id) on delete restrict,
-  portfolio_asset_id uuid,
   evidence_type text not null check (evidence_type in ('ownership','consent','license','release','authorization','other')),
   document_version integer not null check (document_version between 1 and 1000),
   storage_path text not null unique,
@@ -95,8 +94,6 @@ create table if not exists public.rights_evidence_documents (
   uploaded_by uuid not null references public.profiles(id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint rights_evidence_asset_owner_fk foreign key(portfolio_asset_id,freelancer_user_id)
-    references public.portfolio_assets(id,freelancer_user_id) on delete restrict deferrable initially deferred,
   constraint rights_evidence_version_unique unique(freelancer_user_id,evidence_type,document_version)
 );
 alter table public.portfolio_assets drop constraint if exists portfolio_assets_rights_evidence_document_fk;
@@ -104,6 +101,8 @@ alter table public.portfolio_assets add constraint portfolio_assets_rights_evide
   foreign key(rights_evidence_document_id) references public.rights_evidence_documents(id) on delete restrict
   deferrable initially deferred;
 
+create unique index if not exists portfolio_assets_evidence_document_unique
+  on public.portfolio_assets(rights_evidence_document_id) where rights_evidence_document_id is not null;
 create index if not exists rights_evidence_owner_idx
   on public.rights_evidence_documents(freelancer_user_id,evidence_type,document_version desc);
 create index if not exists rights_evidence_expiry_idx
