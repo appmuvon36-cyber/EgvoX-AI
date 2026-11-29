@@ -273,3 +273,17 @@ Phase 03 status: **IN PROGRESS**. See `docs/engineering/PHASE_03_AUDIT.md`. No P
 - [ ] Phase 03 engineering completion certification (blocked until required CI passes and any defects are resolved).
 
 Evidence status must remain separated: implementation commits do not imply local, CI, hosted or release verification. Phase 04 must not start until Phase 03 engineering DoD is evidenced.
+
+
+### Phase 03 continuation — media and inquiry hardening (2026-11-29)
+
+- [x] Super Admin featured-image upload through authenticated FastAPI and backend-only Supabase Storage credential.
+- [x] Public-read CMS media bucket with restricted MIME types, size limit, image decoding/re-encoding and audit event.
+- [x] HMAC-protected per-business-email inquiry rate limit; no raw email/IP rate-limit key storage.
+- [x] Forward-only enterprise inquiry lifecycle with backend row lock and audit metadata.
+- [x] Honeypot controls on both public partnership forms and removal of unsupported RFP workspace tracking claims.
+- [x] CMS preview includes featured image and SEO search preview.
+- [x] Locale-aware SEO coverage for public catalog routes and dynamic resource hreflang sitemap entries.
+- [x] Migration rerun safety and 29 focused Phase 03 pgTAP assertions.
+- [ ] Latest-main CI all required jobs pass.
+- [ ] Phase 03 engineering completion certification.
