@@ -21,7 +21,7 @@ ROLE_KEYS = {
  "freelancer_qa_specialist":{"qa_capabilities","domain_knowledge","tools","checklists","qualifications","conflict_declaration","independence_notes"},
 }
 FORBIDDEN_COMMERCIAL={"price","pricing","rate","hourly_rate","unit_rate","price_range","budget","fee","fees","currency"}
-COMMERCIAL_TEXT=re.compile(r"\\b(price|pricing|hourly\\s+rate|unit\\s+rate|price\\s+range|budget|fee|fees|idr|usd|eur)\\b|[$€£]\\s?\\d",re.I)
+COMMERCIAL_TEXT=re.compile(r"\b(price|pricing|hourly\s+rate|unit\s+rate|price\s+range|budget|fee|fees|idr|usd|eur)\b|[$€£]\s?\d",re.I)
 PUBLIC_ROLE_FIELDS={
  "freelancer_contributor":{"activity_domains","capture_perspective","mounting","devices","resolutions","fps","formats","audio_capability","stabilization","field_of_view"},
  "freelancer_annotator":{"specializations","domain_knowledge","tools","schemas","formats","verified_qualifications","sample_output_anonymized"},
