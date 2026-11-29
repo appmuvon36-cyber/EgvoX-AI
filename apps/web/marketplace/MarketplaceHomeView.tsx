@@ -24,7 +24,7 @@ export const MarketplaceHomeView: React.FC = () => {
               <h2 className="mt-4 text-lg font-bold">{isId ? 'Project Vendor' : 'Vendor Projects'}</h2>
               <p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">{isId ? 'Project yang telah disetujui untuk ditampilkan kepada publik.' : 'Projects approved for public discovery.'}</p>
               <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#027F86]">{isId ? 'Buka katalog' : 'Open catalog'} <ArrowRight className="h-4 w-4" /></span>
-              <p className="mt-3 text-xs text-[var(--egvox-text-muted)]">{isId ? 'Belum ada listing publik yang disetujui.' : 'No approved public listings yet.'}</p>
+              <p className="mt-3 text-xs text-[var(--egvox-text-muted)]">{isId ? 'Katalog publik belum dibuka.' : 'Public catalog listings are not available yet.'}</p>
             </Link>
             <Link href="/marketplace/services" className="group rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-6 transition-colors hover:border-[#FC840E]">
               <Users className="h-6 w-6 text-[#FC840E]" />
