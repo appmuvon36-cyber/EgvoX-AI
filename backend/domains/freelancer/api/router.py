@@ -655,7 +655,8 @@ async def moderation_queue(resource_type:Resource|None=Query(default=None),statu
             from public.freelancer_profile_roles r where r.user_id=p.user_id),'[]'::jsonb)) review_details
         from public.freelancer_profiles p
         where p.profile_status in ('submitted','under_review','changes_requested','suspended') and ($1::text is null or p.profile_status=$1)
-        order by p.created_at limit $2""",status,limit);items.extend(dict(r) for r in rows)
+        and ($2::text is null or exists(select 1 from public.freelancer_profile_roles pr where pr.user_id=p.user_id and pr.role_id=$2))
+        order by p.created_at limit $3""",status,role_id,limit);items.extend(dict(r) for r in rows)
     if resource_type in (None,"listing"):
         rows=await db.fetch("""select 'listing' resource_type,l.id::text resource_id,l.freelancer_user_id::text freelancer_user_id,l.title,l.status,l.role_id,l.created_at,
         jsonb_build_object('summary',l.summary,'description',l.description,'capability_tags',l.capability_tags,
@@ -669,7 +670,9 @@ async def moderation_queue(resource_type:Resource|None=Query(default=None),statu
         s.display_name title,s.verification_status status,null::text role_id,s.created_at,
         jsonb_build_object('skill_code',s.skill_code,'category',s.category,'evidence_reference',s.evidence_reference) review_details
         from public.freelancer_skills s where s.verification_status in ('pending','unverified')
-        and ($1::text is null or s.verification_status=$1) order by s.created_at limit $2""",status,limit);items.extend(dict(r) for r in rows)
+        and ($1::text is null or s.verification_status=$1)
+        and ($2::text is null or exists(select 1 from public.service_listing_skills ls join public.service_listings l on l.id=ls.listing_id where ls.skill_id=s.id and l.role_id=$2))
+        order by s.created_at limit $3""",status,role_id,limit);items.extend(dict(r) for r in rows)
     if resource_type in (None,"portfolio"):
         rows=await db.fetch("""select 'portfolio' resource_type,a.id::text resource_id,a.freelancer_user_id::text freelancer_user_id,
         a.original_filename title,a.moderation_status status,l.role_id,a.created_at,
