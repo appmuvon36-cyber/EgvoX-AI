@@ -23,7 +23,7 @@ export const ContentManagementView: React.FC = () => {
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const load=useCallback(async()=>{
-  setLoading(true);setError('');
+  setError('');
   try{
    const [content,inquiries]=await Promise.all([
     egvoxApi<{items:PublicContentDTO[]}>('/admin/content'),
@@ -33,7 +33,17 @@ export const ContentManagementView: React.FC = () => {
   }catch(e){setError(e instanceof Error?e.message:'Unable to load CMS data');}
   finally{setLoading(false);}
  },[]);
- useEffect(()=>{void load();},[load]);
+ useEffect(()=>{
+  let active=true;
+  Promise.all([
+   egvoxApi<{items:PublicContentDTO[]}>('/admin/content'),
+   egvoxApi<{items:EnterpriseInquiryDTO[]}>('/admin/enterprise-inquiries')
+  ]).then(([content,inquiries])=>{
+   if(active){setItems(content.items);setLeads(inquiries.items);}
+  }).catch(e=>{if(active)setError(e instanceof Error?e.message:'Unable to load CMS data');})
+    .finally(()=>{if(active)setLoading(false);});
+  return ()=>{active=false;};
+ },[]);
  const setField=<K extends keyof FormState>(key:K,value:FormState[K])=>setForm(old=>({...old,[key]:value}));
  const reset=()=>{setEditing(null);setForm(blank);setPreview(false);};
  const edit=(item:PublicContentDTO)=>{
