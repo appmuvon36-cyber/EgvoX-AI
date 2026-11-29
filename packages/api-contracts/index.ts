@@ -121,10 +121,17 @@ export interface InvitationDeliveryDTO {
 export type InvitationAcceptDTO = { status: 'accepted'; organization_id: string };
 export type InvitationRejectDTO = { status: 'rejected' };
 export type InvitationRevokeDTO = { status: 'revoked' };
-export interface InvitationDeliveryEnvelopeDTO {
-  invitation: Pick<InvitationDTO, 'id' | 'email' | 'role_id' | 'status' | 'expires_at'> & { organization_id?: string };
+export interface InvitationCreateResponseDTO {
+  invitation: Pick<InvitationDTO, 'id' | 'email' | 'role_id' | 'status' | 'expires_at'>;
   delivery: InvitationDeliveryDTO;
 }
+export interface InvitationResendResponseDTO {
+  invitation: Pick<InvitationDTO, 'id' | 'email' | 'role_id' | 'expires_at'> & { organization_id: string };
+  delivery: InvitationDeliveryDTO;
+}
+export interface InvitationAcceptDTO { status: 'accepted'; organization_id: string }
+export interface InvitationRejectDTO { status: 'rejected' }
+export interface InvitationRevokeDTO { status: 'revoked' }
 export interface OrganizationContextDTO { active_organization_id: string }
 export interface VerificationCreateRequest {
   subject_type: 'freelancer' | 'organization'; subject_id?: string | null;
