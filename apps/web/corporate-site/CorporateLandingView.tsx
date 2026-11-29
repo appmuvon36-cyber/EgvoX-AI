@@ -545,14 +545,14 @@ export const CorporateLandingView: React.FC = () => {
             <div className="space-y-3 pt-2">
               {(locale === 'id'
                 ? [
-                    'Perekaman video egocentric terstruktur dengan versi Capture Specification baku.',
+                    'Model perekaman video egocentric terstruktur dengan Capture Specification berversi sedang dirancang.',
                     'Layanan anotasi manusia direncanakan sebagai opsi setelah Freelancer Service Catalog tersedia.',
-                    'Private raw video submission & Data Rights Manifest untuk kepatuhan privasi dan lisensi.',
+                    'Private raw video submission dan Data Rights Manifest merupakan kontrol target untuk fase produksi berikutnya.',
                   ]
                 : [
-                    'Structured first-person egocentric video capture under versioned Capture Specifications.',
+                    'Structured first-person egocentric capture under versioned Capture Specifications is part of the planned operating model.',
                     'Optional human annotation is planned after the Freelancer Service Catalog becomes available.',
-                    'Private raw video submission & Data Rights Manifest ensuring privacy and licensing compliance.',
+                    'Private raw media submission and Data Rights Manifest are target controls for later production phases.',
                   ]
               ).map((point) => (
                 <div key={point} className="flex items-start gap-2.5 text-sm text-[var(--egvox-text-primary)]">
@@ -620,13 +620,13 @@ export const CorporateLandingView: React.FC = () => {
                     ? [
                         { title: 'Rencana Publikasi Project Catalog', desc: 'Project Catalog dirancang untuk memuat spesifikasi project setelah domain Vendor tersedia.' },
                         { title: 'Rencana Rekrutmen Talenta', desc: 'Discovery talenta akan tersedia setelah profil dan katalog Freelancer diluncurkan.' },
-                        { title: 'Anotasi Opsional Fleksibel', desc: 'Pesan collection-only jika memakai annotator internal, atau tambah layanan anotasi freelance saat dibutuhkan.' },
-                        { title: 'QA Gate & Delivery Terstruktur', desc: 'Terima raw video tervalidasi checksum SHA-256 lengkap dengan manifest izin dan riwayat transaksi.' },
+                        { title: 'Rencana Anotasi Fleksibel', desc: 'Opsi collection-only dan anotasi freelance direncanakan setelah service catalog tersedia.' },
+                        { title: 'Rencana QA Gate & Delivery', desc: 'Model delivery dirancang mencakup checksum, rights manifest, dan audit trail setelah workflow produksi tersedia.' },
                       ]
                     : [
                         { title: 'Planned Project Catalog Publication', desc: 'Vendor project listings are planned after the catalog domain and moderation workflow are delivered.' },
                         { title: 'Planned Specialist Recruitment', desc: 'Talent discovery is planned after Freelancer profiles and catalogs are delivered.' },
-                        { title: 'Optional Flexible Annotation', desc: 'Order collection-only when using internal annotators, or add freelance annotation hours anytime.' },
+                        { title: 'Planned Flexible Annotation', desc: 'Collection-only and optional freelance annotation choices are planned after the service catalog is delivered.' },
                         { title: 'QA Gate & Structured Delivery', desc: 'The target delivery model includes checksum-verified assets, rights manifests and auditable financial records after the related phases are delivered.' },
                       ]
                   ).map((item) => (
@@ -642,13 +642,13 @@ export const CorporateLandingView: React.FC = () => {
                         { title: 'Rencana Kontrak Resmi Platform', desc: 'Enterprise dapat mengirim inquiry awal; kontrak dan Official Project memerlukan fase lanjutan.' },
                         { title: 'Managed Official Project · Planned', desc: 'Model Enterprise akan mengalokasikan workforce setelah kontrak dan Official Project workflow tersedia.' },
                         { title: 'Rencana SLA & Pelaporan', desc: 'Pelaporan SLA dan progres akan tersedia setelah workflow project terkelola diluncurkan.' },
-                        { title: 'Kepatuhan Rights & Privasi', desc: 'Data Rights Manifest mencatat kepemilikan, consent peserta, lokasi, retensi, dan izin penggunaan komersial.' },
+                        { title: 'Rencana Kontrol Rights & Privasi', desc: 'Data Rights Manifest dirancang untuk mencatat kepemilikan, consent peserta, lokasi, retensi, dan izin komersial.' },
                       ]
                     : [
                         { title: 'Planned Official Platform Contract', desc: 'Enterprise can submit an initial inquiry; contracts and Official Projects require later phases.' },
                         { title: 'Managed Official Projects · Planned', desc: 'The Enterprise model plans workforce allocation after contract and Official Project workflows are delivered.' },
                         { title: 'Planned SLA & Reporting', desc: 'SLA and progress reporting are planned after managed project workflows are delivered.' },
-                        { title: 'Rights & Privacy Compliance', desc: 'Data Rights Manifest records ownership, participant consent, venue clearance, and license bounds.' },
+                        { title: 'Planned Rights & Privacy Controls', desc: 'The Data Rights Manifest is designed to record ownership, participant consent, venue clearance and license bounds.' },
                       ]
                   ).map((item) => (
                     <div key={item.title} className="rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-4">
