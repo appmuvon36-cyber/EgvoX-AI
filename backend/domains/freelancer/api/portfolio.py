@@ -199,7 +199,7 @@ async def public_portfolio_preview(asset_id:UUID,request:Request,
 
 
 @router.get("/public/freelancers/portfolio/{asset_id}/thumbnail")
-async def public_portfolio_thumbnail(asset_id:UUID,
+async def public_portfolio_thumbnail(asset_id:UUID,request:Request,
     _rate=Depends(public_rate_limit("freelancer.public_thumbnail",60,60)),db=Depends(public_db_connection)):
     row=await db.fetchrow("""select a.thumbnail_storage_path from public.portfolio_assets a
       join public.service_listings l on l.id=a.listing_id
@@ -214,7 +214,7 @@ async def public_portfolio_thumbnail(asset_id:UUID,
         and (a.consent_expires_at is null or a.consent_expires_at>now())
         and (a.preview_expires_at is null or a.preview_expires_at>now())""",asset_id)
     if not row or not row["thumbnail_storage_path"]: raise HTTPException(404,"Portfolio thumbnail is not public")
-    return await _stream_private_object(row["thumbnail_storage_path"],"image/webp",Request)
+    return await _stream_private_object(row["thumbnail_storage_path"],"image/webp",request)
 
 
 @router.post("/admin/freelancer/portfolio/{asset_id}/retry-purge")
@@ -256,6 +256,6 @@ async def admin_portfolio_preview(asset_id:UUID,request:Request,
         raise HTTPException(410,"Portfolio media is revoked, expired or not ready")
     if row["consent_expires_at"] and row["consent_expires_at"]<=now: raise HTTPException(410,"Portfolio consent expired")
     if row["preview_expires_at"] and row["preview_expires_at"]<=now: raise HTTPException(410,"Portfolio preview expired")
-    if row["evidence_status"]!="approved" or (row["evidence_expires_at"] and row["evidence_expires_at"]<=now):
+    if row["evidence_status"] in {None,"revoked","expired"} or (row["evidence_expires_at"] and row["evidence_expires_at"]<=now):
         raise HTTPException(410,"Rights evidence is not valid")
     return await _stream_private_object(row["preview_storage_path"],row["preview_mime_type"],request)
