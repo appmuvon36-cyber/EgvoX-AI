@@ -232,3 +232,89 @@ export interface EnterpriseInquiryDTO {
   created_at: string;
   updated_at: string;
 }
+
+
+export type FreelancerRoleId = 'freelancer_contributor' | 'freelancer_annotator' | 'freelancer_qa_specialist';
+export type FreelancerAvailability = 'available' | 'limited' | 'unavailable';
+export type FreelancerCapacityPeriod = 'day' | 'week' | 'month';
+export type FreelancerReviewStatus = 'draft' | 'submitted' | 'under_review' | 'changes_requested' | 'approved' | 'published' | 'suspended' | 'archived' | 'rejected';
+export type FreelancerQualificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected';
+export type FreelancerSkillCategory = 'capture' | 'annotation' | 'quality_assurance' | 'domain' | 'tool' | 'format';
+export interface FreelancerRoleInputDTO { role_id: FreelancerRoleId; role_details: Record<string, unknown> }
+export interface FreelancerProfileUpsertRequestDTO {
+  public_handle: string; headline: string; biography: string; experience_years: number;
+  country_code: string; city: string; coverage: string[]; capacity_units: number;
+  capacity_period: FreelancerCapacityPeriod; availability_status: FreelancerAvailability;
+  sla_response_hours: number; service_scope: string; exclusions?: string;
+  roles: FreelancerRoleInputDTO[];
+}
+export interface FreelancerProfileRoleDTO {
+  role_id: FreelancerRoleId; role_details: Record<string, unknown>;
+  qualification_status: FreelancerQualificationStatus; updated_at: string;
+}
+export interface FreelancerSkillDTO {
+  id: string; skill_code: string; display_name: string; category: FreelancerSkillCategory;
+  verification_status: FreelancerQualificationStatus; evidence_reference?: string | null;
+}
+export interface FreelancerProfileDTO {
+  user_id: string; public_handle: string; headline: string; biography: string;
+  experience_years: number; country_code: string; city: string; coverage: string[];
+  capacity_units: number; capacity_period: FreelancerCapacityPeriod;
+  availability_status: FreelancerAvailability; sla_response_hours: number;
+  service_scope: string; exclusions: string; profile_status: FreelancerReviewStatus;
+  review_reason?: string | null; reviewed_at?: string | null;
+}
+export interface FreelancerProfileResponseDTO {
+  profile: FreelancerProfileDTO | null; roles: FreelancerProfileRoleDTO[];
+  skills: FreelancerSkillDTO[]; available_roles: FreelancerRoleId[];
+}
+export interface FreelancerSkillCreateRequestDTO {
+  skill_code: string; display_name: string; category: FreelancerSkillCategory;
+  evidence_reference?: string | null;
+}
+export interface FreelancerCapabilityCreateRequestDTO {
+  slug: string; role_id: FreelancerRoleId; title: string; summary: string; description: string;
+  capability_tags: string[]; equipment_tools: string[]; qualifications: string[];
+  technical_details: Record<string, unknown>; skill_ids: string[]; capacity_units: number;
+  capacity_period: FreelancerCapacityPeriod; availability_status: FreelancerAvailability;
+  sla_response_hours: number; service_scope: string; exclusions?: string;
+}
+export interface FreelancerCapabilityListingDTO extends Omit<FreelancerCapabilityCreateRequestDTO, 'skill_ids'> {
+  id: string; status: FreelancerReviewStatus; skill_ids: string[]; review_reason?: string | null;
+  reviewed_at?: string | null; published_at?: string | null; created_at: string; updated_at: string;
+}
+export interface FreelancerPortfolioRightsRequestDTO {
+  listing_id: string; ownership_basis: 'created_by_uploader' | 'licensed' | 'authorized_agent';
+  consent_confirmed: true; license_identifier: string; permitted_purpose: ['public_portfolio_preview'];
+  restriction_notes?: string; rights_evidence_reference: string; anonymized?: boolean;
+  consent_expires_at?: string | null;
+}
+export interface FreelancerPortfolioAssetDTO {
+  id: string; listing_id: string; original_filename: string; mime_type: 'image/webp';
+  size_bytes: number; ownership_basis: string; license_identifier: string;
+  permitted_purpose: string[]; redistribution_rights: false; ai_training_allowed: false;
+  restriction_notes: string; rights_evidence_reference: string; anonymized: boolean;
+  watermark_applied: boolean; consent_expires_at: string | null; rights_status: string;
+  moderation_status: string; moderation_reason?: string | null; storage_purge_pending: boolean;
+}
+export interface PublicFreelancerCapabilityDTO {
+  id: string; slug: string; role_id: FreelancerRoleId; title: string; summary: string;
+  description: string; capability_tags: string[]; equipment_tools: string[]; qualifications: string[];
+  qualification_status: FreelancerQualificationStatus; technical_details: Record<string, unknown>;
+  capacity_units: number; capacity_period: FreelancerCapacityPeriod;
+  availability_status: FreelancerAvailability; sla_response_hours: number;
+  service_scope: string; exclusions: string; published_at: string; public_handle: string;
+  headline: string; biography: string; experience_years: number; country_code: string; city: string;
+  coverage: string[]; skills: Array<Pick<FreelancerSkillDTO, 'display_name' | 'category' | 'verification_status'>>;
+  portfolio_previews: Array<{ id: string; preview_endpoint: string }>;
+  recruit_path?: string | null;
+}
+export interface FreelancerModerationItemDTO {
+  resource_type: 'profile' | 'listing' | 'portfolio' | 'skill'; resource_id: string;
+  freelancer_user_id: string; title: string; status: string; role_id: FreelancerRoleId | null;
+  created_at: string; review_details?: Record<string, unknown>;
+}
+export interface FreelancerModerationDecisionRequestDTO {
+  decision: 'start_review' | 'approve' | 'publish' | 'reject' | 'request_revision' | 'suspend' | 'restore' | 'archive' | 'takedown';
+  reason?: string | null;
+}
