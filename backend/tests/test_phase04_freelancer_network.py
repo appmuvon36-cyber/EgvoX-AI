@@ -29,7 +29,8 @@ from domains.freelancer.api.router import (
     _public_role_details,
     _sanitize_image,
     router,
-)from shared.security import public_rate_limit
+)
+from shared.security import public_rate_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATION = (ROOT / "supabase/migrations/20261129000500_phase04_freelancer_network.sql").read_text()
