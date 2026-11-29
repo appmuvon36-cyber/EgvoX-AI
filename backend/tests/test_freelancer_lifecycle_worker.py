@@ -36,7 +36,7 @@ def test_video_container_signature_validation_is_mime_bound():
 
 def test_preview_transcoding_is_bounded_and_watermarked():
     video, thumbnail = ffmpeg_preview_args("source.mp4", "preview.mp4", "thumbnail.webp", "watermark.png")
-    assert "overlay=W-w-16:H-h-16" in video
+    assert any("overlay=W-w-16:H-h-16" in arg for arg in video)
     assert "-t" in video and "30" in video
     assert "libx264" in video and "aac" in video
     assert "watermark.png" in video
