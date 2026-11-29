@@ -1,13 +1,15 @@
 from pathlib import Path
+from io import BytesIO
 
 import pytest
 from pydantic import ValidationError
 
 from fastapi import HTTPException
+from PIL import Image
 
 from domains.content.api.router import (
     ContentCreate, ContentUpdate, EnterpriseInquiryCreate,
-    inquiry_rate_limit_key, validate_inquiry_transition,
+    inquiry_rate_limit_key, sanitize_featured_image, validate_inquiry_transition,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -117,3 +119,44 @@ def test_inquiry_rate_limit_key_is_normalized_and_hmac_protected():
     assert first != other_secret
     assert "buyer@example.com" not in first
     assert len(first) == 64
+
+
+
+def test_featured_image_upload_accepts_and_sanitizes_valid_png():
+    source = BytesIO()
+    Image.new("RGBA", (16, 12), (20, 120, 130, 255)).save(source, format="PNG")
+    sanitized, mime_type, extension = sanitize_featured_image(source.getvalue(), "image/png")
+    assert sanitized.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    assert mime_type == "image/png"
+    assert extension == "png"
+
+
+def test_featured_image_upload_rejects_mime_mismatch_svg_and_oversize():
+    source = BytesIO()
+    Image.new("RGB", (8, 8), (1, 2, 3)).save(source, format="JPEG")
+    with pytest.raises(HTTPException) as mismatch:
+        sanitize_featured_image(source.getvalue(), "image/png")
+    assert mismatch.value.status_code == 415
+    with pytest.raises(HTTPException) as svg:
+        sanitize_featured_image(b"<svg xmlns='http://www.w3.org/2000/svg'></svg>", "image/svg+xml")
+    assert svg.value.status_code == 415
+    with pytest.raises(HTTPException) as oversized:
+        sanitize_featured_image(b"x" * (5 * 1024 * 1024 + 1), "image/png")
+    assert oversized.value.status_code == 413
+
+
+def test_phase03_storage_and_migration_are_rerunnable():
+    sql = MIGRATION.lower()
+    assert "create table if not exists public.public_content" in sql
+    assert "drop policy if exists public_content_api_read" in sql
+    assert "egvox-public-content" in sql
+    assert "content.media.upload" in sql
+    assert "content.media_uploaded" in sql
+    assert "unique(content_type,slug)" in sql
+
+
+def test_media_upload_is_permission_gated_and_server_side():
+    assert '"/admin/content/media"' in ROUTER
+    assert 'require_permission(db,actor,"content.media.upload")' in ROUTER
+    assert "supabase_service_role_key" in ROUTER
+    assert "storage/v1/object/egvox-public-content" in ROUTER
