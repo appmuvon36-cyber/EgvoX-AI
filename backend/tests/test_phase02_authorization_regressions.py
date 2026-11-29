@@ -80,3 +80,23 @@ def test_fastapi_checks_live_supabase_session_revocation():
     assert 'claims["session_id"]' in security
     assert "public.is_auth_session_active($1::uuid,$2::uuid)" in security
     assert "Session has expired or been revoked" in security
+
+
+def test_invitation_role_is_scoped_to_organization_kind():
+    assert 'select kind from public.organizations where id=$1::uuid' in ORG_ROUTER
+    assert '"vendor": {"vendor_admin", "vendor_project_manager"}' in ORG_ROUTER
+    assert '"enterprise": {"enterprise_member"}' in ORG_ROUTER
+    assert "Invitation role is not assignable for this organization type" in ORG_ROUTER
+
+
+def test_sensitive_identity_mutations_have_durable_rate_limits():
+    expected = {
+        "organization.context_switch",
+        "organization.invitation_accept",
+        "organization.invitation_reject",
+        "organization.invitation_revoke",
+        "organization.membership_update",
+        "verification.draft_submit",
+        "verification.decision",
+    }
+    assert all(f'rate_limit("{action}"' in ORG_ROUTER for action in expected)
