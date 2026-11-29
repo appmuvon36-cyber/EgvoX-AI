@@ -140,7 +140,7 @@ This section supersedes outdated statements in Section 7 where later direct comm
 - Inquiry status transitions are forward-only and validated in the backend under row lock. closed is terminal; duplicate same-status updates are idempotent and no longer create duplicate audit transitions.
 - Both public inquiry forms include honeypot fields. The enterprise success state no longer claims that an RFP pipeline or document tracking workspace is already available.
 - CMS preview now includes image, summary, body and search-result metadata. Inquiry status controls show only permitted next states.
-- Content slugs are shared across locales to make canonical and hreflang resource paths deterministic.
+- The CMS convention uses the same slug for Indonesian and English translations so canonical and hreflang resource paths align; database uniqueness remains scoped to content type, slug and locale.
 - Phase 03 migration now uses IF NOT EXISTS, recreates its named policies idempotently, and upserts the CMS Storage bucket.
 - Locale-specific SEO metadata now also covers marketplace project and freelancer service catalog pages; dynamic resource sitemap entries include both language alternates. Canonical/Open Graph URLs derive from the configured site metadata base.
 - Runtime environment examples document the canonical site URL and optional inquiry HMAC secret.
