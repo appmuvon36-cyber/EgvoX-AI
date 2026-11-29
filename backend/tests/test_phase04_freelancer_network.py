@@ -13,14 +13,23 @@ from types import SimpleNamespace
 from uuid import UUID
 
 from domains.freelancer.api.router import (
-    get_profile, patch_listing, revoke_portfolio, moderate,
-    ListingPatch, ModerationInput,
-    
-    ListingInput, ListingPatch, ModerationInput, ProfileInput, PublicCapabilityDTO,
-    RightsInput, RoleInput, _assert_moderation_transition, _contains_commercial_text,
-    _public_role_details, _sanitize_image, router,
-)
-from shared.security import public_rate_limit
+    get_profile,
+    patch_listing,
+    revoke_portfolio,
+    moderate,
+    ListingInput,
+    ListingPatch,
+    ModerationInput,
+    ProfileInput,
+    PublicCapabilityDTO,
+    RightsInput,
+    RoleInput,
+    _assert_moderation_transition,
+    _contains_commercial_text,
+    _public_role_details,
+    _sanitize_image,
+    router,
+)from shared.security import public_rate_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATION = (ROOT / "supabase/migrations/20261129000500_phase04_freelancer_network.sql").read_text()
