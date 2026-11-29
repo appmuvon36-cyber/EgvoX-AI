@@ -213,7 +213,7 @@ async def public_content_list(content_type: ContentType | None = Query(default=N
             and translated.locale=$1 and translated.status='published'
             and translated.published_at is not null and translated.published_at<=now()
         ))
-        order by c.content_type,c.sort_order,c.created_at desc limit $3""",locale,content_type,limit)
+        order by c.content_type,c.sort_order,c.created_at desc,c.id limit $3 offset $4""",locale,content_type,limit,offset)
     return {"items":[_content_row(row) for row in rows]}
 
 @router.get("/content/{content_type}/{slug}")
