@@ -220,8 +220,8 @@ create policy service_listings_api_update on public.service_listings for update 
 
 drop policy if exists service_listing_skills_api_all on public.service_listing_skills;
 create policy service_listing_skills_api_all on public.service_listing_skills for all to egvox_api
- using (exists(select 1 from public.service_listings l where l.id=listing_id and (l.freelancer_user_id=auth.uid() or public.has_permission('freelancer.moderation.read',null))))
- with check (exists(select 1 from public.service_listings l where l.id=listing_id and (l.freelancer_user_id=auth.uid() or public.has_permission('freelancer.moderation.decide',null))));
+ using (exists(select 1 from public.service_listings l where l.id=listing_id and ((l.freelancer_user_id=auth.uid() and public.has_permission('freelancer.listing.write',null)) or public.has_permission('freelancer.moderation.read',null))))
+ with check (exists(select 1 from public.service_listings l where l.id=listing_id and ((l.freelancer_user_id=auth.uid() and public.has_permission('freelancer.listing.write',null)) or public.has_permission('freelancer.moderation.decide',null))));
 
 drop policy if exists portfolio_assets_api_select on public.portfolio_assets;
 create policy portfolio_assets_api_select on public.portfolio_assets for select to egvox_api
@@ -249,7 +249,8 @@ revoke all on public.freelancer_profiles,public.freelancer_profile_roles,public.
  public.service_listings,public.service_listing_skills,public.portfolio_assets,public.freelancer_moderation_events
  from public,anon,authenticated;
 grant select,insert,update on public.freelancer_profiles,public.freelancer_profile_roles,public.freelancer_skills,
- public.service_listings,public.service_listing_skills,public.portfolio_assets to egvox_api;
+ public.service_listings,public.portfolio_assets to egvox_api;
+grant select,insert,update,delete on public.service_listing_skills to egvox_api;
 grant select,insert on public.freelancer_moderation_events to egvox_api;
 grant usage,select on sequence public.freelancer_moderation_events_id_seq to egvox_api;
 
