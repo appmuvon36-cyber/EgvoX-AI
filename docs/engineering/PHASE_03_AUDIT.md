@@ -1,0 +1,82 @@
+# Phase 03 — Public Website & CMS Audit
+
+**Date:** 2026-11-29  
+**Repository:** `appmuvon36-cyber/EgvoX-AI`  
+**Branch:** `main` (direct commits only)  
+**Canonical scope:** `MASTER_PRD.md` v1.3, Phase 03  
+**Status:** IN PROGRESS — audit baseline established; implementation not yet certified.
+
+## 1. Governing requirements
+
+Phase 03 deliverables:
+- Public landing page sections.
+- Multi-language content.
+- SEO.
+- FAQ and resources.
+- CMS/admin controls.
+- Project preview section.
+- Freelancer preview section.
+- Enterprise partnership form.
+
+Exit criterion: a complete public website with functioning CTA and durable lead capture.
+
+Phase boundary: do not implement Phase 04 Freelancer Network & Service Catalog, Phase 05 Dataset Vendor Project Catalog, enterprise CRM pipeline, recruitment, payments, media submission, or later business workflows. Public previews may only display actual approved/published records exposed through a public read API; no mock or seeded business data may appear in production.
+
+## 2. Repository baseline inspected
+
+- Root Next.js App Router and existing corporate/public shell remain the source of truth.
+- `app/page.tsx` delegates to `apps/web/corporate-site/CorporateLandingView.tsx`.
+- Existing header/footer and responsive design system are reusable; no replacement app or new service is needed.
+- Existing localization dictionary supports Indonesian and English, while parts of the landing page and FAQ are hard-coded inline.
+- Existing resource page is `app/resources/page.tsx`.
+- Existing enterprise form route is `app/enterprise/partnership/page.tsx`, backed by `EnterprisePartnershipView`.
+- Existing Super Admin control plane is `apps/admin/super-admin/SuperAdminPortal.tsx`; no dedicated CMS content-management module is present in its current navigation/modules.
+- FastAPI currently registers Identity and Organizations routers only. No public content/CMS API domain or enterprise inquiry persistence API is present.
+- Existing Supabase migration chain ends at `20261129000300_phase02_membership_rls_recursion_fix.sql`; no Phase 03 content/inquiry migration exists.
+- Public metadata is currently global in `app/layout.tsx`; no sitemap/robots route was found in the repository tree at audit time.
+
+## 3. Findings and required corrections
+
+### P0 — Lead capture is not durable
+The homepage and enterprise partnership form call `submitEnterpriseInquiry` from `useAppState`. This is client-side application state, not a FastAPI-backed persisted lead. The UI can display a submitted state without a durable server record. Replace this with a typed public FastAPI submission endpoint, server-side validation, consent capture, abuse/rate controls, and a truthful success/error state. Do not route this public inquiry into authenticated organization onboarding or create an organization automatically.
+
+### P0 — Public previews use fabricated business records
+`CorporateLandingView` imports static `PROJECT_LISTINGS` and `FREELANCER_SERVICES`; `lib/catalog-data.ts` contains synthetic vendors, projects, people, ratings, counts, deadlines, budgets and service listings. These must not be shown as real public inventory. Until actual approved public records are available from their later-phase domains, render an honest empty/preview state with clear links/CTAs. Do not build Phase 04/05 catalog CRUD in Phase 03 to work around the dependency.
+
+### P1 — CMS is absent
+No CMS content schema, FastAPI content API, publish/draft workflow, or Super Admin CMS interface was found. Implement a bounded content-management capability for public pages, FAQ and resources only. Require Super Admin authorization on every write/publish action, immutable audit evidence, safe content validation and draft/published separation. Public clients must never write directly to Supabase.
+
+### P1 — Localization is partial
+Indonesian and English dictionaries exist, but significant public landing/FAQ/resource copy remains inline. Consolidate public-managed copy into locale-aware content contracts and ensure missing translations fall back safely without rendering raw keys or fabricated content.
+
+### P1 — SEO coverage is incomplete
+Global metadata exists, but route-specific metadata, canonical/alternate language metadata, sitemap and robots behavior require implementation and validation. Metadata must not assert unsupported inventory counts, testimonials, customer logos or operational claims.
+
+### P1 — Resource/support form behavior
+The resource support form currently clears local state and displays a success toast without a durable support record. Phase 03 must not falsely represent an unsaved request as submitted. Either connect it to an explicitly scoped durable intake endpoint or present an honest mail/contact route without a success claim.
+
+## 4. Implementation constraints
+
+- Preserve existing public UI composition, design tokens, typography, brand assets and responsive behavior; only make changes needed to satisfy Phase 03 deliverables and remove false data/success.
+- Use the existing FastAPI runtime and Supabase PostgreSQL. No new database, Firebase data source, backend service or direct browser Supabase CRUD.
+- Add ordered SQL migrations and isolated local Supabase tests; never reset or mutate hosted production during this phase.
+- Keep public read endpoints narrowly scoped to published content and approved public previews. Keep CMS mutations Super Admin-only with recent MFA and explicit permissions.
+- Do not create staging, deploy, run real-user tests or perform production smoke/transactions.
+- Keep all changes directly on `main`; no branch or implementation PR.
+
+## 5. Phase 03 work sequence
+
+1. Establish typed public content and enterprise inquiry contracts, schema/migration and FastAPI endpoints.
+2. Add isolated database/RLS/permission tests and backend validation/rate controls.
+3. Add Super Admin CMS draft/edit/publish controls with audit history.
+4. Integrate landing, FAQ, resources and enterprise lead form through typed FastAPI APIs.
+5. Remove static mock project/freelancer/vendor business records from production public previews; show only approved API data or honest empty states.
+6. Complete multilingual content fallback, route metadata, canonical/alternate links, sitemap and robots.
+7. Run exact-main CI (backend tests, local Supabase migrations/pgTAP, frontend lint/typecheck/build, security scans), document results and verify Phase 03 exit criteria.
+
+## 6. Initial baseline disposition
+
+- Phase 03 has started.
+- No Phase 03 application code, schema or hosted Supabase changes have been made in this audit step.
+- Highest-priority blockers are false local-only lead submission and synthetic public catalog previews.
+- CMS/API/schema implementation is required before Phase 03 can be called complete.
