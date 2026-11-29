@@ -88,7 +88,7 @@ async def own_evidence_documents(
     rows = await db.fetch("""
       select id::text,evidence_type,document_version,original_filename,mime_type,size_bytes,
         checksum_sha256,document_status,reviewer_reason,expires_at,retention_until,legal_hold,
-        portfolio_asset_id::text,created_at
+        created_at
       from public.rights_evidence_documents
       where freelancer_user_id=$1::uuid order by evidence_type,document_version desc
     """, actor.user_id)
