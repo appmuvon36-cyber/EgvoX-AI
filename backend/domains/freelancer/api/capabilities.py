@@ -106,7 +106,9 @@ class PublicSkillDTO(BaseModel):
 
 class PublicPreviewDTO(BaseModel):
     id: str
+    media_kind: Literal["image", "video"]
     preview_endpoint: str
+    thumbnail_endpoint: str | None = None
 
 class PublicCapabilityDTO(BaseModel):
     id: str
