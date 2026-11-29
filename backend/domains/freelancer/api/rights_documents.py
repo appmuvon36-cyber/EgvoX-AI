@@ -161,14 +161,14 @@ async def download_own_evidence(
 ):
     await require_permission(db, actor, "freelancer.portfolio.manage")
     row = await db.fetchrow("""
-      select storage_path,original_filename,mime_type,document_status
+      select storage_path,original_filename,mime_type,document_status,purged_at
       from public.rights_evidence_documents
       where id=$1::uuid and freelancer_user_id=$2::uuid
     """, document_id, actor.user_id)
     if not row:
         raise HTTPException(404, "Evidence document not found")
-    if row["document_status"] in {"revoked", "expired"}:
-        raise HTTPException(410, "Evidence document is revoked or expired")
+    if row["purged_at"]:
+        raise HTTPException(410, "Evidence object has been purged under retention policy")
     data = await _storage_read(row["storage_path"])
     await db.execute("""
       insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
@@ -209,13 +209,13 @@ async def download_evidence_for_review(
 ):
     await require_permission(db, actor, "freelancer.moderation.read")
     row = await db.fetchrow("""
-      select storage_path,original_filename,mime_type,document_status
+      select storage_path,original_filename,mime_type,document_status,purged_at
       from public.rights_evidence_documents where id=$1::uuid
     """, document_id)
     if not row:
         raise HTTPException(404, "Evidence document not found")
-    if row["document_status"] in {"revoked", "expired"}:
-        raise HTTPException(410, "Evidence document is revoked or expired")
+    if row["purged_at"]:
+        raise HTTPException(410, "Evidence object has been purged under retention policy")
     data = await _storage_read(row["storage_path"])
     await db.execute("""
       insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
