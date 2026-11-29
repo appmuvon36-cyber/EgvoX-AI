@@ -66,7 +66,7 @@ def ffmpeg_preview_args(source: str, preview: str, thumbnail: str, watermark: st
     ]
     thumb = [
         "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-        "-ss", "1", "-i", preview, "-frames:v", "1",
+        "-ss", "0.1", "-i", preview, "-frames:v", "1",
         "-vf", "scale='min(640,iw)':-2", "-c:v", "libwebp", "-quality", "78", thumbnail,
     ]
     return video, thumb
@@ -362,7 +362,7 @@ async def transcode_video(conn: asyncpg.Connection, job: asyncpg.Record, storage
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         raise RuntimeError("FFmpeg and ffprobe are required for video_transcode jobs; database-only expiry and purge jobs remain available")
     asset = await conn.fetchrow("""
-      select a.id::text,a.freelancer_user_id::text,a.storage_path,a.original_filename,a.mime_type,
+      select a.id::text,a.freelancer_user_id::text,a.storage_path,a.original_filename,a.mime_type,a.checksum_sha256,
         a.media_version,a.rights_status,a.retention_until,a.consent_expires_at,a.preview_expires_at,
         a.scheduled_takedown_at,a.rights_evidence_document_id,d.document_status evidence_status,
         d.expires_at evidence_expires_at
@@ -401,6 +401,9 @@ async def transcode_video(conn: asyncpg.Connection, job: asyncpg.Record, storage
     source_bytes = await storage.download(PORTFOLIO_BUCKET, asset["storage_path"])
     if len(source_bytes) > MAX_VIDEO_BYTES or not video_signature_valid(source_bytes, asset["mime_type"]):
         raise RuntimeError("Quarantined video failed file signature or size validation")
+    source_sha256 = hashlib.sha256(source_bytes).hexdigest()
+    if source_sha256 != asset["checksum_sha256"]:
+        raise RuntimeError("Quarantined video checksum does not match the upload manifest")
     with tempfile.TemporaryDirectory(prefix="egvox-video-") as tmp:
         source = str(Path(tmp) / "source.bin")
         preview = str(Path(tmp) / "preview.mp4")
@@ -432,7 +435,7 @@ async def transcode_video(conn: asyncpg.Connection, job: asyncpg.Record, storage
         "media_version": asset["media_version"], "preview_bytes": len(preview_bytes),
         "thumbnail_bytes": len(thumbnail_bytes), "duration_seconds": metadata["duration"],
         "video_codec": metadata["video_codec"], "audio_codec": metadata["audio_codec"],
-        "source_sha256": hashlib.sha256(source_bytes).hexdigest(),
+        "source_sha256": source_sha256,
     })
 
 
