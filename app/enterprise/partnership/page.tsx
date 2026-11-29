@@ -13,7 +13,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return {
     title, description,
     alternates: { canonical: '/enterprise/partnership', languages: { 'id-ID': '/enterprise/partnership?locale=id', 'en-US': '/enterprise/partnership?locale=en' } },
-    openGraph: { title, description, type: 'website', url: 'https://egvox.ai/enterprise/partnership' },
+    openGraph: { title, description, type: 'website', url: '/enterprise/partnership' },
   };
 }
 
