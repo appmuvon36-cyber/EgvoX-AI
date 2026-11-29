@@ -198,6 +198,21 @@ create policy portfolio_events_api_insert on public.portfolio_lifecycle_events f
        where d.id=resource_id and d.freelancer_user_id=auth.uid()))
  );
 
+drop policy if exists portfolio_assets_api_select on public.portfolio_assets;
+create policy portfolio_assets_api_select on public.portfolio_assets for select to egvox_api
+ using (freelancer_user_id=auth.uid() or (
+   moderation_status='approved' and rights_status='active' and media_processing_status='ready'
+   and ownership_confirmed=true and permission_to_publish_preview=true and consent_confirmed=true
+   and (consent_expires_at is null or consent_expires_at>now())
+   and (preview_expires_at is null or preview_expires_at>now())
+   and exists(select 1 from public.rights_evidence_documents d where d.id=rights_evidence_document_id
+     and d.document_status='approved' and d.revoked_at is null and d.purged_at is null
+     and (d.expires_at is null or d.expires_at>now()))
+   and exists(select 1 from public.service_listings l join public.freelancer_profiles p
+     on p.user_id=l.freelancer_user_id and p.profile_status='approved'
+     where l.id=listing_id and l.status='published')
+ ) or public.has_permission('freelancer.moderation.read',null));
+
 drop policy if exists portfolio_assets_worker_all on public.portfolio_assets;
 create policy portfolio_assets_worker_all on public.portfolio_assets for all to egvox_worker
  using (true) with check (true);
@@ -215,7 +230,7 @@ grant select on public.portfolio_lifecycle_events to egvox_api;
 grant insert on public.portfolio_lifecycle_events to egvox_api;
 grant usage,select on sequence public.portfolio_lifecycle_events_id_seq to egvox_api;
 
-grant select,update(media_kind,media_processing_status,media_version,preview_mime_type,thumbnail_storage_path,
+grant select,update(media_kind,media_processing_status,media_version,preview_mime_type,preview_storage_path,thumbnail_storage_path,
   media_duration_seconds,media_width,media_height,media_video_codec,media_audio_codec,media_error,media_processed_at,
   quarantined_at,retention_until,legal_hold,ownership_confirmed,permission_to_publish_preview,permission_to_redistribute,
   permission_for_commercial_use,rights_evidence_document_id,storage_purge_pending,rights_status,moderation_status,
