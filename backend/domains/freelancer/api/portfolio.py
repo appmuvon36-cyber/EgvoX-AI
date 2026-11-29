@@ -228,12 +228,10 @@ async def retry_portfolio_purge(asset_id:UUID,_rate=Depends(rate_limit("freelanc
         raise HTTPException(409,"Portfolio must be revoked, expired or taken down before purge")
     if row["legal_hold"] or row["retention_until"]>datetime.now(timezone.utc):
         raise HTTPException(409,"Retention or legal hold blocks purge")
+    job_key=f"purge-asset:{asset_id}:{row['media_version']}:manual:{uuid4()}"
     result=await db.execute("""insert into public.portfolio_lifecycle_jobs
       (job_type,resource_type,resource_id,idempotency_key,status,attempt_count,available_at)
-      values('storage_purge','portfolio_asset',$1::uuid,$2,'queued',0,now())
-      on conflict(idempotency_key) do update set status='queued',attempt_count=0,
-        available_at=now(),lease_owner=null,lease_expires_at=null,last_error=null,
-        completed_at=null,updated_at=now()""",asset_id,f"purge-asset:{asset_id}:{row['media_version']}")
+      values('storage_purge','portfolio_asset',$1::uuid,$2,'queued',0,now())""",asset_id,job_key)
     await db.execute("""insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
       values('portfolio_asset',$1::uuid,'portfolio.purge_manual_retry',$2::jsonb)""",
       asset_id,json.dumps({"moderator_id":actor.user_id}))
