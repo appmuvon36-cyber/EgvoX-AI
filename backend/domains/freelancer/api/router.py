@@ -600,6 +600,12 @@ async def moderation_queue(resource_type:Resource|None=Query(default=None),statu
           'sla_response_hours',l.sla_response_hours,'service_scope',l.service_scope,'exclusions',l.exclusions) review_details
         from public.service_listings l where l.status in ('submitted','under_review','changes_requested','suspended')
         and ($1::text is null or l.status=$1) and ($2::text is null or l.role_id=$2) order by l.created_at limit $3""",status,role_id,limit);items.extend(dict(r) for r in rows)
+    if resource_type in (None,"skill"):
+        rows=await db.fetch("""select 'skill' resource_type,s.id::text resource_id,s.user_id::text freelancer_user_id,
+        s.display_name title,s.verification_status status,null::text role_id,s.created_at,
+        jsonb_build_object('skill_code',s.skill_code,'category',s.category,'evidence_reference',s.evidence_reference) review_details
+        from public.freelancer_skills s where s.verification_status in ('pending','unverified')
+        and ($1::text is null or s.verification_status=$1) order by s.created_at limit $2""",status,limit);items.extend(dict(r) for r in rows)
     if resource_type in (None,"portfolio"):
         rows=await db.fetch("""select 'portfolio' resource_type,a.id::text resource_id,a.freelancer_user_id::text freelancer_user_id,
         a.original_filename title,a.moderation_status status,l.role_id,a.created_at,
