@@ -263,8 +263,9 @@ async def own_listings(actor:Actor=Depends(require_actor),db=Depends(db_connecti
     await require_permission(db,actor,"freelancer.listing.read")
     rows=await db.fetch("""select id::text,slug,role_id,title,summary,description,capability_tags,equipment_tools,qualifications,
     technical_details,capacity_units,capacity_period,availability_status,sla_response_hours,service_scope,exclusions,
-    status,review_reason,reviewed_at,published_at,created_at,updated_at from public.service_listings
-    where freelancer_user_id=$1::uuid order by updated_at desc limit 100""",actor.user_id)
+    status,review_reason,reviewed_at,published_at,created_at,updated_at,
+    coalesce((select array_agg(skill_id::text order by skill_id) from public.service_listing_skills ls where ls.listing_id=service_listings.id),'{}') skill_ids
+    from public.service_listings where freelancer_user_id=$1::uuid order by updated_at desc limit 100""",actor.user_id)
     return {"items":[dict(r) for r in rows]}
 
 async def _sync_listing_skills(db,listing_id,owner,skill_ids):
