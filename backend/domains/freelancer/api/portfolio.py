@@ -222,23 +222,32 @@ async def public_portfolio_thumbnail(asset_id:UUID,request:Request,
 async def retry_portfolio_purge(asset_id:UUID,_rate=Depends(rate_limit("freelancer.portfolio_purge_retry",30,3600)),
     actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.moderation.decide")
-    row=await db.fetchrow("""select a.rights_status,a.moderation_status,a.media_version,a.retention_until,a.legal_hold,
-        a.storage_purge_pending,d.legal_hold evidence_legal_hold
-      from public.portfolio_assets a left join public.rights_evidence_documents d on d.id=a.rights_evidence_document_id
-      where a.id=$1::uuid for update""",asset_id)
-    if not row: raise HTTPException(404,"Portfolio asset not found")
-    if row["rights_status"] not in {"revoked","expired","takedown"} or not row["storage_purge_pending"]:
-        raise HTTPException(409,"Portfolio must be revoked, expired or taken down before purge")
-    if row["legal_hold"] or row["evidence_legal_hold"] or row["retention_until"]>datetime.now(timezone.utc):
-        raise HTTPException(409,"Retention or legal hold blocks purge")
-    job_key=f"purge-asset:{asset_id}:{row['media_version']}:manual:{uuid4()}"
-    result=await db.execute("""insert into public.portfolio_lifecycle_jobs
-      (job_type,resource_type,resource_id,idempotency_key,status,attempt_count,available_at)
-      values('storage_purge','portfolio_asset',$1::uuid,$2,'queued',0,now())""",asset_id,job_key)
-    await db.execute("""insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
-      values('portfolio_asset',$1::uuid,'portfolio.purge_manual_retry',$2::jsonb)""",
-      asset_id,json.dumps({"moderator_id":actor.user_id}))
-    return {"id":str(asset_id),"purge_queued":True,"result":result}
+    async with db.transaction():
+        row=await db.fetchrow("""select a.rights_status,a.moderation_status,a.media_version,a.retention_until,a.legal_hold,
+            a.storage_purge_pending,d.legal_hold evidence_legal_hold
+          from public.portfolio_assets a left join public.rights_evidence_documents d on d.id=a.rights_evidence_document_id
+          where a.id=$1::uuid for update""",asset_id)
+        if not row: raise HTTPException(404,"Portfolio asset not found")
+        if row["rights_status"] not in {"revoked","expired","takedown"} or not row["storage_purge_pending"]:
+            raise HTTPException(409,"Portfolio must be revoked, expired or taken down before purge")
+        if row["legal_hold"] or row["evidence_legal_hold"] or row["retention_until"]>datetime.now(timezone.utc):
+            raise HTTPException(409,"Retention or legal hold blocks purge")
+        active=await db.fetchval("""select exists(select 1 from public.portfolio_lifecycle_jobs
+          where job_type='storage_purge' and resource_type='portfolio_asset' and resource_id=$1::uuid
+            and status in ('queued','running','retry'))""",asset_id)
+        if active:
+            return {"id":str(asset_id),"purge_queued":True,"already_queued":True}
+        job_key=f"manual-purge:{asset_id}:{row['media_version']}:{datetime.now(timezone.utc).strftime('%Y%m%d%H%M')}"
+        queued_id=await db.fetchval("""insert into public.portfolio_lifecycle_jobs
+          (job_type,resource_type,resource_id,idempotency_key,status,attempt_count,available_at)
+          values('storage_purge','portfolio_asset',$1::uuid,$2,'queued',0,now())
+          on conflict(idempotency_key) do nothing returning id::text""",asset_id,job_key)
+        if not queued_id:
+            return {"id":str(asset_id),"purge_queued":True,"already_queued":True}
+        await db.execute("""insert into public.portfolio_lifecycle_events(job_id,resource_type,resource_id,event_type,details)
+          values($1::uuid,'portfolio_asset',$2::uuid,'portfolio.purge_manual_retry',$3::jsonb)""",
+          queued_id,asset_id,json.dumps({"moderator_id":actor.user_id}))
+        return {"id":str(asset_id),"purge_queued":True,"job_id":queued_id}
 
 
 @router.get("/admin/freelancer/portfolio/{asset_id}/preview")
