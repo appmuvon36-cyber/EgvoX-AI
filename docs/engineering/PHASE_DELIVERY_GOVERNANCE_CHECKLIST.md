@@ -299,3 +299,26 @@ Evidence status remains separated: implementation, disposable local Supabase, CI
 - [x] Phase 03 engineering DoD certified complete. No PO acceptance/acceptance owner gate.
 - [ ] Hosted Supabase migration and production runtime configuration remain release-pending and require separate authorization. They are not Phase 03 engineering blockers.
 - [ ] Phase 04 remains the next phase and has not started.
+
+
+## Phase 04 — Freelancer Network & Service Catalog
+
+- [x] Audit canonical PRD v1.3, AGENTS.md, CONTRIBUTING.md, Phase 00–03 records and existing architecture.
+- [x] Reuse existing Supabase Auth, FastAPI modular monolith, RLS, Storage, typed client/BFF and Super Admin shell.
+- [x] Implement Contributor, Annotator and QA Specialist profiles with multi-role support.
+- [x] Implement skills, verification, qualification review and listing skill association.
+- [x] Implement capability listing CRUD, submission, moderation and publication lifecycle.
+- [x] Enforce public commercial-data prohibition through schema, validation and Pydantic response allowlists.
+- [x] Implement public catalog, capability detail, public freelancer profile and Recruit Freelancer entry CTA.
+- [x] Implement private portfolio image upload, rights manifest, watermark, consent expiry, revoke, takedown and purge retry.
+- [x] Implement moderator queue, evidence inspection, protected preview, state-aware decisions and audit events.
+- [x] Add ordered migration, RLS/grants, ownership constraints and pgTAP coverage.
+- [x] Add backend Phase 04 unit/API contract tests and include Phase 04 pgTAP in CI workflow.
+- [x] Add Phase 04 architecture, API, database, security, workflow, operations and audit documentation.
+- [ ] Record final passing CI run against the final main commit.
+- [ ] Hosted verification: not performed; requires separate authorization.
+- [ ] Release/deployment: pending separate authorization; no staging or production action in Phase 04.
+
+Known implementation limits: portfolio previews are still-image only; legal rights evidence is a reference plus Data Rights Manifest rather than a separate document vault; consent expiry is enforced on read without a scheduled worker; storage purge retries are moderator initiated. Full recruitment engine remains deferred.
+
+Next phase: Phase 05 — Dataset Vendor Portal & Project Catalog. Do not begin before Phase 04 CI evidence is recorded.
