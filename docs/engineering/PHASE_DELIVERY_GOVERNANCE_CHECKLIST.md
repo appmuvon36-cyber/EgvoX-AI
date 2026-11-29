@@ -223,3 +223,19 @@ This section supersedes historical checklist entries above that state Phase 02 r
 - [x] Final CI #316 evidence remains available for the unchanged implementation commit; this documentation-only reconciliation triggers the normal CI workflow on the resulting `main` head.
 
 Phase 02 remains ENGINEERING COMPLETE. Phase 03 has not been started.
+
+
+## Governance amendment — deployment-only operational prerequisites (2026-11-29)
+
+This amendment supersedes any earlier checklist wording that made hosted operational configuration or backup/PITR verification a prerequisite to engineering phase closure.
+
+- [x] Hosted SMTP credentials and sender domain — deferred to final deployment/release; may remain UNVERIFIED.
+- [x] Supabase Auth Site URL and redirect allowlist — deferred to final deployment/release; may remain UNVERIFIED.
+- [x] Hosted password policy — deferred to final deployment/release; may remain UNVERIFIED.
+- [x] Hosted TOTP enforcement settings — deferred to final deployment/release; may remain UNVERIFIED.
+- [x] Hosted JWT signing/lifetime and session lifetime — deferred to final deployment/release; may remain UNVERIFIED.
+- [x] Production runtime secrets and application connectivity — deferred to final deployment/release; may remain UNVERIFIED.
+- [x] Operational backup/PITR availability and restore verification — deferred; UNVERIFIED is accepted for engineering phase closure and no mandatory backup/PITR phase gate applies.
+- [x] These deferrals do not certify production readiness and do not authorize deployment, production mutation, real-user tests or live transactions.
+
+Engineering phases close on their in-scope implementation, security controls, automated engineering evidence and PRD exit criteria. Final deployment has a separate operational checklist and authorization.
