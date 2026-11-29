@@ -400,6 +400,6 @@ async def test_public_rate_limit_cleanup_uses_connection_while_acquired(monkeypa
     await security.public_rate_limit("freelancer.public_catalog", 120, 60)(request)
 
     assert pool.acquired is False
-    assert len(pool.connection.executions) == 2
-    assert "public_inquiry_rate_limits" in pool.connection.executions[0][1]
-    assert "delete from public.public_inquiry_rate_limits" in pool.connection.executions[1][1]
+    assert len(pool.connection.executions) == 4
+    assert "public_inquiry_rate_limits" in pool.connection.executions[2][1]
+    assert "delete from public.public_inquiry_rate_limits" in pool.connection.executions[3][1]
