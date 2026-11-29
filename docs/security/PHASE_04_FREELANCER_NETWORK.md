@@ -24,6 +24,8 @@
 - Skill association is verified against the same owner before insert.
 - Moderator queue/detail endpoints require moderation permissions.
 - Public APIs expose only published/approved resources and allowlisted fields.
+- API regression tests exercise owner-scoped profile/listing/portfolio access and backend permission enforcement for moderation.
+- The shared public rate-limit cleanup runs while its pooled connection is still acquired; a regression test guards this connection lifecycle.
 
 ## Portfolio rights
 
