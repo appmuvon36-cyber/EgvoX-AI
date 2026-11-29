@@ -140,7 +140,7 @@ create table if not exists public.freelancer_moderation_events (
   freelancer_user_id uuid not null references public.profiles(id) on delete cascade,
   previous_status text,
   new_status text not null,
-  decision text not null check (decision in ('submitted','approved','published','rejected','changes_requested','suspended','restored','archived','consent_revoked','takedown')),
+  decision text not null check (decision in ('profile.updated','created','submitted','start_review','approve','publish','reject','request_revision','restore','suspend','approved','published','rejected','changes_requested','suspended','restored','archived','consent_revoked','takedown')),
   reason text,
   moderator_user_id uuid references public.profiles(id),
   request_id text default nullif(current_setting('egvox.request_id',true),''),
@@ -220,7 +220,7 @@ create policy service_listings_api_update on public.service_listings for update 
 
 drop policy if exists service_listing_skills_api_all on public.service_listing_skills;
 create policy service_listing_skills_api_all on public.service_listing_skills for all to egvox_api
- using (exists(select 1 from public.service_listings l where l.id=listing_id and ((l.freelancer_user_id=auth.uid() and public.has_permission('freelancer.listing.write',null)) or public.has_permission('freelancer.moderation.read',null))))
+ using (exists(select 1 from public.service_listings l where l.id=listing_id and ((l.freelancer_user_id=auth.uid() and public.has_permission('freelancer.listing.read',null)) or (l.status='published' and exists(select 1 from public.freelancer_profiles p where p.user_id=l.freelancer_user_id and p.profile_status='approved')) or public.has_permission('freelancer.moderation.read',null))))
  with check (exists(select 1 from public.service_listings l where l.id=listing_id and ((l.freelancer_user_id=auth.uid() and public.has_permission('freelancer.listing.write',null)) or public.has_permission('freelancer.moderation.decide',null))));
 
 drop policy if exists portfolio_assets_api_select on public.portfolio_assets;
