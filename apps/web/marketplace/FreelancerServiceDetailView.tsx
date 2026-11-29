@@ -4,7 +4,8 @@ import Link from 'next/link';
 import {ArrowLeft,ShieldCheck,MapPin,Clock,Briefcase,Image as ImageIcon} from 'lucide-react';
 import {egvoxPublicApi} from '@/lib/egvox-api';
 import {useAppState} from '@/lib/hooks/useAppState';
-type Detail={id:string;slug:string;role_id:string;title:string;summary:string;description:string;capability_tags:string[];equipment_tools:string[];qualifications:string[];technical_details:Record<string,unknown>;capacity_units:number;capacity_period:string;availability_status:string;sla_response_hours:number;qualification_status:string;service_scope:string;exclusions:string;public_handle:string;headline:string;biography:string;experience_years:number;country_code:string;city:string;coverage:string[];skills:{display_name:string;category:string;verification_status:string}[];portfolio_previews:{id:string;preview_endpoint:string}[]};
+import type {PublicFreelancerCapabilityDTO} from '@/packages/api-contracts';
+type Detail=PublicFreelancerCapabilityDTO;
 const roles:Record<string,string>={freelancer_contributor:'Video Contributor',freelancer_annotator:'Data Annotator',freelancer_qa_specialist:'QA Specialist'};
 export const FreelancerServiceDetailView:React.FC<{slug:string}>=({slug})=>{
  const {locale}=useAppState();const id=locale==='id';const [item,setItem]=useState<Detail|null>(null);const [error,setError]=useState('');const [loading,setLoading]=useState(true);
