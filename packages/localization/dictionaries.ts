@@ -122,13 +122,13 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       annotationShowcaseTitle: 'Ilustrasi Anotasi per Kategori Platform',
       annotationShowcaseSubtitle:
         'Berbagai standar perekaman egocentric dan jenis anotasi manusia untuk membangun dataset berkualitas di tiap industri.',
-      supportedAnnotationTitle: 'Jenis Anotasi yang Didukung',
+      supportedAnnotationTitle: 'Ilustrasi Kategori Anotasi',
       ecosystemTitle: 'Ekosistem EgvoX',
       industriesTitle: 'Solusi untuk Berbagai Industri',
       privacyCaptureTitle: 'Standar Perekaman Video & Perlindungan Data Pribadi',
       privacyCaptureSubtitle:
         'Rancangan tata kelola EgvoX menempatkan privasi, persetujuan, sanitasi media, dan verifikasi kualitas sebagai kontrol yang harus tersedia sebelum workflow produksi diaktifkan.',
-      trustTitle: 'Kepercayaan, Hak Data & Kualitas Terverifikasi',
+      trustTitle: 'Prinsip Kepercayaan, Hak Data & Kualitas',
       enterpriseFormTitle: 'Permintaan Kemitraan Enterprise',
       enterpriseFormSubtitle:
         'Formulir ini mencatat inquiry awal untuk ditinjau tim Partnership. Pengiriman bukan kontrak, penawaran harga, atau order otomatis.',
@@ -182,7 +182,7 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       heroTitle: 'The Human Experience Data Network for',
       heroHighlight: 'AI & Robotics',
       heroSubtitle:
-        'Connect with verified egocentric video contributors, data annotators, QA specialists, dataset providers, and managed operations to collect, validate, and deliver structured human-experience datasets.',
+        'EgvoX is designed to connect organizations with future egocentric video contributors, annotators, dataset providers and managed operations. Public listings and production workflows are being delivered in phases.',
       ctaExploreMarketplace: 'Explore Marketplace',
       ctaStartNow: 'Get Started',
       ctaBecomeContributor: 'Become a Contributor',
@@ -190,7 +190,7 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       ctaEnterpriseQuote: 'Partner with EgvoX',
       whatIsTitle: 'What is EgvoX?',
       whatIsSubtitle:
-        'A recruitment-based B2B marketplace and managed data operations platform built for first-person egocentric video capture, human annotation, independent QA, and rights-governed dataset delivery.',
+        'EgvoX is being built as a B2B marketplace and managed data operations platform for egocentric capture, human annotation, independent QA and rights-governed dataset delivery.',
       benefitsTitle: 'Value Model & Planned Capabilities',
       howItWorksTitle: 'EgvoX Planned Operating Model',
       howItWorksSubtitle:
@@ -203,8 +203,8 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       moreFreelancers: 'More Freelancers',
       annotationShowcaseTitle: 'Illustrative Annotation Examples by Platform Category',
       annotationShowcaseSubtitle:
-        'Human-verified annotation schemas paired with versioned egocentric capture standards across every category.',
-      supportedAnnotationTitle: 'Supported Annotation Types',
+        'Illustrative annotation schemas and capture concepts. These examples are not production datasets or published business listings.',
+      supportedAnnotationTitle: 'Illustrative Annotation Categories',
       ecosystemTitle: 'EgvoX Ecosystem',
       industriesTitle: 'Industry Solutions',
       privacyCaptureTitle: 'Capture Guidelines & Personal Data Protection',
