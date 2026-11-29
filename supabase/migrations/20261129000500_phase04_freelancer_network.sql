@@ -118,7 +118,7 @@ create table if not exists public.portfolio_assets (
   preview_duration_seconds integer not null default 0 check (preview_duration_seconds between 0 and 30),
   consent_expires_at timestamptz,
   rights_status text not null default 'active' check (rights_status in ('active','revoked','expired','takedown')),
-  moderation_status text not null default 'pending' check (moderation_status in ('pending','approved','rejected','changes_requested','suspended','archived')),
+  moderation_status text not null default 'pending' check (moderation_status in ('pending','under_review','approved','rejected','changes_requested','suspended','archived')),
   moderation_reason text,
   moderated_by uuid references public.profiles(id),
   moderated_at timestamptz,
