@@ -306,8 +306,6 @@ export const CorporateLandingView: React.FC = () => {
   const [activePipelineStageId, setActivePipelineStageId] = useState<string>('trim');
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
-  const landingIntro = cmsLanding.find((item) => item.slug === 'public-introduction');
-
   // Enterprise inquiry quick form state
   const [companyName, setCompanyName] = useState('');
   const [country, setCountry] = useState('Indonesia');
@@ -327,6 +325,8 @@ export const CorporateLandingView: React.FC = () => {
   const [inquirySubmitError, setInquirySubmitError] = useState('');
   const [cmsFaq, setCmsFaq] = useState<PublicContentDTO[]>([]);
   const [cmsLanding, setCmsLanding] = useState<PublicContentDTO[]>([]);
+
+  const landingIntro = cmsLanding.find((item) => item.slug === 'public-introduction');
 
   useEffect(() => {
     let active = true;
