@@ -454,3 +454,6 @@ A final cross-document reconciliation found stale historical wording in the Phas
 CI #316 (run `46249280592`) passed all five required jobs on implementation commit `6f50933346e89587261435c063887caaaf71313e`: four disposable local migrations, pgTAP 43/43, backend pytest 41 passed (one test-only short-key warning), Ruff/compileall/static migration validation 4/4, frontend ESLint/TypeScript/Next.js build, Trivy, Semgrep and Gitleaks. This documentation reconciliation changes no application source, migration, test or workflow behavior; the push triggers the repository's normal CI workflow on the resulting main commit.
 
 Hosted database status remains APPLIED/VERIFIED as described in Section 16. Hosted Auth and SMTP configuration, runtime secrets and application deployment remain UNVERIFIED/RELEASE PENDING. No hosted mutation, email send, deployment, staging, real-user test or production smoke test is performed by this repository update.
+
+
+Final reconciliation note: the cross-document corrections in commit `8f3e219c1e173ff4d421009297412debf6a6a012` are documentation-only. The normal `main` push CI is the final verification gate for the current documentation head; record its resulting run in the closure report without changing application code or hosted resources.
