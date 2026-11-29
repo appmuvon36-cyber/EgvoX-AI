@@ -12,8 +12,8 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
     : 'Jelajahi preview katalog project Vendor dan layanan Freelancer EgvoX. Hanya listing publik yang telah disetujui yang ditampilkan.';
   return {
     title, description,
-    alternates: { canonical: '/marketplace', languages: { 'id-ID': '/marketplace?locale=id', 'en-US': '/marketplace?locale=en' } },
-    openGraph: { title, description, type: 'website', url: '/marketplace' },
+    alternates: { canonical: '/marketplace?locale=' + (isEn ? 'en' : 'id'), languages: { 'id-ID': '/marketplace?locale=id', 'en-US': '/marketplace?locale=en' } },
+    openGraph: { title, description, type: 'website', url: '/marketplace?locale=' + (isEn ? 'en' : 'id') },
   };
 }
 
