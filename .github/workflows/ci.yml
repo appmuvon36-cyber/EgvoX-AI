@@ -126,6 +126,8 @@ jobs:
         run: supabase test db supabase/tests/phase02_invitation_delivery.test.sql
       - name: Run Phase 02 verification idempotency pgTAP tests
         run: supabase test db supabase/tests/phase02_verification_idempotency.test.sql
+      - name: Run Phase 03 CMS and inquiry pgTAP tests
+        run: supabase test db supabase/tests/phase03_content_cms.test.sql
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
