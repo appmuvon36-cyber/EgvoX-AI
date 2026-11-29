@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { StatusView } from '@/apps/web/corporate-site/StatusView';
+import StatusView from '@/apps/web/corporate-site/StatusView';
 
 type Props = { searchParams: Promise<{ locale?: string }> };
 
