@@ -373,7 +373,7 @@ async def upload_document(case_id:UUID,file:UploadFile=File(...),document_type:s
     try:
         row=await db.fetchrow("""insert into public.verification_documents(case_id,storage_path,original_filename,mime_type,size_bytes,uploaded_by,document_type) values($1::uuid,$2,$3,$4,$5,$6::uuid,$7) returning id::text,document_type,original_filename,mime_type,size_bytes""",case_id,path,name,file.content_type,len(data),a.user_id,document_type)
         await db.execute("""select public.write_audit_event('verification.document_uploaded','verification_document',$1::uuid,
-            jsonb_build_object('case_id',$2::uuid,'mime_type',$3,'size_bytes',$4))""",row["id"],case_id,file.content_type,len(data))
+            jsonb_build_object('case_id',$2::uuid,'document_type',$5,'mime_type',$3,'size_bytes',$4))""",row["id"],case_id,file.content_type,len(data),document_type)
     except Exception:
         async with httpx.AsyncClient(timeout=15) as cleanup:
             await cleanup.delete(f"{base}/storage/v1/object/verification-private/{path}",
