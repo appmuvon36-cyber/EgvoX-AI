@@ -233,7 +233,7 @@ async def accept(p:TokenInput,_rate=Depends(rate_limit("organization.invitation_
         raise
     return {"status":"accepted","organization_id":str(org_id)}
 @router.post("/organizations/{oid}/members",status_code=201)
-async def accept_org_member(oid:UUID,p:TokenInput,a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def accept_org_member(oid:UUID,p:TokenInput,_rate=Depends(rate_limit("organization.invitation_accept",10,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     digest=hashlib.sha256(p.token.encode()).hexdigest()
     try:
         # The expected organization is checked inside the locked SQL transition
