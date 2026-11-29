@@ -297,7 +297,7 @@ export interface FreelancerPortfolioAssetDTO {
   size_bytes: number; ownership_basis: string; license_identifier: string;
   permitted_purpose: string[]; redistribution_rights: false; ai_training_allowed: false;
   restriction_notes: string; rights_evidence_reference: string; anonymized: boolean;
-  watermark_applied: boolean; consent_expires_at: string | null; rights_status: string;
+  watermark_applied: boolean; consent_expires_at: string | null; preview_expires_at?: string | null; scheduled_takedown_at?: string | null; rights_status: string;
   moderation_status: string; moderation_reason?: string | null; storage_purge_pending: boolean;
   media_kind?: 'image' | 'video'; media_processing_status?: 'quarantined' | 'queued' | 'processing' | 'ready' | 'failed' | 'expired';
   media_error?: string | null; media_duration_seconds?: number | null; media_width?: number | null;
