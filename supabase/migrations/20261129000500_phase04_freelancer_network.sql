@@ -201,7 +201,12 @@ create policy freelancer_profiles_api_update on public.freelancer_profiles for u
 
 drop policy if exists freelancer_profile_roles_api_all on public.freelancer_profile_roles;
 create policy freelancer_profile_roles_api_all on public.freelancer_profile_roles for all to egvox_api
- using (user_id=auth.uid() or public.has_permission('freelancer.moderation.read',null))
+ using (user_id=auth.uid() or (
+   exists(select 1 from public.service_listings l
+     join public.freelancer_profiles p on p.user_id=l.freelancer_user_id and p.profile_status='approved'
+     where l.freelancer_user_id=freelancer_profile_roles.user_id
+       and l.role_id=freelancer_profile_roles.role_id and l.status='published')
+ ) or public.has_permission('freelancer.moderation.read',null))
  with check ((user_id=auth.uid() and public.has_permission('freelancer.profile.write',null)) or public.has_permission('freelancer.moderation.decide',null));
 
 drop policy if exists freelancer_skills_api_all on public.freelancer_skills;
