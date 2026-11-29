@@ -121,6 +121,8 @@ def public_rate_limit(action: str, limit: int, window_seconds: int):
                     set hit_count=public.public_inquiry_rate_limits.hit_count+1
                     returning hit_count
                 ) select hit_count <= $2 from consumed""",digest,limit,window_seconds)
+        if int(time.time()) % 300 == 0:
+            await conn.execute("delete from public.public_inquiry_rate_limits where window_started_at < now()-interval '2 days'")
         if not allowed:
             raise HTTPException(429,"Public catalog rate limit exceeded",headers={"Retry-After":str(window_seconds)})
     return dependency
