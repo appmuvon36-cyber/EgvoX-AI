@@ -1,14 +1,20 @@
 from __future__ import annotations
-import hashlib, hmac, json, re
-from io import BytesIO
+
+import hashlib
+import hmac
+import json
+import re
 from datetime import datetime, timezone
+from io import BytesIO
 from typing import Literal
 from uuid import UUID, uuid4
+
 import asyncpg
 import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, EmailStr, Field, field_validator
 from PIL import Image, ImageOps, UnidentifiedImageError
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, EmailStr, Field, field_validator
+
 from shared.config import settings
 from shared.security import Actor, db_connection, public_db_connection, rate_limit, require_actor, require_permission
 
