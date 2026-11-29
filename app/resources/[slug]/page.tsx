@@ -21,7 +21,7 @@ export async function generateMetadata({ params, searchParams }: ResourceProps):
       canonical: '/resources/' + slug,
       languages: { 'id-ID': '/resources/' + slug + '?locale=id', 'en-US': '/resources/' + slug + '?locale=en' },
     },
-    openGraph: { title, description, type: 'article', url: 'https://egvox.ai/resources/' + slug },
+    openGraph: { title, description, type: 'article', url: '/resources/' + slug },
   };
 }
 
