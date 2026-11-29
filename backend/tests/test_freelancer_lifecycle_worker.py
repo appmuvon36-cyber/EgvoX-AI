@@ -42,7 +42,7 @@ def test_preview_transcoding_is_bounded_and_watermarked():
     assert "-t" in video and "30" in video
     assert "libx264" in video and "aac" in video
     assert "watermark.png" in video
-    assert any("0.1" == video[index + 1] for index, value in enumerate(video[:-1]) if value == "-ss")
+    assert any("0.1" == thumbnail[index + 1] for index, value in enumerate(thumbnail[:-1]) if value == "-ss")
     assert "preview.mp4" in thumbnail and "thumbnail.webp" in thumbnail
 
 
