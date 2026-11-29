@@ -20,6 +20,13 @@ InquiryStatus = Literal["submitted", "reviewing", "contacted", "qualified", "clo
 class ContentFields(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    @field_validator("featured_image_url")
+    @classmethod
+    def require_secure_featured_image(cls, value):
+        if value is not None and value.scheme != "https":
+            raise ValueError("Featured image URLs must use HTTPS")
+        return value
+
     @field_validator("slug", "title", "body", mode="before")
     @classmethod
     def strip_required_content(cls, value):
@@ -41,6 +48,13 @@ class ContentFields(BaseModel):
 class ContentCreate(ContentFields): pass
 class ContentUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("featured_image_url")
+    @classmethod
+    def require_secure_featured_image(cls, value):
+        if value is not None and value.scheme != "https":
+            raise ValueError("Featured image URLs must use HTTPS")
+        return value
 
     @field_validator("slug", "title", "body", mode="before")
     @classmethod
