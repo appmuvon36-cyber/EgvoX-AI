@@ -5,8 +5,10 @@ from pathlib import Path
 from fastapi import HTTPException
 from PIL import Image
 from pydantic import ValidationError
+import inspect
 import pytest
 
+from shared.security import public_rate_limit
 from domains.freelancer.api.router import (
     ListingInput, ListingPatch, ModerationInput, ProfileInput, RightsInput,
     RoleInput, _assert_moderation_transition, _contains_commercial_text,
@@ -190,6 +192,15 @@ def test_public_dto_drops_unlisted_private_and_commercial_fields():
     output = dto.model_dump()
     assert "private_email" not in output and "hourly_rate" not in output
     assert output["technical_details"] == {"devices":["GoPro"]}
+
+
+def test_public_catalog_uses_hmac_ip_rate_limits_without_storing_raw_addresses():
+    source=inspect.getsource(public_rate_limit)
+    assert "hmac.new" in source
+    assert "public_inquiry_rate_limits" in source
+    assert "client_ip" in source
+    assert "Retry-After" in source
+    assert "x-forwarded-for" not in source.lower()
 
 
 def test_phase04_public_preview_bff_is_explicitly_allowlisted():
