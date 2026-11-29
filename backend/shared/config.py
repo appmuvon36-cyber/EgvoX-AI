@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["https://egvox.ai"]
     verification_max_upload_bytes: int = 10 * 1024 * 1024
     public_web_url: str = "https://egvox.ai"
+    inquiry_rate_limit_secret: str | None = None
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_username: str | None = None
