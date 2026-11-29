@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ResourcesView } from '@/apps/web/corporate-site/ResourcesView';
+import ResourcesView from '@/apps/web/corporate-site/ResourcesView';
 
 type Props = { searchParams: Promise<{ locale?: string }> };
 
