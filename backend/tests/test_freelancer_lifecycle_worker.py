@@ -81,7 +81,7 @@ async def test_failed_jobs_are_retried_then_dead_lettered_with_audit():
         "resource_type": "portfolio_asset", "attempt_count": 2, "max_attempts": 8,
     }
     await fail_job(conn, job, RuntimeError("ffmpeg transient failure"))
-    update_sql, update_args = conn.executions[0]
+    update_sql, update_args = next((sql,args) for sql,args in conn.executions if "update public.portfolio_lifecycle_jobs" in sql)
     assert "status=$2" in update_sql
     assert update_args[1] == "retry"
     assert update_args[2] == 10
@@ -91,4 +91,5 @@ async def test_failed_jobs_are_retried_then_dead_lettered_with_audit():
     conn = _FakeConnection()
     job["attempt_count"] = 8
     await fail_job(conn, job, RuntimeError("permanent failure"))
-    assert conn.executions[0][1][1] == "dead_letter"
+    job_update = next(args for sql,args in conn.executions if "update public.portfolio_lifecycle_jobs" in sql)
+    assert job_update[1] == "dead_letter"
