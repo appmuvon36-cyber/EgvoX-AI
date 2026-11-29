@@ -21,6 +21,10 @@ from domains.freelancer.api.capabilities import PublicCapabilityDTO, patch_listi
 from domains.freelancer.api.portfolio import _sanitize_image, revoke_portfolio
 from domains.freelancer.api.moderation import moderate
 from domains.freelancer.api.router import router
+from domains.freelancer.api.profiles import router as profiles_router
+from domains.freelancer.api.capabilities import router as capabilities_router
+from domains.freelancer.api.portfolio import router as portfolio_router
+from domains.freelancer.api.moderation import router as moderation_router
 from shared.security import public_rate_limit
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -163,7 +167,11 @@ def test_moderation_reason_is_mandatory_for_adverse_decisions():
 
 
 def test_phase04_router_exposes_owner_public_and_moderation_contracts():
-    routes = {route.path for route in router.routes}
+    routes = {
+        route.path
+        for module in (profiles_router, capabilities_router, portfolio_router, moderation_router)
+        for route in module.routes
+    }
     assert "/freelancer/profile" in routes
     assert "/freelancer/skills" in routes
     assert "/freelancer/services/{listing_id}" in routes
