@@ -344,7 +344,7 @@ export const CorporateLandingView: React.FC = () => {
     ANNOTATION_EXAMPLES.find((a) => a.id === activeAnnotationId) ||
     ANNOTATION_EXAMPLES[0];
 
-  const handleInquirySubmit = async (e: React.FormEvent) => {
+  const handleInquirySubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const res = validateEnterpriseInquiry(
       { companyName, businessEmail, contactPerson, contactPhone, country,
