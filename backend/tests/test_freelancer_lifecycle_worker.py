@@ -16,6 +16,7 @@ from workers.freelancer_lifecycle import (
     _probe,
     _run,
     _write_watermark,
+    run_worker,
 )
 
 
@@ -125,3 +126,11 @@ async def test_ffmpeg_generates_bounded_watermarked_mp4_and_thumbnail(tmp_path):
     assert (tmp_path / "thumbnail.webp").stat().st_size > 0
     output = await _probe(preview)
     assert output["video_codec"] == "h264"
+
+
+def test_missing_ffmpeg_does_not_block_database_only_lifecycle_jobs():
+    source = (Path(__file__).resolve().parents[1] / "workers" / "freelancer_lifecycle.py").read_text()
+    startup = source.split("async def run_worker", 1)[1]
+    transcode = source.split("async def transcode_video", 1)[1].split("\nasync def ", 1)[0]
+    assert "ffmpeg" not in startup
+    assert "ffmpeg" in transcode and "ffprobe" in transcode
