@@ -17,7 +17,7 @@ Featured image uploads pass through authenticated FastAPI, which validates and r
 - CMS controls integrate into existing `apps/admin/super-admin/`.
 - Data Operations remains untouched.
 
-Phase 03 manages editorial content and captures an initial enterprise inquiry only. It does not implement freelancer/vendor catalog CRUD, recruitment, CRM pipeline, payments, uploads, or later phases.
+Phase 03 manages editorial content and captures an initial enterprise inquiry only. It does not implement freelancer/vendor catalog CRUD, recruitment, CRM pipeline, payments, or production media submission. CMS editorial featured-image upload is in scope; business media workflows remain deferred.
 
 ## Publication lifecycle
 
