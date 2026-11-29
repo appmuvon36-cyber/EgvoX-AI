@@ -94,7 +94,7 @@ async def upload_video_portfolio(
     """, payload.listing_id, actor.user_id):
         raise HTTPException(404, "Capability listing not found")
     evidence = await db.fetchrow("""
-      select id,document_status,expires_at,legal_hold,portfolio_asset_id
+      select id,document_status,expires_at,legal_hold
       from public.rights_evidence_documents
       where id=$1::uuid and freelancer_user_id=$2::uuid
     """, payload.evidence_document_id, actor.user_id)
@@ -102,8 +102,6 @@ async def upload_video_portfolio(
         raise HTTPException(409, "Rights evidence must be approved before media submission")
     if evidence["expires_at"] and evidence["expires_at"] <= datetime.now(timezone.utc):
         raise HTTPException(409, "Rights evidence has expired")
-    if evidence["portfolio_asset_id"] is not None:
-        raise HTTPException(409, "This evidence document is already associated with another portfolio asset")
     mime = file.content_type or ""
     suffix = VIDEO_TYPES.get(mime)
     if not suffix:
@@ -164,10 +162,6 @@ async def upload_video_portfolio(
           on conflict(idempotency_key) do nothing
         """, asset_id, f"video-transcode:{asset_id}:1",
             json.dumps({"media_version": 1, "source_sha256": checksum}))
-        await db.execute("""
-          update public.rights_evidence_documents set portfolio_asset_id=$2::uuid,updated_at=now()
-          where id=$1::uuid and freelancer_user_id=$3::uuid and portfolio_asset_id is null
-        """, payload.evidence_document_id, asset_id, actor.user_id)
         await db.execute("""
           insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
           values('portfolio_asset',$1::uuid,'video.quarantined',$2::jsonb)
