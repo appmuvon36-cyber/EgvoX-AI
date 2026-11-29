@@ -257,6 +257,10 @@ async def upload_content_media(file: UploadFile = File(...),
             raise HTTPException(502,"CMS media storage rejected the upload")
     except httpx.HTTPError as exc:
         raise HTTPException(502,"CMS media storage is unavailable") from exc
+    await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,metadata)
+        values($1::uuid,'content.media_uploaded','public_content',
+          jsonb_build_object('object_path',$2,'mime_type',$3,'size_bytes',$4))""",
+        actor.user_id,object_path,mime_type,len(sanitized))
     public_url=f"{base}/storage/v1/object/public/egvox-public-content/{object_path}"
     return {"url":public_url,"mime_type":mime_type,"size_bytes":len(sanitized)}
 
