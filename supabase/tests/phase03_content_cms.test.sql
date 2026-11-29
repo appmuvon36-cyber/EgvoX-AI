@@ -1,6 +1,6 @@
 create extension if not exists pgtap with schema extensions;
 begin;
-select plan(33);
+select plan(42);
 select has_table('public','public_content','public CMS content table exists');
 select has_table('public','enterprise_inquiries','private enterprise inquiry table exists');
 select has_table('public','public_inquiry_rate_limits','public intake rate limit table exists');
@@ -31,6 +31,15 @@ select ok((select relrowsecurity from pg_class where oid='storage.objects'::regc
 select ok(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='egvox_public_content_no_browser_insert' and permissive='RESTRICTIVE'),'CMS Storage browser insert is restrictively denied');
 select ok(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='egvox_public_content_no_browser_update' and permissive='RESTRICTIVE'),'CMS Storage browser update is restrictively denied');
 select ok(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='egvox_public_content_no_browser_delete' and permissive='RESTRICTIVE'),'CMS Storage browser delete is restrictively denied');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='public_content' and policyname='public_content_api_read' and qual like '%published%'),'public CMS read policy limits visibility to published content');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='public_content' and policyname='public_content_admin_insert' and with_check like '%content.create%'),'CMS insert policy checks create permission');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='public_content' and policyname='public_content_admin_update' and qual like '%content.update%'),'CMS update policy checks update permission');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='public_content' and policyname='public_content_due_publish'),'scheduled publication policy is backend-scoped');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='enterprise_inquiries' and policyname='enterprise_inquiries_backend_insert' and with_check like '%consent_to_contact%'),'inquiry insert policy requires explicit consent');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='enterprise_inquiries' and policyname='enterprise_inquiries_admin_read' and qual like '%enterprise.inquiry.read%'),'inquiry read policy checks dedicated permission');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='enterprise_inquiries' and policyname='enterprise_inquiries_admin_update' and qual like '%enterprise.inquiry.update%'),'inquiry update policy checks dedicated permission');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='public_inquiry_rate_limits' and policyname='public_inquiry_rate_limits_backend_all'),'rate-limit records are backend-only');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='content_audit_events' and policyname='content_audit_backend_all'),'audit events are backend-only');
 select ok(not has_table_privilege('egvox_api','public.content_audit_events','UPDATE'),'backend role cannot update immutable audit events');
 select ok(not has_table_privilege('egvox_api','public.content_audit_events','DELETE'),'backend role cannot delete immutable audit events');
 select ok(exists(select 1 from pg_constraint where conrelid='public.public_content'::regclass and contype='u' and pg_get_constraintdef(oid) like '%(content_type, slug, locale)%'),'content slug uniqueness is scoped to content type, slug and locale');
