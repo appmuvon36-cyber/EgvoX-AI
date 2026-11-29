@@ -82,6 +82,17 @@ def test_profile_supports_multiple_personas_and_qa_conflict_declaration():
         valid_profile(roles=[RoleInput(role_id="freelancer_qa_specialist", role_details={"qa_capabilities":["annotation"]})])
 
 
+WORKSPACE = (ROOT / "apps/web/workspace/FreelancerCapabilityManagementView.tsx").read_text()
+
+
+def test_annotator_workspace_default_uses_supported_role_profile_fields():
+    assert "verified_qualifications:[]" not in WORKSPACE
+    RoleInput(role_id="freelancer_annotator", role_details={
+        "specializations": [], "domain_knowledge": [], "tools": [],
+        "schemas": [], "formats": [], "sample_output_anonymized": False,
+    })
+
+
 def test_role_profile_rejects_unrecognized_or_commercial_fields():
     with pytest.raises(ValidationError):
         RoleInput(role_id="freelancer_contributor", role_details={"hourly_rate":10})
