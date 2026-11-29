@@ -395,7 +395,7 @@ async def decide_vendor_verification(organization_id: UUID,payload: Verification
             raise HTTPException(409,"Vendor KYB case is not reviewable")
         try:
             if payload.decision=="suspend":
-                result=await db.fetchrow("select * from public.suspend_vendor_verification($1::uuid,$2)",case["id"],payload.reason)
+                await db.fetchrow("select * from public.suspend_vendor_verification($1::uuid,$2)",case["id"],payload.reason)
                 status="suspended"
             else:
                 status={"approve":"approved","reject":"rejected","request_revision":"changes_requested"}[payload.decision]
@@ -412,7 +412,7 @@ async def decide_vendor_verification(organization_id: UUID,payload: Verification
                     if not active_rep: raise HTTPException(409,"Authorized representative must be an active organization member")
                     if rep["rep_user_id"]!=rep["owner_user_id"] and "authorized_representative_authorization" not in evidence_types:
                         raise HTTPException(409,"Non-owner representative requires an authorization letter")
-                result=await db.fetchrow("select * from public.review_verification_case($1::uuid,$2,$3)",case["id"],status,payload.reason)
+                await db.fetchrow("select * from public.review_verification_case($1::uuid,$2,$3)",case["id"],status,payload.reason)
                 if payload.decision=="approve":
                     expiry_days=payload.expires_in_days or 365
                     await db.execute("update public.verification_cases set expires_at=now()+make_interval(days => $2) where id=$1::uuid",case["id"],expiry_days)
