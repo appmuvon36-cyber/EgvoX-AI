@@ -189,6 +189,17 @@ async def enqueue_due_jobs(conn: asyncpg.Connection) -> None:
     await conn.execute("""
       insert into public.portfolio_lifecycle_jobs
         (job_type,resource_type,resource_id,idempotency_key,available_at)
+      select 'portfolio_expiry','portfolio_asset',a.id,
+        'scheduled-takedown:'||a.id::text||':'||extract(epoch from a.scheduled_takedown_at)::bigint,
+        greatest(a.scheduled_takedown_at,now())
+      from public.portfolio_assets a
+      where a.rights_status='active' and a.scheduled_takedown_at is not null
+        and a.scheduled_takedown_at<=now()+interval '7 days'
+      on conflict(idempotency_key) do nothing
+    """)
+    await conn.execute("""
+      insert into public.portfolio_lifecycle_jobs
+        (job_type,resource_type,resource_id,idempotency_key,available_at)
       select 'evidence_expiry','rights_evidence_document',d.id,
         'evidence-expiry:'||d.id::text||':'||extract(epoch from d.expires_at)::bigint,
         greatest(d.expires_at,now())
@@ -321,23 +332,27 @@ async def expire_resource(conn: asyncpg.Connection, job: asyncpg.Record) -> None
     rid = job["resource_id"]
     if job["resource_type"] == "portfolio_asset":
         row = await conn.fetchrow("""
-          select id,rights_status,consent_expires_at,preview_expires_at,retention_until
+          select id,rights_status,consent_expires_at,preview_expires_at,scheduled_takedown_at,retention_until
           from public.portfolio_assets where id=$1::uuid for update
         """, rid)
         if not row:
             return
-        expired = (
-            row["rights_status"] == "active"
-            and ((row["consent_expires_at"] and row["consent_expires_at"] <= datetime.now(timezone.utc))
-                 or (row["preview_expires_at"] and row["preview_expires_at"] <= datetime.now(timezone.utc)))
+        now = datetime.now(timezone.utc)
+        scheduled_takedown = row["rights_status"] == "active" and row["scheduled_takedown_at"] and row["scheduled_takedown_at"] <= now
+        expired = row["rights_status"] == "active" and (
+            (row["consent_expires_at"] and row["consent_expires_at"] <= now)
+            or (row["preview_expires_at"] and row["preview_expires_at"] <= now)
         )
-        if expired:
+        if scheduled_takedown or expired:
+            target_rights = "takedown" if scheduled_takedown else "expired"
             await conn.execute("""
-              update public.portfolio_assets set rights_status='expired',moderation_status='archived',
-                media_processing_status='expired',storage_purge_pending=true,retention_until=greatest(retention_until,now()+interval '30 days'),updated_at=now()
+              update public.portfolio_assets set rights_status=$2,moderation_status='archived',
+                media_processing_status='expired',storage_purge_pending=true,
+                retention_until=greatest(retention_until,now()+interval '30 days'),updated_at=now()
               where id=$1::uuid
-            """, rid)
-            await record_event(conn, job, "portfolio.expired", {"public_access": "blocked"})
+            """, rid, target_rights)
+            await record_event(conn, job, "portfolio.scheduled_takedown" if scheduled_takedown else "portfolio.expired",
+                {"public_access": "blocked", "rights_status": target_rights})
     else:
         row = await conn.fetchrow("""
           select id,document_status,retention_until
