@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(23);
+select plan(26);
 
 select has_table('public','rights_evidence_documents','private rights evidence vault exists');
 select has_table('public','portfolio_lifecycle_jobs','durable lifecycle queue exists');
@@ -9,6 +9,7 @@ select has_column('public','portfolio_assets','media_kind','portfolio supports i
 select has_column('public','portfolio_assets','media_processing_status','media processing lifecycle is persisted');
 select has_column('public','portfolio_assets','rights_evidence_document_id','portfolio links a versioned rights document');
 select has_column('public','portfolio_assets','preview_expires_at','preview has independent expiry');
+select has_column('public','portfolio_assets','scheduled_takedown_at','scheduled takedown is persisted');
 
 select ok((select relrowsecurity from pg_class where oid='public.rights_evidence_documents'::regclass),'rights evidence RLS enabled');
 select ok((select relrowsecurity from pg_class where oid='public.portfolio_lifecycle_jobs'::regclass),'worker queue RLS enabled');
@@ -21,6 +22,7 @@ select ok(not has_table_privilege('authenticated','public.rights_evidence_docume
 select ok(not has_table_privilege('anon','public.portfolio_lifecycle_jobs','SELECT'),'anonymous role cannot query worker queue');
 select ok(has_table_privilege('egvox_worker','public.portfolio_lifecycle_jobs','SELECT,INSERT,UPDATE'),'worker has scoped queue DML grants');
 select ok((select not public from storage.buckets where id='egvox-freelancer-rights-evidence'),'rights evidence bucket is private');
+select ok((select file_size_limit=10485760 from storage.buckets where id='egvox-freelancer-rights-evidence'),'rights evidence bucket capped at 10 MiB');
 select ok((select file_size_limit=104857600 from storage.buckets where id='egvox-freelancer-portfolio'),'portfolio media size capped at 100 MiB');
 select ok(exists(select 1 from pg_indexes where schemaname='public' and indexname='portfolio_assets_evidence_document_unique'),'evidence document cannot be reused across portfolio assets');
 select ok(exists(select 1 from pg_constraint where conname='portfolio_lifecycle_job_lease_check'),'queue lease invariant is constrained');
