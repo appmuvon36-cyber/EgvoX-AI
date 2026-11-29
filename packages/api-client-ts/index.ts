@@ -46,7 +46,8 @@ export async function egvoxPublicApi<T>(path: string, init: RequestInit = {}): P
   const method = (init.method || 'GET').toUpperCase();
   const headers = new Headers(init.headers);
   if (init.body && !(init.body instanceof FormData)) headers.set('content-type', 'application/json');
-  const response = await fetch('/api/v1/' + path.replace(/^\\//, ''), {
+  const normalizedPath = path.startsWith('/') ? path.slice(1) : path;
+  const response = await fetch('/api/v1/' + normalizedPath, {
     ...init, method, headers, credentials: 'same-origin', cache: 'no-store',
   });
   const payload = await response.json().catch(() => ({}));
