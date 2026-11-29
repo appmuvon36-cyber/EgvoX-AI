@@ -208,7 +208,7 @@ async def public_service(slug:str,_rate=Depends(public_rate_limit("freelancer.pu
       and a.consent_confirmed and d.document_status='approved' and d.revoked_at is null and d.purged_at is null
       and (d.expires_at is null or d.expires_at>now())
       and (a.consent_expires_at is null or a.consent_expires_at>now())
-      and (a.preview_expires_at is null or a.preview_expires_at>now())
+      and (a.preview_expires_at is null or a.preview_expires_at>now()) and (a.scheduled_takedown_at is null or a.scheduled_takedown_at>now())
     order by a.created_at desc limit 6""",row["id"])
     out=dict(row)
     for key in ("technical_details","coverage"):
