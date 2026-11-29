@@ -19,6 +19,18 @@ The implementation reuses the Phase 02 identity/authentication boundary, Phase 0
 - RLS, least-privilege grants, composite ownership foreign keys and private Storage bucket.
 - Empty/error/retry states. Public catalog reads only live API data; no fallback business fixtures.
 
+## Continuation implementation locations
+
+- \`backend/domains/freelancer/api/portfolio_media.py\` — authenticated video quarantine upload and processing status.
+- \`backend/domains/freelancer/api/rights_documents.py\` — private evidence upload, versioning, review, revoke and authorized download.
+- \`backend/domains/freelancer/api/scheduled_lifecycle.py\` — scheduled portfolio takedown.
+- \`backend/domains/freelancer/api/lifecycle_admin.py\` — moderator job queue, retries, legal holds and lifecycle audit.
+- \`backend/workers/freelancer_lifecycle.py\` — video transcode, expiry, purge and Storage reconciliation worker.
+- \`supabase/migrations/20261129000600_phase04_portfolio_media_rights_workers.sql\` — lifecycle schema, RLS, worker role/grants and private evidence bucket.
+- \`supabase/tests/phase04_portfolio_lifecycle.test.sql\` and \`backend/tests/test_phase04_portfolio_lifecycle.py\` — migration/API invariants.
+- \`backend/tests/test_freelancer_lifecycle_worker.py\` — worker lease/retry/path and synthetic FFmpeg checks.
+- \`docs/operations/PHASE_04_PORTFOLIO_MEDIA_LIFECYCLE.md\` — media, rights, retention, recovery and release runbook.
+
 ## Main implementation locations
 
 - `backend/domains/freelancer/api/common.py` — shared DTOs, role allowlists and lifecycle helpers.
@@ -47,24 +59,37 @@ Public capability responses are Pydantic allowlisted DTOs. They do not include o
 
 Portfolio originals remain in private Storage. The public route serves only an approved, watermarked WebP preview when the associated listing and profile are published/approved and consent is active and unexpired. Revoke and takedown block public access before attempting object purge. A failed purge is persisted for authorized retry.
 
+## Phase 04 continuation — portfolio media, evidence vault and workers
+
+Migration \`20261129000600_phase04_portfolio_media_rights_workers.sql\` extends the existing Phase 04 schema without creating another database or Supabase project.
+
+- Video upload is FastAPI-authorized, MIME/container-signature checked, bounded to 100 MiB and stored in the private quarantine prefix. HTTP 202 means quarantine plus durable job enqueue only.
+- The existing lifecycle worker validates video metadata using ffprobe, rejects unsupported codec/duration/dimensions/frame rate/audio channels, transcodes a maximum 30-second H.264/AAC MP4 derivative with a visible watermark, and generates a WebP thumbnail. The source remains private.
+- Rights evidence documents are versioned per owner/type, SHA-256 checked, limited to PDF/JPEG/PNG and 10 MiB, stored in a separate private bucket, moderator-reviewed, revocable, expirable and downloadable only through owner/moderator-authorized FastAPI proxies.
+- The structured Data Rights Manifest keeps ownership, consent, license, preview publication, redistribution and commercial-use assertions separate. Evidence approval alone does not set these permissions.
+- PostgreSQL lifecycle jobs use unique idempotency keys, \`FOR UPDATE SKIP LOCKED\`, leases, bounded exponential retry, dead-letter state, manual moderator recovery and append-only lifecycle events.
+- Consent, preview, scheduled takedown and evidence expiry are queued from PostgreSQL. Public preview API and RLS re-check expiry, rights, evidence, publication and derivative readiness on every request.
+- Purge checks resource identity, server-stored object paths, retention, legal hold and evidence dependency. Reconciliation checks missing referenced objects and logs orphan object candidates; it does not delete unreferenced objects automatically.
+- The worker runs within the existing FastAPI lifespan. FFmpeg/ffprobe are required only for video-transcode jobs; database-only expiry and purge processing must remain available if those binaries are absent.
+
 ## Verification status
 
-The repository CI workflow includes the Phase 04 backend test module and pgTAP migration/RLS suite, in addition to existing lint, type-check, build and security scans. The final refactor and follow-up fixes are on `main`; the CI run for the exact final source commit must complete successfully before this phase is certified. A triggered or in-progress run is not a pass.
+The exact current \`main\` commit and CI run are tracked below. A pending or in-progress run is not a pass.
 
-- Implemented: yes, in repository source.
-- Locally verified: pending CI execution evidence.
-- CI verified: pending final CI run on the latest `main` commit; prior CI iterations exposed and corrected frontend syntax, nested-role validation, rate-limit test expectations and modular-router import issues. Phase 04 pgTAP passed on the observed runs.
-- Hosted verified: not performed.
-- Release pending: yes. No hosted migration, deployment, staging, production smoke test, real-user test or transaction was performed.
+- Implemented: yes, repository source and migration.
+- Locally verified: not claimed; no local checkout/runtime execution was performed in this tool session.
+- CI verified: pending completion of the latest run on the exact current \`main\` SHA. Prior runs confirmed the Phase 04 pgTAP suite, and the latest frontend run passed ESLint and TypeScript before the production build completed; those earlier results do not replace the exact-SHA gate.
+- Hosted verified: no. No hosted Supabase migration, production Storage operation, deployment or production smoke test was performed.
+- Release pending: yes. Hosted migration and production deployment require separate explicit authorization.
 
-## Known scope limitations
+## Known boundaries and remaining operational prerequisites
 
-1. Portfolio uploads currently accept still images only (JPEG/PNG/WebP), re-encoded as WebP. No video preview/transcoding is implemented; contributor video capability is described through profile/listing specifications and permitted still-image samples.
-2. Rights evidence is persisted as a moderator-reviewable evidence reference plus the structured Data Rights Manifest; this phase does not implement a legal-document evidence repository.
-3. Consent expiry is enforced on every public preview request. No scheduled expiry worker is introduced in this phase.
-4. Storage purge failure is persisted as `storage_purge_pending` and can be retried by an authorized moderator; no background purge worker is added.
-5. Recruit Freelancer is an authenticated entry CTA only. Private recruitment request, offers, negotiation, agreements, payments and work orders remain out of scope.
-6. Hosted verification and release configuration remain pending separate authorization.
+1. The backend runtime must provide private \`DATABASE_URL\`, \`SUPABASE_URL\`, backend-only \`SUPABASE_SERVICE_ROLE_KEY\`, and FFmpeg/ffprobe for video jobs. The repository does not prove that the hosted runtime has these variables/binaries configured.
+2. Worker execution is enabled by the existing FastAPI lifespan setting. Multiple API replicas coordinate through PostgreSQL job leases; deployment-level replica/resource configuration has not been hosted-verified.
+3. Evidence moderation is a human review control. Automated code cannot infer the legal scope of a PDF/image; reviewers must validate the specific ownership/consent/license/permission claims represented by the manifest.
+4. Reconciliation reports orphan candidates for moderator/operations review; it deliberately does not automatically delete objects without a verified database dependency/retention decision.
+5. Recruit Freelancer remains an entry CTA. Recruitment requests, private offers, counteroffers, negotiation, agreements, fund reservation, payment and Work Orders remain out of scope for Phase 04.
+6. Phase 05 — Dataset Vendor Portal & Project Catalog — has not been started.
 
 ## Phase boundary
 
