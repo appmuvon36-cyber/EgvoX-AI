@@ -222,12 +222,14 @@ async def public_portfolio_thumbnail(asset_id:UUID,request:Request,
 async def retry_portfolio_purge(asset_id:UUID,_rate=Depends(rate_limit("freelancer.portfolio_purge_retry",30,3600)),
     actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.moderation.decide")
-    row=await db.fetchrow("""select rights_status,moderation_status,media_version,retention_until,legal_hold,storage_purge_pending
-      from public.portfolio_assets where id=$1::uuid for update""",asset_id)
+    row=await db.fetchrow("""select a.rights_status,a.moderation_status,a.media_version,a.retention_until,a.legal_hold,
+        a.storage_purge_pending,d.legal_hold evidence_legal_hold
+      from public.portfolio_assets a left join public.rights_evidence_documents d on d.id=a.rights_evidence_document_id
+      where a.id=$1::uuid for update""",asset_id)
     if not row: raise HTTPException(404,"Portfolio asset not found")
     if row["rights_status"] not in {"revoked","expired","takedown"} or not row["storage_purge_pending"]:
         raise HTTPException(409,"Portfolio must be revoked, expired or taken down before purge")
-    if row["legal_hold"] or row["retention_until"]>datetime.now(timezone.utc):
+    if row["legal_hold"] or row["evidence_legal_hold"] or row["retention_until"]>datetime.now(timezone.utc):
         raise HTTPException(409,"Retention or legal hold blocks purge")
     job_key=f"purge-asset:{asset_id}:{row['media_version']}:manual:{uuid4()}"
     result=await db.execute("""insert into public.portfolio_lifecycle_jobs
