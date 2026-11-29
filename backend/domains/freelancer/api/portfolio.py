@@ -1,0 +1,169 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timezone
+from io import BytesIO
+from uuid import UUID, uuid4
+
+import httpx
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
+
+from shared.config import settings
+from shared.security import (
+    Actor, db_connection, public_db_connection, public_rate_limit, rate_limit,
+    require_actor, require_permission,
+)
+from .common import RightsInput, _event, _freelancer_roles
+
+router = APIRouter(tags=["freelancer portfolio rights"])
+
+def _sanitize_image(data:bytes,content_type:str):
+    if len(data)>8*1024*1024: raise HTTPException(413,"Portfolio image exceeds 8 MiB")
+    if content_type not in {"image/jpeg","image/png","image/webp"}: raise HTTPException(415,"Only JPEG, PNG and WebP are accepted")
+    try:
+        with Image.open(BytesIO(data)) as im: im.verify()
+        with Image.open(BytesIO(data)) as im:
+            image=ImageOps.exif_transpose(im).convert("RGB")
+            if image.width*image.height>24_000_000: raise HTTPException(413,"Image exceeds 24 megapixels")
+            clean=BytesIO(); image.save(clean,format="WEBP",quality=88,method=6)
+            preview_image=image.copy(); preview_image.thumbnail((1280,1280))
+            draw=ImageDraw.Draw(preview_image,"RGBA"); label="EgvoX Portfolio Preview"
+            bounds=draw.textbbox((0,0),label); w,h=bounds[2]-bounds[0],bounds[3]-bounds[1]
+            x=max(8,preview_image.width-w-24); y=max(8,preview_image.height-h-20)
+            draw.rounded_rectangle((x-7,y-5,x+w+7,y+h+5),radius=5,fill=(16,35,38,170))
+            draw.text((x,y),label,fill=(255,255,255,240))
+            marked=BytesIO(); preview_image.save(marked,format="WEBP",quality=82,method=6)
+            return clean.getvalue(),marked.getvalue()
+    except (UnidentifiedImageError,OSError,ValueError) as exc: raise HTTPException(415,"Invalid image") from exc
+
+async def _storage_request(method,path,body=None):
+    if not settings.supabase_service_role_key or not settings.supabase_url: raise HTTPException(503,"Private portfolio storage is not configured")
+    base=str(settings.supabase_url).rstrip("/")
+    headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}","Content-Type":"application/json"}
+    async with httpx.AsyncClient(timeout=30) as client:
+        response=await client.request(method,f"{base}/storage/v1/{path}",headers=headers,json=body if isinstance(body,dict) else None,content=body if isinstance(body,bytes) else None)
+    return response
+
+async def _purge_portfolio_objects(paths):
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        return False
+    base=str(settings.supabase_url).rstrip("/")
+    headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}","Content-Type":"application/json"}
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response=await client.delete(f"{base}/storage/v1/object/egvox-freelancer-portfolio",headers=headers,json={"prefixes":[p for p in paths if p]})
+        return response.status_code in (200,204)
+    except httpx.HTTPError:
+        return False
+
+@router.get("/freelancer/portfolio")
+async def own_portfolio(actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"freelancer.profile.read")
+    rows=await db.fetch("""select id::text,listing_id::text,original_filename,mime_type,size_bytes,ownership_basis,
+    license_identifier,permitted_purpose,redistribution_rights,ai_training_allowed,restriction_notes,rights_evidence_reference,
+    anonymized,watermark_applied,consent_expires_at,rights_status,moderation_status,moderation_reason,storage_purge_pending,created_at
+    from public.portfolio_assets where freelancer_user_id=$1::uuid order by created_at desc limit 100""",actor.user_id)
+    return {"items":[dict(r) for r in rows]}
+
+@router.post("/freelancer/portfolio",status_code=201)
+async def upload_portfolio(file:UploadFile=File(...),rights:str="",_rate=Depends(rate_limit("freelancer.portfolio_upload",10,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"freelancer.portfolio.manage")
+    await _freelancer_roles(db,actor.user_id)
+    try: payload=RightsInput.model_validate_json(rights)
+    except Exception as exc: raise HTTPException(422,"A valid rights declaration is required") from exc
+    if payload.listing_id and not await db.fetchval("select exists(select 1 from public.service_listings where id=$1::uuid and freelancer_user_id=$2::uuid)",payload.listing_id,actor.user_id):
+        raise HTTPException(404,"Listing not found")
+    raw=await file.read(8*1024*1024+1); source,preview=_sanitize_image(raw,file.content_type or "")
+    asset=uuid4(); prefix=f"{actor.user_id}/{asset}"
+    src=f"{prefix}/source.webp"; prv=f"{prefix}/preview.webp"
+    base=str(settings.supabase_url).rstrip("/") if settings.supabase_url else ""
+    headers={"apikey":settings.supabase_service_role_key or "","Authorization":f"Bearer {settings.supabase_service_role_key or ''}","Content-Type":"image/webp","x-upsert":"false"}
+    if not base or not settings.supabase_service_role_key: raise HTTPException(503,"Private portfolio storage is not configured")
+    async with httpx.AsyncClient(timeout=30) as client:
+        first=await client.post(f"{base}/storage/v1/object/egvox-freelancer-portfolio/{src}",headers=headers,content=source)
+        if first.status_code not in (200,201): raise HTTPException(502,"Portfolio storage upload failed")
+        second=await client.post(f"{base}/storage/v1/object/egvox-freelancer-portfolio/{prv}",headers=headers,content=preview)
+        if second.status_code not in (200,201):
+            await client.delete(f"{base}/storage/v1/object/egvox-freelancer-portfolio/{src}",headers=headers)
+            raise HTTPException(502,"Portfolio preview upload failed")
+    manifest={"version":"1.0","owner":actor.user_id,"ownership_basis":payload.ownership_basis,
+    "consent_confirmed":True,"license_identifier":payload.license_identifier,"permitted_purpose":payload.permitted_purpose,
+    "redistribution_rights":False,"ai_training_allowed":False,"restriction_notes":payload.restriction_notes,
+    "rights_evidence_reference":payload.rights_evidence_reference,
+    "consent_expires_at":payload.consent_expires_at.isoformat() if payload.consent_expires_at else None}
+    try:
+        row=await db.fetchrow("""insert into public.portfolio_assets
+        (id,freelancer_user_id,listing_id,storage_path,preview_storage_path,original_filename,mime_type,size_bytes,
+        checksum_sha256,ownership_basis,consent_confirmed,license_identifier,permitted_purpose,redistribution_rights,
+        ai_training_allowed,restriction_notes,rights_evidence_reference,data_rights_manifest,anonymized,watermark_applied,
+        preview_duration_seconds,consent_expires_at)
+        values($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,'image/webp',$7,$8,$9,true,$10,$11,false,false,$12,$13,$14::jsonb,$15,true,0,$16)
+        returning id::text,moderation_status,rights_status""",asset,actor.user_id,payload.listing_id,src,prv,(file.filename or "portfolio")[:240],
+        len(source),hashlib.sha256(source).hexdigest(),payload.ownership_basis,payload.license_identifier,
+        payload.permitted_purpose,payload.restriction_notes,payload.rights_evidence_reference,json.dumps(manifest),
+        payload.anonymized,payload.consent_expires_at)
+        await _event(db,"portfolio",str(asset),actor.user_id,None,"pending","submitted","Rights declaration submitted")
+        return dict(row)
+    except Exception:
+        async with httpx.AsyncClient(timeout=15) as client:
+            await client.delete(f"{base}/storage/v1/object/egvox-freelancer-portfolio/{src}",headers=headers)
+            await client.delete(f"{base}/storage/v1/object/egvox-freelancer-portfolio/{prv}",headers=headers)
+        raise
+
+@router.delete("/freelancer/portfolio/{asset_id}")
+async def revoke_portfolio(asset_id:UUID,_rate=Depends(rate_limit("freelancer.portfolio_revoke",20,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"freelancer.portfolio.manage")
+    row=await db.fetchrow("select rights_status,moderation_status,storage_path,preview_storage_path from public.portfolio_assets where id=$1::uuid and freelancer_user_id=$2::uuid for update",asset_id,actor.user_id)
+    if not row: raise HTTPException(404,"Portfolio asset not found")
+    await db.execute("update public.portfolio_assets set rights_status='revoked',moderation_status='archived',revoked_at=now(),storage_purge_pending=true,updated_at=now() where id=$1::uuid",asset_id)
+    purged=await _purge_portfolio_objects([row["storage_path"],row["preview_storage_path"]])
+    await db.execute("update public.portfolio_assets set storage_purge_pending=$2,updated_at=now() where id=$1::uuid",asset_id,not purged)
+    await _event(db,"portfolio",str(asset_id),actor.user_id,row["moderation_status"],"archived","consent_revoked","Consent revoked by owner")
+    return {"id":str(asset_id),"rights_status":"revoked","public_access":"revoked","storage_purge_pending":not purged}
+
+@router.get("/public/freelancers/portfolio/{asset_id}/preview")
+async def public_portfolio_preview(asset_id:UUID,_rate=Depends(public_rate_limit("freelancer.public_preview",60,60)),db=Depends(public_db_connection)):
+    row=await db.fetchrow("""select a.preview_storage_path from public.portfolio_assets a
+    join public.service_listings l on l.id=a.listing_id join public.freelancer_profiles p on p.user_id=a.freelancer_user_id
+    where a.id=$1::uuid and l.status='published' and p.profile_status='approved' and a.moderation_status='approved'
+    and a.rights_status='active' and a.consent_confirmed and (a.consent_expires_at is null or a.consent_expires_at>now())""",asset_id)
+    if not row: raise HTTPException(404,"Portfolio preview is not public")
+    if not settings.supabase_url or not settings.supabase_service_role_key: raise HTTPException(503,"Portfolio preview is not configured")
+    base=str(settings.supabase_url).rstrip("/")
+    headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}"}
+    async with httpx.AsyncClient(timeout=20) as client:
+        res=await client.get(f"{base}/storage/v1/object/egvox-freelancer-portfolio/{row['preview_storage_path']}",headers=headers)
+    if res.status_code!=200: raise HTTPException(502,"Portfolio preview unavailable")
+    return Response(content=res.content,media_type="image/webp",headers={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"})
+
+@router.post("/admin/freelancer/portfolio/{asset_id}/retry-purge")
+async def retry_portfolio_purge(asset_id:UUID,_rate=Depends(rate_limit("freelancer.portfolio_purge_retry",30,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"freelancer.moderation.decide")
+    row=await db.fetchrow("""select rights_status,moderation_status,storage_path,preview_storage_path
+    from public.portfolio_assets where id=$1::uuid for update""",asset_id)
+    if not row: raise HTTPException(404,"Portfolio asset not found")
+    if row["rights_status"] not in {"revoked","takedown"} and row["moderation_status"]!="archived":
+        raise HTTPException(409,"Portfolio must be revoked, taken down or archived before purge")
+    purged=await _purge_portfolio_objects([row["storage_path"],row["preview_storage_path"]])
+    await db.execute("update public.portfolio_assets set storage_purge_pending=$2,updated_at=now() where id=$1::uuid",asset_id,not purged)
+    return {"id":str(asset_id),"purged":purged,"storage_purge_pending":not purged}
+
+@router.get("/admin/freelancer/portfolio/{asset_id}/preview")
+async def admin_portfolio_preview(asset_id:UUID,_rate=Depends(rate_limit("freelancer.portfolio_admin_preview",60,3600)),
+    actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"freelancer.moderation.read")
+    row=await db.fetchrow("""select preview_storage_path,rights_status,consent_expires_at
+    from public.portfolio_assets where id=$1::uuid""",asset_id)
+    if not row: raise HTTPException(404,"Portfolio asset not found")
+    if row["rights_status"]!="active" or (row["consent_expires_at"] and row["consent_expires_at"]<=datetime.now(timezone.utc)):
+        raise HTTPException(410,"Portfolio consent is revoked or expired")
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise HTTPException(503,"Private portfolio storage is not configured")
+    base=str(settings.supabase_url).rstrip("/")
+    headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}"}
+    async with httpx.AsyncClient(timeout=20) as client:
+        media=await client.get(f"{base}/storage/v1/object/authenticated/egvox-freelancer-portfolio/{row['preview_storage_path']}",headers=headers)
+    if media.status_code!=200: raise HTTPException(502,"Moderation preview is unavailable")
+    return Response(content=media.content,media_type="image/webp",headers={"Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff"})
