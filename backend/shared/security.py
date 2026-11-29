@@ -155,3 +155,16 @@ async def require_permission(conn, actor: Actor, permission: str, org_id: str | 
     allowed = await conn.fetchval("select public.has_permission($1,$2::uuid)", permission, org_id)
     if not allowed:
         raise HTTPException(403, "Insufficient permission")
+
+
+async def public_db_connection(request: Request):
+    """Backend-only database connection for explicitly public API routes."""
+    pool = request.app.state.pool
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute("SET LOCAL ROLE egvox_api")
+            await conn.execute(
+                "SELECT set_config('egvox.request_id',$1,true)",
+                getattr(request.state, "request_id", ""),
+            )
+            yield conn
