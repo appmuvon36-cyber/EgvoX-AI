@@ -1193,7 +1193,7 @@ export const EnterprisePartnershipView: React.FC = () => {
   const [country, setCountry] = useState('Indonesia');
   const [domainCategory, setDomainCategory] = useState<string>(ACTIVITY_CATEGORIES[0].nameEn);
   const [deliveryFormat, setDeliveryFormat] = useState('MP4 + JSONL');
-  const [targetDeadline, setTargetDeadline] = useState('Q2 2026');
+  const [targetDeadline, setTargetDeadline] = useState('');
   const [estimatedVolume, setEstimatedVolume] = useState('50 – 250 jam');
   const [requirementSummary, setRequirementSummary] = useState('');
   const [consentToContact, setConsentToContact] = useState(false);
@@ -1210,6 +1210,7 @@ export const EnterprisePartnershipView: React.FC = () => {
     );
     if (!res.valid) { setErrors(res.errors); return; }
     setErrors({}); setSubmitError(''); setSubmitting(true);
+    const faxNumber = String(new FormData(e.currentTarget).get('fax_number') || '');
     const payload: EnterpriseInquiryCreateRequest = {
       company_name: companyName.trim(), country: country.trim(),
       company_website: website.trim() || null, business_email: businessEmail.trim(),
@@ -1217,7 +1218,7 @@ export const EnterprisePartnershipView: React.FC = () => {
       domain_category: domainCategory, estimated_volume: estimatedVolume,
       delivery_format: deliveryFormat, target_deadline: targetDeadline.trim() || null,
       requirement_summary: requirementSummary.trim(), consent_to_contact: true,
-      locale, source: 'enterprise_partnership',
+      locale, source: 'enterprise_partnership', fax_number: faxNumber || undefined,
     };
     try {
       await egvoxPublicApi<EnterpriseInquirySubmissionDTO>('public/enterprise-inquiries', {
@@ -1280,6 +1281,7 @@ export const EnterprisePartnershipView: React.FC = () => {
           <>
           {submitError && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-800">{submitError}</p>}
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden"><label>Fax number<input name="fax_number" type="text" tabIndex={-1} autoComplete="off" /></label></div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold">
