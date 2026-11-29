@@ -94,7 +94,7 @@ async def upload_video_portfolio(
     """, payload.listing_id, actor.user_id):
         raise HTTPException(404, "Capability listing not found")
     evidence = await db.fetchrow("""
-      select id,document_status,expires_at,legal_hold
+      select id,document_status,expires_at,legal_hold,portfolio_asset_id
       from public.rights_evidence_documents
       where id=$1::uuid and freelancer_user_id=$2::uuid
     """, payload.evidence_document_id, actor.user_id)
@@ -102,6 +102,8 @@ async def upload_video_portfolio(
         raise HTTPException(409, "Rights evidence must be approved before media submission")
     if evidence["expires_at"] and evidence["expires_at"] <= datetime.now(timezone.utc):
         raise HTTPException(409, "Rights evidence has expired")
+    if evidence["portfolio_asset_id"] is not None:
+        raise HTTPException(409, "This evidence document is already associated with another portfolio asset")
     mime = file.content_type or ""
     suffix = VIDEO_TYPES.get(mime)
     if not suffix:
@@ -163,6 +165,10 @@ async def upload_video_portfolio(
         """, asset_id, f"video-transcode:{asset_id}:1",
             json.dumps({"media_version": 1, "source_sha256": checksum}))
         await db.execute("""
+          update public.rights_evidence_documents set portfolio_asset_id=$2::uuid,updated_at=now()
+          where id=$1::uuid and freelancer_user_id=$3::uuid and portfolio_asset_id is null
+        """, payload.evidence_document_id, asset_id, actor.user_id)
+        await db.execute("""
           insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
           values('portfolio_asset',$1::uuid,'video.quarantined',$2::jsonb)
         """, asset_id, json.dumps({"owner_id": actor.user_id, "mime_type": mime,
@@ -194,3 +200,37 @@ async def own_video_processing_status(
     if not row:
         raise HTTPException(404, "Portfolio media not found")
     return dict(row)
+
+
+@router.post("/admin/freelancer/portfolio/{asset_id}/retry-transcode")
+async def retry_video_transcode(
+    asset_id: UUID,
+    actor: Actor = Depends(require_actor),
+    db=Depends(db_connection),
+):
+    await require_permission(db, actor, "freelancer.moderation.decide")
+    row = await db.fetchrow("""
+      select media_kind,media_processing_status,media_version,rights_status
+      from public.portfolio_assets where id=$1::uuid for update
+    """, asset_id)
+    if not row:
+        raise HTTPException(404, "Portfolio media not found")
+    if row["media_kind"] != "video" or row["rights_status"] != "active":
+        raise HTTPException(409, "Only active video portfolio assets can be retried")
+    if row["media_processing_status"] not in {"failed", "queued"}:
+        raise HTTPException(409, "Video processing is not in a retryable state")
+    job_key = f"video-transcode:{asset_id}:{row['media_version']}:manual:{uuid4()}"
+    await db.execute("""
+      update public.portfolio_assets set media_processing_status='queued',media_error=null,updated_at=now()
+      where id=$1::uuid
+    """, asset_id)
+    await db.execute("""
+      insert into public.portfolio_lifecycle_jobs
+        (job_type,resource_type,resource_id,idempotency_key,payload)
+      values('video_transcode','portfolio_asset',$1::uuid,$2,$3::jsonb)
+    """, asset_id, job_key, json.dumps({"media_version": row["media_version"], "manual_retry_by": actor.user_id}))
+    await db.execute("""
+      insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
+      values('portfolio_asset',$1::uuid,'video.manual_retry',$2::jsonb)
+    """, asset_id, json.dumps({"moderator_id": actor.user_id}))
+    return {"id": str(asset_id), "processing_status": "queued"}
