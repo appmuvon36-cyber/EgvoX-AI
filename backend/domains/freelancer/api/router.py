@@ -20,8 +20,8 @@ ROLE_KEYS = {
  "freelancer_annotator":{"specializations","domain_knowledge","tools","schemas","formats","sample_output_anonymized"},
  "freelancer_qa_specialist":{"qa_capabilities","domain_knowledge","tools","checklists","qualifications","conflict_declaration","independence_notes"},
 }
-FORBIDDEN_COMMERCIAL={"price","pricing","rate","hourly_rate","unit_rate","price_range","budget","fee","fees","currency"}
-COMMERCIAL_TEXT=re.compile(r"\b(price|pricing|hourly\s+rate|unit\s+rate|price\s+range|budget|fee|fees|idr|usd|eur)\b|[$€£]\s?\d",re.I)
+FORBIDDEN_COMMERCIAL={"price","pricing","rate","hourly_rate","unit_rate","price_range","price_per_unit","public_price","budget","fee","fees","currency","cost","compensation","commission"}
+COMMERCIAL_TEXT=re.compile(r"\b(price|pricing|rate|hourly|unit\s+rate|price\s+range|budget|fee|fees|cost|charge|compensation|commission|idr|usd|eur|rupiah)\b|[$€£]\s?\d|\b\d+\s*/\s*(hr|hour|day|week|month)\b",re.I)
 PUBLIC_ROLE_FIELDS={
  "freelancer_contributor":{"activity_domains","capture_perspective","mounting","devices","resolutions","fps","formats","audio_capability","stabilization","field_of_view"},
  "freelancer_annotator":{"specializations","domain_knowledge","tools","schemas","formats","verified_qualifications","sample_output_anonymized"},
