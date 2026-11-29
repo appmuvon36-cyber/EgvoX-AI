@@ -109,3 +109,10 @@ Mandatory rules for all contributors, coding agents and automation. Read before 
 - Existing Web PWA is the source of truth for Expo visual/layout adoption.
 - Production business data: existing Supabase PostgreSQL, accessed through Python FastAPI.
 - Current phase only; no out-of-phase implementation.
+
+
+## 14. Deployment-only operational prerequisites
+- The following production-environment configuration and operational checks are deferred to the final deployment/release phase and are not blockers for engineering phase completion: hosted SMTP credentials and sender domain; Supabase Auth Site URL and redirect allowlist; hosted password policy; hosted TOTP enforcement settings; hosted JWT signing/lifetime and session lifetime; production runtime secrets and application-to-service connectivity; and operational backup/PITR availability or restore verification.
+- These items may remain explicitly `UNVERIFIED` during product engineering phases. Do not claim they are configured, available or tested. Record them in the final deployment checklist and verify them immediately before the relevant production capability is enabled.
+- Backup/PITR verification is not a mandatory phase-completion gate. At release time, record the owner's decision and accepted recovery risk; do not represent an explicit waiver as evidence that backups or PITR exist.
+- This deferral does not waive application-level security implementation, safe secret handling, JWT validation code, MFA authorization controls, automated tests, or security review that are in scope for an engineering phase. Production activation remains prohibited until separately authorized and applicable release checks are resolved or explicitly waived.
