@@ -127,7 +127,7 @@ create table if not exists public.portfolio_assets (
   storage_purge_pending boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  foreign key(listing_id,freelancer_user_id) references public.service_listings(id,freelancer_user_id) on delete cascade
+  constraint portfolio_listing_owner_fk foreign key(listing_id,freelancer_user_id) references public.service_listings(id,freelancer_user_id) on delete restrict
 );
 create index if not exists portfolio_assets_public_preview_idx
   on public.portfolio_assets(listing_id,created_at desc)
