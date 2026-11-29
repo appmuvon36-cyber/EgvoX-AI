@@ -74,6 +74,7 @@ async def test_job_claim_uses_skip_locked_and_reclaims_expired_leases():
     assert row["id"] == "job-1"
     assert "for update skip locked" in conn.fetchrow_query.lower()
     assert "lease_expires_at<now()" in conn.fetchrow_query
+    assert "attempt_count<max_attempts" in conn.fetchrow_query
     assert conn.fetchrow_args[0] == worker_id
 
 
