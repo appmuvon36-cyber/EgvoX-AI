@@ -4,7 +4,7 @@
 
 - Next.js: `EGVOX_API_URL` for same-origin BFF and server-side published content metadata/sitemap retrieval.
 - FastAPI: `DATABASE_URL`, `SUPABASE_URL`, and `PUBLIC_WEB_URL` (website origin; default `https://egvox.ai`). `SUPABASE_SERVICE_ROLE_KEY` is required only for server-side Storage uploads. Set `INQUIRY_RATE_LIMIT_SECRET` to a dedicated high-entropy secret; otherwise the backend uses an existing server-only credential as HMAC pepper.
-- Reverse proxy: configure trusted proxy handling so ASGI `request.client.host` represents the real client IP; do not accept untrusted client-supplied forwarded headers.
+- Inquiry limiter: rate limits are keyed by a server-side HMAC digest of normalized business email, not the shared Next.js-to-FastAPI proxy IP. Keep the HMAC pepper server-only.
 
 ## Scheduled publication
 
