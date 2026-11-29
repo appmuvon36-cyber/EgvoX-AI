@@ -92,7 +92,12 @@ async def _probe(path: str) -> dict[str, Any]:
         "ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", path,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
     )
-    stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
+    try:
+        stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
+    except TimeoutError:
+        process.kill()
+        await process.wait()
+        raise RuntimeError("Video metadata probe timed out")
     if process.returncode != 0:
         raise RuntimeError("Video metadata validation failed: " + stderr.decode("utf-8", "replace")[-800:])
     data = json.loads(stdout)
