@@ -16,10 +16,10 @@ export async function generateMetadata({ searchParams }: HomeProps): Promise<Met
     title,
     description,
     alternates: {
-      canonical: '/',
+      canonical: '/?locale=' + locale,
       languages: { 'id-ID': '/?locale=id', 'en-US': '/?locale=en' },
     },
-    openGraph: { title, description, type: 'website', url: '/', images: content?.featured_image_url ? [content.featured_image_url] : undefined },
+    openGraph: { title, description, type: 'website', url: '/?locale=' + locale, images: content?.featured_image_url ? [content.featured_image_url] : undefined },
   };
 }
 
