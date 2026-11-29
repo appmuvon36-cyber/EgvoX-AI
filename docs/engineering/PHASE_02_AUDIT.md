@@ -457,3 +457,31 @@ Hosted database status remains APPLIED/VERIFIED as described in Section 16. Host
 
 
 Final reconciliation note: the cross-document corrections in commit `8f3e219c1e173ff4d421009297412debf6a6a012` are documentation-only. The normal `main` push CI is the final verification gate for the current documentation head; record its resulting run in the closure report without changing application code or hosted resources.
+
+
+## 19. Final Phase 02 closure and deployment deferrals — 2026-11-29
+
+**Disposition: PHASE 02 COMPLETE.** This closure is based on the engineering deliverables and exact-main automated evidence. It does not claim hosted operational activation or production readiness.
+
+### Exact-main evidence
+- Final validated main commit before this governance amendment: `5ebc97af4477478987d376038215de4828deaef0`.
+- CI #321 / run `46251932086`: SUCCESS on that exact SHA; all five jobs succeeded (isolated Supabase migration/pgTAP + FastAPI checks, frontend lint/typecheck/build, Semgrep, Trivy and Gitleaks).
+- Four ordered migrations validated against disposable local Supabase; pgTAP suites passed 29/29 identity/RLS, 10/10 invitation delivery and 4/4 verification idempotency (43/43 total); backend tests and static checks passed; frontend build and security scans passed.
+- This final closure/governance update is documentation-only and does not change application source, migrations or test behavior. Its own push will run the normal CI workflow.
+
+### Explicitly deferred to final deployment/release
+The following are intentionally excluded from Phase 02 engineering completion and may remain `UNVERIFIED` until the final deployment phase:
+1. Hosted SMTP credentials and sender domain.
+2. Supabase Auth Site URL and redirect allowlist.
+3. Hosted password policy.
+4. Hosted TOTP enforcement configuration.
+5. Hosted JWT signing/lifetime and session lifetime.
+6. Production runtime secrets and application connectivity.
+7. Operational backup/PITR availability, retention and restore verification.
+
+Backup/PITR is not a mandatory phase-completion gate. Its current status remains **UNVERIFIED**; no claim is made that a backup exists or restoration has been tested. The release record must disclose the recovery risk and any owner waiver. Application-level security code and automated verification remain required and are not waived.
+
+No deployment, staging, real-user test, production smoke test, live email or transaction was performed in this closure. No hosted setting was changed in this continuation.
+
+### Phase transition
+Phase 02 is closed. The next authorized phase is **Phase 03 — Public Website & CMS**. Phase 03 scope is limited to landing page sections, multilingual content, SEO, FAQ/resources, CMS/admin controls, project preview, freelancer preview and enterprise partnership lead capture, with the PRD exit criterion of a functioning public website and CTA/lead capture. No Phase 04 catalog/recruitment functionality or later-phase business domain may be pulled forward.
