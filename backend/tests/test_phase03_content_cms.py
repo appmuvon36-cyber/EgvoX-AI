@@ -152,7 +152,7 @@ def test_phase03_storage_and_migration_are_rerunnable():
     assert "egvox-public-content" in sql
     assert "content.media.upload" in sql
     assert "content.media_uploaded" in sql
-    assert "unique(content_type,slug)" in sql
+    assert "unique(content_type,slug,locale)" in sql
 
 
 def test_media_upload_is_permission_gated_and_server_side():
