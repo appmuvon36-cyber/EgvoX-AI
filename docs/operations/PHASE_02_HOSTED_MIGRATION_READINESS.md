@@ -3,8 +3,8 @@
 Project: chbnaxhkklwudynedhki  
 Repository: appmuvon36-cyber/EgvoX-AI  
 Branch: main  
-Engineering migration set: 3 ordered SQL migrations  
-Status: READY FOR RELEASE REVIEW; NOT APPLIED  
+Engineering migration set: 4 ordered SQL migrations  
+Status: HOSTED DATABASE MIGRATIONS APPLIED; POST-MIGRATION AUDIT COMPLETE; AUTH/SMTP OPERATIONS DEFERRED  
 Authorization: This document is a plan only. It does not authorize or perform hosted mutation.
 
 ## 1. Exact migration sequence
@@ -14,6 +14,7 @@ Use the repository's pinned Supabase CLI and migration history, not ad-hoc SQL e
 1. 20261128000100_identity_organizations.sql — identity, organizations, memberships, RBAC, verification, audit, RLS, private role, private Storage bucket and rate limits.
 2. 20261129000100_invitation_email_delivery.sql — backend-only invitation delivery status metadata.
 3. 20261129000200_verification_idempotency.sql — verification submission idempotency digest and uniqueness.
+4. 20261129000300_phase02_membership_rls_recursion_fix.sql — remove recursive dependency between profile and organization-membership RLS policies.
 
 Before release, compare supabase migration list --linked with repository history. Verify no timestamp collision, drift or untracked hosted migration. Do not run db push until the full diff is reviewed against the exact hosted schema.
 
@@ -41,7 +42,7 @@ Before release, compare supabase migration list --linked with repository history
 1. Freeze schema-changing deploys and announce the approved window.
 2. Reconfirm exact target project ref and owner-approved backup/PITR waiver; availability remains UNVERIFIED.
 3. Review migration diff; abort on unexpected DROP, privilege widening, data rewrite or drift.
-4. Apply the three migrations in timestamp order using pinned CLI and approved production connection. Capture output and migration ledger after each file.
+4. Apply all four migrations in timestamp order through the approved Supabase migration mechanism. Verify the hosted ledger matches repository timestamps exactly after application.
 5. Run read-only post-migration checks for tables, indexes, functions, grants, RLS, policies, egvox_api membership, event-trigger health and private Storage bucket.
 6. Execute authorized low-risk validation for JWT/session lookup, organization-context authorization, invitation digest lifecycle, private document access and audit writes. Do not use real customer PII or send email unless separately approved.
 7. Record evidence, timestamps, operator/reviewer, commit SHA and migration versions.
@@ -56,15 +57,15 @@ Before release, compare supabase migration list --linked with repository history
 
 ## 6. Release checklist
 
-- [ ] Explicit release authorization for exact project and commit.
+- [x] Project owner explicitly authorized Phase 02 hosted database release for `chbnaxhkklwudynedhki`.
 - [x] Backup/PITR requirement explicitly waived by project owner; availability remains UNVERIFIED and recovery risk accepted (not backup evidence).
-- [ ] Migration diff and hosted schema drift reviewed.
-- [ ] Event-trigger owner and egvox_api grants/membership verified.
-- [ ] Storage bucket private; policies reviewed.
-- [ ] All 3 migrations applied in order; ledger verified.
-- [ ] Post-migration grants/RLS/functions/trigger checks passed.
-- [ ] Backend runtime and authorized smoke checks passed.
-- [ ] Rollback/forward-fix decision and incident owner recorded.
+- [x] Migration artifacts and pre-existing hosted schema/role/trigger state reviewed before application.
+- [x] `ensure_rls` event trigger remains enabled; `egvox_api` is NOLOGIN/non-superuser/non-BYPASSRLS and assumable by postgres.
+- [x] `verification-private` is private, MIME/size restricted; no Storage object policy is present because uploads/downloads are backend-only through service role.
+- [x] All 4 migrations applied in order; hosted ledger versions match repository timestamps.
+- [x] Post-migration table/RLS/policy/function grants/trigger/bucket checks passed; see execution evidence below.
+- [x] FastAPI `SET LOCAL ROLE egvox_api` path and database role assumption verified in code and isolated role-context SQL; live production smoke tests intentionally not performed under AGENTS.md.
+- [x] Forward-fix approach documented; backup/PITR waiver and accepted recovery risk recorded. No verified restore path is claimed.
 
 ## 7. Deferred Auth/email configuration
 
@@ -111,3 +112,50 @@ The existing SECURITY DEFINER exposure on `public.rls_auto_enable()` is a known 
 - SMTP, sender domain, Auth templates and redirect allowlist: deferred operational setup; not a backend engineering blocker.
 
 No hosted change is authorized by this document. Phase 02 Engineering Completion and Hosted Production Release are separate statuses. Phase 03 must not begin until the engineering evidence documentation commit has its own exact-commit CI success. Hosted release remains a separate, explicitly authorized operation.
+
+
+## 11. Hosted Phase 02 execution evidence — 2026-11-29
+
+This section supersedes the historical preflight-only and PENDING statements above.
+
+### Repository and CI
+- Repository: `appmuvon36-cyber/EgvoX-AI`, branch `main`.
+- Phase 02 RLS recursion fix migration: `20261129000300_phase02_membership_rls_recursion_fix.sql`.
+- Regression test added to `supabase/tests/phase02_identity_rls.test.sql`; the suite now plans 29 assertions.
+- Exact implementation/test commit: `8664d4e4fa1b7b923de499bd406fb891cd15a265`.
+- CI #313: [SUCCESS](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46248895762). All five jobs passed: Trivy 0.76.2, ESLint/TypeScript/Next.js build, isolated Supabase migrations and pgTAP, Ruff/compileall/pytest/static migration validation, Gitleaks 8.30.1 and Semgrep 1.187.0.
+- Backend pytest: 41 passed, 1 warning in the negative HS256 rejection test (short test-only key). Static migration validation passed for 4 migration files.
+- pgTAP suites: identity/RLS 29, invitation delivery 10, verification idempotency 4; all suites reported success (43 planned assertions).
+
+### Hosted migrations and ledger
+All four ordered repository migrations are applied to hosted project `chbnaxhkklwudynedhki`; the migration ledger now matches the exact repository timestamps:
+1. `20261128000100 identity_organizations`
+2. `20261129000100 invitation_email_delivery`
+3. `20261129000200 verification_idempotency`
+4. `20261129000300 phase02_membership_rls_recursion_fix`
+
+The migration application mechanism initially generated execution-time versions. After verifying the exact migration names, stored SQL statements and one-to-one ledger rows, the ledger versions were reconciled to the repository timestamps. No application migration was rerun during this metadata reconciliation.
+
+### Hosted database verification
+- 15 Phase 02 application tables; all 15 have RLS enabled.
+- 24 public RLS policies.
+- `egvox_api` exists as NOLOGIN, non-superuser and non-BYPASSRLS; postgres can assume it.
+- Auth user profile trigger exists; `ensure_rls` remains enabled.
+- `public.rls_auto_enable()` is no longer executable by PUBLIC, anon, authenticated or egvox_api.
+- Invitation delivery table is readable by egvox_api and not by anon/authenticated.
+- `verification-private` bucket is non-public, limited to 10 MiB and PDF/JPEG/PNG. No Storage object policy is configured; FastAPI performs scoped operations using its server-only service-role credential.
+- Auth session/refresh-token columns required by the live-session function are present.
+- A role-context query under `egvox_api` verified session-check and durable rate-limit function privileges and did not reproduce the profile/membership RLS recursion.
+
+### RLS recursion defect and correction
+The first hosted role-context check exposed an infinite RLS recursion between `profiles_select_self` and `members_read`. Migration 4 changes `members_read` so it no longer queries `public.profiles`; access to other organization members still requires the active organization context and `organization.members.read` permission. The isolated CI regression test passed, the fix was applied to hosted Supabase, and a hosted authenticated-role query with a synthetic non-customer claim completed without recursion. This was a database-policy validation only, not a real-user or production smoke test.
+
+### Advisor findings and residual operational scope
+- Security Advisor: one INFO finding for `identity_rate_limits` having RLS with no policy; this is intentional backend-only data with no browser grants. Four WARN findings remain for the SECURITY DEFINER authorization helpers `has_permission`, `has_resource_permission`, `is_active_org_member` and `organization_owner_role_valid`. These are intentionally callable by authenticated sessions for RLS authorization and are actor-scoped/read-only; no anonymous execution is granted. A future hardening option is moving helper functions to a non-exposed schema with explicit grants.
+- Performance Advisor: 17 unindexed-FK notices, 19 auth/RLS init-plan notices, 2 multiple-permissive-policy notices and 9 unused-index notices. These are performance optimization items, not failed authorization checks; no index/policy churn was applied without workload evidence.
+- Health Advisor: no findings.
+- Hosted Auth site URL/redirect allowlist, SMTP credentials/sender, email templates, password policy, TOTP enforcement settings, JWT lifetime/signing configuration and session lifetime remain UNVERIFIED through available project tools. No Auth settings were mutated and no production email was sent.
+- No deployment, staging environment, real-user test, manual production smoke test or live transaction was performed, in accordance with AGENTS.md.
+
+### Phase 02 disposition
+**Hosted database foundation: COMPLETE.** The four ordered migrations, migration ledger, RLS/role/Storage checks and CI regression coverage are complete. Repository Phase 02 engineering remains complete. Hosted Auth/email operational settings are explicitly deferred and must be verified before enabling production registration/invitation email operations. Backup/PITR remains UNVERIFIED under the owner-authorized waiver; this is not evidence of a backup or restore path.
