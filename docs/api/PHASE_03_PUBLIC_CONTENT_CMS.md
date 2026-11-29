@@ -1,0 +1,45 @@
+# Phase 03 — Public Content, CMS & Enterprise Inquiry API
+
+Base prefix: `/api/v1`. All persistence is served by the existing FastAPI application and Supabase PostgreSQL. Browser calls use the same-origin Next.js BFF; public calls use a narrow allowlist. No browser Supabase Data API access is used.
+
+## Public content
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/content?content_type=landing_section&locale=id` | Published content list |
+| GET | `/content/{content_type}/{slug}?locale=en` | Published content detail |
+ 
+Allowed content types are `landing_section`, `faq`, and `resource`; locales are `id` and `en`. The API returns only rows whose status is published and publication timestamp is due. Scheduled rows are transitioned to published by the backend on public reads and audited. Draft and archived rows are never returned.
+
+## CMS (authenticated Super Admin)
+
+| Method | Endpoint | Permission |
+|---|---|---|
+| GET | `/admin/content` | `content.read` |
+| POST | `/admin/content` | `content.create` |
+| PATCH | `/admin/content/{id}` | `content.update` |
+| POST | `/admin/content/{id}/publish` | `content.publish` |
+| POST | `/admin/content/{id}/archive` | `content.archive` |
+| GET | `/admin/enterprise-inquiries` | `enterprise.inquiry.read` |
+| PATCH | `/admin/enterprise-inquiries/{id}` | `enterprise.inquiry.update` |
+
+All admin endpoints require a verified actor, active profile, server-issued platform role/permission and recent MFA for platform privileged roles. Request models reject unknown fields. Slug conflicts return HTTP 409. The browser cannot set publication status or actor identity in content create/update payloads.
+
+## Enterprise inquiry
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/public/enterprise-inquiries` | Persist an inquiry; returns ID, submitted status and timestamp |
+
+Required fields include company, country, business email, contact person/phone, domain category, estimated volume, requirement summary, explicit contact consent and locale. The backend validates fields, checks configured Origin, rejects a populated honeypot, limits each IP digest to five submissions per fixed hour, stores the inquiry and records an audit event. The raw IP is not stored. The public response contains no private inquiry fields.
+
+## Error behavior
+
+Validation errors return 422; invalid origin returns 403; rate-limit rejection returns 429; slug conflict returns 409; unavailable BFF upstream returns 502/503. Frontend success is shown only after the backend returns 201.
+
+## Operational configuration
+
+- Next.js BFF and server metadata/sitemap fetch require `EGVOX_API_URL` pointing at the existing FastAPI service.
+- FastAPI `PUBLIC_WEB_URL` must match the public website origin (default `https://egvox.ai`).
+- `DATABASE_URL` must connect to the existing Supabase PostgreSQL project using the backend connection role.
+- No hosted setting or production deployment was changed during Phase 03 implementation.
