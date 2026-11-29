@@ -76,3 +76,17 @@ def test_phase02_api_router_routes_are_covered_by_current_contract_inventory():
         '"/verification/drafts"', '"/verification/submissions"', '"/verification/status"',
     ):
         assert route in organizations and route in api_docs
+
+
+def test_phase02_response_dtos_match_organization_and_invitation_handlers():
+    contracts = (ROOT / "packages/api-contracts/index.ts").read_text()
+    assert "export interface OrganizationContextDTO { active_organization_id: string }" in contracts
+    assert "export type InvitationAcceptDTO = { status: 'accepted'; organization_id: string }" in contracts
+    assert "export type InvitationRejectDTO = { status: 'rejected' }" in contracts
+    assert "export type InvitationRevokeDTO = { status: 'revoked' }" in contracts
+    assert "export interface InvitationDeliveryEnvelopeDTO" in contracts
+    organizations = (ROOT / "backend/domains/organizations/api/router.py").read_text()
+    assert 'return {"active_organization_id":oid}' in organizations
+    assert 'return {"status":"accepted","organization_id":str(org_id)}' in organizations
+    assert 'return {"status":"rejected"}' in organizations
+    assert 'return {"status":"revoked"}' in organizations
