@@ -252,6 +252,8 @@ async def enqueue_due_jobs(conn: asyncpg.Connection) -> None:
       from public.portfolio_assets a
       where a.storage_purge_pending and a.legal_hold=false
         and a.rights_status in ('revoked','expired','takedown')
+        and not exists(select 1 from public.rights_evidence_documents d
+          where d.id=a.rights_evidence_document_id and d.legal_hold)
       on conflict(idempotency_key) do nothing
     """)
     await conn.execute("""
