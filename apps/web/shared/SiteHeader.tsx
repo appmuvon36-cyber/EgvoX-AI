@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Bell,
   Globe,
@@ -17,6 +17,8 @@ import { useAppState } from '@/lib/hooks/useAppState';
 
 export const SiteHeader: React.FC = () => {
   const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const {
     locale,
     setLocale,
@@ -26,6 +28,13 @@ export const SiteHeader: React.FC = () => {
     setNotificationsModalOpen,
   } = useAppState();
   const t = dictionaries[locale];
+  const changeLocale = () => {
+    const nextLocale = locale === 'id' ? 'en' : 'id';
+    setLocale(nextLocale);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('locale', nextLocale);
+    router.replace(pathname + '?' + params.toString(), { scroll: false });
+  };
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isDedicatedPortal =
@@ -116,7 +125,7 @@ export const SiteHeader: React.FC = () => {
           <div className="hidden md:flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setLocale(locale === 'id' ? 'en' : 'id')}
+              onClick={changeLocale}
               aria-label={locale === 'id' ? 'Ganti bahasa' : 'Switch language'}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--egvox-border-default)] px-2.5 text-xs font-semibold text-[var(--egvox-text-secondary)] hover:bg-[var(--egvox-bg-subtle)] transition-colors whitespace-nowrap shrink-0"
             >
