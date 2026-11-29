@@ -166,18 +166,31 @@ export interface PublicContentDTO {
   seo_description: string | null;
   featured_image_url: string | null;
   sort_order: number;
+  updated_at: string;
+}
+export interface AdminContentDTO extends PublicContentDTO {
   status: PublicContentStatus;
   publish_at: string | null;
   published_at: string | null;
+  created_by: string | null;
+  updated_by: string | null;
   created_at: string;
-  updated_at: string;
 }
 export interface PublicContentListDTO { items: PublicContentDTO[] }
-export interface PublicContentCreateRequest extends Omit<PublicContentDTO,
-  'id' | 'status' | 'publish_at' | 'published_at' | 'created_at' | 'updated_at' | 'created_by' | 'updated_by'> {}
-export type PublicContentUpdateRequest = Partial<Pick<PublicContentDTO,
-  'slug' | 'locale' | 'title' | 'summary' | 'body' | 'seo_title' |
-  'seo_description' | 'featured_image_url' | 'sort_order'>>;
+export interface AdminContentListDTO { items: AdminContentDTO[] }
+export interface PublicContentCreateRequest {
+  content_type: PublicContentType;
+  slug: string;
+  locale: 'id' | 'en';
+  title: string;
+  summary?: string | null;
+  body: string;
+  seo_title?: string | null;
+  seo_description?: string | null;
+  featured_image_url?: string | null;
+  sort_order?: number;
+}
+export type PublicContentUpdateRequest = Partial<Omit<PublicContentCreateRequest, 'content_type'>>;
 export interface EnterpriseInquiryCreateRequest {
   company_name: string;
   country: string;
