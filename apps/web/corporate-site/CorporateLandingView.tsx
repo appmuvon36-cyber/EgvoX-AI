@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -36,10 +36,11 @@ import {
   Users,
   Video,
 } from 'lucide-react';
-import { DualPrice } from '@/packages/design-system';
+import { egvoxPublicApi } from '@/lib/egvox-api';
+import type { PublicContentDTO, PublicContentListDTO, EnterpriseInquiryCreateRequest, EnterpriseInquirySubmissionDTO } from '@/packages/api-contracts';
 import { dictionaries } from '@/packages/localization/dictionaries';
 import { validateEnterpriseInquiry } from '@/packages/validation-schemas';
-import { ACTIVITY_CATEGORIES, FREELANCER_SERVICES, PROJECT_LISTINGS } from '@/lib/catalog-data';
+import { ACTIVITY_CATEGORIES } from '@/lib/catalog-data';
 import { useAppState } from '@/lib/hooks/useAppState';
 
 const ANNOTATION_EXAMPLES = [
@@ -326,9 +327,6 @@ export const CorporateLandingView: React.FC = () => {
     toggleSaved,
     openProposalModal,
     openRecruitModal,
-    submitEnterpriseInquiry,
-    customProjects,
-    customServices,
   } = useAppState();
   const t = dictionaries[locale];
 
@@ -353,70 +351,63 @@ export const CorporateLandingView: React.FC = () => {
   const [targetDeadline, setTargetDeadline] = useState('');
   const [estimatedVolume, setEstimatedVolume] = useState('50 – 250 jam');
   const [requirementSummary, setRequirementSummary] = useState('');
-  const [attachmentName, setAttachmentName] = useState('');
   const [consentToContact, setConsentToContact] = useState(false);
   const [inquiryErrors, setInquiryErrors] = useState<Record<string, string>>({});
   const [inquirySubmitted, setInquirySubmitted] = useState(false);
+  const [inquirySubmitting, setInquirySubmitting] = useState(false);
+  const [inquirySubmitError, setInquirySubmitError] = useState('');
+  const [cmsFaq, setCmsFaq] = useState<PublicContentDTO[]>([]);
+  const [cmsLanding, setCmsLanding] = useState<PublicContentDTO[]>([]);
 
-  const allProjects = [...customProjects, ...PROJECT_LISTINGS];
-  const allServices = [...customServices, ...FREELANCER_SERVICES];
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      egvoxPublicApi<PublicContentListDTO>(`content?content_type=faq&locale=${locale}`),
+      egvoxPublicApi<PublicContentListDTO>(`content?content_type=landing_section&locale=${locale}`),
+    ]).then(([faq, landing]) => {
+      if (active) { setCmsFaq(faq.items); setCmsLanding(landing.items); }
+    }).catch(() => { if (active) { setCmsFaq([]); setCmsLanding([]); } });
+    return () => { active = false; };
+  }, [locale]);
 
-  const filteredProjects = allProjects
-    .filter((p) => modalityFilter === 'Semua' || p.dataType === modalityFilter)
-    .slice(0, 3);
-
-  const filteredFreelancers = allServices
-    .filter((s) => freelancerRoleTab === 'Semua' || s.roleType === freelancerRoleTab)
-    .slice(0, 3);
+  // Phase 04/05 catalogs are not implemented yet; never expose local fixture inventory.
+  const allProjects: never[] = [];
+  const allServices: never[] = [];
 
   const activeAnnotation =
     ANNOTATION_EXAMPLES.find((a) => a.id === activeAnnotationId) ||
     ANNOTATION_EXAMPLES[0];
 
-  const handleInquirySubmit = (e: React.FormEvent) => {
+  const handleInquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = validateEnterpriseInquiry(
-      {
-        companyName,
-        businessEmail,
-        contactPerson,
-        contactPhone,
-        country,
-        estimatedVolume,
-        requirementSummary,
-        consentToContact,
-      },
-      locale
+      { companyName, businessEmail, contactPerson, contactPhone, country,
+        estimatedVolume, requirementSummary, consentToContact }, locale
     );
-    if (!res.valid) {
-      setInquiryErrors(res.errors);
-      return;
-    }
+    if (!res.valid) { setInquiryErrors(res.errors); return; }
     setInquiryErrors({});
-    submitEnterpriseInquiry({
-      companyName,
-      country,
-      website: website.trim() || undefined,
-      businessEmail,
-      contactPerson,
-      contactPhone: contactPhone.trim(),
-      domainCategory,
-      deliveryFormat,
-      targetDeadline: targetDeadline.trim() || undefined,
-      estimatedVolume,
-      requirementSummary,
-      attachmentName: attachmentName || undefined,
-    });
-    setInquirySubmitted(true);
-    setCompanyName('');
-    setWebsite('');
-    setBusinessEmail('');
-    setContactPerson('');
-    setContactPhone('');
-    setTargetDeadline('');
-    setRequirementSummary('');
-    setAttachmentName('');
-    setConsentToContact(false);
+    setInquirySubmitError('');
+    setInquirySubmitting(true);
+    const payload: EnterpriseInquiryCreateRequest = {
+      company_name: companyName.trim(), country: country.trim(),
+      company_website: website.trim() || null, business_email: businessEmail.trim(),
+      contact_person: contactPerson.trim(), contact_phone: contactPhone.trim(),
+      domain_category: domainCategory, estimated_volume: estimatedVolume,
+      delivery_format: deliveryFormat, target_deadline: targetDeadline.trim() || null,
+      requirement_summary: requirementSummary.trim(), consent_to_contact: true,
+      locale, source: 'corporate_website',
+    };
+    try {
+      await egvoxPublicApi<EnterpriseInquirySubmissionDTO>('public/enterprise-inquiries', {
+        method: 'POST', body: JSON.stringify(payload),
+      });
+      setInquirySubmitted(true);
+      setCompanyName(''); setWebsite(''); setBusinessEmail(''); setContactPerson('');
+      setContactPhone(''); setTargetDeadline(''); setRequirementSummary('');
+      setConsentToContact(false);
+    } catch (error) {
+      setInquirySubmitError(error instanceof Error ? error.message : (locale === 'id' ? 'Permintaan gagal disimpan. Coba kembali.' : 'Unable to save your request. Please try again.'));
+    } finally { setInquirySubmitting(false); }
   };
 
   return (
@@ -987,182 +978,18 @@ export const CorporateLandingView: React.FC = () => {
         )}
 
         <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {catalogTab === 'projects'
-            ? (filteredProjects.length > 0 ? filteredProjects : allProjects.slice(0, 3)).map((prj) => {
-                const isSaved = savedSlugs.includes(prj.slug);
-                const title = locale === 'id' ? prj.title : prj.titleEn;
-                const summary = locale === 'id' ? prj.summary : prj.summaryEn;
-                const unit = locale === 'id' ? prj.unitLabel : prj.unitLabelEn || 'hour';
-                return (
-                  <article
-                    key={prj.id}
-                    className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] transition-transform duration-150 hover:-translate-y-0.5"
-                  >
-                    <div>
-                      <div className="relative aspect-[16/10] bg-[#102326] overflow-hidden">
-                        <img
-                          src={prj.previewImage}
-                          alt={title}
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                        />
-                        <div className="absolute bottom-2.5 left-2.5 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-mono text-white tabular-nums">
-                          {prj.previewDuration}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => toggleSaved(prj.slug, title)}
-                          aria-label={locale === 'id' ? 'Simpan proyek' : 'Save project'}
-                          className="absolute top-2.5 right-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#102326] hover:bg-white transition-colors"
-                        >
-                          <Heart
-                            className={`h-4 w-4 ${
-                              isSaved ? 'fill-[#FC840E] text-[#FC840E]' : ''
-                            }`}
-                          />
-                        </button>
-                      </div>
-
-                      <div className="p-5">
-                        <div className="flex items-center gap-2 text-xs text-[var(--egvox-text-muted)]">
-                          <span>{locale === 'id' ? prj.categoryLabel : prj.categoryLabelEn || prj.categoryLabel}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{prj.captureType}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="inline-flex items-center gap-1 text-[#16835D] font-medium">
-                            <ShieldCheck className="h-3.5 w-3.5" />
-                            {locale === 'id' ? 'Vendor Terverifikasi' : 'Verified Vendor'}
-                          </span>
-                        </div>
-                        <Link
-                          href={`/marketplace/projects/${prj.slug}`}
-                          className="mt-2 block text-base font-bold text-[var(--egvox-text-primary)] hover:text-[#027F86] dark:hover:text-[#04B8B4]"
-                        >
-                          {title}
-                        </Link>
-                        <p className="mt-1.5 text-xs text-[var(--egvox-text-secondary)] line-clamp-2">
-                          {summary}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--egvox-border-default)] px-4 sm:px-5 py-3.5">
-                      {prj.showBudgetDisclosure !== false ? (
-                        <div>
-                          <span className="block text-[10px] text-[var(--egvox-text-muted)]">
-                            {locale === 'id' ? 'Ref. Budget Vendor' : 'Vendor Budget Ref.'}
-                          </span>
-                          <DualPrice amountIDR={prj.ratePerUnit} unitLabel={unit} size="sm" />
-                        </div>
-                      ) : (
-                        <span className="text-xs font-semibold text-[#027F86]">
-                          {locale === 'id' ? 'Penawaran Privat' : 'Private Offer'}
-                        </span>
-                      )}
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openProposalModal(prj)}
-                          className="rounded-lg bg-[#027F86] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#039998] transition-colors"
-                        >
-                          {t.marketplace.applyProposal}
-                        </button>
-                        <Link
-                          href={`/marketplace/projects/${prj.slug}`}
-                          aria-label={`Detail ${title}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--egvox-border-default)] text-[var(--egvox-text-secondary)] hover:bg-[var(--egvox-bg-subtle)]"
-                        >
-                          <ChevronRight className="h-4 w-4" />
-                        </Link>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })
-            : filteredFreelancers.map((srv) => {
-                const title = locale === 'id' ? srv.title : srv.titleEn;
-                const desc = locale === 'id' ? srv.description : srv.descriptionEn;
-                const cap = locale === 'id' ? srv.capacityLabel : srv.capacityLabelEn || srv.capacityLabel;
-                const accRate = srv.acceptanceRatePercent ?? srv.slaPercent;
-                return (
-                  <article
-                    key={srv.id}
-                    className="flex flex-col justify-between rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-5"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <img
-                            src={srv.avatar}
-                            alt={srv.freelancerName}
-                            referrerPolicy="no-referrer"
-                            className="h-12 w-12 rounded-full object-cover border border-[var(--egvox-border-default)]"
-                          />
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <Link
-                                href={`/freelancers/${srv.username}`}
-                                className="text-sm font-bold text-[var(--egvox-text-primary)] hover:text-[#027F86]"
-                              >
-                                {srv.freelancerName}
-                              </Link>
-                              {srv.verified && (
-                                <ShieldCheck className="h-4 w-4 text-[#16835D]" />
-                              )}
-                            </div>
-                            <p className="text-xs font-medium text-[#027F86]">
-                              {srv.roleType} · {srv.levelBadge}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--egvox-text-primary)] tabular-nums">
-                          <Star className="h-3.5 w-3.5 fill-[#FDBA27] text-[#FDBA27]" />
-                          {srv.rating} ({srv.completedOrders})
-                        </span>
-                      </div>
-
-                      <Link
-                        href={`/marketplace/services/${srv.slug}`}
-                        className="mt-4 block text-sm font-bold text-[var(--egvox-text-primary)] hover:text-[#027F86]"
-                      >
-                        {title}
-                      </Link>
-                      <p className="mt-1.5 text-xs text-[var(--egvox-text-secondary)] line-clamp-2">
-                        {desc}
-                      </p>
-                      <p className="mt-3 text-xs text-[var(--egvox-text-muted)]">
-                        {srv.tags.join(' · ')}
-                      </p>
-                    </div>
-
-                    <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--egvox-border-default)] pt-3.5">
-                      <div className="text-xs tabular-nums">
-                        <span className="block font-semibold text-[#16835D]">
-                          {accRate}% {locale === 'id' ? 'Penerimaan' : 'Acceptance'}
-                        </span>
-                        <span className="text-[11px] text-[var(--egvox-text-muted)]">{cap}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Link
-                          href={`/marketplace/services/${srv.slug}`}
-                          className="rounded-lg border border-[var(--egvox-border-default)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--egvox-bg-subtle)]"
-                        >
-                          {locale === 'id' ? 'Detail' : 'Details'}
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => openRecruitModal(srv)}
-                          className="rounded-lg bg-[#027F86] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#039998]"
-                        >
-                          {locale === 'id' ? 'Rekrut' : 'Recruit'}
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
+          <div className="col-span-full rounded-2xl border border-dashed border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-8 text-center">
+            <h3 className="font-semibold text-[var(--egvox-text-primary)]">
+              {locale === 'id' ? (catalogTab === 'projects' ? 'Belum ada project publik yang disetujui' : 'Belum ada freelancer publik yang disetujui') : (catalogTab === 'projects' ? 'No approved public projects yet' : 'No approved public freelancer listings yet')}
+            </h3>
+            <p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">
+              {locale === 'id' ? 'Preview katalog akan muncul setelah tersedia listing nyata yang telah melalui persetujuan publikasi.' : 'Catalog previews will appear when real listings are available and approved for public display.'}
+            </p>
+            <Link href={catalogTab === 'projects' ? '/marketplace/projects' : '/marketplace/services'} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#027F86]">
+              {locale === 'id' ? 'Kunjungi marketplace' : 'Visit marketplace'} <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
-
         {/* Bottom More Freelancer / More Projects CTA Button */}
         <div className="mt-7 flex justify-center">
           {catalogTab === 'freelancers' ? (
@@ -1834,6 +1661,20 @@ export const CorporateLandingView: React.FC = () => {
         </div>
       </section>
 
+      {cmsLanding.length > 0 && (
+        <section className="border-t border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] py-10">
+          <div className="mx-auto grid max-w-7xl gap-4 px-4 sm:px-6 lg:px-8 md:grid-cols-2">
+            {cmsLanding.map((item) => (
+              <article key={item.id} className="rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-5">
+                <h2 className="text-lg font-bold">{item.title}</h2>
+                {item.summary && <p className="mt-2 text-sm font-medium text-[var(--egvox-text-secondary)]">{item.summary}</p>}
+                <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[var(--egvox-text-secondary)]">{item.body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* 7. ENTERPRISE PARTNERSHIP REQUEST FORM & FAQ */}
       <section className="border-t border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 grid gap-10 lg:gap-12 lg:grid-cols-12">
@@ -1869,6 +1710,7 @@ export const CorporateLandingView: React.FC = () => {
                 </button>
               </div>
             ) : (
+              {inquirySubmitError && <p role="alert" className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-800">{inquirySubmitError}</p>}
               <form onSubmit={handleInquirySubmit} className="mt-6 space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
@@ -2059,41 +1901,6 @@ export const CorporateLandingView: React.FC = () => {
                   )}
                 </div>
 
-                <div className="rounded-xl border border-dashed border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-3.5 space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--egvox-text-primary)]">
-                      <FileUp className="h-4 w-4 text-[#027F86]" />
-                      <span>
-                        {locale === 'id'
-                          ? 'Upload Dokumen Penawaran / Brief Teknis (Opsional)'
-                          : 'Upload Proposal / Technical Brief Document (Optional)'}
-                      </span>
-                    </label>
-                    {attachmentName && (
-                      <button
-                        type="button"
-                        onClick={() => setAttachmentName('')}
-                        className="text-[11px] font-semibold text-[#C43D3D] hover:underline"
-                      >
-                        {locale === 'id' ? 'Hapus' : 'Remove'}
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    type="file"
-                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.txt"
-                    onChange={(e) => setAttachmentName(e.target.files?.[0]?.name || '')}
-                    className="block w-full text-xs text-[var(--egvox-text-secondary)] file:mr-3 file:rounded-lg file:border-0 file:bg-[#027F86]/12 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#027F86] hover:file:bg-[#027F86]/20"
-                  />
-                  <p className="text-[11px] text-[var(--egvox-text-muted)]">
-                    {attachmentName
-                      ? `${locale === 'id' ? 'Dokumen terpilih:' : 'Selected file:'} ${attachmentName}`
-                      : locale === 'id'
-                      ? 'Opsional (tidak wajib). Format: PDF, DOCX, XLSX, PPTX, atau ZIP.'
-                      : 'Optional (not mandatory). Formats: PDF, DOCX, XLSX, PPTX, or ZIP.'}
-                  </p>
-                </div>
-
                 <label className="flex items-start gap-2.5 text-xs text-[var(--egvox-text-secondary)]">
                   <input
                     type="checkbox"
@@ -2113,10 +1920,11 @@ export const CorporateLandingView: React.FC = () => {
 
                 <button
                   type="submit"
-                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#027F86] px-6 text-sm font-semibold text-white hover:bg-[#039998] transition-colors"
+                  disabled={inquirySubmitting}
+                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#027F86] px-6 text-sm font-semibold text-white hover:bg-[#039998] transition-colors disabled:opacity-60"
                 >
                   <span>
-                    {locale === 'id' ? 'Kirim Permintaan Kemitraan' : 'Submit Partnership Request'}
+                    {inquirySubmitting ? (locale === 'id' ? 'Mengirim…' : 'Submitting…') : (locale === 'id' ? 'Kirim Permintaan Kemitraan' : 'Submit Partnership Request')}
                   </span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
@@ -2130,32 +1938,19 @@ export const CorporateLandingView: React.FC = () => {
               {t.landing.faqTitle}
             </h2>
             <div className="mt-6 space-y-3">
-              {FAQ_ITEMS.map((item, idx) => {
+              {cmsFaq.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-[var(--egvox-border-default)] p-5 text-sm text-[var(--egvox-text-muted)]">
+                  {locale === 'id' ? 'FAQ akan ditampilkan setelah konten tersedia.' : 'FAQ content will appear when published content is available.'}
+                </p>
+              ) : cmsFaq.map((item, idx) => {
                 const isOpen = openFaqIdx === idx;
-                const q = locale === 'id' ? item.qId : item.qEn;
-                const a = locale === 'id' ? item.aId : item.aEn;
                 return (
-                  <div
-                    key={q}
-                    className="rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)]"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
-                      className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm font-semibold text-[var(--egvox-text-primary)]"
-                    >
-                      <span>{q}</span>
-                      <ChevronDown
-                        className={`h-4 w-4 shrink-0 text-[var(--egvox-text-muted)] transition-transform ${
-                          isOpen ? 'rotate-180' : ''
-                        }`}
-                      />
+                  <div key={item.id} className="rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)]">
+                    <button type="button" onClick={() => setOpenFaqIdx(isOpen ? null : idx)} className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm font-semibold text-[var(--egvox-text-primary)]">
+                      <span>{item.title}</span>
+                      <ChevronDown className={`h-4 w-4 shrink-0 text-[var(--egvox-text-muted)] transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                     </button>
-                    {isOpen && (
-                      <div className="border-t border-[var(--egvox-border-default)] px-5 py-3.5 text-sm leading-relaxed text-[var(--egvox-text-secondary)]">
-                        {a}
-                      </div>
-                    )}
+                    {isOpen && <div className="border-t border-[var(--egvox-border-default)] px-5 py-3.5 text-sm leading-relaxed text-[var(--egvox-text-secondary)] whitespace-pre-wrap">{item.body}</div>}
                   </div>
                 );
               })}
