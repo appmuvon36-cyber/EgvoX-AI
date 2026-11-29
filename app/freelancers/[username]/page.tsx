@@ -1,5 +1,6 @@
-import { notFound } from 'next/navigation';
+import { FreelancerPublicProfileView } from '@/apps/web/marketplace/FreelancerPublicProfileView';
 
-export default function UnpublishedPublicListingPage(): never {
-  notFound();
+export default async function FreelancerProfilePage({params}:{params:Promise<{username:string}>}) {
+  const {username}=await params;
+  return <FreelancerPublicProfileView username={username}/>;
 }
