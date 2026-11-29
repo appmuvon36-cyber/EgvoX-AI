@@ -6,7 +6,7 @@
 **Canonical specification:** `MASTER_PRD.md` v1.3  
 **Governance:** `AGENTS.md`, `CONTRIBUTING.md`, Phase 00–01 records  
 **Status:** ENGINEERING COMPLETE — hosted database foundation applied and verified; hosted Auth operational configuration and application deployment remain separate operational/release follow-ups  
-**Production impact:** No production DDL, data write, Auth setting change, Storage write, deployment, staging or real-user test.
+**Production impact:** The four Phase 02 database migrations were previously applied to hosted Supabase under separately recorded owner authorization and verified (Section 16). No hosted Auth setting change, production email, application deployment, staging, real-user test, production smoke test or live transaction was performed during the final engineering closure.
 
 ## 1. Audit baseline and governing boundaries
 
@@ -18,7 +18,7 @@ The baseline findings remain valid as historical evidence:
 - Login/register and onboarding were local-state flows; Super Admin/Operations used client-side session flags and demo credentials/MFA.
 - Local KYC state could display verification status without a persisted reviewer decision.
 - Supabase project `chbnaxhkklwudynedhki` was active/healthy with PostgreSQL 17.12; no application public tables, RLS policies, migrations, storage buckets, Auth users, sessions or MFA factors were found at baseline.
-- Supabase Security Advisor reported broad EXECUTE grants on `public.rls_auto_enable()`. The migration artifact now includes a privilege revocation, but it has not been applied to production.
+- At the initial audit baseline, Supabase Security Advisor reported broad EXECUTE grants on `public.rls_auto_enable()`. The subsequent hosted migration revoked PUBLIC/anon/authenticated execution; the post-migration state is recorded in Section 16.
 
 No existing app/service was duplicated. Identity and Organizations are bounded domains inside one FastAPI runtime.
 
@@ -413,7 +413,7 @@ Hosted Auth operational values remain UNVERIFIED through available project tools
 
 ## 17. Final exact-main engineering closure — 2026-11-29
 
-**Current main commit:** `6f50933346e89587261435c063887caaaf71313e`  
+**CI-validated implementation commit:** `6f50933346e89587261435c063887caaaf71313e`  
 **CI:** [EgvoX CI #316](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46249280592) — SUCCESS; all five required jobs completed successfully on this exact commit.
 
 - Frontend: locked dependency install, ESLint, TypeScript and Next.js production build — PASS.
@@ -436,3 +436,12 @@ Operational boundaries remain explicit and are not Phase 02 code blockers:
 - Production application activation remains subject to a separate explicit release authorization and the hosted Auth operational checklist.
 
 This final section supersedes historical IN PROGRESS statements and earlier CI snapshots. Phase 03 — Public Website & CMS — is the next phase; it is not started by this closure.
+
+
+## 18. Current repository head reconciliation — 2026-11-29
+
+- Current `main` head at this reconciliation: `221a8d0f05117cab43c143eb936c04cdc658edb4`.
+- This head is a documentation-only update to this audit, with no application code, migration, test, workflow or security-control changes relative to the CI-validated implementation commit `6f50933346e89587261435c063887caaaf71313e`.
+- CI #316 (`46249280592`) validated that implementation commit; all five jobs succeeded. The current documentation-only head does not introduce code changes requiring a rerun of those checks.
+- Current local evidence remains: four ordered migrations applied to disposable local Supabase; pgTAP 29 + 10 + 4 = 43/43; backend pytest 41 passed (one test-only short-HS256-key warning); Ruff, compileall and static validation of four migrations passed; frontend ESLint, TypeScript and production build passed; Trivy, Semgrep and Gitleaks passed.
+- Hosted database status is as recorded in Section 16: four migrations applied and post-migration schema/RLS/role/private-storage checks documented. Hosted Auth operational configuration remains UNVERIFIED. No Auth settings, SMTP secrets, production email or application deployment are claimed.
