@@ -254,3 +254,22 @@ Engineering phases close on their in-scope implementation, security controls, au
 - [ ] Phase 03 COMPLETE — not yet claimed.
 
 Phase 03 status: **IN PROGRESS**. See `docs/engineering/PHASE_03_AUDIT.md`. No Phase 04/05 business-domain implementation is authorized in this phase.
+
+
+## Phase 03 — Public Website & CMS evidence (2026-11-29)
+
+- [x] Public content and enterprise inquiry schema migration artifact committed.
+- [x] FastAPI public content, CMS and inquiry routes registered in the existing runtime.
+- [x] Public content reads are locale-scoped and published-only.
+- [x] CMS permissions, recent MFA inheritance and audit events implemented.
+- [x] Enterprise inquiry persistence, consent, origin check, honeypot and IP-digest rate limiting implemented.
+- [x] Super Admin CMS module integrated into the existing navigation shell.
+- [x] Public landing/FAQ/resources consume CMS content through the typed API path.
+- [x] Synthetic business previews and unsupported operational claims removed from public preview paths.
+- [x] Bilingual locale URL state, metadata, canonical/alternate links, sitemap and robots routes implemented.
+- [x] Phase 03 pgTAP and focused backend test files committed and wired into CI.
+- [ ] Exact latest-main CI: all required jobs pass (pending final run).
+- [ ] Hosted migration/Auth configuration and release checks (separate authorization; intentionally not performed in this phase).
+- [ ] Phase 03 engineering completion certification (blocked until required CI passes and any defects are resolved).
+
+Evidence status must remain separated: implementation commits do not imply local, CI, hosted or release verification. Phase 04 must not start until Phase 03 engineering DoD is evidenced.
