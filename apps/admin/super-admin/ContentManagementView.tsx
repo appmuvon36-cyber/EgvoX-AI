@@ -24,9 +24,10 @@ export const ContentManagementView: React.FC = () => {
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const load=useCallback(async()=>{
+  setLoading(true);setError('');
   try{
    const content=await egvoxApi<{items:AdminContentDTO[]}>('/admin/content');
-   setItems(content.items);setError('');
+   setItems(content.items);
   }catch(e){setError(e instanceof Error?e.message:'Unable to load CMS content');}
   finally{setLoading(false);}
  },[]);
@@ -38,7 +39,11 @@ export const ContentManagementView: React.FC = () => {
   }catch(e){setError(e instanceof Error?e.message:'Unable to load enterprise inquiries');}
   finally{setLoading(false);}
  },[]);
- useEffect(()=>{void load();},[load]);
+ useEffect(()=>{
+  let active=true;
+  void Promise.resolve().then(()=>{if(active)return load();});
+  return ()=>{active=false;};
+ },[load]);
  const setField=<K extends keyof FormState>(key:K,value:FormState[K])=>setForm(old=>({...old,[key]:value}));
  const reset=()=>{setEditing(null);setForm(blank);setPreview(false);};
  const edit=(item:AdminContentDTO)=>{
