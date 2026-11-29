@@ -5,7 +5,7 @@
 **Branch:** `main` (direct commits only)  
 **Canonical specification:** `MASTER_PRD.md` v1.3  
 **Governance:** `AGENTS.md`, `CONTRIBUTING.md`, Phase 00–01 records  
-**Status:** IN PROGRESS — broad implementation committed; release and security closure gaps remain  
+**Status:** ENGINEERING COMPLETE — hosted database foundation applied and verified; hosted Auth operational configuration and application deployment remain separate operational/release follow-ups  
 **Production impact:** No production DDL, data write, Auth setting change, Storage write, deployment, staging or real-user test.
 
 ## 1. Audit baseline and governing boundaries
@@ -409,3 +409,30 @@ Hosted Auth operational values remain UNVERIFIED through available project tools
 
 ### Phase 02 disposition
 **Phase 02 engineering implementation and hosted database foundation: COMPLETE.** The PRD Phase 02 code, ordered migrations, CI coverage, hosted schema/RLS/role/Storage foundation and migration ledger are complete. The remaining Auth/SMTP settings and app runtime activation are explicitly operational follow-up; no production deployment or real-world validation is claimed. Phase 03 — Public Website & CMS — is the next implementation phase and must remain within its own PRD scope.
+
+
+## 17. Final exact-main engineering closure — 2026-11-29
+
+**Current main commit:** `6f50933346e89587261435c063887caaaf71313e`  
+**CI:** [EgvoX CI #316](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46249280592) — SUCCESS; all five required jobs completed successfully on this exact commit.
+
+- Frontend: locked dependency install, ESLint, TypeScript and Next.js production build — PASS.
+- Backend/local database: disposable local Supabase startup, all four ordered repository migrations applied, three pgTAP suites completed, Ruff, compileall, pytest and static migration validation — PASS.
+- Backend pytest: 41 passed, 1 warning. The warning is limited to the intentionally short HS256 key used by the negative-token rejection test.
+- pgTAP: identity/RLS 29, invitation delivery 10, verification idempotency 4 — **43/43 assertions PASS**.
+- Static migration validation: all 4 migration files — PASS.
+- Trivy 0.76.2, Semgrep 1.187.0 and Gitleaks 8.30.1 — PASS.
+- No skipped, cancelled, queued, in-progress or failed jobs in the five-job workflow result.
+
+### Final Phase 02 disposition
+
+**PHASE 02 — ENGINEERING COMPLETE.** The nine Phase 02 deliverables in Master PRD v1.3 are implemented; current-main local migration/pgTAP/backend/frontend/security checks are green; hosted Phase 02 database foundation and RLS correction are documented in Section 16 as applied and verified.
+
+Operational boundaries remain explicit and are not Phase 02 code blockers:
+- Hosted Supabase Auth Site URL/redirect allowlist, email confirmation/templates, SMTP credentials, password policy, TOTP policy, JWT lifetime/signing and session lifetime remain UNVERIFIED.
+- No production email was sent; SMTP must be configured before enabling invitation email delivery.
+- No application deployment, staging environment, real-user test, production smoke test or live transaction was performed.
+- Backup/PITR availability remains UNVERIFIED; the earlier owner waiver and accepted recovery risk are recorded in Section 16. No backup/restore success is claimed.
+- Production application activation remains subject to a separate explicit release authorization and the hosted Auth operational checklist.
+
+This final section supersedes historical IN PROGRESS statements and earlier CI snapshots. Phase 03 — Public Website & CMS — is the next phase; it is not started by this closure.
