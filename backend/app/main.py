@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import asyncio
 import logging
 import asyncpg
 from uuid import uuid4
@@ -22,9 +23,25 @@ async def lifespan(app: FastAPI):
         raise RuntimeError("SUPABASE_URL is required")
     app.state.pool = await asyncpg.create_pool(
         settings.database_url, min_size=1, max_size=10, command_timeout=30,
-        server_settings={"application_name": "egvox-identity-api"})
-    yield
-    await app.state.pool.close()
+        server_settings={"application_name": "egvox-api"})
+    worker_task = None
+    if settings.lifecycle_worker_enabled:
+        from workers.freelancer_lifecycle import run_worker
+        worker_task = asyncio.create_task(run_worker(), name="egvox-freelancer-lifecycle-worker")
+        def report_worker_exit(task):
+            if not task.cancelled() and task.exception():
+                logger.error("freelancer_lifecycle_worker_stopped", exc_info=task.exception())
+        worker_task.add_done_callback(report_worker_exit)
+    try:
+        yield
+    finally:
+        if worker_task:
+            worker_task.cancel()
+            try:
+                await asyncio.wait_for(worker_task, timeout=15)
+            except (asyncio.CancelledError, TimeoutError):
+                pass
+        await app.state.pool.close()
 
 app = FastAPI(title="EgvoX Identity & Organizations API", version="1.0.0",
     openapi_url="/api/v1/openapi.json", docs_url="/api/v1/docs", redoc_url=None, lifespan=lifespan)
