@@ -123,3 +123,51 @@ Migration adds four tables: `public.public_content`, `public.enterprise_inquirie
 ### Phase status
 
 **IN PROGRESS — NOT ENGINEERING COMPLETE.** The latest exact-main CI result and any unresolved required checks govern final status. Do not mark complete while CI is pending or failing, or while a critical implementation defect remains.
+
+
+---
+
+## 8. Implementation hardening continuation — 2026-11-29
+
+This section supersedes outdated statements in Section 7 where later direct commits expanded and hardened the Phase 03 implementation.
+
+### Additional implemented changes
+
+- CMS featured-image upload is now integrated into the existing Super Admin editor. The new POST /api/v1/admin/content/media endpoint requires the dedicated server-issued content.media.upload permission and recent MFA inherited from Phase 02 platform authorization.
+- Migration provisions the existing Supabase project's egvox-public-content public-read bucket with a 4 MiB object limit and JPEG/PNG/WebP MIME allowlist. Browser roles receive no upload policy. FastAPI uses the backend-only Supabase service credential; no service key is exposed to Next.js.
+- Image upload validates decoded file format, declared MIME agreement, byte size, pixel dimensions and animation; EXIF orientation is applied and metadata is stripped by re-encoding. SVG and animated media are rejected. Media upload events are added to the immutable content audit log.
+- Inquiry rate limiting now uses an HMAC digest of normalized business email, avoiding the incorrect assumption that FastAPI sees the original visitor IP behind the same-origin Next.js BFF. A dedicated INQUIRY_RATE_LIMIT_SECRET is supported; a backend-only secret fallback is used when not set. Raw email/IP is not stored in the rate-limit table.
+- Inquiry status transitions are forward-only and validated in the backend under row lock. closed is terminal; duplicate same-status updates are idempotent and no longer create duplicate audit transitions.
+- Both public inquiry forms include honeypot fields. The enterprise success state no longer claims that an RFP pipeline or document tracking workspace is already available.
+- CMS preview now includes image, summary, body and search-result metadata. Inquiry status controls show only permitted next states.
+- Content slugs are shared across locales to make canonical and hreflang resource paths deterministic.
+- Phase 03 migration now uses IF NOT EXISTS, recreates its named policies idempotently, and upserts the CMS Storage bucket.
+- Locale-specific SEO metadata now also covers marketplace project and freelancer service catalog pages; dynamic resource sitemap entries include both language alternates. Canonical/Open Graph URLs derive from the configured site metadata base.
+- Runtime environment examples document the canonical site URL and optional inquiry HMAC secret.
+
+### Current migration footprint
+
+The migration still adds four PostgreSQL tables:
+- public.public_content
+- public.enterprise_inquiries
+- public.public_inquiry_rate_limits
+- public.content_audit_events
+
+It adds eight permission records, assigns them to the existing Super Admin platform role, and provisions one public-read Storage bucket. No new database, Supabase project, backend service, or application was created. No hosted migration was applied.
+
+### Updated verification requirements
+
+- Backend unit coverage now includes CMS field validation, inquiry consent, lifecycle transitions, HMAC key privacy/normalization, image decode/MIME/size validation, upload authorization and migration rerun assertions.
+- Phase 03 pgTAP plan is 29 assertions, including RLS/grant checks, CMS media permission, public Storage bucket and immutable audit grant checks.
+- The CI run on commit 21e9238de9c291963b8b022823826846acf6f358 passed ESLint, TypeScript, Semgrep, Trivy and Gitleaks, but Next.js production build failed because client components were missing use client directives. That issue was corrected in subsequent commits. The next CI run must validate the latest exact-main SHA; do not reuse the earlier partial result as final evidence.
+- Current certification status remains IN PROGRESS. Latest-main CI, migration/pgTAP and backend test results are pending.
+
+### Current operational and release boundaries
+
+- Hosted Supabase remains unchanged during this continuation.
+- The egvox-public-content bucket exists only as a migration artifact until the separately authorized hosted migration is applied.
+- CMS image upload requires the existing backend-only SUPABASE_SERVICE_ROLE_KEY; production runtime configuration remains release-pending.
+- Set INQUIRY_RATE_LIMIT_SECRET to a dedicated high-entropy secret for stable HMAC keys across credential rotation. If unset, the API falls back to a backend-only credential.
+- No deployment, staging, production smoke test, real-user test, real transaction, or Phase 04 implementation has occurred.
+
+Phase status: IN PROGRESS — NOT ENGINEERING COMPLETE. Exact latest-main CI and all required database/backend/frontend checks must pass before certification.
