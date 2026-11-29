@@ -21,7 +21,12 @@ The implementation reuses the Phase 02 identity/authentication boundary, Phase 0
 
 ## Main implementation locations
 
-- `backend/domains/freelancer/api/router.py`
+- `backend/domains/freelancer/api/common.py` — shared DTOs, role allowlists and lifecycle helpers.
+- `backend/domains/freelancer/api/profiles.py` — profile and skill lifecycle API.
+- `backend/domains/freelancer/api/capabilities.py` — capability listing and public catalog API.
+- `backend/domains/freelancer/api/portfolio.py` — private portfolio, rights and preview API.
+- `backend/domains/freelancer/api/moderation.py` — moderation and qualification API.
+- `backend/domains/freelancer/api/router.py` — bounded router composition.
 - `backend/shared/security.py`
 - `backend/app/main.py`
 - `apps/web/workspace/FreelancerCapabilityManagementView.tsx`
@@ -33,7 +38,7 @@ The implementation reuses the Phase 02 identity/authentication boundary, Phase 0
 - `packages/api-contracts/index.ts`
 - `app/api/v1/[...path]/route.ts`
 - `supabase/migrations/20261129000500_phase04_freelancer_network.sql`
-- `backend/tests/test_phase04_freelancer_network.py`
+- `backend/tests/test_phase04_freelancer_network.py` — DTO, route, owner-scope, moderation-permission and rate-limit connection-scope tests.
 - `supabase/tests/phase04_freelancer_network.test.sql`
 
 ## Security and data boundaries
@@ -44,11 +49,11 @@ Portfolio originals remain in private Storage. The public route serves only an a
 
 ## Verification status
 
-The repository CI workflow now includes the Phase 04 backend test module and pgTAP migration/RLS suite, in addition to existing lint, type-check, build and security scans. The actual result must be recorded against the final `main` commit after CI completes; do not treat a triggered run as a passed run.
+The repository CI workflow includes the Phase 04 backend test module and pgTAP migration/RLS suite, in addition to existing lint, type-check, build and security scans. The final refactor and follow-up fixes are on `main`; the CI run for the exact final source commit must complete successfully before this phase is certified. A triggered or in-progress run is not a pass.
 
 - Implemented: yes, in repository source.
 - Locally verified: pending CI execution evidence.
-- CI verified: pending final CI run.
+- CI verified: pending final CI run on the latest `main` commit; prior CI iterations exposed and corrected frontend syntax, nested-role validation, rate-limit test expectations and modular-router import issues. Phase 04 pgTAP passed on the observed runs.
 - Hosted verified: not performed.
 - Release pending: yes. No hosted migration, deployment, staging, production smoke test, real-user test or transaction was performed.
 
