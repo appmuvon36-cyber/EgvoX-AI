@@ -22,6 +22,11 @@ def test_content_contract_accepts_only_supported_locale_and_slug():
     with pytest.raises(ValidationError):
         ContentCreate(content_type="faq", slug="valid-slug", locale="fr",
             title="FAQ", body="Body")
+    with pytest.raises(ValidationError):
+        ContentCreate(content_type="faq", slug="valid-slug", locale="id",
+            title="  ", body="Body")
+    with pytest.raises(ValidationError):
+        ContentUpdate.model_validate({"title": None})
 
 
 def test_content_update_cannot_change_publication_status_or_author():
@@ -44,6 +49,12 @@ def test_enterprise_inquiry_requires_consent_and_valid_minimum_fields():
             contact_phone="+62812345678", domain_category="Automotive",
             estimated_volume="50-250 hours", requirement_summary="We need egocentric collection and annotation.",
             consent_to_contact=False, locale="en")
+    with pytest.raises(ValidationError):
+        EnterpriseInquiryCreate(company_name="  ", country="Indonesia",
+            business_email="buyer@example.com", contact_person="Jane Doe",
+            contact_phone="+62812345678", domain_category="Automotive",
+            estimated_volume="50-250 hours", requirement_summary="We need egocentric collection and annotation.",
+            consent_to_contact=True, locale="en")
 
 
 def test_public_routes_use_backend_only_connection_and_rate_limit():
