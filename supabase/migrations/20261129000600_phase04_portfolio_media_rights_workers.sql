@@ -63,10 +63,13 @@ alter table public.portfolio_assets add constraint portfolio_assets_media_durati
 alter table public.portfolio_assets drop constraint if exists portfolio_assets_preview_permission_check;
 alter table public.portfolio_assets add constraint portfolio_assets_preview_permission_check
   check (not permission_to_publish_preview or (ownership_confirmed and consent_confirmed));
-alter table public.portfolio_assets drop constraint if exists portfolio_assets_rights_evidence_document_fk;
-alter table public.portfolio_assets add constraint portfolio_assets_rights_evidence_document_fk
-  foreign key(rights_evidence_document_id) references public.rights_evidence_documents(id) on delete restrict
-  deferrable initially deferred;
+do $
+begin
+  if not exists(select 1 from pg_constraint where conname='portfolio_assets_id_owner_unique') then
+    alter table public.portfolio_assets add constraint portfolio_assets_id_owner_unique unique(id,freelancer_user_id);
+  end if;
+end;
+$;
 
 create table if not exists public.rights_evidence_documents (
   id uuid primary key default gen_random_uuid(),
@@ -95,18 +98,15 @@ create table if not exists public.rights_evidence_documents (
     references public.portfolio_assets(id,freelancer_user_id) on delete restrict deferrable initially deferred,
   constraint rights_evidence_version_unique unique(freelancer_user_id,evidence_type,document_version)
 );
+alter table public.portfolio_assets drop constraint if exists portfolio_assets_rights_evidence_document_fk;
+alter table public.portfolio_assets add constraint portfolio_assets_rights_evidence_document_fk
+  foreign key(rights_evidence_document_id) references public.rights_evidence_documents(id) on delete restrict
+  deferrable initially deferred;
+
 create index if not exists rights_evidence_owner_idx
   on public.rights_evidence_documents(freelancer_user_id,evidence_type,document_version desc);
 create index if not exists rights_evidence_expiry_idx
   on public.rights_evidence_documents(expires_at) where document_status in ('pending','under_review','approved');
-
-do $$
-begin
-  if not exists(select 1 from pg_constraint where conname='portfolio_assets_id_owner_unique') then
-    alter table public.portfolio_assets add constraint portfolio_assets_id_owner_unique unique(id,freelancer_user_id);
-  end if;
-end;
-$$;
 
 create table if not exists public.portfolio_lifecycle_jobs (
   id uuid primary key default gen_random_uuid(),
