@@ -13,7 +13,7 @@
 |---|---|---|
 | `public_content` | Bilingual editorial landing sections, FAQ and resources; slug/SEO/featured image/order/publication lifecycle | Enabled |
 | `enterprise_inquiries` | Private partnership intake and status lifecycle | Enabled |
-| `public_inquiry_rate_limits` | Fixed-window abuse counter keyed by SHA-256 IP digest | Enabled |
+| `public_inquiry_rate_limits` | Fixed-window abuse counter keyed by HMAC digest of normalized business email | Enabled |
 | `content_audit_events` | Immutable content, media and inquiry audit trail | Enabled |
 
 Constraints cover supported content type/locale/status, slug format and uniqueness per type+slug+locale, content lengths, due publication timestamps, mandatory consent, inquiry lifecycle, and rate counter shape. Indexes support public ordering, due scheduled publication, inquiry queue and audit history.
@@ -21,7 +21,7 @@ Constraints cover supported content type/locale/status, slug format and uniquene
 ## Database boundary
 
 All four tables revoke access from PUBLIC, anon and authenticated roles. Only backend role `egvox_api` receives the minimum table grants. RLS further restricts:
-- Public content reads to published/due rows, with scheduled-due rows visible only to the backend transition.
+- Public content reads to published/due rows, with scheduled-due rows visible only to the backend transition. Public API projections omit creator/updater IDs and publication workflow metadata; missing translations fall back to the other published locale.
 - CMS writes to permission-gated backend operations.
 - Inquiry insertion to the backend and explicit consent.
 - Inquiry reads/updates to the corresponding server permission.
