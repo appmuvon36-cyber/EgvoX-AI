@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   Bell,
   Globe,
@@ -17,8 +17,6 @@ import { useAppState } from '@/lib/hooks/useAppState';
 
 export const SiteHeader: React.FC = () => {
   const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const {
     locale,
     setLocale,
@@ -31,9 +29,9 @@ export const SiteHeader: React.FC = () => {
   const changeLocale = () => {
     const nextLocale = locale === 'id' ? 'en' : 'id';
     setLocale(nextLocale);
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(window.location.search);
     params.set('locale', nextLocale);
-    router.replace(pathname + '?' + params.toString(), { scroll: false });
+    window.history.replaceState(null, '', pathname + '?' + params.toString() + window.location.hash);
   };
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
