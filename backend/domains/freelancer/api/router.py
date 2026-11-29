@@ -19,7 +19,7 @@ Role = Literal["freelancer_contributor","freelancer_annotator","freelancer_qa_sp
 Resource = Literal["profile","listing","portfolio","skill"]
 Decision = Literal["start_review","approve","publish","reject","request_revision","suspend","restore","archive","takedown"]
 ROLE_KEYS = {
- "freelancer_contributor":{"activity_domains","capture_perspective","mounting","devices","resolutions","fps","formats","audio_capability","stabilization","field_of_view"},
+ "freelancer_contributor":{"activity_domains","capture_perspective","mounting","devices","camera","resolutions","fps","formats","audio_capability","stabilization","field_of_view"},
  "freelancer_annotator":{"specializations","domain_knowledge","tools","schemas","formats","sample_output_anonymized"},
  "freelancer_qa_specialist":{"qa_capabilities","domain_knowledge","tools","checklists","qualifications","conflict_declaration","independence_notes"},
 }
