@@ -1,11 +1,14 @@
 from __future__ import annotations
 import hashlib, hmac, json, re
+from io import BytesIO
 from datetime import datetime, timezone
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+import httpx
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, EmailStr, Field, field_validator
+from PIL import Image, ImageOps, UnidentifiedImageError
 from shared.config import settings
 from shared.security import Actor, db_connection, public_db_connection, rate_limit, require_actor, require_permission
 
@@ -111,6 +114,51 @@ def inquiry_rate_limit_key(email: str, pepper: str) -> str:
     return hmac.new(pepper.encode("utf-8"), normalized.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
+MAX_FEATURED_IMAGE_BYTES = 5 * 1024 * 1024
+FEATURED_IMAGE_FORMATS = {
+    "JPEG": ("image/jpeg", "jpg"),
+    "PNG": ("image/png", "png"),
+    "WEBP": ("image/webp", "webp"),
+}
+
+
+def sanitize_featured_image(content: bytes, declared_type: str | None = None) -> tuple[bytes, str, str]:
+    if not content or len(content) > MAX_FEATURED_IMAGE_BYTES:
+        raise HTTPException(413, "Image must be between 1 byte and 5 MiB")
+    try:
+        with Image.open(BytesIO(content)) as probe:
+            image_format = probe.format
+            width, height = probe.size
+            if image_format not in FEATURED_IMAGE_FORMATS:
+                raise HTTPException(415, "Only JPEG, PNG and WebP images are accepted")
+            if width < 1 or height < 1 or width * height > 40_000_000:
+                raise HTTPException(413, "Image dimensions exceed the allowed limit")
+            if getattr(probe, "is_animated", False):
+                raise HTTPException(415, "Animated images are not accepted")
+            probe.verify()
+        mime_type, extension = FEATURED_IMAGE_FORMATS[image_format]
+        if declared_type and declared_type not in (mime_type, "application/octet-stream"):
+            raise HTTPException(415, "Image MIME type does not match its file content")
+        with Image.open(BytesIO(content)) as image:
+            image = ImageOps.exif_transpose(image)
+            if image_format == "JPEG":
+                image = image.convert("RGB")
+            elif image_format == "PNG" and image.mode not in ("RGB", "RGBA"):
+                image = image.convert("RGBA")
+            elif image_format == "WEBP" and image.mode not in ("RGB", "RGBA"):
+                image = image.convert("RGBA")
+            output = BytesIO()
+            image.save(output, format=image_format, optimize=True, quality=88)
+            sanitized = output.getvalue()
+        if not sanitized or len(sanitized) > MAX_FEATURED_IMAGE_BYTES:
+            raise HTTPException(413, "Optimized image exceeds the 5 MiB limit")
+        return sanitized, mime_type, extension
+    except HTTPException:
+        raise
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise HTTPException(415, "Image file is invalid or cannot be decoded") from exc
+
+
 CONTENT_COLUMNS={"slug","locale","title","summary","body","seo_title","seo_description","featured_image_url","sort_order"}
 CONTENT_SELECT="""id::text,content_type,slug,locale,title,summary,body,seo_title,seo_description,
 featured_image_url,sort_order,status,publish_at,published_at,created_by::text,updated_by::text,created_at,updated_at"""
@@ -183,6 +231,35 @@ async def create_enterprise_inquiry(payload: EnterpriseInquiryCreate,request: Re
         values(null,'inquiry.submitted','enterprise_inquiry',$1::uuid,jsonb_build_object('source',$2,'locale',$3))""",
         row["id"],payload.source,payload.locale)
     return dict(row)
+
+@router.post("/admin/content/media",status_code=201)
+async def upload_content_media(file: UploadFile = File(...),
+    _rate=Depends(rate_limit("cms.content_media_upload",30,3600)),
+    actor: Actor = Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"content.media.upload")
+    raw=await file.read(MAX_FEATURED_IMAGE_BYTES+1)
+    sanitized,mime_type,extension=sanitize_featured_image(raw,file.content_type)
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise HTTPException(503,"CMS media storage is not configured")
+    object_path=f"{uuid4().hex}.{extension}"
+    base=str(settings.supabase_url).rstrip("/")
+    storage_url=f"{base}/storage/v1/object/egvox-public-content/{object_path}"
+    service_key=settings.supabase_service_role_key
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response=await client.post(storage_url,content=sanitized,headers={
+                "Authorization":f"Bearer {service_key}",
+                "apikey":service_key,
+                "Content-Type":mime_type,
+                "x-upsert":"false",
+            })
+        if response.status_code not in (200,201):
+            raise HTTPException(502,"CMS media storage rejected the upload")
+    except httpx.HTTPError as exc:
+        raise HTTPException(502,"CMS media storage is unavailable") from exc
+    public_url=f"{base}/storage/v1/object/public/egvox-public-content/{object_path}"
+    return {"url":public_url,"mime_type":mime_type,"size_bytes":len(sanitized)}
+
 
 @router.get("/admin/content")
 async def admin_content_list(content_type: ContentType | None = Query(default=None),
