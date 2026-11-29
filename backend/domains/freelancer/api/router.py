@@ -464,6 +464,7 @@ class PublicCapabilityDTO(BaseModel):
     capability_tags: list[str]
     equipment_tools: list[str]
     qualifications: list[str]
+    qualification_status: Literal["unverified","pending","verified","rejected"]
     technical_details: dict[str,object] = Field(default_factory=dict)
     capacity_units: int
     capacity_period: Literal["day","week","month"]
@@ -506,6 +507,7 @@ class PublicProfileServiceDTO(BaseModel):
     availability_status: Literal["available","limited","unavailable"]
     capacity_units: int
     capacity_period: Literal["day","week","month"]
+    qualification_status: Literal["unverified","pending","verified","rejected"]
 
 class PublicFreelancerResponse(BaseModel):
     profile: PublicFreelancer
@@ -516,8 +518,9 @@ async def public_services(role:Role|None=Query(default=None),category:str|None=Q
     if (category and _contains_commercial_text(category)) or (q and _contains_commercial_text(q)): raise HTTPException(422,"Commercial terms are not searchable or filterable in the public catalog")
     rows=await db.fetch("""select l.id::text,l.slug,l.role_id,l.title,l.summary,l.description,l.capability_tags,l.equipment_tools,
     l.qualifications,l.technical_details,l.capacity_units,l.capacity_period,l.availability_status,l.sla_response_hours,
-    l.service_scope,l.exclusions,l.published_at,p.public_handle,p.headline,p.biography,p.experience_years,p.country_code,p.city,p.coverage
+    l.service_scope,l.exclusions,l.published_at,p.public_handle,p.headline,p.biography,p.experience_years,p.country_code,p.city,p.coverage,pr.qualification_status
     from public.service_listings l join public.freelancer_profiles p on p.user_id=l.freelancer_user_id
+    join public.freelancer_profile_roles pr on pr.user_id=p.user_id and pr.role_id=l.role_id
     where l.status='published' and p.profile_status='approved' and ($1::text is null or l.role_id=$1)
     and ($2::text is null or $2=any(l.capability_tags))
     and ($3::text is null or l.title ilike '%'||$3||'%' or l.summary ilike '%'||$3||'%' or $3=any(l.capability_tags))
@@ -558,9 +561,10 @@ async def public_freelancer(username:str,db=Depends(public_db_connection)):
     row=await db.fetchrow("""select public_handle,headline,biography,experience_years,country_code,city,coverage
     from public.freelancer_profiles where public_handle=$1 and profile_status='approved'""",username)
     if not row: raise HTTPException(404,"Published freelancer profile not found")
-    services=await db.fetch("""select slug,role_id,title,summary,capability_tags,availability_status,capacity_units,capacity_period
-    from public.service_listings where freelancer_user_id=(select user_id from public.freelancer_profiles where public_handle=$1)
-    and status='published' order by published_at desc limit 50""",username)
+    services=await db.fetch("""select l.slug,l.role_id,l.title,l.summary,l.capability_tags,l.availability_status,l.capacity_units,l.capacity_period,pr.qualification_status
+    from public.service_listings l join public.freelancer_profile_roles pr on pr.user_id=l.freelancer_user_id and pr.role_id=l.role_id
+    where l.freelancer_user_id=(select user_id from public.freelancer_profiles where public_handle=$1)
+    and l.status='published' order by l.published_at desc limit 50""",username)
     profile=dict(row)
     if isinstance(profile.get("coverage"),str): profile["coverage"]=json.loads(profile["coverage"])
     return {"profile":profile,"services":[dict(s) for s in services]}
