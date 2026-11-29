@@ -33,6 +33,12 @@ def test_content_contract_accepts_only_supported_locale_and_slug():
         ContentCreate(content_type="faq", slug="valid-slug", locale="id",
             title="  ", body="Body")
     with pytest.raises(ValidationError):
+        ContentCreate(content_type="resource", slug="image-guide", locale="id",
+            title="Guide", body="Body", featured_image_url="http://images.example.com/hero.jpg")
+    secure = ContentCreate(content_type="resource", slug="image-guide", locale="id",
+        title="Guide", body="Body", featured_image_url="https://images.example.com/hero.jpg")
+    assert secure.featured_image_url.scheme == "https"
+    with pytest.raises(ValidationError):
         ContentUpdate.model_validate({"title": None})
 
 
