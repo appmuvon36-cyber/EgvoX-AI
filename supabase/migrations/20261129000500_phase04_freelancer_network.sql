@@ -135,12 +135,12 @@ create index if not exists portfolio_assets_owner_idx
 
 create table if not exists public.freelancer_moderation_events (
   id bigint generated always as identity primary key,
-  resource_type text not null check (resource_type in ('profile','listing','portfolio')),
+  resource_type text not null check (resource_type in ('profile','listing','portfolio','skill')),
   resource_id uuid not null,
   freelancer_user_id uuid not null references public.profiles(id) on delete cascade,
   previous_status text,
   new_status text not null,
-  decision text not null check (decision in ('profile.updated','created','submitted','start_review','approve','publish','reject','request_revision','restore','suspend','approved','published','rejected','changes_requested','suspended','restored','archived','consent_revoked','takedown')),
+  decision text not null check (decision in ('profile.updated','created','submitted','start_review','skill.verified','skill.rejected','skill.revision_requested','approve','publish','reject','request_revision','restore','suspend','approved','published','rejected','changes_requested','suspended','restored','archived','consent_revoked','takedown')),
   reason text,
   moderator_user_id uuid references public.profiles(id),
   request_id text default nullif(current_setting('egvox.request_id',true),''),
