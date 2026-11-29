@@ -9,6 +9,7 @@ from PIL import Image
 from pydantic import ValidationError
 
 import importlib
+from types import SimpleNamespace
 from uuid import UUID
 
 from domains.freelancer.api.router import (
@@ -323,3 +324,70 @@ async def test_moderation_decision_requires_backend_permission(monkeypatch):
         )
     assert exc.value.status_code == 403
     assert db.calls == []
+
+
+@pytest.mark.asyncio
+async def test_public_rate_limit_cleanup_uses_connection_while_acquired(monkeypatch):
+    security = importlib.import_module("shared.security")
+
+    class _Transaction:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+    class _Connection:
+        def __init__(self, pool):
+            self.pool = pool
+            self.executions = []
+
+        def transaction(self):
+            return _Transaction()
+
+        async def execute(self, query, *args):
+            assert self.pool.acquired is True
+            self.executions.append(("execute", query, args))
+
+        async def fetchval(self, query, *args):
+            assert self.pool.acquired is True
+            self.executions.append(("fetchval", query, args))
+            return True
+
+    class _Acquire:
+        def __init__(self, pool):
+            self.pool = pool
+
+        async def __aenter__(self):
+            self.pool.acquired = True
+            return self.pool.connection
+
+        async def __aexit__(self, exc_type, exc, tb):
+            self.pool.acquired = False
+            return False
+
+    class _Pool:
+        def __init__(self):
+            self.acquired = False
+            self.connection = _Connection(self)
+
+        def acquire(self):
+            return _Acquire(self)
+
+    pool = _Pool()
+    monkeypatch.setattr(
+        security, "settings", SimpleNamespace(inquiry_rate_limit_secret="x" * 32)
+    )
+    monkeypatch.setattr(security.time, "time", lambda: 300)
+    request = SimpleNamespace(
+        app=SimpleNamespace(state=SimpleNamespace(pool=pool)),
+        client=SimpleNamespace(host="203.0.113.10"),
+        state=SimpleNamespace(request_id="phase04-test"),
+    )
+
+    await security.public_rate_limit("freelancer.public_catalog", 120, 60)(request)
+
+    assert pool.acquired is False
+    assert len(pool.connection.executions) == 2
+    assert "public_inquiry_rate_limits" in pool.connection.executions[0][1]
+    assert "delete from public.public_inquiry_rate_limits" in pool.connection.executions[1][1]
