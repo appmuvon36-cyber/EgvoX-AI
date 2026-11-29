@@ -13,6 +13,7 @@ from workers.freelancer_lifecycle import (
     ffmpeg_preview_args,
     retry_delay_seconds,
     safe_storage_path,
+    StorageClient,
     video_signature_valid,
     _probe,
     _run,
@@ -134,3 +135,13 @@ def test_missing_ffmpeg_does_not_block_database_only_lifecycle_jobs():
     transcode = source.split("async def transcode_video", 1)[1].split("\nasync def ", 1)[0]
     assert "ffmpeg" not in startup
     assert "ffmpeg" in transcode and "ffprobe" in transcode
+
+
+def test_storage_credentials_are_lazy_for_database_only_expiry(monkeypatch):
+    from workers import freelancer_lifecycle
+
+    monkeypatch.setattr(freelancer_lifecycle.settings, "supabase_url", None)
+    monkeypatch.setattr(freelancer_lifecycle.settings, "supabase_service_role_key", None)
+    storage = StorageClient()
+    with pytest.raises(RuntimeError, match="database-only expiry"):
+        storage._require_storage()
