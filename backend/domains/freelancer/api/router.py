@@ -279,7 +279,10 @@ async def _sync_listing_skills(db,listing_id,owner,skill_ids):
 async def create_listing(payload:ListingInput,_rate=Depends(rate_limit("freelancer.listing_write",30,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.listing.write")
     await _freelancer_roles(db,actor.user_id)
-    if payload.role_id not in await _freelancer_roles(db,actor.user_id): raise HTTPException(403,"Freelancer role is not assigned")
+    active_roles=await _freelancer_roles(db,actor.user_id)
+    if payload.role_id not in active_roles: raise HTTPException(403,"Freelancer role is not assigned")
+    profile_role=await db.fetchval("select exists(select 1 from public.freelancer_profile_roles where user_id=$1::uuid and role_id=$2)",actor.user_id,payload.role_id)
+    if not profile_role: raise HTTPException(409,"Add this persona to your freelancer profile before creating its listing")
     profile=await db.fetchval("select profile_status from public.freelancer_profiles where user_id=$1::uuid",actor.user_id)
     if not profile: raise HTTPException(409,"Complete freelancer profile first")
     async with db.transaction():
