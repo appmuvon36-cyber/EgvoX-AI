@@ -5,12 +5,11 @@
 The existing FastAPI runtime starts the freelancer lifecycle worker from its lifespan. Required server-only configuration when `LIFECYCLE_WORKER_ENABLED=true`:
 
 - `DATABASE_URL` — private PostgreSQL runtime connection that can assume `egvox_api` and `egvox_worker`.
-- `SUPABASE_URL`.
-- `SUPABASE_SERVICE_ROLE_KEY` — backend-only private Storage access.
+- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` — required for private Storage operations (video upload/transcode, evidence documents, purge and reconciliation); service-role credentials remain backend-only.
 - `LIFECYCLE_WORKER_ENABLED=true`.
 - `LIFECYCLE_WORKER_POLL_SECONDS=3`.
 - `LIFECYCLE_WORKER_LEASE_SECONDS=600`.
-- `ffmpeg` and `ffprobe` installed in the existing backend runtime.
+- `ffmpeg` and `ffprobe` installed in the existing backend runtime for video-transcode jobs. Their absence must not prevent database-only expiry processing; video jobs will retry/dead-letter with an explicit dependency error until the binaries are available.
 
 No new worker service, database, repository or Supabase project is created. Multiple API replicas may run workers concurrently; PostgreSQL leases and `SKIP LOCKED` coordinate job claims.
 
