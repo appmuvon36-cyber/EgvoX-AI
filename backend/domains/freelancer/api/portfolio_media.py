@@ -7,7 +7,7 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from shared.config import settings
@@ -76,7 +76,7 @@ async def _upload_private(path: str, data: bytes, mime: str) -> None:
 @router.post("/freelancer/portfolio/video", status_code=202)
 async def upload_video_portfolio(
     file: UploadFile = File(...),
-    rights: str = "",
+    rights: str = Form(""),
     _rate=Depends(rate_limit("freelancer.video_portfolio_upload", 5, 3600)),
     actor: Actor = Depends(require_actor),
     db=Depends(db_connection),
