@@ -33,7 +33,7 @@ Video request rights JSON requires `listing_id`, `evidence_document_id`, ownersh
 
 - `POST /freelancer/portfolio/rights-documents?evidence_type=ownership|consent|license|release|authorization|other` — PDF/JPEG/PNG up to 10 MiB.
 - `GET /freelancer/portfolio/rights-documents` — owner metadata and versions.
-- `GET /freelancer/portfolio/rights-documents/{document_id}/download` — owner-authorized private proxy.
+- `GET /freelancer/portfolio/rights-documents/{document_id}/download` — owner-authorized private download; add `?inline=true` for sandboxed private preview.
 - `DELETE /freelancer/portfolio/rights-documents/{document_id}` — revoke; blocks dependent public media immediately and schedules retention-aware purge.
 - `GET /admin/freelancer/rights-documents` — moderation queue.
 - `GET /admin/freelancer/rights-documents/{document_id}/download` — moderator-authorized private proxy and audit.
