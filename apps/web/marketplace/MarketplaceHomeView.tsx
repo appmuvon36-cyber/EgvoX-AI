@@ -31,7 +31,7 @@ export const MarketplaceHomeView: React.FC = () => {
               <h2 className="mt-4 text-lg font-bold">{isId ? 'Layanan Freelancer' : 'Freelancer Services'}</h2>
               <p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">{isId ? 'Capability listing yang telah melalui persetujuan publikasi.' : 'Capability listings approved for public discovery.'}</p>
               <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#027F86]">{isId ? 'Buka katalog' : 'Open catalog'} <ArrowRight className="h-4 w-4" /></span>
-              <p className="mt-3 text-xs text-[var(--egvox-text-muted)]">{isId ? 'Belum ada listing publik yang disetujui.' : 'No approved public listings yet.'}</p>
+              <p className="mt-3 text-xs text-[var(--egvox-text-muted)]">{isId ? 'Katalog layanan publik belum dibuka.' : 'Public Freelancer catalog is not available yet.'}</p>
             </Link>
           </div>
         </div>
