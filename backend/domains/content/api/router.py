@@ -92,6 +92,25 @@ class InquiryStatusUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: InquiryStatus
 
+INQUIRY_TRANSITIONS = {
+    "submitted": {"reviewing", "closed"},
+    "reviewing": {"contacted", "qualified", "closed"},
+    "contacted": {"qualified", "closed"},
+    "qualified": {"closed"},
+    "closed": set(),
+}
+
+
+def validate_inquiry_transition(previous: str, requested: str) -> None:
+    if requested != previous and requested not in INQUIRY_TRANSITIONS[previous]:
+        raise HTTPException(409, f"Invalid inquiry status transition: {previous} -> {requested}")
+
+
+def inquiry_rate_limit_key(email: str, pepper: str) -> str:
+    normalized = email.strip().lower()
+    return hmac.new(pepper.encode("utf-8"), normalized.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
 CONTENT_COLUMNS={"slug","locale","title","summary","body","seo_title","seo_description","featured_image_url","sort_order"}
 CONTENT_SELECT="""id::text,content_type,slug,locale,title,summary,body,seo_title,seo_description,
 featured_image_url,sort_order,status,publish_at,published_at,created_by::text,updated_by::text,created_at,updated_at"""
@@ -141,7 +160,7 @@ async def create_enterprise_inquiry(payload: EnterpriseInquiryCreate,request: Re
     pepper=settings.inquiry_rate_limit_secret or settings.supabase_service_role_key or settings.supabase_jwt_secret or settings.database_url
     if not pepper:
         raise HTTPException(503,"Inquiry intake is temporarily unavailable")
-    key_hash=hmac.new(pepper.encode("utf-8"),normalized_email.encode("utf-8"),hashlib.sha256).hexdigest()
+    key_hash=inquiry_rate_limit_key(normalized_email,pepper)
     normalized_phone=re.sub(r"[^0-9+]","",payload.contact_phone)
     if len(normalized_phone)<8:
         raise HTTPException(422,"A valid contact phone number is required")
@@ -265,19 +284,11 @@ async def admin_update_enterprise_inquiry(inquiry_id: UUID,payload: InquiryStatu
     await require_permission(db,actor,"enterprise.inquiry.update")
     current=await db.fetchrow("select status from public.enterprise_inquiries where id=$1::uuid for update",inquiry_id)
     if not current: raise HTTPException(404,"Enterprise inquiry not found")
-    allowed_transitions={
-        "submitted":{"reviewing","closed"},
-        "reviewing":{"contacted","qualified","closed"},
-        "contacted":{"qualified","closed"},
-        "qualified":{"closed"},
-        "closed":set(),
-    }
     previous=current["status"]
+    validate_inquiry_transition(previous,payload.status)
     if payload.status==previous:
         row=await db.fetchrow("select id::text,status,updated_at from public.enterprise_inquiries where id=$1::uuid",inquiry_id)
         return dict(row)
-    if payload.status not in allowed_transitions[previous]:
-        raise HTTPException(409,f"Invalid inquiry status transition: {previous} -> {payload.status}")
     row=await db.fetchrow("""update public.enterprise_inquiries set status=$2,updated_at=now()
         where id=$1::uuid returning id::text,status,updated_at""",inquiry_id,payload.status)
     await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id,metadata)
