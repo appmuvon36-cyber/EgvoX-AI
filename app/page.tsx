@@ -19,7 +19,7 @@ export async function generateMetadata({ searchParams }: HomeProps): Promise<Met
       canonical: '/',
       languages: { 'id-ID': '/?locale=id', 'en-US': '/?locale=en' },
     },
-    openGraph: { title, description, type: 'website', url: '/' },
+    openGraph: { title, description, type: 'website', url: '/', images: content?.featured_image_url ? [content.featured_image_url] : undefined },
   };
 }
 
