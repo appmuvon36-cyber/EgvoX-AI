@@ -869,8 +869,8 @@ export const VendorOnboardingView: React.FC = () => {
           </h1>
           <p className="mt-1 text-xs text-[var(--egvox-text-muted)]">
             {isId
-              ? 'Organisasi Vendor terverifikasi dapat mempublikasikan Project Catalog, membuka seleksi proposal, dan merekrut talenta.'
-              : 'Verified Vendor organizations can publish Project Catalog briefs, screen proposals, and recruit talent.'}
+              ? 'Setelah fase katalog tersedia, organisasi Vendor yang memenuhi verifikasi dapat mengajukan publikasi project dan recruitment.'
+              : 'After the catalog phase is delivered, verified Vendor organizations can request project publication and recruitment access.'}
           </p>
         </div>
 
@@ -1246,12 +1246,12 @@ export const EnterprisePartnershipView: React.FC = () => {
             {isId ? (
               <>
                 Ini adalah formulir permintaan kerja sama berstatus{' '}
-                <strong>submitted</strong>, bukan kontrak atau pemesanan otomatis. Enterprise berkontrak langsung dengan EgvoX untuk membuat Official Project.
+                <strong>submitted</strong>, bukan kontrak atau pemesanan otomatis. Formulir ini hanya mencatat inquiry awal. Kontrak dan Official Project memerlukan peninjauan serta fase lanjutan.
               </>
             ) : (
               <>
                 Submitting this form opens a partnership inquiry in{' '}
-                <strong>submitted</strong> status — not an automated contract. Enterprise Buyers contract directly with EgvoX to provision an Official Project.
+                <strong>submitted</strong> status — not an automated contract. This form records an initial inquiry only. Contracts and Official Projects require review and later phases.
               </>
             )}
           </p>
@@ -1267,8 +1267,8 @@ export const EnterprisePartnershipView: React.FC = () => {
             </p>
             <p className="text-sm text-[var(--egvox-text-secondary)]">
               {isId
-                ? 'Tim Partnership EgvoX akan meninjau permintaan awal dan menghubungi kontak bisnis melalui email yang dicantumkan.'
-                : 'The EgvoX Partnership team will review your initial inquiry and contact the business email provided.'}
+                ? 'Permintaan Anda tersimpan untuk ditinjau tim Partnership. Pengiriman formulir belum menghasilkan proposal atau kontrak otomatis.'
+                : 'Your inquiry has been recorded for Partnership team review. Submission does not automatically create a proposal or contract.'}
             </p>
           </div>
         ) : (
