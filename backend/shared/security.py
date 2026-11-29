@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import json
 import time
 from dataclasses import dataclass
@@ -96,6 +98,32 @@ async def enforce_rate_limit(request: Request, actor: Actor, action: str, limit:
             )
     if not allowed:
         raise HTTPException(429, "Rate limit exceeded", headers={"Retry-After": str(window_seconds)})
+
+def public_rate_limit(action: str, limit: int, window_seconds: int):
+    async def dependency(request: Request):
+        if not settings.inquiry_rate_limit_secret:
+            raise HTTPException(503,"Public API rate limiting is not configured")
+        if not action or not action.replace("_","").replace("-","").replace(".","").isalnum() or not 1 <= limit <= 1000 or not 1 <= window_seconds <= 86400:
+            raise HTTPException(500,"Invalid public rate limit policy")
+        client_ip=request.client.host if request.client else "unknown"
+        digest=hmac.new(settings.inquiry_rate_limit_secret.encode(),f"egvox-public-api:{action}:{client_ip}".encode(),hashlib.sha256).hexdigest()
+        pool=request.app.state.pool
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                await conn.execute("SET LOCAL ROLE egvox_api")
+                await conn.execute("SELECT set_config('egvox.request_id',$1,true)",getattr(request.state,"request_id",""))
+                allowed=await conn.fetchval("""with bucket as (
+                    select to_timestamp(floor(extract(epoch from clock_timestamp())/$3)*$3) window_started_at
+                ), consumed as (
+                    insert into public.public_inquiry_rate_limits(key_hash,window_started_at,hit_count)
+                    select $1,window_started_at,1 from bucket
+                    on conflict(key_hash,window_started_at) do update
+                    set hit_count=public.public_inquiry_rate_limits.hit_count+1
+                    returning hit_count
+                ) select hit_count <= $2 from consumed""",digest,limit,window_seconds)
+        if not allowed:
+            raise HTTPException(429,"Public catalog rate limit exceeded",headers={"Retry-After":str(window_seconds)})
+    return dependency
 
 def rate_limit(action: str, limit: int, window_seconds: int):
     async def dependency(request: Request, actor: Actor = Depends(require_actor)):
