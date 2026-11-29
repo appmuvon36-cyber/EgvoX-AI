@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import suppress
 import hashlib
 import json
 import logging
@@ -741,10 +740,7 @@ async def run_claimed_job(pool, job: asyncpg.Record, worker_id: UUID, storage: S
         for task in (work, heartbeat):
             if not task.done():
                 task.cancel()
-        with suppress(asyncio.CancelledError):
-            await work
-        with suppress(asyncio.CancelledError):
-            await heartbeat
+        await asyncio.gather(work, heartbeat, return_exceptions=True)
 
 
 async def run_worker() -> None:
