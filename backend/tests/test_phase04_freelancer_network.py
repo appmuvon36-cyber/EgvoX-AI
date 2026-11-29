@@ -8,7 +8,13 @@ from fastapi import HTTPException
 from PIL import Image
 from pydantic import ValidationError
 
+import importlib
+from uuid import UUID
+
 from domains.freelancer.api.router import (
+    get_profile, patch_listing, revoke_portfolio, moderate,
+    ListingPatch, ModerationInput,
+    
     ListingInput, ListingPatch, ModerationInput, ProfileInput, PublicCapabilityDTO,
     RightsInput, RoleInput, _assert_moderation_transition, _contains_commercial_text,
     _public_role_details, _sanitize_image, router,
@@ -214,3 +220,106 @@ def test_phase04_public_preview_bff_is_explicitly_allowlisted():
 def test_super_admin_moderation_ui_has_profile_listing_and_portfolio_decisions():
     for action in ("start_review","approve","publish","request_revision","reject","suspend","restore","takedown"):
         assert action in ADMIN
+
+
+class _AuthorizationDB:
+    def __init__(self, fetchrow_result=None, fetch_results=None):
+        self.fetchrow_result = fetchrow_result
+        self.fetch_results = fetch_results or []
+        self.calls = []
+
+    async def fetchrow(self, query, *args):
+        self.calls.append(("fetchrow", query, args))
+        return self.fetchrow_result
+
+    async def fetch(self, query, *args):
+        self.calls.append(("fetch", query, args))
+        return self.fetch_results
+
+    async def execute(self, query, *args):
+        self.calls.append(("execute", query, args))
+        return "UPDATE 1"
+
+
+def _test_actor():
+    from shared.security import Actor
+    return Actor(
+        user_id="11111111-1111-4111-8111-111111111111",
+        email="freelancer@example.test",
+        aal="aal1",
+        claims={"sub":"11111111-1111-4111-8111-111111111111"},
+    )
+
+
+@pytest.mark.asyncio
+async def test_profile_read_is_scoped_to_authenticated_freelancer(monkeypatch):
+    async def allow_permission(*args, **kwargs):
+        return None
+
+    api = importlib.import_module("domains.freelancer.api.router")
+    monkeypatch.setattr(api, "require_permission", allow_permission)
+    db = _AuthorizationDB(fetchrow_result=None)
+    result = await get_profile(actor=_test_actor(), db=db)
+    assert result["profile"] is None
+    assert db.calls[0][0] == "fetchrow"
+    assert "where user_id=$1::uuid" in db.calls[0][1]
+    assert db.calls[0][2] == (_test_actor().user_id,)
+
+
+@pytest.mark.asyncio
+async def test_listing_patch_cannot_access_another_freelancers_resource(monkeypatch):
+    async def allow_permission(*args, **kwargs):
+        return None
+
+    api = importlib.import_module("domains.freelancer.api.router")
+    monkeypatch.setattr(api, "require_permission", allow_permission)
+    db = _AuthorizationDB(fetchrow_result=None)
+    with pytest.raises(HTTPException) as exc:
+        await patch_listing(
+            UUID("22222222-2222-4222-8222-222222222222"),
+            ListingPatch(title="Updated capability"),
+            actor=_test_actor(),
+            db=db,
+        )
+    assert exc.value.status_code == 404
+    assert "freelancer_user_id=$2::uuid" in db.calls[0][1]
+    assert not any(call[0] == "execute" for call in db.calls)
+
+
+@pytest.mark.asyncio
+async def test_portfolio_revoke_cannot_access_another_freelancers_asset(monkeypatch):
+    async def allow_permission(*args, **kwargs):
+        return None
+
+    api = importlib.import_module("domains.freelancer.api.router")
+    monkeypatch.setattr(api, "require_permission", allow_permission)
+    db = _AuthorizationDB(fetchrow_result=None)
+    with pytest.raises(HTTPException) as exc:
+        await revoke_portfolio(
+            UUID("33333333-3333-4333-8333-333333333333"),
+            actor=_test_actor(),
+            db=db,
+        )
+    assert exc.value.status_code == 404
+    assert "freelancer_user_id=$2::uuid" in db.calls[0][1]
+    assert not any(call[0] == "execute" for call in db.calls)
+
+
+@pytest.mark.asyncio
+async def test_moderation_decision_requires_backend_permission(monkeypatch):
+    async def deny_permission(*args, **kwargs):
+        raise HTTPException(403, "Insufficient permission")
+
+    api = importlib.import_module("domains.freelancer.api.router")
+    monkeypatch.setattr(api, "require_permission", deny_permission)
+    db = _AuthorizationDB()
+    with pytest.raises(HTTPException) as exc:
+        await moderate(
+            "listing",
+            UUID("44444444-4444-4444-8444-444444444444"),
+            ModerationInput(decision="approve"),
+            actor=_test_actor(),
+            db=db,
+        )
+    assert exc.value.status_code == 403
+    assert db.calls == []
