@@ -167,6 +167,6 @@ def test_public_content_uses_safe_projection_and_locale_fallback():
     assert "PUBLIC_CONTENT_SELECT" in ROUTER
     assert "translated.locale=$1" in ROUTER
     assert "case when $3='en' then 'id' else 'en' end" in ROUTER
-    public_projection = ROUTER.split("PUBLIC_CONTENT_SELECT=", 1)[1].split("CONTENT_COLUMNS=", 1)[0]
+    public_projection = ROUTER.split('PUBLIC_CONTENT_SELECT="""', 1)[1].split('"""', 1)[0]
     assert "created_by" not in public_projection
     assert "updated_by" not in public_projection
