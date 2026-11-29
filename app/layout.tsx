@@ -14,6 +14,12 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://egvox.ai'),
+  alternates: {
+    canonical: '/',
+    languages: { 'id-ID': '/?locale=id', 'en-US': '/?locale=en' },
+  },
+  robots: { index: true, follow: true },
   title: 'EgvoX — The Human Experience Data Network & Marketplace',
   description:
     'Marketplace and managed data operations platform connecting egocentric video contributors, data annotators, dataset vendors, and enterprise teams.',
@@ -27,6 +33,7 @@ export const metadata: Metadata = {
     apple: '/apple-touch-icon.png',
   },
   openGraph: {
+    url: 'https://egvox.ai',
     title: 'EgvoX — The Human Experience Data Network & Marketplace',
     description:
       'Marketplace and managed data operations platform for egocentric video capture, annotation, QA, and enterprise datasets.',
