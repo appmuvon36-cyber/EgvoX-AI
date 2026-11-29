@@ -82,7 +82,7 @@ async def moderation_queue(resource_type:Resource|None=Query(default=None),statu
           'rights_status',a.rights_status,'storage_purge_pending',a.storage_purge_pending,
           'media_kind',a.media_kind,'media_processing_status',a.media_processing_status,
           'media_error',a.media_error,'media_duration_seconds',a.media_duration_seconds,
-          'media_width',a.media_width,'media_height',a.media_height,
+          'media_width',a.media_width,'media_height',a.media_height,'legal_hold',a.legal_hold,'retention_until',a.retention_until,
           'permission_to_publish_preview',a.permission_to_publish_preview,
           'permission_to_redistribute',a.permission_to_redistribute,
           'permission_for_commercial_use',a.permission_for_commercial_use,
