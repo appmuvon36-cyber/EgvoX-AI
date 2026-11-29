@@ -26,6 +26,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       entries.push({
         url: base + '/resources/' + encodeURIComponent(item.slug) + '?locale=' + locale,
         lastModified: item.updated_at,
+        alternates: {
+          languages: {
+            'id-ID': base + '/resources/' + encodeURIComponent(item.slug) + '?locale=id',
+            'en-US': base + '/resources/' + encodeURIComponent(item.slug) + '?locale=en',
+          },
+        },
         changeFrequency: 'monthly',
         priority: 0.5,
       });
