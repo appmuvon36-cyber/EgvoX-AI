@@ -1,3 +1,14 @@
+function apiErrorMessage(payload: { error?: { message?: unknown }; detail?: unknown }): string {
+  if (typeof payload.error?.message === 'string') return payload.error.message;
+  if (typeof payload.detail === 'string') return payload.detail;
+  if (Array.isArray(payload.detail)) {
+    const messages = payload.detail
+      .map((item) => item && typeof item === 'object' && 'msg' in item && typeof item.msg === 'string' ? item.msg : '')
+      .filter(Boolean);
+    if (messages.length) return messages.join('; ');
+  }
+  return 'Request failed';
+}
 function csrfToken(): string {
   if (typeof document === 'undefined') return '';
   const match = document.cookie.match(/(?:^|; )egvox_csrf=([^;]+)/);
@@ -25,7 +36,7 @@ export async function egvoxApi<T>(path: string, init: RequestInit = {}): Promise
   }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = payload?.error?.message || payload?.detail || 'Request failed';
+    const message = apiErrorMessage(payload);
     throw new Error(message);
   }
   return payload as T;
