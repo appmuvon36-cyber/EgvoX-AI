@@ -191,7 +191,7 @@ async def public_portfolio_preview(asset_id:UUID,request:Request,
         and d.document_status='approved' and d.revoked_at is null and d.purged_at is null
         and (d.expires_at is null or d.expires_at>now())
         and (a.consent_expires_at is null or a.consent_expires_at>now())
-        and (a.preview_expires_at is null or a.preview_expires_at>now())""",asset_id)
+        and (a.preview_expires_at is null or a.preview_expires_at>now()) and (a.scheduled_takedown_at is null or a.scheduled_takedown_at>now())""",asset_id)
     if not row: raise HTTPException(404,"Portfolio preview is not public")
     return await _stream_private_object(row["preview_storage_path"],row["preview_mime_type"],request)
 
@@ -210,7 +210,7 @@ async def public_portfolio_thumbnail(asset_id:UUID,request:Request,
         and d.revoked_at is null and d.purged_at is null
         and (d.expires_at is null or d.expires_at>now())
         and (a.consent_expires_at is null or a.consent_expires_at>now())
-        and (a.preview_expires_at is null or a.preview_expires_at>now())""",asset_id)
+        and (a.preview_expires_at is null or a.preview_expires_at>now()) and (a.scheduled_takedown_at is null or a.scheduled_takedown_at>now())""",asset_id)
     if not row or not row["thumbnail_storage_path"]: raise HTTPException(404,"Portfolio thumbnail is not public")
     return await _stream_private_object(row["thumbnail_storage_path"],"image/webp",request)
 
@@ -244,7 +244,7 @@ async def admin_portfolio_preview(asset_id:UUID,request:Request,
     actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.moderation.read")
     row=await db.fetchrow("""select a.preview_storage_path,a.preview_mime_type,a.rights_status,
-      a.consent_expires_at,a.preview_expires_at,a.media_processing_status,a.rights_evidence_document_id,
+      a.consent_expires_at,a.preview_expires_at,a.scheduled_takedown_at,a.media_processing_status,a.rights_evidence_document_id,
       d.document_status evidence_status,d.expires_at evidence_expires_at
       from public.portfolio_assets a left join public.rights_evidence_documents d on d.id=a.rights_evidence_document_id
       where a.id=$1::uuid""",asset_id)
@@ -254,6 +254,7 @@ async def admin_portfolio_preview(asset_id:UUID,request:Request,
         raise HTTPException(410,"Portfolio media is revoked, expired or not ready")
     if row["consent_expires_at"] and row["consent_expires_at"]<=now: raise HTTPException(410,"Portfolio consent expired")
     if row["preview_expires_at"] and row["preview_expires_at"]<=now: raise HTTPException(410,"Portfolio preview expired")
+    if row["scheduled_takedown_at"] and row["scheduled_takedown_at"]<=now: raise HTTPException(410,"Portfolio takedown is effective")
     if row["evidence_status"] in {None,"revoked","expired"} or (row["evidence_expires_at"] and row["evidence_expires_at"]<=now):
         raise HTTPException(410,"Rights evidence is not valid")
     return await _stream_private_object(row["preview_storage_path"],row["preview_mime_type"],request)
