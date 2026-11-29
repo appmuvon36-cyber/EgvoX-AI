@@ -15,15 +15,22 @@ const DEFAULT_DETAILS:Record<Role,string>={
  freelancer_annotator:JSON.stringify({specializations:[],domain_knowledge:[],tools:[],schemas:[],formats:[],sample_output_anonymized:false},null,2),
  freelancer_qa_specialist:JSON.stringify({qa_capabilities:[],domain_knowledge:[],tools:[],checklists:[],qualifications:[],conflict_declaration:'I will declare any actual or potential conflict of interest before accepting an assignment.'},null,2),
 };
+const INITIAL_PROFILE:FreelancerProfileDTO|null=null;
+const EMPTY_LISTINGS:Listing[]=[];
+const EMPTY_ASSETS:Asset[]=[];
+const EMPTY_SKILLS:Skill[]=[];
+const EMPTY_ROLES:Role[]=[];
+const INITIAL_ROLES:Role[]=['freelancer_contributor'];
+const INITIAL_ROLE_DETAILS:RoleDetails=DEFAULT_DETAILS;
 const blankListing={slug:'',role_id:'freelancer_contributor' as Role,title:'',summary:'',description:'',capability_tags:'',equipment_tools:'',qualifications:'',technical_details:'{}',capacity_units:'1',capacity_period:'week',availability_status:'available',sla_response_hours:'48',service_scope:'',exclusions:''};
 export function FreelancerCapabilityManagementView(){
  const {locale}=useAppState();const id=locale==='id';
- const [profile,setProfile]=useState(null as FreelancerProfileDTO | null);
- const [listings,setListings]=useState([] as Listing[]);
- const [assets,setAssets]=useState([] as Asset[]);
- const [skills,setSkills]=useState([] as Skill[]);
- const [availableRoles,setAvailableRoles]=useState([] as Role[]);
- const [roles,setRoles]=useState(['freelancer_contributor'] as Role[]);const [details,setDetails]=useState(DEFAULT_DETAILS as RoleDetails);
+ const [profile,setProfile]=useState(INITIAL_PROFILE);
+ const [listings,setListings]=useState(EMPTY_LISTINGS);
+ const [assets,setAssets]=useState(EMPTY_ASSETS);
+ const [skills,setSkills]=useState(EMPTY_SKILLS);
+ const [availableRoles,setAvailableRoles]=useState(EMPTY_ROLES);
+ const [roles,setRoles]=useState(INITIAL_ROLES);const [details,setDetails]=useState(INITIAL_ROLE_DETAILS);
  const [form,setForm]=useState({public_handle:'',headline:'',biography:'',experience_years:'0',country_code:'ID',city:'',coverage:'',capacity_units:'1',capacity_period:'week',availability_status:'available',sla_response_hours:'48',service_scope:'',exclusions:''});
  const [listing,setListing]=useState(blankListing);const [editingId,setEditingId]=useState<string|null>(null);const [selectedSkillIds,setSelectedSkillIds]=useState<string[]>([]);const [skillForm,setSkillForm]=useState({skill_code:'',display_name:'',category:'domain',evidence_reference:''});
  const [assetFile,setAssetFile]=useState<File|null>(null);const [portfolioListingId,setPortfolioListingId]=useState('');const [evidenceDocs,setEvidenceDocs]=useState<FreelancerRightsEvidenceDocumentDTO[]>([]);const [evidenceFile,setEvidenceFile]=useState<File|null>(null);const [evidenceType,setEvidenceType]=useState<FreelancerRightsEvidenceDocumentDTO['evidence_type']>('ownership');const [selectedEvidenceId,setSelectedEvidenceId]=useState('');const [takedownAt,setTakedownAt]=useState('');const [rights,setRights]=useState({ownership_basis:'created_by_uploader',license_identifier:'',rights_evidence_reference:'',restriction_notes:'',anonymized:false,consent_expires_at:'',preview_expires_at:'',permission_to_redistribute:false,permission_for_commercial_use:false});
