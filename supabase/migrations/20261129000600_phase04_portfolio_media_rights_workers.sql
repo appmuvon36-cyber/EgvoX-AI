@@ -175,6 +175,10 @@ create policy portfolio_jobs_api_insert on public.portfolio_lifecycle_jobs for i
      and (public.has_permission('freelancer.portfolio.manage',null) or public.has_permission('freelancer.moderation.decide',null))
      and exists(select 1 from public.portfolio_assets a where a.id=resource_id
        and (a.freelancer_user_id=auth.uid() or public.has_permission('freelancer.moderation.decide',null))))
+   or (job_type='storage_purge' and resource_type='portfolio_asset'
+     and public.has_permission('freelancer.portfolio.manage',null)
+     and exists(select 1 from public.portfolio_assets a where a.id=resource_id
+       and a.freelancer_user_id=auth.uid() and a.rights_status='revoked' and a.storage_purge_pending))
    or (public.has_permission('freelancer.moderation.decide',null)
        and job_type in ('video_transcode','consent_expiry','portfolio_expiry','evidence_expiry','storage_purge','storage_reconcile')
        and resource_type in ('portfolio_asset','rights_evidence_document','system'))
