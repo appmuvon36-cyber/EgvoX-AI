@@ -34,6 +34,7 @@ import { useAppState } from '@/lib/hooks/useAppState';
 import { SuperAdminDashboardView } from './SuperAdminDashboardView';
 import { BreakGlassAccessModal } from './SuperAdminModals';
 import { ContentManagementView } from './ContentManagementView';
+import { FreelancerModerationView } from './FreelancerModerationView';
 import { egvoxAuth, egvoxApi } from '@/lib/egvox-api';
 import {
   AdminModulePart1Id,
@@ -44,7 +45,7 @@ import {
   SuperAdminModulesPart2,
 } from './SuperAdminModulesPart2';
 
-export type AdminModuleId = 'dashboard' | 'content' | AdminModulePart1Id | AdminModulePart2Id;
+export type AdminModuleId = 'dashboard' | 'content' | 'freelancer_network' | AdminModulePart1Id | AdminModulePart2Id;
 
 const ADMIN_NAV_ITEMS: {
   id: AdminModuleId;
@@ -54,6 +55,7 @@ const ADMIN_NAV_ITEMS: {
 }[] = [
   { id: 'dashboard', labelId: 'Dashboard', labelEn: 'Dashboard', icon: LayoutDashboard },
   { id: 'content', labelId: 'Content & Inquiries', labelEn: 'Content & Inquiries', icon: FileText },
+  { id: 'freelancer_network', labelId: 'Moderasi Freelancer', labelEn: 'Freelancer Moderation', icon: UserCheck },
   { id: 'verification', labelId: 'Verifikasi Pengguna', labelEn: 'User Verification', icon: UserCheck },
   { id: 'moderation', labelId: 'Moderasi Listing', labelEn: 'Listing Moderation', icon: CheckCircle2 },
   { id: 'projects', labelId: 'Manajemen Proyek', labelEn: 'Project Management', icon: FolderKanban },
