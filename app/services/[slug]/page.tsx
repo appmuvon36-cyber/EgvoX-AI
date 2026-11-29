@@ -1,5 +1,6 @@
-import { notFound } from 'next/navigation';
+import { FreelancerServiceDetailView } from '@/apps/web/marketplace/FreelancerServiceDetailView';
 
-export default function UnpublishedPublicListingPage(): never {
-  notFound();
+export default async function FreelancerServiceDetailPage({params}:{params:Promise<{slug:string}>}) {
+  const {slug}=await params;
+  return <FreelancerServiceDetailView slug={slug}/>;
 }
