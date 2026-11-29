@@ -73,3 +73,15 @@ Hosted SMTP and hosted Auth configuration remain UNVERIFIED and require separate
 - Delivery outbox table RLS grants access only to `egvox_api`; pgTAP suite asserts no authenticated table privileges and no sensitive token/URL/body columns.
 - Verification submission requires an idempotency key; raw key and payload are not persisted. The database keeps only digests and enforces unique key per submitter.
 - Invitation create is unique per pending organization/email; resend rotates the one-time token; accept is row-locked and single-use. Onboarding registration identifier uniqueness is enforced by DB constraints.
+
+## Exact-main security validation and remaining operational gates — 2026-11-29
+
+CI run [46184472243](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46184472243) on commit `b1c6709bbb56a9d1c17d0bc6df2894649bbffd03` completed successfully. Evidence: 42/42 pgTAP assertions across the three suites; 31 backend pytest tests passed; Ruff/compileall and static migration validation passed; ESLint, TypeScript and Next.js build passed; Trivy, Semgrep and Gitleaks passed.
+
+Verification submission now requires an idempotency key. The backend stores SHA-256 digests of the key and canonical payload, replays the original submission for a matching retry, and rejects reuse with a different payload. The BFF forwards the header and the frontend retains the key for the same retry attempt. This guarantee is endpoint-scoped; it is not a universal idempotency layer for every mutation.
+
+Invitation delivery implementation is present, but real delivery is not asserted: when SMTP configuration is absent, the API reports `failed/provider_not_configured`. SMTP credentials and hosted Auth settings remain UNVERIFIED. The hosted project `public` schema was checked read-only on 2026-11-29 and contains zero application tables; no production migration, bucket creation or Auth setting mutation was performed.
+
+The dual-control factor-loss runbook is a manual operational procedure, not an automated recovery workflow. It requires independent identity verification, two distinct privileged reviewers, supported Auth Admin operations, session revocation, re-enrollment and audit evidence. AAL2 is not bypassed.
+
+**Phase 02 remains IN PROGRESS.** Engineering CI is green, but hosted Auth/SMTP configuration, production schema/role/storage provisioning and the release prerequisites remain unverified. No production or staging tests were run.
