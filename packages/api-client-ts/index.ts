@@ -40,3 +40,19 @@ export async function egvoxAuth(action: string, body?: Record<string, unknown>) 
   if (!response.ok) throw new Error(data?.error?.message || 'Authentication failed');
   return data;
 }
+
+
+export async function egvoxPublicApi<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method || 'GET').toUpperCase();
+  const headers = new Headers(init.headers);
+  if (init.body && !(init.body instanceof FormData)) headers.set('content-type', 'application/json');
+  const response = await fetch('/api/v1/' + path.replace(/^\\//, ''), {
+    ...init, method, headers, credentials: 'same-origin', cache: 'no-store',
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = payload?.error?.message || payload?.detail || 'Request failed';
+    throw new Error(message);
+  }
+  return payload as T;
+}
