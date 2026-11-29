@@ -171,12 +171,13 @@ create policy portfolio_jobs_api_insert on public.portfolio_lifecycle_jobs for i
      and (public.has_permission('freelancer.portfolio.manage',null) or public.has_permission('freelancer.moderation.decide',null))
      and exists(select 1 from public.portfolio_assets a where a.id=resource_id
        and (a.freelancer_user_id=auth.uid() or public.has_permission('freelancer.moderation.decide',null))))
-   or
-   (job_type='storage_purge' and resource_type='portfolio_asset'
-     and public.has_permission('freelancer.moderation.decide',null)
-     and exists(select 1 from public.portfolio_assets a where a.id=resource_id
-       and a.rights_status in ('revoked','expired','takedown') and a.storage_purge_pending))
+   or (public.has_permission('freelancer.moderation.decide',null)
+       and job_type in ('video_transcode','consent_expiry','portfolio_expiry','evidence_expiry','storage_purge','storage_reconcile')
+       and resource_type in ('portfolio_asset','rights_evidence_document','system'))
  );
+drop policy if exists portfolio_jobs_api_select on public.portfolio_lifecycle_jobs;
+create policy portfolio_jobs_api_select on public.portfolio_lifecycle_jobs for select to egvox_api
+ using (public.has_permission('freelancer.moderation.read',null));
 
 drop policy if exists portfolio_jobs_worker_all on public.portfolio_lifecycle_jobs;
 create policy portfolio_jobs_worker_all on public.portfolio_lifecycle_jobs for all to egvox_worker
@@ -208,7 +209,7 @@ create policy freelancer_profiles_worker_select on public.freelancer_profiles fo
 revoke all on public.rights_evidence_documents,public.portfolio_lifecycle_jobs,public.portfolio_lifecycle_events
   from public,anon,authenticated;
 grant select,insert,update on public.rights_evidence_documents to egvox_api;
-grant insert on public.portfolio_lifecycle_jobs to egvox_api;
+grant select,insert on public.portfolio_lifecycle_jobs to egvox_api;
 grant usage on schema public to egvox_worker;
 grant select on public.portfolio_lifecycle_events to egvox_api;
 grant insert on public.portfolio_lifecycle_events to egvox_api;
