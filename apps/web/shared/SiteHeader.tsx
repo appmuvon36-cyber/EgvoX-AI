@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Bell,
   Globe,
   Menu,
   Moon,
@@ -22,8 +21,6 @@ export const SiteHeader: React.FC = () => {
     setLocale,
     theme,
     toggleTheme,
-    notifications,
-    setNotificationsModalOpen,
   } = useAppState();
   const t = dictionaries[locale];
   const changeLocale = () => {
@@ -76,7 +73,6 @@ export const SiteHeader: React.FC = () => {
         { href: '/resources', label: t.nav.resources },
       ];
 
-  const unreadNotifCount = notifications.filter((n) => !n.read).length;
 
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)]/95 backdrop-blur-md">
@@ -157,19 +153,6 @@ export const SiteHeader: React.FC = () => {
             <PWAInstallButton compact />
           </div>
 
-          {isMarketplaceArea && (
-            <button
-              type="button"
-              onClick={() => setNotificationsModalOpen(true)}
-              aria-label={t.nav.notifications}
-              className="relative inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-[var(--egvox-border-default)] text-[var(--egvox-text-secondary)] hover:bg-[var(--egvox-bg-subtle)] transition-colors shrink-0"
-            >
-              <Bell className="h-4 w-4" />
-              {unreadNotifCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C43D3D] px-1 text-[10px] font-bold text-white tabular-nums">
-                  {unreadNotifCount}
-                </span>
-              )}
             </button>
           )}
 
