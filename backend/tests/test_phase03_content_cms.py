@@ -126,7 +126,7 @@ def test_featured_image_upload_accepts_and_sanitizes_valid_png():
     source = BytesIO()
     Image.new("RGBA", (16, 12), (20, 120, 130, 255)).save(source, format="PNG")
     sanitized, mime_type, extension = sanitize_featured_image(source.getvalue(), "image/png")
-    assert sanitized.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    assert sanitized.startswith(b"\x89PNG\r\n\x1a\n")
     assert mime_type == "image/png"
     assert extension == "png"
 
