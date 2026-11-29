@@ -15,7 +15,7 @@ export const ProjectCatalogView: React.FC<{ initialQuery?: string; initialCatego
         <FolderOpen className="mx-auto h-8 w-8 text-[var(--egvox-text-muted)]" />
         <h1 className="mt-4 text-2xl font-bold">{isId ? 'Katalog Project Vendor' : 'Vendor Project Catalog'}</h1>
         <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-[var(--egvox-text-secondary)]">
-          {isId ? 'Belum ada project Vendor yang telah disetujui untuk ditampilkan secara publik. EgvoX tidak menampilkan project contoh, budget, volume, rating, atau ketersediaan sintetis.' : 'No Vendor projects have been approved for public display yet. EgvoX does not display sample projects or synthetic budgets, volumes, ratings or availability.'}
+          {isId ? 'Katalog project Vendor belum tersedia untuk publik. Listing nyata hanya akan ditampilkan setelah domain katalog dan kontrol publikasi diaktifkan. EgvoX tidak menampilkan project contoh, budget, volume, rating, atau ketersediaan sintetis.' : 'The public Vendor project catalog is not available yet. Real listings will appear after the catalog domain and publication controls are enabled. EgvoX does not display sample projects or synthetic budgets, volumes, ratings or availability.'}
         </p>
         <Link href="/enterprise/partnership" className="mt-5 inline-flex rounded-xl bg-[#027F86] px-5 py-2.5 text-sm font-semibold text-white">{isId ? 'Hubungi Partnership' : 'Contact Partnership'}</Link>
       </section>
