@@ -79,9 +79,15 @@ async def _run(command: list[str], timeout: int = 240) -> None:
     try:
         _, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
     except TimeoutError:
-        process.kill()
+        if process.returncode is None:
+            process.kill()
         await process.wait()
         raise RuntimeError("Media processing timed out")
+    except asyncio.CancelledError:
+        if process.returncode is None:
+            process.kill()
+        await process.wait()
+        raise
     if process.returncode != 0:
         message = (stderr or b"").decode("utf-8", "replace")[-1200:]
         raise RuntimeError("Media processing failed: " + message)
@@ -95,9 +101,15 @@ async def _probe(path: str) -> dict[str, Any]:
     try:
         stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
     except TimeoutError:
-        process.kill()
+        if process.returncode is None:
+            process.kill()
         await process.wait()
         raise RuntimeError("Video metadata probe timed out")
+    except asyncio.CancelledError:
+        if process.returncode is None:
+            process.kill()
+        await process.wait()
+        raise
     if process.returncode != 0:
         raise RuntimeError("Video metadata validation failed: " + stderr.decode("utf-8", "replace")[-800:])
     data = json.loads(stdout)
