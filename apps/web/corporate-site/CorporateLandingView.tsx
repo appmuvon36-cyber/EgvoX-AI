@@ -439,6 +439,9 @@ export const CorporateLandingView: React.FC = () => {
             {/* Right Visual Anchor */}
             <div className="lg:col-span-6 min-w-0 flex flex-col justify-between gap-4">
               <div className="relative overflow-hidden rounded-2xl border border-[var(--egvox-border-default)] bg-[#102326] aspect-[16/10]">
+                <span className="absolute left-3 top-3 z-20 rounded-md bg-black/65 px-2 py-1 text-[10px] font-semibold text-white">
+                  {locale === 'id' ? 'Ilustrasi visual · bukan data produksi' : 'Illustrative visual · not production data'}
+                </span>
                 <img
                   src="/images/capture_cooking_pov_1795676769816.jpg"
                   alt="Egocentric cooking video capture sample with human annotation overlay"
