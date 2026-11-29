@@ -158,14 +158,20 @@ create policy rights_evidence_api_insert on public.rights_evidence_documents for
  with check (freelancer_user_id=auth.uid() and uploaded_by=auth.uid());
 drop policy if exists rights_evidence_api_update on public.rights_evidence_documents;
 create policy rights_evidence_api_update on public.rights_evidence_documents for update to egvox_api
- using (public.has_permission('freelancer.moderation.decide',null) or
-   (freelancer_user_id=auth.uid() and document_status in ('pending','rejected')))
+ using (public.has_permission('freelancer.moderation.decide',null) or freelancer_user_id=auth.uid())
  with check (public.has_permission('freelancer.moderation.decide',null) or
    (freelancer_user_id=auth.uid() and document_status in ('pending','revoked')));
 
 drop policy if exists rights_evidence_worker_all on public.rights_evidence_documents;
 create policy rights_evidence_worker_all on public.rights_evidence_documents for all to egvox_worker
  using (true) with check (true);
+drop policy if exists portfolio_jobs_api_insert on public.portfolio_lifecycle_jobs;
+create policy portfolio_jobs_api_insert on public.portfolio_lifecycle_jobs for insert to egvox_api
+ with check (job_type='video_transcode' and resource_type='portfolio_asset'
+   and public.has_permission('freelancer.portfolio.manage',null)
+   and exists(select 1 from public.portfolio_assets a
+     where a.id=resource_id and a.freelancer_user_id=auth.uid()));
+
 drop policy if exists portfolio_jobs_worker_all on public.portfolio_lifecycle_jobs;
 create policy portfolio_jobs_worker_all on public.portfolio_lifecycle_jobs for all to egvox_worker
  using (true) with check (true);
@@ -190,6 +196,8 @@ create policy freelancer_profiles_worker_select on public.freelancer_profiles fo
 revoke all on public.rights_evidence_documents,public.portfolio_lifecycle_jobs,public.portfolio_lifecycle_events
   from public,anon,authenticated;
 grant select,insert,update on public.rights_evidence_documents to egvox_api;
+grant insert on public.portfolio_lifecycle_jobs to egvox_api;
+grant usage on schema public to egvox_worker;
 grant select on public.portfolio_lifecycle_events to egvox_api;
 grant insert on public.portfolio_lifecycle_events to egvox_api;
 grant usage,select on sequence public.portfolio_lifecycle_events_id_seq to egvox_api;
