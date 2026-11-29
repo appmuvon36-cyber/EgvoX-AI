@@ -31,4 +31,4 @@ The migration provisions the `egvox-public-content` Supabase Storage bucket as p
 
 ## Validation
 
-`supabase/tests/phase03_content_cms.test.sql` adds 29 pgTAP assertions for tables, RLS, role grants, permissions and bilingual editorial seed. It is run after the existing Phase 02 suites by the repository CI workflow. No hosted migration was run and no production restore/smoke test was performed.
+`supabase/tests/phase03_content_cms.test.sql` adds 42 pgTAP assertions for tables, RLS, role grants, permissions and bilingual editorial seed. It is run after the existing Phase 02 suites by the repository CI workflow. No hosted migration was run and no production restore/smoke test was performed.
