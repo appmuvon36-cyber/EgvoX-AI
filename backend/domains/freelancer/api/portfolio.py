@@ -165,18 +165,19 @@ async def revoke_portfolio(asset_id:UUID,_rate=Depends(rate_limit("freelancer.po
     row=await db.fetchrow("""select rights_status,moderation_status,media_version,retention_until
       from public.portfolio_assets where id=$1::uuid and freelancer_user_id=$2::uuid for update""",asset_id,actor.user_id)
     if not row: raise HTTPException(404,"Portfolio asset not found")
-    await db.execute("""update public.portfolio_assets set rights_status='revoked',moderation_status='archived',
-      revoked_at=now(),storage_purge_pending=true,retention_until=greatest(retention_until,now()+interval '30 days'),updated_at=now() where id=$1::uuid""",asset_id)
+    retention=await db.fetchval("""update public.portfolio_assets set rights_status='revoked',moderation_status='archived',
+      revoked_at=now(),storage_purge_pending=true,retention_until=greatest(retention_until,now()+interval '30 days'),
+      updated_at=now() where id=$1::uuid returning retention_until""",asset_id)
     await db.execute("""insert into public.portfolio_lifecycle_jobs
       (job_type,resource_type,resource_id,idempotency_key,available_at)
       values('storage_purge','portfolio_asset',$1::uuid,$2,$3)
-      on conflict(idempotency_key) do nothing""",asset_id,f"purge-asset:{asset_id}:{row['media_version']}",row["retention_until"])
+      on conflict(idempotency_key) do nothing""",asset_id,f"purge-asset:{asset_id}:{row['media_version']}",retention)
     await db.execute("""insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
       values('portfolio_asset',$1::uuid,'portfolio.consent_revoked',$2::jsonb)""",
       asset_id,json.dumps({"owner_id":actor.user_id,"public_access":"blocked","purge_scheduled":True}))
     await _event(db,"portfolio",str(asset_id),actor.user_id,row["moderation_status"],"archived","consent_revoked","Consent revoked by owner")
     return {"id":str(asset_id),"rights_status":"revoked","public_access":"blocked",
-      "storage_purge_pending":True,"purge_after":row["retention_until"].isoformat()}
+      "storage_purge_pending":True,"purge_after":retention.isoformat()}
 
 
 @router.get("/public/freelancers/portfolio/{asset_id}/preview")
