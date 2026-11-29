@@ -3,7 +3,12 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from domains.content.api.router import ContentCreate, ContentUpdate, EnterpriseInquiryCreate
+from fastapi import HTTPException
+
+from domains.content.api.router import (
+    ContentCreate, ContentUpdate, EnterpriseInquiryCreate,
+    inquiry_rate_limit_key, validate_inquiry_transition,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATION = (ROOT / "supabase/migrations/20261129000400_phase03_public_content_cms_inquiries.sql").read_text()
@@ -87,3 +92,28 @@ def test_phase03_migration_keeps_business_data_private_and_content_public_only()
     assert "public.has_permission('content.publish',null)" in sql
     assert "public.has_permission('enterprise.inquiry.read',null)" in sql
     assert "status='published' and published_at is not null" in sql
+
+
+
+def test_inquiry_lifecycle_allows_only_forward_transitions():
+    validate_inquiry_transition("submitted", "reviewing")
+    validate_inquiry_transition("reviewing", "contacted")
+    validate_inquiry_transition("contacted", "qualified")
+    validate_inquiry_transition("qualified", "closed")
+    validate_inquiry_transition("submitted", "submitted")
+    with pytest.raises(HTTPException) as exc:
+        validate_inquiry_transition("closed", "reviewing")
+    assert exc.value.status_code == 409
+    with pytest.raises(HTTPException) as exc:
+        validate_inquiry_transition("submitted", "qualified")
+    assert exc.value.status_code == 409
+
+
+def test_inquiry_rate_limit_key_is_normalized_and_hmac_protected():
+    first = inquiry_rate_limit_key(" Buyer@Example.com ", "test-secret")
+    second = inquiry_rate_limit_key("buyer@example.com", "test-secret")
+    other_secret = inquiry_rate_limit_key("buyer@example.com", "different-secret")
+    assert first == second
+    assert first != other_secret
+    assert "buyer@example.com" not in first
+    assert len(first) == 64
