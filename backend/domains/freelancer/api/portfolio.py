@@ -64,7 +64,7 @@ async def own_portfolio(actor:Actor=Depends(require_actor),db=Depends(db_connect
     await require_permission(db,actor,"freelancer.profile.read")
     rows=await db.fetch("""select id::text,listing_id::text,original_filename,mime_type,size_bytes,ownership_basis,
     license_identifier,permitted_purpose,redistribution_rights,ai_training_allowed,restriction_notes,rights_evidence_reference,
-    anonymized,watermark_applied,consent_expires_at,preview_expires_at,rights_status,moderation_status,moderation_reason,storage_purge_pending,media_kind,media_processing_status,media_error,media_duration_seconds,media_width,media_height,rights_evidence_document_id::text,created_at
+    anonymized,watermark_applied,consent_expires_at,preview_expires_at,scheduled_takedown_at,rights_status,moderation_status,moderation_reason,storage_purge_pending,media_kind,media_processing_status,media_error,media_duration_seconds,media_width,media_height,rights_evidence_document_id::text,created_at
     from public.portfolio_assets where freelancer_user_id=$1::uuid order by created_at desc limit 100""",actor.user_id)
     return {"items":[dict(r) for r in rows]}
 
