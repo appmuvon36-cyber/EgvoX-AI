@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from shared.config import settings
-from shared.security import Actor, db_connection, public_db_connection, rate_limit, require_actor, require_permission
+from shared.security import Actor, db_connection, public_db_connection, rate_limit, require_actor, require_permission, public_rate_limit
 
 router = APIRouter(tags=["freelancer network"])
 Role = Literal["freelancer_contributor","freelancer_annotator","freelancer_qa_specialist"]
@@ -514,7 +514,7 @@ class PublicFreelancerResponse(BaseModel):
     services: list[PublicProfileServiceDTO]
 
 @router.get("/public/services",response_model=PublicCatalogResponse)
-async def public_services(role:Role|None=Query(default=None),category:str|None=Query(default=None,max_length=80),q:str|None=Query(default=None,max_length=120),limit:int=Query(default=24,ge=1,le=100),offset:int=Query(default=0,ge=0,le=10000),db=Depends(public_db_connection)):
+async def public_services(role:Role|None=Query(default=None),category:str|None=Query(default=None,max_length=80),q:str|None=Query(default=None,max_length=120),limit:int=Query(default=24,ge=1,le=100),offset:int=Query(default=0,ge=0,le=10000),_rate=Depends(public_rate_limit("freelancer.public_catalog",120,60)),db=Depends(public_db_connection)):
     if (category and _contains_commercial_text(category)) or (q and _contains_commercial_text(q)): raise HTTPException(422,"Commercial terms are not searchable or filterable in the public catalog")
     rows=await db.fetch("""select l.id::text,l.slug,l.role_id,l.title,l.summary,l.description,l.capability_tags,l.equipment_tools,
     l.qualifications,l.technical_details,l.capacity_units,l.capacity_period,l.availability_status,l.sla_response_hours,
@@ -535,7 +535,7 @@ async def public_services(role:Role|None=Query(default=None),category:str|None=Q
     return {"items":items,"limit":limit,"offset":offset}
 
 @router.get("/public/services/{slug}",response_model=PublicCapabilityDTO)
-async def public_service(slug:str,db=Depends(public_db_connection)):
+async def public_service(slug:str,_rate=Depends(public_rate_limit("freelancer.public_detail",120,60)),db=Depends(public_db_connection)):
     row=await db.fetchrow("""select l.id::text,l.slug,l.role_id,l.title,l.summary,l.description,l.capability_tags,l.equipment_tools,
     l.qualifications,l.technical_details,l.capacity_units,l.capacity_period,l.availability_status,l.sla_response_hours,
     l.service_scope,l.exclusions,l.published_at,p.public_handle,p.headline,p.biography,p.experience_years,p.country_code,p.city,p.coverage,pr.qualification_status
@@ -558,7 +558,7 @@ async def public_service(slug:str,db=Depends(public_db_connection)):
     return out
 
 @router.get("/public/freelancers/{username}",response_model=PublicFreelancerResponse)
-async def public_freelancer(username:str,db=Depends(public_db_connection)):
+async def public_freelancer(username:str,_rate=Depends(public_rate_limit("freelancer.public_profile",120,60)),db=Depends(public_db_connection)):
     row=await db.fetchrow("""select public_handle,headline,biography,experience_years,country_code,city,coverage
     from public.freelancer_profiles where public_handle=$1 and profile_status='approved'""",username)
     if not row: raise HTTPException(404,"Published freelancer profile not found")
@@ -571,7 +571,7 @@ async def public_freelancer(username:str,db=Depends(public_db_connection)):
     return {"profile":profile,"services":[dict(s) for s in services]}
 
 @router.get("/public/freelancers/portfolio/{asset_id}/preview")
-async def public_portfolio_preview(asset_id:UUID,db=Depends(public_db_connection)):
+async def public_portfolio_preview(asset_id:UUID,_rate=Depends(public_rate_limit("freelancer.public_preview",60,60)),db=Depends(public_db_connection)):
     row=await db.fetchrow("""select a.preview_storage_path from public.portfolio_assets a
     join public.service_listings l on l.id=a.listing_id join public.freelancer_profiles p on p.user_id=a.freelancer_user_id
     where a.id=$1::uuid and l.status='published' and p.profile_status='approved' and a.moderation_status='approved'
