@@ -204,7 +204,14 @@ create policy freelancer_profile_roles_api_all on public.freelancer_profile_role
 
 drop policy if exists freelancer_skills_api_all on public.freelancer_skills;
 create policy freelancer_skills_api_all on public.freelancer_skills for all to egvox_api
- using (user_id=auth.uid() or public.has_permission('freelancer.moderation.read',null))
+ using (user_id=auth.uid() or (
+   verification_status='verified' and exists(
+     select 1 from public.service_listing_skills ls
+     join public.service_listings l on l.id=ls.listing_id and l.status='published'
+     join public.freelancer_profiles p on p.user_id=l.freelancer_user_id and p.profile_status='approved'
+     where ls.skill_id=freelancer_skills.id
+   )
+ ) or public.has_permission('freelancer.moderation.read',null))
  with check ((user_id=auth.uid() and public.has_permission('freelancer.profile.write',null)) or public.has_permission('freelancer.moderation.decide',null));
 
 drop policy if exists service_listings_api_select on public.service_listings;
