@@ -1,6 +1,6 @@
 create extension if not exists pgtap with schema extensions;
 begin;
-select plan(28);
+select plan(29);
 select has_table('public','public_content','public CMS content table exists');
 select has_table('public','enterprise_inquiries','private enterprise inquiry table exists');
 select has_table('public','public_inquiry_rate_limits','public intake rate limit table exists');
