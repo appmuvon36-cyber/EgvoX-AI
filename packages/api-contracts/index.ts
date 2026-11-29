@@ -308,7 +308,7 @@ export interface FreelancerRightsEvidenceDocumentDTO {
   document_version: number; original_filename: string; mime_type: string; size_bytes: number;
   checksum_sha256: string; document_status: 'pending' | 'under_review' | 'approved' | 'rejected' | 'revoked' | 'expired';
   reviewer_reason?: string | null; expires_at?: string | null; retention_until: string;
-  legal_hold: boolean; portfolio_asset_id?: string | null; created_at: string;
+  legal_hold: boolean; created_at: string;
 }
 export interface PublicFreelancerCapabilityDTO {
   id: string; slug: string; role_id: FreelancerRoleId; title: string; summary: string;
@@ -319,7 +319,7 @@ export interface PublicFreelancerCapabilityDTO {
   service_scope: string; exclusions: string; published_at: string; public_handle: string;
   headline: string; biography: string; experience_years: number; country_code: string; city: string;
   coverage: string[]; skills: Array<Pick<FreelancerSkillDTO, 'display_name' | 'category' | 'verification_status'>>;
-  portfolio_previews: Array<{ id: string; preview_endpoint: string }>;
+  portfolio_previews: Array<{ id: string; media_kind: 'image' | 'video'; preview_endpoint: string; thumbnail_endpoint?: string | null }>;
   recruit_path?: string | null;
 }
 export interface FreelancerModerationItemDTO {
