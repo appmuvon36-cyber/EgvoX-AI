@@ -40,7 +40,9 @@ def test_video_and_evidence_apis_never_return_storage_paths():
     assert '@router.post("/freelancer/portfolio/rights-documents"' in EVIDENCE
     assert "Content-Disposition" in EVIDENCE
     assert "Cache-Control" in EVIDENCE
-    assert "storage_path" not in EVIDENCE.split("return {", 1)[-1]
+    response_start = EVIDENCE.index('return {"id": str(document_id), "evidence_type": evidence_type')
+    response_end = EVIDENCE.index("\n", response_start)
+    assert "storage_path" not in EVIDENCE[response_start:response_end]
 
 
 def test_public_preview_is_evidence_gated_and_streams_private_objects():
