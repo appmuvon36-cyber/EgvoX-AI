@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from uuid import uuid4
+import shutil
 
 import pytest
 
@@ -12,6 +13,9 @@ from workers.freelancer_lifecycle import (
     retry_delay_seconds,
     safe_storage_path,
     video_signature_valid,
+    _probe,
+    _run,
+    _write_watermark,
 )
 
 
@@ -93,3 +97,30 @@ async def test_failed_jobs_are_retried_then_dead_lettered_with_audit():
     await fail_job(conn, job, RuntimeError("permanent failure"))
     job_update = next(args for sql,args in conn.executions if "update public.portfolio_lifecycle_jobs" in sql)
     assert job_update[1] == "dead_letter"
+
+
+@pytest.mark.asyncio
+async def test_ffmpeg_generates_bounded_watermarked_mp4_and_thumbnail(tmp_path):
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        pytest.skip("FFmpeg binaries are not installed in this environment")
+    source = str(tmp_path / "source.mp4")
+    preview = str(tmp_path / "preview.mp4")
+    thumbnail = str(tmp_path / "thumbnail.webp")
+    watermark = str(tmp_path / "watermark.png")
+    await _run([
+        "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+        "-f", "lavfi", "-i", "color=c=blue:s=320x240:r=24",
+        "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+        "-t", "2", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-shortest", source,
+    ])
+    metadata = await _probe(source)
+    assert metadata["duration"] <= 120
+    _write_watermark(watermark)
+    video_args, thumb_args = ffmpeg_preview_args(source, preview, thumbnail, watermark)
+    await _run(video_args)
+    await _run(thumb_args)
+    assert (tmp_path / "preview.mp4").stat().st_size > 0
+    assert (tmp_path / "thumbnail.webp").stat().st_size > 0
+    output = await _probe(preview)
+    assert output["video_codec"] == "h264"
