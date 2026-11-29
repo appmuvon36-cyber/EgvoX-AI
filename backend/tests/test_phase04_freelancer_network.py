@@ -185,6 +185,7 @@ def test_public_dto_drops_unlisted_private_and_commercial_fields():
         published_at=datetime.now(timezone.utc),public_handle="sample-freelancer",headline="Capture specialist",
         biography="A public profile biography.",experience_years=3,country_code="ID",city="Bogor",
         coverage=["West Java"],private_email="hidden@example.com",hourly_rate=10)
+    data["technical_details"] = _public_role_details("freelancer_contributor",data["technical_details"])
     dto = PublicCapabilityDTO.model_validate(data)
     output = dto.model_dump()
     assert "private_email" not in output and "hourly_rate" not in output
