@@ -16,12 +16,12 @@
 
 ## Recovery and operational limitations
 
-- The UI supports enrolling a second TOTP factor as a backup. No recovery-code storage/verification or self-service factor-loss recovery workflow has been implemented. If all factors are lost, account recovery requires a separately verified support procedure and privileged manual identity review; this operational procedure is not yet automated or evidenced. This remains a Phase 02 gap.
+- The UI supports enrolling a second TOTP factor as a backup. Native recovery-code storage/verification and automated self-service factor-loss recovery are not implemented. A documented manual dual-control recovery procedure is available in `docs/security/PHASE_02_MFA_RECOVERY_RUNBOOK.md`; it is an operational process, not an automated product workflow.
 - Invitation creation/resend now invokes the provider-neutral backend email adapter. SMTP is configurable with server-only environment variables; without SMTP_HOST and SMTP_FROM the invitation remains pending with delivery status failed/provider_not_configured and no raw token is returned. Delivery status is stored without token/URL/body, and bounded retry plus authorized resend are supported.
 - Global sign-out invalidates refresh sessions. An already-issued access JWT remains cryptographically valid until its expiry; the local config is 15 minutes, but production Auth JWT expiry/session settings have not been changed or verified.
 - Production database role membership (`postgres` assuming `egvox_api`), Auth email templates, SMTP, redirect allowlist, password policy, TOTP settings and JWT expiry must be verified/configured in the hosted Supabase project before release.
 - Durable fixed-window rate limits protect organization onboarding, invitation create/resend, verification draft/submission and document upload. Invitation uniqueness and acceptance are transaction/constraint protected. A universal client idempotency-key store for every mutation is not implemented; verification submission deduplicates via existing case-state constraints only where defined, so full arbitrary replay protection remains an open gap.
-- No live Auth, user, storage, or production database tests were run. The migration has not been applied.
+- No live Auth, user, storage, or production database tests were run. Hosted database application and verification are recorded separately in the engineering audit; hosted Auth settings remain unverified.
 
 ## Release boundary
 
@@ -129,3 +129,18 @@ The hosted Supabase project is still unprovisioned for Phase 02: no public appli
 Performance and health advisor result sets were empty at the time of inspection. Backup/PITR status and retention were not accessible through this read-only review and remain unverified. No hosted Auth, JWT, SMTP, redirect, MFA, Storage, role, grant, RLS or database mutation occurred.
 
 Engineering security controls are verified in source plus isolated CI/local PostgreSQL tests; hosted production enforcement remains pending the authorized release. The manual dual-control MFA factor-loss procedure remains a known operational limitation, and no automated self-service recovery is claimed.
+
+
+## Superseding final Phase 02 security disposition — 2026-11-29
+
+This section supersedes earlier historical statements in this file that the hosted database migrations were not applied, that the Phase 02 migration was not applied, or that Phase 02 remained IN PROGRESS due to code gaps.
+
+**Repository/local security controls:** JWT/JWKS and claim validation, live session validation, same-origin BFF HttpOnly cookies and CSRF, explicit organization context, server-issued roles, RBAC/AAL2/recent TOTP checks, durable backend-only rate limits, invitation token digest-only storage and email delivery adapter, endpoint-scoped verification idempotency, private verification storage, reviewer authorization, audit events and RLS boundaries are implemented. The RLS recursion correction is migration 4. CI #316 validates four local migrations, 43/43 pgTAP assertions, 41 backend pytest tests, frontend lint/typecheck/build and Trivy/Semgrep/Gitleaks.
+
+**Hosted database:** Four migrations and the post-migration schema/RLS/role/private bucket checks are recorded as APPLIED/VERIFIED in `docs/engineering/PHASE_02_AUDIT.md` Section 16. The current task did not mutate hosted Supabase.
+
+**MFA factor-loss:** The manual dual-control recovery runbook at `docs/security/PHASE_02_MFA_RECOVERY_RUNBOOK.md` is implemented as an operational procedure. It requires independent identity verification, two distinct privileged AAL2 reviewers, supported Auth Admin factor deletion, session revocation, re-enrollment and audit evidence. Native recovery codes and automated self-service/approval workflow are not implemented; no MFA bypass or direct Auth-table mutation is permitted. This is a documented operational limitation, not an unresolved repository security bypass.
+
+**Residual RELEASE PENDING configuration:** Hosted Auth site URL/redirect allowlist, SMTP sender/credentials/templates, password policy, TOTP enforcement, JWT signing/lifetime, refresh/session settings and production runtime secrets are UNVERIFIED. SMTP adapter correctly reports `failed/provider_not_configured` until configured. Backup/PITR availability remains UNVERIFIED under the owner-authorized waiver. No production email, Auth setting mutation, deployment, staging, real-user test or production smoke test is claimed.
+
+**Phase 02 engineering disposition:** COMPLETE based on implemented repository deliverables and exact-main automated evidence. Hosted Auth activation and application deployment remain separate release operations.

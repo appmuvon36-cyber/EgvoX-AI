@@ -4,7 +4,7 @@
 
 - File: `supabase/migrations/20261128000100_identity_organizations.sql`
 - Target: existing Supabase PostgreSQL project `chbnaxhkklwudynedhki`
-- Status: authored and statically checked in repository; **not applied to hosted production**.
+- Status: one component of the four-migration Phase 02 set; local and hosted application status is recorded in the final reconciliation below.
 - Transaction: one explicit `BEGIN` / `COMMIT`; no seed users or synthetic customer records.
 
 ## Tables
@@ -138,3 +138,20 @@ Connected project `chbnaxhkklwudynedhki` is ACTIVE_HEALTHY (PostgreSQL 17.12, ap
 - Existing `public.rls_auto_enable()` still has SECURITY DEFINER EXECUTE grants for PUBLIC, anon, authenticated, postgres and service_role. Security Advisor flags anon/authenticated exposure. The first migration contains the planned grant hardening; it has not been applied to hosted production.
 
 This confirms the hosted project is still at its pre-Phase-02 application-schema baseline; it is not evidence of a failed local migration. Backup/PITR state is not exposed by the read-only tooling used and remains unverified. Hosted role, schema, grants, functions, Storage and Auth changes remain PENDING RELEASE AUTHORIZATION.
+
+
+## Final ordered migration and hosted-state reconciliation — 2026-11-29
+
+This section supersedes earlier historical statements in this document that the migration set contained only one, two or three migrations, that hosted migrations were not applied, or that final exact-main verification was pending.
+
+The ordered migration set contains four files:
+1. `20261128000100_identity_organizations.sql` — identity, organization, membership, RBAC, verification, audit, RLS, `egvox_api`, private verification bucket and durable rate-limit foundation.
+2. `20261129000100_invitation_email_delivery.sql` — backend-only invitation delivery status/outbox metadata.
+3. `20261129000200_verification_idempotency.sql` — hashed idempotency/request digests and unique per-submitter submission key.
+4. `20261129000300_phase02_membership_rls_recursion_fix.sql` — removes the profile/membership SELECT-policy recursion while preserving active-organization and permission checks.
+
+**Local verification:** CI #316 (`46249280592`) on implementation commit `6f50933346e89587261435c063887caaaf71313e` applied all four migrations to disposable local Supabase and passed pgTAP 29/29 identity/RLS, 10/10 invitation delivery and 4/4 verification idempotency (43/43 total). Static migration validation passed 4/4. Backend pytest passed 41 tests; frontend lint, TypeScript and production build passed; Trivy, Semgrep and Gitleaks passed.
+
+**Hosted state:** As separately documented in `docs/engineering/PHASE_02_AUDIT.md` Section 16, all four migrations were applied to hosted project `chbnaxhkklwudynedhki` under separate owner authorization, and post-migration RLS, role, grants, private Storage and recursion-fix checks were recorded. No hosted mutation was performed in the current documentation reconciliation.
+
+Hosted Supabase Auth site/redirect, SMTP, email templates, password policy, TOTP enforcement, JWT signing/lifetime and session settings remain UNVERIFIED. Backup/PITR availability remains UNVERIFIED under the separately recorded owner waiver; no restore capability is claimed. Production application deployment and Auth activation remain separate RELEASE PENDING operations.

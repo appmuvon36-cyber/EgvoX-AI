@@ -440,8 +440,17 @@ This final section supersedes historical IN PROGRESS statements and earlier CI s
 
 ## 18. Current repository head reconciliation — 2026-11-29
 
-- Current `main` head at this reconciliation: `221a8d0f05117cab43c143eb936c04cdc658edb4`.
-- This head is a documentation-only update to this audit, with no application code, migration, test, workflow or security-control changes relative to the CI-validated implementation commit `6f50933346e89587261435c063887caaaf71313e`.
+- Current `main` head at the previous reconciliation: `9126dbebf89d6ce6fa8e4780d67fa090f086a0fe`.
+- This head was a documentation-only update, with no application code, migration, test, workflow or security-control changes relative to the CI-validated implementation commit `6f50933346e89587261435c063887caaaf71313e`.
 - CI #316 (`46249280592`) validated that implementation commit; all five jobs succeeded. The current documentation-only head does not introduce code changes requiring a rerun of those checks.
 - Current local evidence remains: four ordered migrations applied to disposable local Supabase; pgTAP 29 + 10 + 4 = 43/43; backend pytest 41 passed (one test-only short-HS256-key warning); Ruff, compileall and static validation of four migrations passed; frontend ESLint, TypeScript and production build passed; Trivy, Semgrep and Gitleaks passed.
 - Hosted database status is as recorded in Section 16: four migrations applied and post-migration schema/RLS/role/private-storage checks documented. Hosted Auth operational configuration remains UNVERIFIED. No Auth settings, SMTP secrets, production email or application deployment are claimed.
+
+
+## 19. Documentation consistency and latest-head verification — 2026-11-29
+
+A final cross-document reconciliation found stale historical wording in the Phase 02 API, database/migration and security documents. These records incorrectly described invitation delivery as absent, the migration set as fewer than four files, hosted database migrations as unapplied, and MFA factor-loss recovery as undocumented. The implementation already includes the provider-neutral SMTP adapter, four ordered migrations, the documented manual dual-control MFA recovery runbook and the hosted database execution record in Section 16. The conflicting documents are reconciled to source and recorded evidence; historical snapshots are retained only as history and explicitly superseded.
+
+CI #316 (run `46249280592`) passed all five required jobs on implementation commit `6f50933346e89587261435c063887caaaf71313e`: four disposable local migrations, pgTAP 43/43, backend pytest 41 passed (one test-only short-key warning), Ruff/compileall/static migration validation 4/4, frontend ESLint/TypeScript/Next.js build, Trivy, Semgrep and Gitleaks. This documentation reconciliation changes no application source, migration, test or workflow behavior; the push triggers the repository's normal CI workflow on the resulting main commit.
+
+Hosted database status remains APPLIED/VERIFIED as described in Section 16. Hosted Auth and SMTP configuration, runtime secrets and application deployment remain UNVERIFIED/RELEASE PENDING. No hosted mutation, email send, deployment, staging, real-user test or production smoke test is performed by this repository update.

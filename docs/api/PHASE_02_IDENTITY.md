@@ -39,7 +39,7 @@ Access/refresh tokens are HttpOnly cookies. Mutating operations enforce same-ori
 | POST | `/organizations/{id}/invitations/{invitation_id}/revoke` | Revoke pending invitation |
 | POST | `/organizations/{id}/invitations/{invitation_id}/resend` | Rotate token and expiry |
 
-Invitation creation/resend returns the one-time token so the authorized organization administrator can share the link. No email-delivery provider is configured in this implementation.
+Invitation creation/resend returns invitation metadata and delivery status only; the raw one-time token is never returned to browser/API clients, logged, or persisted. The backend provider-neutral EmailProvider adapter sends the secure fragment-based acceptance link through the configured SMTP transport, applies bounded retry (up to three attempts), and records sanitized delivery status/attempt metadata in the backend-only outbox. If SMTP_HOST/SMTP_FROM or credentials are absent, the API reports failed/provider_not_configured without claiming delivery. See backend/.env.example and docs/security/PHASE_02_SECURITY.md.
 
 ## Verification
 
@@ -78,3 +78,10 @@ FastAPI exposes its generated OpenAPI schema from the same API runtime. The type
 FastAPI validates the Supabase JWT and then verifies the live `session_id` against Supabase Auth session and refresh-token state. Missing, expired or revoked sessions return HTTP 401 before route authorization. Organization authorization continues to require explicit active organization context.
 
 Protected onboarding, invitation and verification mutations consume backend-only PostgreSQL rate-limit counters. Exceeded quotas return HTTP 429 with a `Retry-After` header. The counters are not accessible to browser roles.
+
+
+## Current implementation and verification reconciliation — 2026-11-29
+
+The invitation-delivery statements above describe the current code, not a claim that production SMTP is configured. The provider-neutral adapter, escaped template, TLS-capable SMTP transport, three-attempt retry, digest-only invitation storage and status-only API response are implemented. Real SMTP delivery remains unverified until separately authorized hosted SMTP configuration is supplied. Verification submission idempotency is explicitly endpoint-scoped to POST /verification/submissions; no universal idempotency guarantee is claimed for every mutation.
+
+Current exact implementation evidence: CI #316 (run 46249280592) passed all five required jobs on commit 6f50933346e89587261435c063887caaaf71313e. Local disposable Supabase applied all four ordered migrations; pgTAP passed 29 + 10 + 4 = 43/43; backend pytest 41 passed (one test-only short-key warning); frontend lint/typecheck/build and Trivy/Semgrep/Gitleaks passed. Hosted database foundation is separately recorded as applied/verified in the engineering audit Section 16. Hosted Auth/SMTP values remain UNVERIFIED and production activation is RELEASE PENDING.
