@@ -159,3 +159,10 @@ The first hosted role-context check exposed an infinite RLS recursion between `p
 
 ### Phase 02 disposition
 **Hosted database foundation: COMPLETE.** The four ordered migrations, migration ledger, RLS/role/Storage checks and CI regression coverage are complete. Repository Phase 02 engineering remains complete. Hosted Auth/email operational settings are explicitly deferred and must be verified before enabling production registration/invitation email operations. Backup/PITR remains UNVERIFIED under the owner-authorized waiver; this is not evidence of a backup or restore path.
+
+
+## 12. Governance supersession — operational checks deferred (2026-11-29)
+
+This document remains a deployment-readiness reference, not a Phase 02 engineering completion gate. Any earlier wording that blocks Phase 02 closure or Phase 03 work pending hosted operational configuration is superseded by the current `AGENTS.md` Section 14 and the Phase 02 closure record.
+
+SMTP/sender domain, Auth Site URL/redirects, password policy, TOTP enforcement configuration, JWT/session lifetime, runtime secrets/connectivity and backup/PITR verification are deferred to final deployment/release. They may remain UNVERIFIED during engineering phases. Backup/PITR is not a mandatory phase-completion gate; its availability remains UNVERIFIED and must not be represented as confirmed. This amendment does not authorize production changes or deployment.
