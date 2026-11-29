@@ -327,6 +327,12 @@ function subscribeClientPrefs(callback: () => void) {
 
 function getLocaleClient(): Locale {
   try {
+    const requested = new URLSearchParams(window.location.search).get('locale');
+    if (requested === 'id' || requested === 'en') {
+      memoryLocale = requested;
+      window.localStorage.setItem('egvox_locale', requested);
+      return requested;
+    }
     const saved = window.localStorage.getItem('egvox_locale');
     if (saved === 'id' || saved === 'en') {
       memoryLocale = saved;
