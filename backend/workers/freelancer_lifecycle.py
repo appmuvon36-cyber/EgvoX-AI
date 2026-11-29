@@ -676,6 +676,8 @@ async def fail_job(conn: asyncpg.Connection, job: asyncpg.Record, error: Excepti
 async def run_worker() -> None:
     if not settings.database_url:
         raise RuntimeError("DATABASE_URL is required for lifecycle worker")
+    if not settings.supabase_url:
+        raise RuntimeError("SUPABASE_URL is required for lifecycle worker")
     if not settings.supabase_service_role_key:
         raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY is required by the private lifecycle worker")
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
