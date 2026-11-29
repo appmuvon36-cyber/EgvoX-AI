@@ -67,6 +67,7 @@ import {
   TeamInviteModal,
 } from './CustomerWorkspaceModals';
 import { GoogleWorkspacePluginPanel } from './GoogleWorkspacePluginPanel';
+import { FreelancerCapabilityManagementView } from './FreelancerCapabilityManagementView';
 
 type WorkspaceTab =
   | 'overview'
@@ -1423,7 +1424,9 @@ export const WorkspaceShell: React.FC<{
           )}
 
           {/* ================= PROFIL KAPABILITAS FREELANCER ================= */}
-          {activeTab === 'services' && (
+          {activeTab === 'services' && persona === 'freelancer' ? (
+            <FreelancerCapabilityManagementView />
+          ) : activeTab === 'services' && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
