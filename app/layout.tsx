@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     apple: '/apple-touch-icon.png',
   },
   openGraph: {
-    url: 'https://egvox.ai',
+    url: '/',
     title: 'EgvoX — The Human Experience Data Network & Marketplace',
     description:
       'Marketplace and managed data operations platform for egocentric video capture, annotation, QA, and enterprise datasets.',
