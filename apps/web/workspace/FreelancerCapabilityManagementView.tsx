@@ -10,7 +10,7 @@ type Skill=FreelancerSkillDTO;
 type Role=FreelancerRoleId;
 const ROLE_LABEL:Record<Role,string>={freelancer_contributor:'Video Contributor',freelancer_annotator:'Data Annotator',freelancer_qa_specialist:'QA Specialist'};
 const DEFAULT_DETAILS:Record<Role,string>={
- freelancer_contributor:JSON.stringify({activity_domains:[],capture_perspective:'egocentric',mounting:[],devices:[],resolutions:[],fps:[],formats:[],audio_capability:'optional'},null,2),
+ freelancer_contributor:JSON.stringify({activity_domains:[],capture_perspective:'egocentric',mounting:[],devices:[],camera:[],resolutions:[],fps:[],formats:[],audio_capability:'optional'},null,2),
  freelancer_annotator:JSON.stringify({specializations:[],domain_knowledge:[],tools:[],schemas:[],formats:[],verified_qualifications:[],sample_output_anonymized:false},null,2),
  freelancer_qa_specialist:JSON.stringify({qa_capabilities:[],domain_knowledge:[],tools:[],checklists:[],qualifications:[],conflict_declaration:'I will declare any actual or potential conflict of interest before accepting an assignment.'},null,2),
 };
