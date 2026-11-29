@@ -284,6 +284,6 @@ Evidence status must remain separated: implementation commits do not imply local
 - [x] Honeypot controls on both public partnership forms and removal of unsupported RFP workspace tracking claims.
 - [x] CMS preview includes featured image and SEO search preview.
 - [x] Locale-aware SEO coverage for public catalog routes and dynamic resource hreflang sitemap entries.
-- [x] Migration rerun safety and 29 focused Phase 03 pgTAP assertions.
+- [x] Migration rerun safety and 42 focused Phase 03 pgTAP assertions.
 - [ ] Latest-main CI all required jobs pass.
 - [ ] Phase 03 engineering completion certification.
