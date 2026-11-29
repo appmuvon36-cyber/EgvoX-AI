@@ -8,6 +8,8 @@ import { ACTIVITY_CATEGORIES } from '@/lib/catalog-data';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { ActivityCategorySlug, FreelancerServiceListing } from '@/packages/shared-types';
 import { validateEnterpriseInquiry } from '@/packages/validation-schemas';
+import { egvoxPublicApi } from '@/lib/egvox-api';
+import type { EnterpriseInquiryCreateRequest, EnterpriseInquirySubmissionDTO } from '@/packages/api-contracts';
 
 const ANNOTATOR_SPEC_OPTIONS = [
   '2D/3D Bounding Box',
@@ -1181,7 +1183,7 @@ export const VendorOnboardingView: React.FC = () => {
 };
 
 export const EnterprisePartnershipView: React.FC = () => {
-  const { locale, submitEnterpriseInquiry } = useAppState();
+  const { locale } = useAppState();
   const isId = locale === 'id';
   const [companyName, setCompanyName] = useState('');
   const [website, setWebsite] = useState('');
@@ -1194,46 +1196,37 @@ export const EnterprisePartnershipView: React.FC = () => {
   const [targetDeadline, setTargetDeadline] = useState('Q2 2026');
   const [estimatedVolume, setEstimatedVolume] = useState('50 – 250 jam');
   const [requirementSummary, setRequirementSummary] = useState('');
-  const [attachmentName, setAttachmentName] = useState('');
   const [consentToContact, setConsentToContact] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = validateEnterpriseInquiry(
-      {
-        companyName,
-        businessEmail,
-        contactPerson,
-        contactPhone,
-        country,
-        estimatedVolume,
-        requirementSummary,
-        consentToContact,
-      },
-      locale
+      { companyName, businessEmail, contactPerson, contactPhone, country,
+        estimatedVolume, requirementSummary, consentToContact }, locale
     );
-    if (!res.valid) {
-      setErrors(res.errors);
-      return;
-    }
-    setErrors({});
-    submitEnterpriseInquiry({
-      companyName,
-      country,
-      website: website.trim() || undefined,
-      businessEmail,
-      contactPerson,
-      contactPhone: contactPhone.trim(),
-      domainCategory,
-      deliveryFormat,
-      targetDeadline: targetDeadline.trim() || undefined,
-      estimatedVolume,
-      requirementSummary,
-      attachmentName: attachmentName || undefined,
-    });
-    setSubmitted(true);
+    if (!res.valid) { setErrors(res.errors); return; }
+    setErrors({}); setSubmitError(''); setSubmitting(true);
+    const payload: EnterpriseInquiryCreateRequest = {
+      company_name: companyName.trim(), country: country.trim(),
+      company_website: website.trim() || null, business_email: businessEmail.trim(),
+      contact_person: contactPerson.trim(), contact_phone: contactPhone.trim(),
+      domain_category: domainCategory, estimated_volume: estimatedVolume,
+      delivery_format: deliveryFormat, target_deadline: targetDeadline.trim() || null,
+      requirement_summary: requirementSummary.trim(), consent_to_contact: true,
+      locale, source: 'enterprise_partnership',
+    };
+    try {
+      await egvoxPublicApi<EnterpriseInquirySubmissionDTO>('public/enterprise-inquiries', {
+        method: 'POST', body: JSON.stringify(payload),
+      });
+      setSubmitted(true);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : (isId ? 'Permintaan gagal disimpan. Coba kembali.' : 'Unable to save inquiry. Please try again.'));
+    } finally { setSubmitting(false); }
   };
 
   return (
@@ -1284,6 +1277,7 @@ export const EnterprisePartnershipView: React.FC = () => {
             </Link>
           </div>
         ) : (
+          {submitError && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-800">{submitError}</p>}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
