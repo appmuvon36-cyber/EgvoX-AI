@@ -71,7 +71,7 @@ create table if not exists public.content_audit_events (
   actor_user_id uuid references public.profiles(id) on delete set null,
   action text not null check (action in (
     'content.created','content.updated','content.published','content.scheduled',
-    'content.archived','content.auto_published','inquiry.submitted','inquiry.status_updated'
+    'content.archived','content.auto_published','content.media_uploaded','inquiry.submitted','inquiry.status_updated'
   )),
   target_type text not null check (target_type in ('public_content','enterprise_inquiry')),
   target_id uuid,
