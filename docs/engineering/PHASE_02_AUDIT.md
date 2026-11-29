@@ -259,3 +259,43 @@ No Phase 03 work was started.
 3. Before any production schema/bucket changes, prepare backup, migration diff, role-membership and rollback review; obtain separate explicit release authorization. No production mutation is implied by this audit.
 4. Keep the existing manual dual-control MFA recovery process; any automation requires a separately scoped security design and must not weaken AAL2.
 5. Phase 03 remains blocked until the Phase 02 exit evidence and hosted prerequisites are closed.
+
+## 15. Final exact-main CI #291 — 2026-11-29
+
+**Validated commit:** `9fb35782301dc7ef066e8575435df64d3e348099`  
+**CI run:** [EgvoX CI #291 — success](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46225006658)  
+**Workflow conclusion:** `success`; all five jobs completed successfully.
+
+### Exact-commit evidence
+
+- Disposable local Supabase stack startup: PASS.
+- Ordered repository migrations: PASS.
+- `phase02_identity_rls.test.sql`: 28/28 PASS.
+- `phase02_invitation_delivery.test.sql`: 10/10 PASS.
+- `phase02_verification_idempotency.test.sql`: 4/4 PASS.
+- Total database assertions: 42/42 PASS.
+- Python static checks and isolated identity/invitation tests: PASS.
+- Static migration validation: PASS.
+- Frontend lint, TypeScript and Next.js build: PASS.
+- Trivy dependency scan, Semgrep source scan and Gitleaks secret scan: PASS.
+- All five workflow jobs completed with conclusion `success`.
+
+This supersedes the earlier statement that CI #291 was still in progress. It validates repository state at the exact commit above, including the latest audit and governance documentation.
+
+### Hosted/release boundary — unchanged
+
+Read-only inspection of hosted Supabase project `chbnaxhkklwudynedhki` reported zero public application tables, zero public policies, zero Storage buckets, no `egvox_api` role and no `postgres` membership in that role. Hosted Auth settings and SMTP credentials are not exposed by the available read-only configuration interface and remain UNVERIFIED.
+
+No hosted migration, Auth setting change, role grant, Storage bucket creation, email send, deployment, staging, production smoke test or real-user test was performed. These actions remain outside the authorized execution scope.
+
+### Final phase decision
+
+- 02F: PASS — exact-main disposable local migration and pgTAP evidence.
+- 02G: PASS — exact-main backend/static checks and isolated tests.
+- 02H: PASS — exact-main frontend lint/typecheck/build and source-contract checks; no browser acceptance claim.
+- 02I: PARTIAL — implementation and operational documentation exist; hosted SMTP/Auth activation is unverified.
+- 02J: ENGINEERING CI PASS; RELEASE PREREQUISITES OPEN.
+
+**Phase 02 remains IN PROGRESS.** The engineering CI gate is now green on exact main, but hosted Supabase schema/role provisioning and Auth/email configuration are still unverified. The prompt explicitly prohibits production mutation and requires honest reporting of hosted blockers. Do not mark Phase 02 COMPLETE or start Phase 03 until the separately authorized hosted prerequisites are verified and the release boundary is closed.
+
+No Product Owner acceptance gate is introduced.
