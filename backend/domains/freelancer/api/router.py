@@ -5,7 +5,7 @@ from io import BytesIO
 from typing import Literal
 from uuid import UUID, uuid4
 import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, Response
 from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from shared.config import settings
@@ -620,6 +620,24 @@ async def moderate_qualification(user_id:UUID,role_id:Role,payload:Qualification
     where user_id=$1::uuid and role_id=$2""",user_id,role_id,target)
     await _event(db,"profile",str(user_id),str(user_id),row["qualification_status"],target,decision,payload.reason,actor.user_id)
     return {"user_id":str(user_id),"role_id":role_id,"qualification_status":target,"moderator_user_id":actor.user_id}
+
+@router.get("/admin/freelancer/portfolio/{asset_id}/preview")
+async def admin_portfolio_preview(asset_id:UUID,_rate=Depends(rate_limit("freelancer.portfolio_admin_preview",60,3600)),
+    actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"freelancer.moderation.read")
+    row=await db.fetchrow("""select preview_storage_path,rights_status,consent_expires_at
+    from public.portfolio_assets where id=$1::uuid""",asset_id)
+    if not row: raise HTTPException(404,"Portfolio asset not found")
+    if row["rights_status"]!="active" or (row["consent_expires_at"] and row["consent_expires_at"]<=datetime.now(timezone.utc)):
+        raise HTTPException(410,"Portfolio consent is revoked or expired")
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise HTTPException(503,"Private portfolio storage is not configured")
+    base=str(settings.supabase_url).rstrip("/")
+    headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}"}
+    async with httpx.AsyncClient(timeout=20) as client:
+        media=await client.get(f"{base}/storage/v1/object/authenticated/egvox-freelancer-portfolio/{row['preview_storage_path']}",headers=headers)
+    if media.status_code!=200: raise HTTPException(502,"Moderation preview is unavailable")
+    return Response(content=media.content,media_type="image/webp",headers={"Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff"})
 
 @router.get("/admin/freelancer/moderation")
 async def moderation_queue(resource_type:Resource|None=Query(default=None),status:str|None=Query(default=None,max_length=40),role_id:Role|None=Query(default=None),limit:int=Query(default=50,ge=1,le=200),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
