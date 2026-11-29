@@ -280,12 +280,6 @@ async def revoke_own_evidence(
       where rights_evidence_document_id=$1::uuid and rights_status='active'
     """, document_id)
     await db.execute("""
-      insert into public.portfolio_lifecycle_jobs
-        (job_type,resource_type,resource_id,idempotency_key,available_at)
-      values('storage_purge','rights_evidence_document',$1::uuid,$2,$3)
-      on conflict(idempotency_key) do nothing
-    """, document_id, f"purge-evidence:{document_id}:manual", row["retention_until"])
-    await db.execute("""
       insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
       values('rights_evidence_document',$1::uuid,'evidence.revoked',$2::jsonb)
     """, document_id, json.dumps({"owner_id": actor.user_id, "public_assets_blocked": True}))
