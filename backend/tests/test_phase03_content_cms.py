@@ -1,15 +1,18 @@
-from pathlib import Path
 from io import BytesIO
-
-import pytest
-from pydantic import ValidationError
+from pathlib import Path
 
 from fastapi import HTTPException
 from PIL import Image
+from pydantic import ValidationError
+import pytest
 
 from domains.content.api.router import (
-    ContentCreate, ContentUpdate, EnterpriseInquiryCreate,
-    inquiry_rate_limit_key, sanitize_featured_image, validate_inquiry_transition,
+    ContentCreate,
+    ContentUpdate,
+    EnterpriseInquiryCreate,
+    inquiry_rate_limit_key,
+    sanitize_featured_image,
+    validate_inquiry_transition,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
