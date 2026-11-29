@@ -1,0 +1,182 @@
+from datetime import datetime, timedelta, timezone
+from io import BytesIO
+from pathlib import Path
+
+from fastapi import HTTPException
+from PIL import Image
+from pydantic import ValidationError
+import pytest
+
+from domains.freelancer.api.router import (
+    ListingInput, ListingPatch, ModerationInput, ProfileInput, RightsInput,
+    RoleInput, _assert_moderation_transition, _contains_commercial_text,
+    _public_role_details, _sanitize_image, router,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+MIGRATION = (ROOT / "supabase/migrations/20261129000500_phase04_freelancer_network.sql").read_text()
+PROXY = (ROOT / "app/api/v1/[...path]/route.ts").read_text()
+ADMIN = (ROOT / "apps/admin/super-admin/FreelancerModerationView.tsx").read_text()
+
+
+def valid_profile(**overrides):
+    data = dict(
+        public_handle="farhan-capabilities", headline="Egocentric video capture specialist",
+        biography="Experienced field contributor with multi-device capture capability.",
+        experience_years=5, country_code="ID", city="Bogor", coverage=["West Java"],
+        capacity_units=20, capacity_period="week", availability_status="available",
+        sla_response_hours=48, service_scope="Capture and prepare consented egocentric video samples.",
+        exclusions="No raw media redistribution.",
+        roles=[RoleInput(role_id="freelancer_contributor", role_details={
+            "activity_domains":["retail","mobility"], "capture_perspective":"egocentric",
+            "devices":["GoPro"], "mounting":["chest"], "resolutions":["1080p"],
+            "fps":["30"], "formats":["mp4"], "audio_capability":"optional"
+        })],
+    )
+    data.update(overrides)
+    return ProfileInput(**data)
+
+
+def valid_listing(**overrides):
+    data = dict(
+        slug="egocentric-retail-capture", role_id="freelancer_contributor",
+        title="Egocentric retail capture", summary="Retail activity capture with supported devices.",
+        description="I capture consented first-person retail activity samples using supported devices.",
+        capability_tags=["retail","egocentric"], equipment_tools=["GoPro","Chest mount"],
+        qualifications=["Field capture experience"], technical_details={"resolutions":["1080p"],"fps":["30"]},
+        skill_ids=[], capacity_units=20, capacity_period="week", availability_status="available",
+        sla_response_hours=48, service_scope="Capture and prepare consented video samples.",
+        exclusions="No raw media redistribution.",
+    )
+    data.update(overrides)
+    return ListingInput(**data)
+
+
+def test_profile_supports_multiple_personas_and_qa_conflict_declaration():
+    p = valid_profile(roles=[
+        RoleInput(role_id="freelancer_contributor", role_details={"devices":["GoPro"]}),
+        RoleInput(role_id="freelancer_annotator", role_details={"specializations":["bounding_boxes"]}),
+        RoleInput(role_id="freelancer_qa_specialist", role_details={"conflict_declaration":"I disclose any conflict before review."}),
+    ])
+    assert len(p.roles) == 3
+    with pytest.raises(ValidationError):
+        valid_profile(roles=[RoleInput(role_id="freelancer_qa_specialist", role_details={"qa_capabilities":["annotation"]})])
+
+
+def test_role_profile_rejects_unrecognized_or_commercial_fields():
+    with pytest.raises(ValidationError):
+        RoleInput(role_id="freelancer_contributor", role_details={"hourly_rate":10})
+    with pytest.raises(ValidationError):
+        valid_profile(roles=[RoleInput(role_id="freelancer_contributor", role_details={"devices":["$20 camera"]})])
+
+
+def test_listing_contract_rejects_commercial_fields_and_price_text():
+    valid_listing()
+    with pytest.raises(ValidationError):
+        ListingInput.model_validate({**valid_listing().model_dump(), "public_price": 20})
+    with pytest.raises(ValidationError):
+        valid_listing(summary="My hourly rate is 20 USD.")
+    with pytest.raises(ValidationError):
+        ListingPatch.model_validate({"price_range":"100-200"})
+
+
+def test_public_projection_only_exposes_role_allowlisted_fields():
+    details = _public_role_details("freelancer_qa_specialist", {
+        "qa_capabilities":["privacy review","dataset package"], "conflict_declaration":"private",
+        "private_notes":"do not expose", "hourly_rate":"USD 20",
+    })
+    assert details == {"qa_capabilities":["privacy review","dataset package"]}
+    assert _contains_commercial_text({"nested":[{"unit_rate":10}]})
+    assert not _contains_commercial_text({"equipment":["GoPro","Chest mount"]})
+
+
+def test_rights_manifest_requires_explicit_consent_and_future_expiry():
+    RightsInput(ownership_basis="created_by_uploader", consent_confirmed=True,
+        license_identifier="portfolio-original", permitted_purpose=["public_portfolio_preview"],
+        rights_evidence_reference="rights-record-001",
+        consent_expires_at=datetime.now(timezone.utc)+timedelta(days=30))
+    with pytest.raises(ValidationError):
+        RightsInput(ownership_basis="created_by_uploader", consent_confirmed=False,
+            license_identifier="portfolio-original", permitted_purpose=["public_portfolio_preview"],
+            rights_evidence_reference="rights-record-001")
+    with pytest.raises(ValidationError):
+        RightsInput(ownership_basis="licensed", consent_confirmed=True,
+            license_identifier="license-001", permitted_purpose=["public_portfolio_preview"],
+            rights_evidence_reference="rights-record-001",
+            consent_expires_at=datetime.now(timezone.utc)-timedelta(days=1))
+
+
+def test_portfolio_image_upload_reencodes_and_watermark_preview():
+    source = BytesIO()
+    Image.new("RGB",(40,30),(20,120,130)).save(source,format="JPEG")
+    original,preview = _sanitize_image(source.getvalue(),"image/jpeg")
+    assert original[:4] == b"RIFF" and original[8:12] == b"WEBP"
+    assert preview[:4] == b"RIFF" and preview[8:12] == b"WEBP"
+    with pytest.raises(HTTPException) as bad_mime:
+        _sanitize_image(b"<svg/>","image/svg+xml")
+    assert bad_mime.value.status_code == 415
+    with pytest.raises(HTTPException) as oversized:
+        _sanitize_image(b"x"*(8*1024*1024+1),"image/jpeg")
+    assert oversized.value.status_code == 413
+
+
+def test_moderation_state_machine_blocks_skipping_and_reopening_terminal_states():
+    _assert_moderation_transition("listing","submitted","start_review")
+    _assert_moderation_transition("listing","under_review","approve")
+    _assert_moderation_transition("listing","approved","publish")
+    _assert_moderation_transition("portfolio","pending","start_review")
+    with pytest.raises(HTTPException) as skip:
+        _assert_moderation_transition("listing","submitted","publish")
+    assert skip.value.status_code == 409
+    with pytest.raises(HTTPException) as terminal:
+        _assert_moderation_transition("profile","archived","restore")
+    assert terminal.value.status_code == 409
+
+
+def test_moderation_reason_is_mandatory_for_adverse_decisions():
+    ModerationInput(decision="approve")
+    with pytest.raises(ValidationError):
+        ModerationInput(decision="reject")
+    with pytest.raises(ValidationError):
+        ModerationInput(decision="takedown",reason="  ")
+
+
+def test_phase04_router_exposes_owner_public_and_moderation_contracts():
+    routes = {route.path for route in router.routes}
+    assert "/freelancer/profile" in routes
+    assert "/freelancer/skills" in routes
+    assert "/freelancer/services/{listing_id}" in routes
+    assert "/freelancer/portfolio/{asset_id}" in routes
+    assert "/public/services" in routes
+    assert "/public/services/{slug}" in routes
+    assert "/public/freelancers/portfolio/{asset_id}/preview" in routes
+    assert "/admin/freelancer/moderation" in routes
+
+
+def test_phase04_migration_enforces_rls_private_storage_and_no_public_commercial_columns():
+    sql = MIGRATION.lower()
+    for table in ("freelancer_profiles","freelancer_profile_roles","freelancer_skills",
+                  "service_listings","service_listing_skills","portfolio_assets","freelancer_moderation_events"):
+        assert f"alter table public.{table} enable row level security" in sql
+    assert "values('egvox-freelancer-portfolio','egvox-freelancer-portfolio',false" in sql
+    assert "redistribution_rights boolean not null default false check (redistribution_rights=false)" in sql
+    assert "ai_training_allowed boolean not null default false check (ai_training_allowed=false)" in sql
+    assert "freelancer.moderation.decide" in sql
+    assert "public/service_listings" not in sql
+    listing_sql=sql.split("create table if not exists public.service_listings",1)[1].split("create index",1)[0]
+    for forbidden in ("hourly_rate","unit_rate","price_range","public_price"):
+        assert forbidden not in listing_sql
+    assert "'start_review'" in sql and "'profile.updated'" in sql
+
+
+def test_phase04_public_preview_bff_is_explicitly_allowlisted():
+    assert "public/freelancers/portfolio" in PROXY
+    assert "\\/preview$" in PROXY
+    assert "cache-control" in PROXY.lower()
+    assert "Authentication required" in PROXY
+    assert "validCsrf" in PROXY
+
+
+def test_super_admin_moderation_ui_has_profile_listing_and_portfolio_decisions():
+    for action in ("start_review","approve","publish","request_revision","reject","suspend","restore","takedown"):
+        assert action in ADMIN
