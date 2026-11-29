@@ -92,8 +92,8 @@ export default function ResourcesPage() {
         </h1>
         <p className="mt-1.5 text-sm text-[var(--egvox-text-secondary)]">
           {locale === 'id'
-            ? 'Dokumentasi operasional, hak data, dan dukungan resmi untuk Kontributor, Vendor, dan Enterprise.'
-            : 'Operational documentation, rights governance, and official support for Contributors, Vendors, and Enterprise.'}
+            ? 'Informasi platform, prinsip hak data, dan jalur inquiry partnership untuk Kontributor, Vendor, dan Enterprise.'
+            : 'Platform information, data-rights principles and the partnership inquiry route for Contributors, Vendors and Enterprise.'}
         </p>
       </div>
 
