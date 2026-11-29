@@ -130,6 +130,14 @@ jobs:
         run: supabase test db supabase/tests/phase03_content_cms.test.sql
       - name: Run Phase 04 freelancer network pgTAP tests
         run: supabase test db supabase/tests/phase04_freelancer_network.test.sql
+      - name: Run Phase 04 portfolio media and lifecycle pgTAP tests
+        run: supabase test db supabase/tests/phase04_portfolio_lifecycle.test.sql
+      - name: Install FFmpeg for isolated media pipeline validation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version
+          ffprobe -version
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -142,8 +150,8 @@ jobs:
       - name: Python static checks
         working-directory: backend
         run: |
-          ruff check shared app domains tests --select F
-          python -m compileall -q app shared domains tests
+          ruff check shared app domains workers tests --select F
+          python -m compileall -q app shared domains workers tests
       - name: Isolated identity and invitation tests
         working-directory: backend
         run: pytest -q
