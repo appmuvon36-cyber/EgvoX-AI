@@ -150,18 +150,25 @@ class ListingPatch(BaseModel):
 class RightsInput(BaseModel):
     model_config=ConfigDict(extra="forbid")
     listing_id: UUID
+    evidence_document_id: UUID
     ownership_basis: Literal["created_by_uploader","licensed","authorized_agent"]
+    ownership_confirmed: Literal[True]
     consent_confirmed: Literal[True]
+    permission_to_publish_preview: Literal[True]
+    permission_to_redistribute: bool=False
+    permission_for_commercial_use: bool=False
     license_identifier: str=Field(min_length=2,max_length=160)
     permitted_purpose: list[Literal["public_portfolio_preview"]]=Field(min_length=1,max_length=1)
     restriction_notes: str=Field(default="",max_length=2000)
     rights_evidence_reference: str=Field(min_length=3,max_length=500)
     anonymized: bool=False
     consent_expires_at: datetime|None=None
+    preview_expires_at: datetime|None=None
     @model_validator(mode="after")
     def valid_expiry(self):
-        if self.consent_expires_at and (self.consent_expires_at.tzinfo is None or self.consent_expires_at<=datetime.now(timezone.utc)):
-            raise ValueError("Consent expiry must be a future timezone-aware timestamp")
+        for expiry in (self.consent_expires_at,self.preview_expires_at):
+            if expiry and (expiry.tzinfo is None or expiry<=datetime.now(timezone.utc)):
+                raise ValueError("Rights expiry must be a future timezone-aware timestamp")
         return self
 
 class ModerationInput(BaseModel):
