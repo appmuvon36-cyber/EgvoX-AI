@@ -3,7 +3,7 @@ import asyncpg
 from datetime import datetime,timedelta,timezone
 from uuid import UUID,uuid4
 from fastapi import Header
-from fastapi import APIRouter,Depends,HTTPException,File,UploadFile
+from fastapi import APIRouter,Depends,HTTPException,File,Form,UploadFile
 from pydantic import BaseModel,Field,EmailStr,AnyUrl
 import httpx
 from shared.config import settings
@@ -84,6 +84,7 @@ class VerificationStatusResponse(BaseModel):
 
 class VerificationDocumentResponse(BaseModel):
     id: str
+    document_type: str
     original_filename: str
     mime_type: str
     size_bytes: int
@@ -350,7 +351,8 @@ async def verification_status(a:Actor=Depends(require_actor),db=Depends(db_conne
     rows=await db.fetch("""select id::text,subject_type,subject_id::text,case_type,status,review_reason,created_at,submitted_at,reviewed_at from public.verification_cases where submitted_by=$1::uuid or subject_id=$1::uuid or (subject_type='organization' and exists(select 1 from public.organization_members m join public.user_preferences up on up.user_id=m.user_id and up.active_organization_id=m.organization_id where m.organization_id=verification_cases.subject_id and m.user_id=$1::uuid and m.status='active')) order by created_at desc""",a.user_id)
     return {"items":[dict(r) for r in rows]}
 @router.post("/verification/{case_id}/documents",status_code=201)
-async def upload_document(case_id:UUID,file:UploadFile=File(...),_rate=Depends(rate_limit("verification.document_upload",20,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def upload_document(case_id:UUID,file:UploadFile=File(...),document_type:str=Form(default='supporting_document'),_rate=Depends(rate_limit("verification.document_upload",20,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
+    if document_type not in {'business_registration','tax_certificate','business_address','authorized_representative_identity','authorized_representative_authorization','supporting_document'}: raise HTTPException(422,'Unsupported verification evidence type')
     key=settings.supabase_service_role_key
     if not key: raise HTTPException(503,"Private storage is not configured")
     if file.content_type not in {"application/pdf","image/jpeg","image/png"}: raise HTTPException(415,"Only PDF, JPEG and PNG are accepted")
@@ -369,7 +371,7 @@ async def upload_document(case_id:UUID,file:UploadFile=File(...),_rate=Depends(r
         res=await client.post(f"{base}/storage/v1/object/verification-private/{path}",content=data,headers={"Authorization":f"Bearer {key}","apikey":key,"Content-Type":file.content_type,"x-upsert":"false"})
     if res.status_code>=300: raise HTTPException(502,"Private upload failed")
     try:
-        row=await db.fetchrow("""insert into public.verification_documents(case_id,storage_path,original_filename,mime_type,size_bytes,uploaded_by) values($1::uuid,$2,$3,$4,$5,$6::uuid) returning id::text,original_filename,mime_type,size_bytes""",case_id,path,name,file.content_type,len(data),a.user_id)
+        row=await db.fetchrow("""insert into public.verification_documents(case_id,storage_path,original_filename,mime_type,size_bytes,uploaded_by,document_type) values($1::uuid,$2,$3,$4,$5,$6::uuid,$7) returning id::text,document_type,original_filename,mime_type,size_bytes""",case_id,path,name,file.content_type,len(data),a.user_id,document_type)
         await db.execute("""select public.write_audit_event('verification.document_uploaded','verification_document',$1::uuid,
             jsonb_build_object('case_id',$2::uuid,'mime_type',$3,'size_bytes',$4))""",row["id"],case_id,file.content_type,len(data))
     except Exception:
@@ -380,7 +382,7 @@ async def upload_document(case_id:UUID,file:UploadFile=File(...),_rate=Depends(r
     return dict(row)
 @router.get("/verification/{case_id}/documents",response_model=VerificationDocumentListResponse)
 async def list_verification_documents(case_id:UUID,a:Actor=Depends(require_actor),db=Depends(db_connection)):
-    rows=await db.fetch("""select d.id::text,d.original_filename,d.mime_type,d.size_bytes,d.created_at
+    rows=await db.fetch("""select d.id::text,d.document_type,d.original_filename,d.mime_type,d.size_bytes,d.created_at
         from public.verification_documents d
         join public.verification_cases c on c.id=d.case_id
         where d.case_id=$1::uuid and (

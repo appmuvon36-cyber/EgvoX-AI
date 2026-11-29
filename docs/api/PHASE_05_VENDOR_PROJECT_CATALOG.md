@@ -7,7 +7,7 @@ All business routes are under `/api/v1`. Authenticated writes use the existing s
 - `GET /vendor/organizations/{organization_id}/verification/history`
 - `PATCH /vendor/organizations/{organization_id}`
 - `POST /vendor/organizations/{organization_id}/verification/submit`
-- Reuse Phase 02 verification document upload/download endpoints with the returned verification case ID; evidence is not copied into a new bucket/table.
+- Reuse Phase 02 verification document upload/download endpoints with the returned verification case ID. Uploads accept a constrained `document_type`: `business_registration`, `tax_certificate`, `business_address`, `authorized_representative_identity`, `authorized_representative_authorization`, or `supporting_document`.
 - `GET /admin/vendors/verification`
 - `POST /admin/vendors/{organization_id}/verification/decision`
 
@@ -27,7 +27,7 @@ All business routes are under `/api/v1`. Authenticated writes use the existing s
 ## Moderation
 - `GET /admin/projects/moderation`
 - `POST /admin/projects/{project_id}/decision`
-- Supported decision transitions: start_review, approve, publish, reject, request_revision, suspend, unpublish and archive. Rejection, revision, suspension and unpublish/archive require a reason. KYB approval/rejection uses the Phase 02 review RPC; the reviewer must have recent TOTP AAL2, and approval is blocked until evidence documents exist. Publication re-checks current Vendor KYB eligibility.
+- Supported decision transitions: start_review, approve, publish, reject, request_revision, suspend, unpublish and archive. Rejection, revision, suspension and unpublish/archive require a reason. KYB approval/rejection uses the Phase 02 review RPC; the reviewer must have recent TOTP AAL2, and approval requires business registration and authorized representative identity evidence; non-owner representatives also require an authorization letter. Publication re-checks current Vendor KYB eligibility.
 
 ## Applications and invitations
 - `POST /projects/{project_id}/express-interest`

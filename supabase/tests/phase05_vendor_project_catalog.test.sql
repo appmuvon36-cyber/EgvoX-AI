@@ -1,5 +1,5 @@
 begin;
-select plan(23);
+select plan(25);
 
 select has_table('public','vendor_profiles','Vendor profile extension exists');
 select has_table('public','project_listings','Vendor project catalog exists');
@@ -10,6 +10,8 @@ select has_table('public','project_invitations','Basic project invitations exist
 select has_table('public','notifications','Recipient notification records exist');
 select has_column('public','organizations','verification_expires_at','Vendor verification expiry is represented on canonical organization');
 select has_column('public','verification_cases','expires_at','Shared verification case has expiry metadata');
+select has_column('public','verification_documents','document_type','Shared private evidence vault records KYB evidence purpose');
+select ok(exists(select 1 from pg_constraint where conname='verification_documents_document_type_check'),'KYB evidence purpose is constrained to approved document types');
 
 select ok((
   select count(*)=7 from pg_class c join pg_namespace n on n.oid=c.relnamespace

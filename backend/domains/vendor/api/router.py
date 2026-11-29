@@ -399,6 +399,19 @@ async def decide_vendor_verification(organization_id: UUID,payload: Verification
                 status="suspended"
             else:
                 status={"approve":"approved","reject":"rejected","request_revision":"changes_requested"}[payload.decision]
+                if payload.decision=="approve":
+                    evidence=await db.fetch("select document_type from public.verification_documents where case_id=$1::uuid",case["id"])
+                    evidence_types={row["document_type"] for row in evidence}
+                    if "business_registration" not in evidence_types or "authorized_representative_identity" not in evidence_types:
+                        raise HTTPException(409,"KYB approval requires business registration and authorized representative identity evidence")
+                    rep=await db.fetchrow("""select vp.authorized_representative_user_id::text rep_user_id,o.created_by::text owner_user_id
+                      from public.vendor_profiles vp join public.organizations o on o.id=vp.organization_id where vp.organization_id=$1::uuid""",organization_id)
+                    if not rep or not rep["rep_user_id"]:
+                        raise HTTPException(409,"An authorized representative must be selected before KYB approval")
+                    active_rep=await db.fetchval("select exists(select 1 from public.organization_members where organization_id=$1::uuid and user_id=$2::uuid and status='active')",organization_id,rep["rep_user_id"])
+                    if not active_rep: raise HTTPException(409,"Authorized representative must be an active organization member")
+                    if rep["rep_user_id"]!=rep["owner_user_id"] and "authorized_representative_authorization" not in evidence_types:
+                        raise HTTPException(409,"Non-owner representative requires an authorization letter")
                 result=await db.fetchrow("select * from public.review_verification_case($1::uuid,$2,$3)",case["id"],status,payload.reason)
                 if payload.decision=="approve":
                     expiry_days=payload.expires_in_days or 365
@@ -689,16 +702,3 @@ async def mark_notification_read(notification_id: UUID,actor: Actor=Depends(requ
     result=await db.execute("update public.notifications set read_at=coalesce(read_at,now()) where id=$1::uuid and recipient_user_id=$2::uuid",notification_id,actor.user_id)
     if result.endswith(" 0"): raise HTTPException(404,"Notification not found")
     return {"id":str(notification_id),"read":True}
-)
-    trading_name: str | None = Field(default=None, min_length=2, max_length=180)
-    website: str | None = Field(default=None, max_length=500)
-    business_email: str | None = Field(default=None, max_length=254)
-    address: dict[str, Any] | None = None
-    industry: str | None = Field(default=None, max_length=120)
-    contact_person: str | None = Field(default=None, max_length=160)
-    authorized_representative: str | None = Field(default=None, max_length=180)
-    business_purpose: str | None = Field(default=None, max_length=3000)
-    business_description: str | None = Field(default=None, max_length=5000)
-    operational_capabilities: dict[str, Any] | None = None
-    authorized_representative_user_id: UUID | None = None
-

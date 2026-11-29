@@ -82,6 +82,7 @@ export interface VerificationCaseDTO {
 
 export interface VerificationDocumentDTO {
   id: string;
+  document_type: string;
   original_filename: string;
   mime_type: 'application/pdf' | 'image/jpeg' | 'image/png';
   size_bytes: number;

@@ -225,6 +225,12 @@ $$;
 revoke all on function public.suspend_vendor_verification(uuid,text) from public,anon,authenticated;
 grant execute on function public.suspend_vendor_verification(uuid,text) to egvox_api;
 
+-- Extend the shared Phase 02 private evidence vault with KYB evidence classification.
+alter table public.verification_documents add column if not exists document_type text not null default 'supporting_document';
+alter table public.verification_documents drop constraint if exists verification_documents_document_type_check;
+alter table public.verification_documents add constraint verification_documents_document_type_check
+  check(document_type in ('business_registration','tax_certificate','business_address','authorized_representative_identity','authorized_representative_authorization','supporting_document'));
+
 -- Phase 05 audit writer is separate from the Phase 02 allowlisted audit function.
 create or replace function public.write_vendor_audit_event(
   p_action text,p_target_type text,p_target_id uuid,p_metadata jsonb default '{}'::jsonb
