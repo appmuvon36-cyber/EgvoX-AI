@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { egvoxApi } from '@/lib/egvox-api';
 import { useAppState } from '@/lib/hooks/useAppState';
-import type { AdminContentDTO, EnterpriseInquiryDTO, PublicContentCreateRequest, PublicContentType } from '@/packages/api-contracts';
+import type { AdminContentDTO, EnterpriseInquiryDTO, PublicContentCreateRequest, PublicContentType, PublicContentUpdateRequest } from '@/packages/api-contracts';
 
 type FormState = { content_type: PublicContentType; slug: string; locale: 'id'|'en'; title: string; summary: string; body: string; seo_title: string; seo_description: string; featured_image_url: string; sort_order: number };
 const blank: FormState = { content_type:'landing_section',slug:'',locale:'id',title:'',summary:'',body:'',seo_title:'',seo_description:'',featured_image_url:'',sort_order:0 };
@@ -43,15 +43,23 @@ export const ContentManagementView: React.FC = () => {
  useEffect(()=>{if(tab==='inquiries')void loadInquiries();},[tab,loadInquiries]);
  const setField=<K extends keyof FormState>(key:K,value:FormState[K])=>setForm(old=>({...old,[key]:value}));
  const reset=()=>{setEditing(null);setForm(blank);setPreview(false);};
- const edit=(item:PublicContentDTO)=>{
+ const edit=(item:AdminContentDTO)=>{
   setEditing(item.id);setForm({content_type:item.content_type,slug:item.slug,locale:item.locale,title:item.title,summary:item.summary||'',body:item.body,seo_title:item.seo_title||'',seo_description:item.seo_description||'',featured_image_url:item.featured_image_url||'',sort_order:item.sort_order});setPreview(false);
  };
  const save=async(e:React.FormEvent)=>{
   e.preventDefault();setSaving(true);setError('');setNotice('');
-  const body={...form,summary:form.summary||null,seo_title:form.seo_title||null,seo_description:form.seo_description||null,featured_image_url:form.featured_image_url||null};
+  const fields:PublicContentUpdateRequest={slug:form.slug,locale:form.locale,title:form.title,
+   summary:form.summary||null,body:form.body,seo_title:form.seo_title||null,
+   seo_description:form.seo_description||null,featured_image_url:form.featured_image_url||null,
+   sort_order:form.sort_order};
   try{
-   if(editing){await egvoxApi('/admin/content/'+editing,{method:'PATCH',body:JSON.stringify(body)});setNotice(isId?'Konten diperbarui.':'Content updated.');}
-   else{await egvoxApi('/admin/content',{method:'POST',body:JSON.stringify(body)});setNotice(isId?'Draft dibuat.':'Draft created.');}
+   if(editing){await egvoxApi<AdminContentDTO>('/admin/content/'+editing,{method:'PATCH',body:JSON.stringify(fields)});setNotice(isId?'Konten diperbarui.':'Content updated.');}
+   else{
+    const createPayload:PublicContentCreateRequest={content_type:form.content_type,...fields,
+     slug:form.slug,locale:form.locale,title:form.title,body:form.body};
+    await egvoxApi<AdminContentDTO>('/admin/content',{method:'POST',body:JSON.stringify(createPayload)});
+    setNotice(isId?'Draft dibuat.':'Draft created.');
+   }
    reset();await load();
   }catch(e){setError(e instanceof Error?e.message:'Unable to save content');}
   finally{setSaving(false);}
