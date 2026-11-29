@@ -316,3 +316,41 @@ Integration: customer pages use same-origin BFF and shared typed API contracts; 
 Production boundary: hosted Supabase remains unchanged. Hosted schema/storage role, Auth templates/settings, SMTP and redirects are not asserted live or verified by local CI. SMTP activation is a later operational configuration, not a blocker for backend engineering. See docs/operations/PHASE_02_HOSTED_MIGRATION_READINESS.md. Applying DDL, creating hosted Storage bucket, changing Auth settings, sending production email or deploying requires explicit release authorization.
 
 Phase 02 engineering exit criteria are met. Hosted activation remains a separate release gate; Phase 03 is not included in this implementation.
+
+
+## 11. Final closure verification — CI #308 — 2026-11-29
+
+**Exact commit verified:** `1717942756fae47b6ebf09922152f5083147a135`  
+**Workflow:** [EgvoX CI #308](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46227157772)  
+**Run result:** SUCCESS; completed; all 5 jobs completed successfully; no queued, in-progress, skipped, cancelled or failed jobs were returned by the run-jobs API.
+
+Job evidence:
+- FastAPI identity tests and isolated Supabase migration checks — SUCCESS. Disposable local Supabase started; all 3 ordered repository migrations applied; identity/RLS, invitation-delivery and verification-idempotency pgTAP steps all completed successfully; Ruff, compileall, pytest and static migration validation passed.
+- Backend pytest: **41 passed, 1 warning**. The warning is PyJWT's short-key warning in the negative test `test_unconfigured_hs256_is_rejected`; it is test-only and the test passed.
+- pgTAP: all three suites completed with “All tests successful”; suite plans are 28 + 10 + 4 = **42/42 assertions**.
+- Frontend lint/typecheck/build — SUCCESS (locked dependency install, ESLint, TypeScript, Next.js production build).
+- Semgrep 1.187.0 — SUCCESS.
+- Gitleaks 8.30.1 — SUCCESS.
+- Trivy 0.76.2 — SUCCESS.
+- Static migration validator — “Static migration checks passed for 3 file(s).”
+
+Regression closure: CI #307 exposed a route-inventory assertion formatting mismatch between quoted Python route literals and readable API documentation paths. The assertion was corrected to compare the normalized path while retaining source-route verification. The exact resulting commit is the one validated by CI #308; no test or security control was disabled or weakened.
+
+### Hosted read-only release preflight — 2026-11-29
+
+The connected Supabase project `chbnaxhkklwudynedhki` was queried read-only. Project reports ACTIVE_HEALTHY, PostgreSQL 17.12, region ap-southeast-1. Observed state:
+- `public` application tables: 0; application RLS policies: 0.
+- Supabase migration API returned an empty migration list.
+- `egvox_api` role: MISSING.
+- `verification-private` Storage bucket: MISSING; no Storage bucket rows were returned.
+- Repository application functions `is_auth_session_active`, `consume_identity_rate_limit`, and `accept_organization_invitation`: not present in hosted `public` schema.
+- Existing `public.rls_auto_enable()` remains SECURITY DEFINER with EXECUTE granted to PUBLIC, postgres, anon, authenticated and service_role. Supabase Security Advisor reports anon and authenticated exposure (WARN). This pre-existing hosted finding is a release blocker until the authorized migration revokes the exposure and the post-migration check proves closure.
+- The `ensure_rls` event trigger is enabled and owned by postgres. Supabase-managed event triggers are enabled and owned by supabase_admin.
+- Installed extensions observed include pgcrypto 1.3, uuid-ossp 1.1, pg_stat_statements 1.11 and pgtap 1.3.3. The broader extension catalogue includes many uninstalled entries; only entries with an installed_version are treated as installed.
+- Security Advisor returned the SECURITY DEFINER finding above; performance and health advisor result sets were empty.
+
+Backup/PITR availability, retention and restore-point completion could not be verified through the connected read-only tooling. No backup success is claimed. Obtain console/operator evidence before release.
+
+**Engineering status:** COMPLETE for repository implementation and exact-commit isolated CI evidence.  
+**Hosted production release:** BLOCKED / PENDING EXPLICIT RELEASE AUTHORIZATION. No hosted mutation, deployment, real-user test or production smoke test was performed.  
+This section supersedes older CI #300/#301 and historical IN PROGRESS statements in this audit. The current evidence commit itself must still pass its own CI before it becomes the final documentation commit.

@@ -107,3 +107,25 @@ Residual boundaries, not CI failures:
 5. Submission idempotency applies to POST /verification/submissions; draft submit is a locked one-time transition, not a generic replay cache.
 
 No hosted migration, Auth mutation, email send, Storage write, staging/deployment or production smoke test was performed.
+
+
+## Final exact-commit security evidence — CI #308 — 2026-11-29
+
+Commit `1717942756fae47b6ebf09922152f5083147a135`, [CI #308](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46227157772), completed SUCCESS with all 5 jobs successful:
+- Semgrep source scan: PASS.
+- Gitleaks secret scan: PASS.
+- Trivy dependency scan: PASS.
+- FastAPI/local Supabase/three migrations/three pgTAP suites/static migration validation: PASS.
+- Frontend ESLint, TypeScript and production build: PASS.
+- Backend pytest: 41 passed, 1 test-only PyJWT short-key warning.
+- pgTAP: 42/42 assertions (28 + 10 + 4) completed successfully.
+
+### Hosted security findings — read-only snapshot 2026-11-29
+
+The hosted Supabase project is still unprovisioned for Phase 02: no public application tables or RLS policies, no `egvox_api` role, no `verification-private` bucket, and no Phase 02 application functions. The migration list is empty. These are expected pre-release state, not proof of the local migration failing.
+
+**Open hosted security finding:** Supabase Security Advisor reports `public.rls_auto_enable()` as a SECURITY DEFINER function executable by anon and authenticated. Read-only catalog inspection confirms EXECUTE ACL for PUBLIC, postgres, anon, authenticated and service_role. The `ensure_rls` event trigger is enabled and owned by postgres. The repository's first migration contains the intended grant revocation, but it is not yet applied. Treat closure of this hosted finding as a mandatory pre/post-migration release verification; do not claim it has been remediated in production.
+
+Performance and health advisor result sets were empty at the time of inspection. Backup/PITR status and retention were not accessible through this read-only review and remain unverified. No hosted Auth, JWT, SMTP, redirect, MFA, Storage, role, grant, RLS or database mutation occurred.
+
+Engineering security controls are verified in source plus isolated CI/local PostgreSQL tests; hosted production enforcement remains pending the authorized release. The manual dual-control MFA factor-loss procedure remains a known operational limitation, and no automated self-service recovery is claimed.

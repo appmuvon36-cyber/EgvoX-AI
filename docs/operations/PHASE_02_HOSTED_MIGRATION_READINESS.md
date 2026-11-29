@@ -73,3 +73,41 @@ SMTP credentials, sender-domain setup, email templates and hosted redirect allow
 ## 8. Current factual status
 
 The complete migration set passed disposable local Supabase execution and pgTAP in CI #300 on commit e3f234ff9825a8c7bde909fab49b4e9705371582. Hosted production has not been changed. No production migration, Auth mutation, Storage write, email send or deployment was performed.
+
+
+## 9. Read-only hosted preflight evidence — 2026-11-29
+
+Target project `chbnaxhkklwudynedhki` was inspected through read-only project, schema, migration, extension, catalog and advisor queries. No DDL, DML, Storage write, Auth mutation or deployment was executed.
+
+Observed:
+- Project status ACTIVE_HEALTHY; PostgreSQL 17.12; region ap-southeast-1.
+- Hosted `public` schema: 0 application tables and 0 application RLS policies.
+- Hosted migration list: empty.
+- `egvox_api`: MISSING.
+- `verification-private` Storage bucket: MISSING; no bucket rows observed.
+- Phase 02 application RPCs/functions are absent.
+- `ensure_rls` event trigger: enabled, owner postgres. Supabase-managed event triggers: enabled, owner supabase_admin.
+- Existing `public.rls_auto_enable()` is SECURITY DEFINER and has EXECUTE granted to PUBLIC, postgres, anon, authenticated and service_role. Security Advisor flags anon/authenticated access. The migration's revocation is not active in hosted production.
+- Installed extension versions observed: pgcrypto 1.3, uuid-ossp 1.1, pg_stat_statements 1.11, pgtap 1.3.3. Confirm the exact migration prerequisites and extension schema before applying.
+
+### Backup evidence limitation
+
+The available connected read-only tooling did not expose backup inventory, retention configuration, PITR restore-point completion or a restore drill. Therefore backup availability and recovery readiness are **UNVERIFIED**, not PASS. Before any release, the operator must capture timestamped console evidence of the backup/PITR restore point, retention and restore procedure; do not proceed without it.
+
+### Schema drift and release consequence
+
+The hosted project remains at its pre-Phase-02 application schema baseline. The three repository migrations have not been applied. Do not infer that an empty migration list means there is no platform-managed schema or that all extension prerequisites are satisfied. Compare the full hosted migration ledger and schema-only diff with the exact release commit immediately before authorization.
+
+The existing SECURITY DEFINER exposure on `public.rls_auto_enable()` is a known hosted security blocker. The release operator must verify the migration's revocation against the actual function ACL and ensure the `ensure_rls` event trigger continues to function after revocation. Do not mutate the function/grants or event trigger outside the approved migration.
+
+## 10. Current release gate state — 2026-11-29
+
+- Engineering candidate CI #308: SUCCESS on `1717942756fae47b6ebf09922152f5083147a135`; see [run evidence](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46227157772).
+- Local migration/pgTAP/backend/frontend/security evidence: PASS as recorded in the engineering audit.
+- Hosted migration and post-migration validation: PENDING RELEASE AUTHORIZATION.
+- Backup/PITR proof: UNVERIFIED.
+- Hosted schema/role/Storage/Auth prerequisites: NOT PROVISIONED / NOT VERIFIED.
+- Existing hosted `rls_auto_enable()` SECURITY DEFINER grant exposure: OPEN RELEASE BLOCKER.
+- SMTP, sender domain, Auth templates and redirect allowlist: deferred operational setup; not a backend engineering blocker.
+
+No hosted change is authorized by this document. Phase 02 Engineering Completion and Hosted Production Release are separate statuses. Phase 03 must not begin until the engineering evidence documentation commit has its own exact-commit CI success. Hosted release remains a separate, explicitly authorized operation.

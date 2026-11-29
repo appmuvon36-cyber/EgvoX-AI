@@ -115,3 +115,26 @@ Ordered migration set:
 CI #300 on commit e3f234ff9825a8c7bde909fab49b4e9705371582 started disposable local Supabase and successfully applied the complete migration set. It passed phase02_identity_rls.test.sql, phase02_invitation_delivery.test.sql, phase02_verification_idempotency.test.sql and the static validator for all three migrations. The suites contain 42 assertions (28+10+4); all passed in CI #294 and reran successfully in #300. No hosted schema or production data was touched.
 
 Hosted project chbnaxhkklwudynedhki has NOT been migrated. Hosted role membership, Storage bucket/policies, event-trigger dependencies and Auth configuration must be checked against the live project immediately before a separately authorized release. Follow docs/operations/PHASE_02_HOSTED_MIGRATION_READINESS.md; do not manually execute SQL from this document.
+
+
+## Final exact-commit migration verification — CI #308 — 2026-11-29
+
+- Exact commit: `1717942756fae47b6ebf09922152f5083147a135`.
+- Run: [CI #308](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46227157772) — SUCCESS.
+- Disposable local Supabase startup and all three ordered migrations: PASS.
+- pgTAP: identity/RLS 28, invitation delivery 10, verification idempotency 4; **42/42 assertions PASS** across the three completed suites.
+- Backend pytest: **41 passed, 1 warning** (test-only short HS256 key warning in the negative-token test).
+- Static migration validation: 3/3 files PASS.
+
+### Hosted schema drift snapshot — read-only, 2026-11-29
+
+Connected project `chbnaxhkklwudynedhki` is ACTIVE_HEALTHY (PostgreSQL 17.12, ap-southeast-1), but hosted application schema is not provisioned:
+- 0 tables in `public`; 0 application RLS policies.
+- Hosted migration list is empty.
+- `egvox_api` is absent.
+- `verification-private` bucket is absent.
+- Phase 02 application RPCs/functions are absent.
+- Existing `ensure_rls` event trigger is enabled and owned by postgres. Supabase-managed event triggers remain enabled under supabase_admin.
+- Existing `public.rls_auto_enable()` still has SECURITY DEFINER EXECUTE grants for PUBLIC, anon, authenticated, postgres and service_role. Security Advisor flags anon/authenticated exposure. The first migration contains the planned grant hardening; it has not been applied to hosted production.
+
+This confirms the hosted project is still at its pre-Phase-02 application-schema baseline; it is not evidence of a failed local migration. Backup/PITR state is not exposed by the read-only tooling used and remains unverified. Hosted role, schema, grants, functions, Storage and Auth changes remain PENDING RELEASE AUTHORIZATION.
