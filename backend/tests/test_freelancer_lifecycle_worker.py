@@ -165,4 +165,5 @@ def test_worker_renews_job_leases_and_aborts_when_ownership_is_lost():
     assert "lease_owner=$2::uuid" in renew
     assert "status='running'" in renew
     assert "raise LeaseLost" in renew
-    assert "asyncio.wait" in runner and "work.cancel()" not in runner
+    assert "asyncio.wait" in runner and "task.cancel()" in runner
+    assert "asyncio.gather(work, heartbeat, return_exceptions=True)" in runner
