@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from shared.security import Actor, db_connection, rate_limit, require_actor, require_permission
-from .common import ProfileInput, SkillInput, _event, _freelancer_roles
+from .common import ROLE_KEYS, ProfileInput, SkillInput, _event, _freelancer_roles
 
 router = APIRouter(tags=["freelancer profiles"])
 
