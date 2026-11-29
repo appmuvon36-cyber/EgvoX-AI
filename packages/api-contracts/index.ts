@@ -332,3 +332,5 @@ export interface PublicFreelancerProfileServiceDTO {
 export interface PublicFreelancerProfileResponseDTO {
   profile: PublicFreelancerProfileDTO; services: PublicFreelancerProfileServiceDTO[];
 }
+
+export interface FreelancerQualificationDecisionRequestDTO { decision: 'verify' | 'reject' | 'request_revision'; reason?: string | null }
