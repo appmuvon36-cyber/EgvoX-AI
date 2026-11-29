@@ -1666,6 +1666,7 @@ export const CorporateLandingView: React.FC = () => {
                 </button>
               </div>
             ) : (
+              <>
               {inquirySubmitError && <p role="alert" className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-800">{inquirySubmitError}</p>}
               <form onSubmit={handleInquirySubmit} className="mt-6 space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -1885,6 +1886,7 @@ export const CorporateLandingView: React.FC = () => {
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
+              </>
             )}
           </div>
 
