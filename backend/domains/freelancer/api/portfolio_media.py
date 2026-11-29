@@ -136,39 +136,40 @@ async def upload_video_portfolio(
     }
     await _upload_private(source_path, data, mime)
     try:
-        row = await db.fetchrow("""
-          insert into public.portfolio_assets
-            (id,freelancer_user_id,listing_id,storage_path,preview_storage_path,thumbnail_storage_path,
-             original_filename,mime_type,size_bytes,checksum_sha256,ownership_basis,consent_confirmed,
-             license_identifier,permitted_purpose,redistribution_rights,ai_training_allowed,
-             restriction_notes,rights_evidence_reference,data_rights_manifest,anonymized,watermark_applied,
-             preview_duration_seconds,consent_expires_at,media_kind,media_processing_status,media_version,
-             preview_mime_type,ownership_confirmed,permission_to_publish_preview,permission_to_redistribute,
-             permission_for_commercial_use,rights_evidence_document_id,preview_expires_at,quarantined_at)
-          values($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8,$9,$10,$11,true,$12,
-             array['public_portfolio_preview']::text[],false,false,$13,$14,$15::jsonb,$16,true,30,$17,
-             'video','queued',1,'video/mp4',true,true,$18,$19,$20::uuid,$21,now())
-          returning id::text,media_processing_status,media_kind,media_version
-        """, asset_id, actor.user_id, payload.listing_id, source_path, preview_path, thumbnail_path,
-            (file.filename or "portfolio-video")[:240], mime, len(data), checksum,
-            payload.ownership_basis, payload.license_identifier, payload.restriction_notes,
-            f"evidence-document:{payload.evidence_document_id}", json.dumps(manifest),
-            payload.anonymized, payload.consent_expires_at, payload.permission_to_redistribute,
-            payload.permission_for_commercial_use, payload.evidence_document_id,
-            payload.preview_expires_at)
-        await db.execute("""
-          insert into public.portfolio_lifecycle_jobs
-            (job_type,resource_type,resource_id,idempotency_key,payload)
-          values('video_transcode','portfolio_asset',$1::uuid,$2,$3::jsonb)
-          on conflict(idempotency_key) do nothing
-        """, asset_id, f"video-transcode:{asset_id}:1",
-            json.dumps({"media_version": 1, "source_sha256": checksum}))
-        await db.execute("""
-          insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
-          values('portfolio_asset',$1::uuid,'video.quarantined',$2::jsonb)
-        """, asset_id, json.dumps({"owner_id": actor.user_id, "mime_type": mime,
-            "size_bytes": len(data), "sha256": checksum, "processing_status": "queued"}))
-        return {**dict(row), "message": "Video quarantined. Preview publication is blocked until processing and moderation complete."}
+        async with db.transaction():
+            row = await db.fetchrow("""
+              insert into public.portfolio_assets
+                (id,freelancer_user_id,listing_id,storage_path,preview_storage_path,thumbnail_storage_path,
+                 original_filename,mime_type,size_bytes,checksum_sha256,ownership_basis,consent_confirmed,
+                 license_identifier,permitted_purpose,redistribution_rights,ai_training_allowed,
+                 restriction_notes,rights_evidence_reference,data_rights_manifest,anonymized,watermark_applied,
+                 preview_duration_seconds,consent_expires_at,media_kind,media_processing_status,media_version,
+                 preview_mime_type,ownership_confirmed,permission_to_publish_preview,permission_to_redistribute,
+                 permission_for_commercial_use,rights_evidence_document_id,preview_expires_at,quarantined_at)
+              values($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8,$9,$10,$11,true,$12,
+                 array['public_portfolio_preview']::text[],false,false,$13,$14,$15::jsonb,$16,true,30,$17,
+                 'video','queued',1,'video/mp4',true,true,$18,$19,$20::uuid,$21,now())
+              returning id::text,media_processing_status,media_kind,media_version
+            """, asset_id, actor.user_id, payload.listing_id, source_path, preview_path, thumbnail_path,
+                (file.filename or "portfolio-video")[:240], mime, len(data), checksum,
+                payload.ownership_basis, payload.license_identifier, payload.restriction_notes,
+                f"evidence-document:{payload.evidence_document_id}", json.dumps(manifest),
+                payload.anonymized, payload.consent_expires_at, payload.permission_to_redistribute,
+                payload.permission_for_commercial_use, payload.evidence_document_id,
+                payload.preview_expires_at)
+            await db.execute("""
+              insert into public.portfolio_lifecycle_jobs
+                (job_type,resource_type,resource_id,idempotency_key,payload)
+              values('video_transcode','portfolio_asset',$1::uuid,$2,$3::jsonb)
+              on conflict(idempotency_key) do nothing
+            """, asset_id, f"video-transcode:{asset_id}:1",
+                json.dumps({"media_version": 1, "source_sha256": checksum}))
+            await db.execute("""
+              insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
+              values('portfolio_asset',$1::uuid,'video.quarantined',$2::jsonb)
+            """, asset_id, json.dumps({"owner_id": actor.user_id, "mime_type": mime,
+                "size_bytes": len(data), "sha256": checksum, "processing_status": "queued"}))
+            return {**dict(row), "message": "Video quarantined. Preview publication is blocked until processing and moderation complete."}
     except Exception:
         base = str(settings.supabase_url).rstrip("/")
         headers = {"apikey": settings.supabase_service_role_key or "",
