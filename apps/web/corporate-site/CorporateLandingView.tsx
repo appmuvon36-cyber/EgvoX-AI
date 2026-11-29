@@ -354,6 +354,7 @@ export const CorporateLandingView: React.FC = () => {
     setInquiryErrors({});
     setInquirySubmitError('');
     setInquirySubmitting(true);
+    const faxNumber = String(new FormData(e.currentTarget).get('fax_number') || '');
     const payload: EnterpriseInquiryCreateRequest = {
       company_name: companyName.trim(), country: country.trim(),
       company_website: website.trim() || null, business_email: businessEmail.trim(),
@@ -361,7 +362,7 @@ export const CorporateLandingView: React.FC = () => {
       domain_category: domainCategory, estimated_volume: estimatedVolume,
       delivery_format: deliveryFormat, target_deadline: targetDeadline.trim() || null,
       requirement_summary: requirementSummary.trim(), consent_to_contact: true,
-      locale, source: 'corporate_website',
+      locale, source: 'corporate_website', fax_number: faxNumber || undefined,
     };
     try {
       await egvoxPublicApi<EnterpriseInquirySubmissionDTO>('public/enterprise-inquiries', {
@@ -1610,6 +1611,7 @@ export const CorporateLandingView: React.FC = () => {
               <>
               {inquirySubmitError && <p role="alert" className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-800">{inquirySubmitError}</p>}
               <form onSubmit={handleInquirySubmit} className="mt-6 space-y-4">
+                <div aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden"><label>Fax number<input name="fax_number" type="text" tabIndex={-1} autoComplete="off" /></label></div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-semibold text-[var(--egvox-text-primary)]">
