@@ -15,7 +15,7 @@ All Phase 03 tables have RLS enabled; direct PUBLIC/anon/authenticated table gra
 
 - Configured website Origin is checked by FastAPI and same-origin is also enforced at the BFF.
 - Honeypot field rejects likely automated submissions.
-- Fixed hourly per-IP SHA-256 digest counter limits to five accepted inquiries per hour.
+- Fixed hourly HMAC digest counter limits each normalized business email to five accepted inquiries per hour. The HMAC pepper is server-only (`INQUIRY_RATE_LIMIT_SECRET`, with backend secret fallback); raw email is not stored in the rate-limit table.
 - IP digest is stored, not the raw IP or user agent.
 - Email, phone, length, locale and consent are validated server-side.
 - The backend stores the inquiry before the UI displays success.
