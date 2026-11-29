@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import field_validator
-from shared.security import Actor, db_connection, require_actor, has_recent_mfa
+from shared.security import Actor, db_connection, require_actor, has_recent_mfa, rate_limit
 
 router = APIRouter(tags=["identity"])
 
@@ -79,7 +79,7 @@ async def me(actor: Actor = Depends(require_actor), db=Depends(db_connection)):
     return {"user_id": actor.user_id, "email": actor.email, "profile": dict(row)}
 
 @router.patch("/me", response_model=MeResponse)
-async def patch_me(payload: ProfilePatch, actor: Actor = Depends(require_actor), db=Depends(db_connection)):
+async def patch_me(payload: ProfilePatch, _rate=Depends(rate_limit("identity.profile_update",30,3600)), actor: Actor = Depends(require_actor), db=Depends(db_connection)):
     v = payload.model_dump(exclude_unset=True)
     await db.execute("""update public.profiles set
         display_name=coalesce($2,display_name), phone=coalesce($3,phone),
@@ -108,7 +108,7 @@ async def roles(actor: Actor = Depends(require_actor), db=Depends(db_connection)
     return {"items": [dict(r) for r in rows]}
 
 @router.post("/onboarding/freelancer", status_code=201)
-async def freelancer(payload: FreelancerOnboarding, actor: Actor = Depends(require_actor), db=Depends(db_connection)):
+async def freelancer(payload: FreelancerOnboarding, _rate=Depends(rate_limit("identity.freelancer_onboard",5,3600)), actor: Actor = Depends(require_actor), db=Depends(db_connection)):
     allowed = {"freelancer_contributor", "freelancer_annotator", "freelancer_qa_specialist"}
     roles = set(payload.persona_roles)
     if not roles or not roles.issubset(allowed):
