@@ -507,7 +507,7 @@ class PublicFreelancerResponse(BaseModel):
 
 @router.get("/public/services",response_model=PublicCatalogResponse)
 async def public_services(role:Role|None=Query(default=None),category:str|None=Query(default=None,max_length=80),q:str|None=Query(default=None,max_length=120),limit:int=Query(default=24,ge=1,le=100),offset:int=Query(default=0,ge=0,le=10000),db=Depends(public_db_connection)):
-    if category and category.lower() in FORBIDDEN_COMMERCIAL: raise HTTPException(422,"Price filters are not supported")
+    if (category and _contains_commercial_text(category)) or (q and _contains_commercial_text(q)): raise HTTPException(422,"Commercial terms are not searchable or filterable in the public catalog")
     rows=await db.fetch("""select l.id::text,l.slug,l.role_id,l.title,l.summary,l.description,l.capability_tags,l.equipment_tools,
     l.qualifications,l.technical_details,l.capacity_units,l.capacity_period,l.availability_status,l.sla_response_hours,
     l.service_scope,l.exclusions,l.published_at,p.public_handle,p.headline,p.biography,p.experience_years,p.country_code,p.city,p.coverage
@@ -590,7 +590,7 @@ async def moderation_queue(resource_type:Resource|None=Query(default=None),statu
     if resource_type in (None,"portfolio"):
         rows=await db.fetch("""select 'portfolio' resource_type,a.id::text resource_id,a.freelancer_user_id::text freelancer_user_id,
         a.original_filename title,a.moderation_status status,l.role_id,a.created_at from public.portfolio_assets a
-        left join public.service_listings l on l.id=a.listing_id where a.moderation_status in ('pending','changes_requested','suspended')
+        left join public.service_listings l on l.id=a.listing_id where a.moderation_status in ('pending','under_review','changes_requested','suspended')
         and ($1::text is null or a.moderation_status=$1) and ($2::text is null or l.role_id=$2) order by a.created_at limit $3""",status,role_id,limit);items.extend(dict(r) for r in rows)
     return {"items":sorted(items,key=lambda x:x["created_at"],reverse=True)[:limit]}
 
