@@ -25,7 +25,7 @@ select ok(not has_table_privilege('anon','public.portfolio_assets','SELECT'),'an
 select ok(not has_table_privilege('authenticated','public.portfolio_assets','SELECT'),'authenticated clients cannot query private portfolio metadata');
 
 select ok((select not public from storage.buckets where id='egvox-freelancer-portfolio'),'portfolio storage bucket is private');
-select ok((select file_size_limit=8388608 from storage.buckets where id='egvox-freelancer-portfolio'),'portfolio object size is capped at 8 MiB');
+select ok((select file_size_limit=104857600 from storage.buckets where id='egvox-freelancer-portfolio'),'portfolio media object size is capped at 100 MiB');
 select ok((select count(*)=3 from public.permissions where id in ('freelancer.profile.write','freelancer.listing.write','freelancer.moderation.decide')),'freelancer permissions registered');
 select ok((select count(*)=0 from information_schema.columns where table_schema='public' and table_name='service_listings' and column_name in ('price','public_price','hourly_rate','unit_rate','price_range')),'public service listings contain no commercial columns');
 select ok((select count(*)=0 from pg_policies where schemaname='storage' and tablename='objects' and policyname ilike '%freelancer%'),'portfolio Storage has no direct client object policies');
