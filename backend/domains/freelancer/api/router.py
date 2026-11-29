@@ -439,7 +439,64 @@ async def revoke_portfolio(asset_id:UUID,actor:Actor=Depends(require_actor),db=D
     await _event(db,"portfolio",str(asset_id),actor.user_id,row["moderation_status"],"archived","consent_revoked","Consent revoked by owner")
     return {"id":str(asset_id),"rights_status":"revoked","public_access":"revoked","storage_purge_pending":not purged}
 
-@router.get("/public/services")
+class PublicSkillDTO(BaseModel):
+    display_name: str
+    category: str
+    verification_status: str
+
+class PublicPreviewDTO(BaseModel):
+    id: str
+    preview_endpoint: str
+
+class PublicCapabilityDTO(BaseModel):
+    id: str
+    slug: str
+    role_id: Role
+    title: str
+    summary: str
+    description: str
+    capability_tags: list[str]
+    equipment_tools: list[str]
+    qualifications: list[str]
+    technical_details: dict[str,object] = Field(default_factory=dict)
+    capacity_units: int
+    capacity_period: Literal["day","week","month"]
+    availability_status: Literal["available","limited","unavailable"]
+    sla_response_hours: int
+    service_scope: str
+    exclusions: str
+    published_at: datetime
+    public_handle: str
+    headline: str
+    biography: str
+    experience_years: float
+    country_code: str
+    city: str
+    coverage: list[str] = Field(default_factory=list)
+    skills: list[PublicSkillDTO] = Field(default_factory=list)
+    portfolio_previews: list[PublicPreviewDTO] = Field(default_factory=list)
+    recruit_path: str | None = None
+
+class PublicCatalogResponse(BaseModel):
+    items: list[PublicCapabilityDTO]
+    limit: int
+    offset: int
+
+class PublicProfileServiceDTO(BaseModel):
+    slug: str
+    role_id: Role
+    title: str
+    summary: str
+    capability_tags: list[str]
+    availability_status: Literal["available","limited","unavailable"]
+    capacity_units: int
+    capacity_period: Literal["day","week","month"]
+
+class PublicFreelancerResponse(BaseModel):
+    profile: PublicFreelancer
+    services: list[PublicProfileServiceDTO]
+
+@router.get("/public/services",response_model=PublicCatalogResponse)
 async def public_services(role:Role|None=Query(default=None),category:str|None=Query(default=None,max_length=80),q:str|None=Query(default=None,max_length=120),limit:int=Query(default=24,ge=1,le=100),offset:int=Query(default=0,ge=0,le=10000),db=Depends(public_db_connection)):
     if category and category.lower() in FORBIDDEN_COMMERCIAL: raise HTTPException(422,"Price filters are not supported")
     rows=await db.fetch("""select l.id::text,l.slug,l.role_id,l.title,l.summary,l.description,l.capability_tags,l.equipment_tools,
@@ -459,7 +516,7 @@ async def public_services(role:Role|None=Query(default=None),category:str|None=Q
         items.append(item)
     return {"items":items,"limit":limit,"offset":offset}
 
-@router.get("/public/services/{slug}")
+@router.get("/public/services/{slug}",response_model=PublicCapabilityDTO)
 async def public_service(slug:str,db=Depends(public_db_connection)):
     row=await db.fetchrow("""select l.id::text,l.slug,l.role_id,l.title,l.summary,l.description,l.capability_tags,l.equipment_tools,
     l.qualifications,l.technical_details,l.capacity_units,l.capacity_period,l.availability_status,l.sla_response_hours,
@@ -481,7 +538,7 @@ async def public_service(slug:str,db=Depends(public_db_connection)):
     out["recruit_path"]="/login?next=%2Fworkspace"
     return out
 
-@router.get("/public/freelancers/{username}")
+@router.get("/public/freelancers/{username}",response_model=PublicFreelancerResponse)
 async def public_freelancer(username:str,db=Depends(public_db_connection)):
     row=await db.fetchrow("""select public_handle,headline,biography,experience_years,country_code,city,coverage
     from public.freelancer_profiles where public_handle=$1 and profile_status='approved'""",username)
