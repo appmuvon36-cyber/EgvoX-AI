@@ -20,7 +20,6 @@ from domains.freelancer.api.profiles import get_profile
 from domains.freelancer.api.capabilities import PublicCapabilityDTO, patch_listing
 from domains.freelancer.api.portfolio import _sanitize_image, revoke_portfolio
 from domains.freelancer.api.moderation import moderate
-from domains.freelancer.api.router import router
 from domains.freelancer.api.profiles import router as profiles_router
 from domains.freelancer.api.capabilities import router as capabilities_router
 from domains.freelancer.api.portfolio import router as portfolio_router
