@@ -164,7 +164,7 @@ async def revoke_portfolio(asset_id:UUID,_rate=Depends(rate_limit("freelancer.po
       from public.portfolio_assets where id=$1::uuid and freelancer_user_id=$2::uuid for update""",asset_id,actor.user_id)
     if not row: raise HTTPException(404,"Portfolio asset not found")
     await db.execute("""update public.portfolio_assets set rights_status='revoked',moderation_status='archived',
-      revoked_at=now(),storage_purge_pending=true,updated_at=now() where id=$1::uuid""",asset_id)
+      revoked_at=now(),storage_purge_pending=true,retention_until=greatest(retention_until,now()+interval '30 days'),updated_at=now() where id=$1::uuid""",asset_id)
     await db.execute("""insert into public.portfolio_lifecycle_jobs
       (job_type,resource_type,resource_id,idempotency_key,available_at)
       values('storage_purge','portfolio_asset',$1::uuid,$2,$3)
