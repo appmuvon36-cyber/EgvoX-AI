@@ -30,6 +30,7 @@ def test_public_portfolio_rls_requires_current_rights_and_ready_derivative():
     assert "d.document_status='approved'" in MIGRATION
     assert "d.expires_at>now()" in MIGRATION
     assert "preview_expires_at>now()" in MIGRATION
+    assert "scheduled_takedown_at>now()" in MIGRATION
 
 
 def test_video_and_evidence_apis_never_return_storage_paths():
@@ -62,9 +63,12 @@ def test_lifecycle_workers_have_lock_retry_expiry_and_manual_controls():
     assert "lease_expires_at<now()" in WORKER
     assert "on conflict(idempotency_key) do nothing" in WORKER
     assert "storage_reconcile" in WORKER
+    assert "list_objects" in WORKER
+    assert "orphan_portfolio_object_count" in WORKER
     assert "legal_hold" in WORKER
     assert "retention_until" in WORKER
     assert "dead_letter" in WORKER
     assert "async def retry_lifecycle_job" in ADMIN_API
     assert "async def set_portfolio_legal_hold" in ADMIN_API
     assert "async def set_evidence_legal_hold" in ADMIN_API
+    assert "scheduled-takedown" in (ROOT / "backend/domains/freelancer/api/scheduled_lifecycle.py").read_text()
