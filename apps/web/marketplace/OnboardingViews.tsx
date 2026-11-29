@@ -1202,7 +1202,7 @@ export const EnterprisePartnershipView: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const res = validateEnterpriseInquiry(
       { companyName, businessEmail, contactPerson, contactPhone, country,
