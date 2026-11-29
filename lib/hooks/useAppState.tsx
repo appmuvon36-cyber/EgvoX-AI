@@ -373,6 +373,9 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
     getThemeClient,
     getThemeServer
   );
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
   const [activeRole, setActiveRole] = useState<PublicUserRole>('guest');
   const [savedSlugs, setSavedSlugs] = useState<string[]>([
     'dataset-memasak-egocentric-cooking',
