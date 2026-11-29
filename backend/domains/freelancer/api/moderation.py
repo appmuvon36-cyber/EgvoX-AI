@@ -128,7 +128,7 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
         target=targets[payload.decision]
         purged=False
         if payload.decision=="takedown":
-            await db.execute("update public.portfolio_assets set rights_status='takedown',moderation_status='archived',storage_purge_pending=true,moderation_reason=$2,moderated_by=$3::uuid,moderated_at=now(),updated_at=now() where id=$1::uuid",resource_id,payload.reason,actor.user_id)
+            await db.execute("update public.portfolio_assets set rights_status='takedown',moderation_status='archived',storage_purge_pending=true,retention_until=greatest(retention_until,now()+interval '30 days'),moderation_reason=$2,moderated_by=$3::uuid,moderated_at=now(),updated_at=now() where id=$1::uuid",resource_id,payload.reason,actor.user_id)
             if not row["legal_hold"]:
                 await db.execute("""insert into public.portfolio_lifecycle_jobs
                   (job_type,resource_type,resource_id,idempotency_key,available_at)
