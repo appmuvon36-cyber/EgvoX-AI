@@ -7,7 +7,12 @@ The feature remains inside the existing monorepo and modular monolith:
 - `apps/web/workspace`: freelancer-owned profile, skills, listing and portfolio management.
 - `apps/web/marketplace`: public catalog, capability detail, public freelancer profile and Recruit Freelancer CTA.
 - `apps/admin/super-admin`: moderation queue and decisions.
-- `backend/domains/freelancer/api`: profile, skill, listing, portfolio rights, public discovery and moderation API.
+- `backend/domains/freelancer/api/common.py`: shared Pydantic contracts, role allowlists and lifecycle/authorization helpers.
+- `backend/domains/freelancer/api/profiles.py`: freelancer profile and skill lifecycle.
+- `backend/domains/freelancer/api/capabilities.py`: listing CRUD, skill association and public catalog.
+- `backend/domains/freelancer/api/portfolio.py`: private media, rights/consent and preview access.
+- `backend/domains/freelancer/api/moderation.py`: profile, listing, portfolio, skill and qualification moderation.
+- `backend/domains/freelancer/api/router.py`: composition root for the bounded routers.
 - `backend/shared`: actor authorization, request context and rate limiting.
 - `packages/api-contracts`: shared TypeScript request/response contracts.
 - `supabase/migrations`: Phase 04 schema, constraints, RLS, permissions and Storage bucket.
