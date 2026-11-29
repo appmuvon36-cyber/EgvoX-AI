@@ -137,6 +137,17 @@ class StorageClient:
         if response.status_code not in (200, 201):
             raise RuntimeError(f"Derived object upload failed ({response.status_code})")
 
+    async def exists(self, bucket: str, path: str) -> bool:
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.head(
+                f"{self.base}/storage/v1/object/{bucket}/{path}", headers=self.headers
+            )
+        if response.status_code == 404:
+            return False
+        if response.status_code != 200:
+            raise RuntimeError(f"Private object reconciliation failed ({response.status_code})")
+        return True
+
     async def delete(self, bucket: str, paths: list[str]) -> None:
         safe = [path for path in paths if path and not path.startswith("/") and ".." not in path.split("/")]
         if not safe:
@@ -397,6 +408,66 @@ async def purge_resource(conn: asyncpg.Connection, job: asyncpg.Record, storage:
         await record_event(conn, job, "rights_evidence.document_purged", {"document_id": str(rid)})
 
 
+async def reconcile_storage(conn: asyncpg.Connection, job: asyncpg.Record, storage: StorageClient) -> None:
+    rows = await conn.fetch("""
+      select id::text,freelancer_user_id::text,storage_path,preview_storage_path,thumbnail_storage_path,
+        media_kind,media_processing_status,media_version,updated_at
+      from public.portfolio_assets
+      where rights_status='active' and media_processing_status='ready'
+      order by updated_at limit 100
+    """)
+    for row in rows:
+        paths = [row["preview_storage_path"]]
+        if row["media_kind"] == "video":
+            paths.append(row["thumbnail_storage_path"])
+        missing = []
+        for path in paths:
+            if path and not safe_storage_path(path, row["freelancer_user_id"], row["id"]):
+                raise RuntimeError("Reconciliation encountered an invalid server-side object path")
+            if path and not await storage.exists(PORTFOLIO_BUCKET, path):
+                missing.append(path)
+        if missing:
+            await conn.execute("""
+              update public.portfolio_assets set media_processing_status='failed',
+                media_error='Approved derivative object missing during storage reconciliation',updated_at=now()
+              where id=$1::uuid
+            """, row["id"])
+            await record_event(conn, job, "storage.preview_missing", {
+                "asset_id": row["id"], "missing_derivative_count": len(missing),
+            })
+    stale = await conn.fetch("""
+      select id::text,media_version from public.portfolio_assets
+      where media_kind='video' and rights_status='active'
+        and media_processing_status in ('queued','processing')
+        and updated_at<now()-interval '15 minutes'
+      order by updated_at limit 100
+    """)
+    for row in stale:
+        active_job = await conn.fetchval("""
+          select exists(select 1 from public.portfolio_lifecycle_jobs
+            where job_type='video_transcode' and resource_id=$1::uuid
+              and status in ('queued','running','retry') and
+              (status<>'running' or lease_expires_at>now()))
+        """, row["id"])
+        if not active_job:
+            await conn.execute("""
+              update public.portfolio_assets set media_processing_status='queued',media_error=null,updated_at=now()
+              where id=$1::uuid
+            """, row["id"])
+            await conn.execute("""
+              insert into public.portfolio_lifecycle_jobs
+                (job_type,resource_type,resource_id,idempotency_key,payload)
+              values('video_transcode','portfolio_asset',$1::uuid,$2,$3::jsonb)
+              on conflict(idempotency_key) do nothing
+            """, row["id"], f"video-transcode:{row['id']}:{row['media_version']}:reconcile",
+                json.dumps({"media_version": row["media_version"], "reconciled": True}))
+            await record_event(conn, job, "storage.video_job_requeued", {"asset_id": row["id"]})
+    await enqueue_due_jobs(conn)
+    await record_event(conn, job, "storage.reconciliation_completed", {
+        "checked_ready_assets": len(rows), "stale_processing_assets": len(stale),
+    })
+
+
 async def process_job(conn: asyncpg.Connection, job: asyncpg.Record, storage: StorageClient) -> None:
     if job["job_type"] == "video_transcode":
         await transcode_video(conn, job, storage)
@@ -405,8 +476,7 @@ async def process_job(conn: asyncpg.Connection, job: asyncpg.Record, storage: St
     elif job["job_type"] == "storage_purge":
         await purge_resource(conn, job, storage)
     elif job["job_type"] == "storage_reconcile":
-        await enqueue_due_jobs(conn)
-        await record_event(conn, job, "storage.reconciliation_completed", {"result": "queue_and_db_reconciled"})
+        await reconcile_storage(conn, job, storage)
     else:
         raise RuntimeError("Unsupported lifecycle job type")
 
