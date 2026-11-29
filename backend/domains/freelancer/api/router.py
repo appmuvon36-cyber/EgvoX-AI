@@ -363,6 +363,18 @@ async def _storage_request(method,path,body=None):
         response=await client.request(method,f"{base}/storage/v1/{path}",headers=headers,json=body if isinstance(body,dict) else None,content=body if isinstance(body,bytes) else None)
     return response
 
+async def _purge_portfolio_objects(paths):
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        return False
+    base=str(settings.supabase_url).rstrip("/")
+    headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}","Content-Type":"application/json"}
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response=await client.delete(f"{base}/storage/v1/object/egvox-freelancer-portfolio",headers=headers,json={"prefixes":[p for p in paths if p]})
+        return response.status_code in (200,204)
+    except httpx.HTTPError:
+        return False
+
 @router.get("/freelancer/portfolio")
 async def own_portfolio(actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.profile.read")
@@ -420,11 +432,12 @@ async def upload_portfolio(file:UploadFile=File(...),rights:str="",_rate=Depends
 @router.delete("/freelancer/portfolio/{asset_id}")
 async def revoke_portfolio(asset_id:UUID,actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.portfolio.manage")
-    row=await db.fetchrow("select rights_status,moderation_status from public.portfolio_assets where id=$1::uuid and freelancer_user_id=$2::uuid for update",asset_id,actor.user_id)
+    row=await db.fetchrow("select rights_status,moderation_status,storage_path,preview_storage_path from public.portfolio_assets where id=$1::uuid and freelancer_user_id=$2::uuid for update",asset_id,actor.user_id)
     if not row: raise HTTPException(404,"Portfolio asset not found")
     await db.execute("update public.portfolio_assets set rights_status='revoked',moderation_status='archived',revoked_at=now(),updated_at=now() where id=$1::uuid",asset_id)
+    purged=await _purge_portfolio_objects([row["storage_path"],row["preview_storage_path"]])
     await _event(db,"portfolio",str(asset_id),actor.user_id,row["moderation_status"],"archived","consent_revoked","Consent revoked by owner")
-    return {"id":str(asset_id),"rights_status":"revoked","public_access":"revoked"}
+    return {"id":str(asset_id),"rights_status":"revoked","public_access":"revoked","storage_purge_pending":not purged}
 
 @router.get("/public/services")
 async def public_services(role:Role|None=Query(default=None),category:str|None=Query(default=None,max_length=80),q:str|None=Query(default=None,max_length=120),limit:int=Query(default=24,ge=1,le=100),offset:int=Query(default=0,ge=0,le=10000),db=Depends(public_db_connection)):
@@ -540,7 +553,7 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
         await db.execute("""update public.service_listings set status=$2,review_reason=$3,reviewed_by=$4::uuid,reviewed_at=now(),
         published_at=case when $2='published' then now() else published_at end,updated_at=now() where id=$1::uuid""",resource_id,target,payload.reason,actor.user_id)
     else:
-        row=await db.fetchrow("select freelancer_user_id::text owner_id,moderation_status status from public.portfolio_assets where id=$1::uuid for update",resource_id)
+        row=await db.fetchrow("select freelancer_user_id::text owner_id,moderation_status status,storage_path,preview_storage_path from public.portfolio_assets where id=$1::uuid for update",resource_id)
         if not row: raise HTTPException(404,"Portfolio not found")
         _assert_moderation_transition("portfolio",row["status"],payload.decision)
         if payload.decision in {"approve","restore"}:
@@ -549,9 +562,13 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
         targets={"start_review":"under_review","approve":"approved","reject":"rejected","request_revision":"changes_requested","suspend":"suspended","restore":"approved","archive":"archived","takedown":"archived"}
         if payload.decision not in targets: raise HTTPException(422,"Unsupported portfolio decision")
         target=targets[payload.decision]
+        purged=False
         if payload.decision=="takedown":
             await db.execute("update public.portfolio_assets set rights_status='takedown',moderation_status='archived',moderation_reason=$2,moderated_by=$3::uuid,moderated_at=now(),updated_at=now() where id=$1::uuid",resource_id,payload.reason,actor.user_id)
+            purged=await _purge_portfolio_objects([row["storage_path"],row["preview_storage_path"]])
         else:
             await db.execute("update public.portfolio_assets set moderation_status=$2,moderation_reason=$3,moderated_by=$4::uuid,moderated_at=now(),updated_at=now() where id=$1::uuid",resource_id,target,payload.reason,actor.user_id)
     await _event(db,resource_type,str(resource_id),row["owner_id"],row["status"],target,payload.decision,payload.reason,actor.user_id)
-    return {"resource_type":resource_type,"resource_id":str(resource_id),"status":target,"moderator_user_id":actor.user_id}
+    result={"resource_type":resource_type,"resource_id":str(resource_id),"status":target,"moderator_user_id":actor.user_id}
+    if resource_type=="portfolio" and payload.decision=="takedown": result["storage_purge_pending"]=not purged
+    return result
