@@ -13,11 +13,11 @@ from shared.security import Actor, db_connection, public_db_connection, rate_lim
 
 router = APIRouter(tags=["freelancer network"])
 Role = Literal["freelancer_contributor","freelancer_annotator","freelancer_qa_specialist"]
-Resource = Literal["profile","listing","portfolio"]
+Resource = Literal["profile","listing","portfolio","skill"]
 Decision = Literal["start_review","approve","publish","reject","request_revision","suspend","restore","archive","takedown"]
 ROLE_KEYS = {
  "freelancer_contributor":{"activity_domains","capture_perspective","mounting","devices","resolutions","fps","formats","audio_capability","stabilization","field_of_view"},
- "freelancer_annotator":{"specializations","domain_knowledge","tools","schemas","formats","verified_qualifications","sample_output_anonymized"},
+ "freelancer_annotator":{"specializations","domain_knowledge","tools","schemas","formats","sample_output_anonymized"},
  "freelancer_qa_specialist":{"qa_capabilities","domain_knowledge","tools","checklists","qualifications","conflict_declaration","independence_notes"},
 }
 FORBIDDEN_COMMERCIAL={"price","pricing","rate","hourly_rate","unit_rate","price_range","budget","fee","fees","currency"}
@@ -174,7 +174,8 @@ def _assert_moderation_transition(resource,status,decision):
     allowed={
       "profile":{"submitted":{"start_review"},"under_review":{"approve","reject","request_revision","suspend"},"approved":{"suspend","archive"},"suspended":{"restore","archive"}},
       "listing":{"submitted":{"start_review"},"under_review":{"approve","reject","request_revision","suspend"},"approved":{"publish","suspend","archive"},"published":{"suspend","archive"},"suspended":{"restore","archive"}},
-      "portfolio":{"pending":{"start_review"},"under_review":{"approve","reject","request_revision","suspend","takedown"},"approved":{"suspend","archive","takedown"},"suspended":{"restore","archive","takedown"},"changes_requested":{"start_review"}}
+      "portfolio":{"pending":{"start_review"},"under_review":{"approve","reject","request_revision","suspend","takedown"},"approved":{"suspend","archive","takedown"},"suspended":{"restore","archive","takedown"},"changes_requested":{"start_review"}},
+      "skill":{"pending":{"approve","reject","request_revision"},"unverified":{"approve","reject","request_revision"}}
     }
     if decision not in allowed.get(resource,{}).get(status,set()):
         raise HTTPException(409,"Moderation decision is not valid for the current resource state")
@@ -253,7 +254,7 @@ async def add_skill(payload:SkillInput,actor:Actor=Depends(require_actor),db=Dep
     await _freelancer_roles(db,actor.user_id)
     row=await db.fetchrow("""insert into public.freelancer_skills(user_id,skill_code,display_name,category,evidence_reference)
     values($1::uuid,$2,$3,$4,$5) on conflict(user_id,skill_code) do update set display_name=excluded.display_name,
-    category=excluded.category,evidence_reference=excluded.evidence_reference,verification_status='unverified',
+    category=excluded.category,evidence_reference=excluded.evidence_reference,verification_status='pending',
     verified_by=null,verified_at=null returning id::text,skill_code,display_name,category,verification_status""",
     actor.user_id,payload.skill_code,payload.display_name,payload.category,payload.evidence_reference)
     return dict(row)
