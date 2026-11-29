@@ -1,6 +1,6 @@
 create extension if not exists pgtap with schema extensions;
 begin;
-select plan(29);
+select plan(33);
 select has_table('public','public_content','public CMS content table exists');
 select has_table('public','enterprise_inquiries','private enterprise inquiry table exists');
 select has_table('public','public_inquiry_rate_limits','public intake rate limit table exists');
@@ -27,6 +27,10 @@ select ok(exists(select 1 from public.role_permissions where role_id='super_admi
 select ok((select count(*)>=2 from public.public_content where content_type='faq' and status='published' and locale in ('id','en')),'published FAQ editorial content is seeded');
 select ok((select count(*)>=2 from public.public_content where content_type='landing_section' and status='published' and locale in ('id','en')),'published landing editorial content is seeded');
 select ok(exists(select 1 from storage.buckets where id='egvox-public-content' and public=true),'CMS featured image bucket exists and is public-read');
+select ok((select relrowsecurity from pg_class where oid='storage.objects'::regclass),'Supabase Storage object RLS is enabled');
+select ok(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='egvox_public_content_no_browser_insert' and permissive='RESTRICTIVE'),'CMS Storage browser insert is restrictively denied');
+select ok(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='egvox_public_content_no_browser_update' and permissive='RESTRICTIVE'),'CMS Storage browser update is restrictively denied');
+select ok(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='egvox_public_content_no_browser_delete' and permissive='RESTRICTIVE'),'CMS Storage browser delete is restrictively denied');
 select ok(not has_table_privilege('egvox_api','public.content_audit_events','UPDATE'),'backend role cannot update immutable audit events');
 select ok(not has_table_privilege('egvox_api','public.content_audit_events','DELETE'),'backend role cannot delete immutable audit events');
 select ok(exists(select 1 from pg_constraint where conrelid='public.public_content'::regclass and contype='u' and pg_get_constraintdef(oid) like '%(content_type, slug, locale)%'),'content slug uniqueness is scoped to content type, slug and locale');
