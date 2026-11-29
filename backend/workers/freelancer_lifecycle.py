@@ -166,7 +166,20 @@ class StorageClient:
             raise RuntimeError(f"Private object purge failed ({response.status_code})")
 
 async def enqueue_due_jobs(conn: asyncpg.Connection) -> None:
-    # The scheduler only enqueues due lifecycle events; request-time eligibility checks remain authoritative.
+    # Reap crashed jobs that exhausted their lease attempts; ordinary expired leases are reclaimed by claim_job.
+    await conn.execute("""
+      with exhausted as (
+        update public.portfolio_lifecycle_jobs
+        set status='dead_letter',lease_owner=null,lease_expires_at=null,
+          last_error=coalesce(last_error,'Worker lease expired after maximum attempts'),updated_at=now()
+        where status='running' and lease_expires_at<now() and attempt_count>=max_attempts
+        returning id,resource_type,resource_id,attempt_count,max_attempts
+      )
+      insert into public.portfolio_lifecycle_events(job_id,resource_type,resource_id,event_type,details)
+      select id,resource_type,resource_id,'job.dead_letter',
+        jsonb_build_object('reason','lease_expired_max_attempts','attempt',attempt_count,'max_attempts',max_attempts)
+      from exhausted
+    """)
     await conn.execute("""
       insert into public.portfolio_lifecycle_jobs
         (job_type,resource_type,resource_id,idempotency_key,available_at)
@@ -249,7 +262,7 @@ async def claim_job(conn: asyncpg.Connection, worker_id: UUID) -> asyncpg.Record
     return await conn.fetchrow("""
       with candidate as (
         select id from public.portfolio_lifecycle_jobs
-        where ((status in ('queued','retry') and available_at<=now())
+        where attempt_count<max_attempts and ((status in ('queued','retry') and available_at<=now())
           or (status='running' and lease_expires_at<now()))
         order by available_at,created_at
         for update skip locked limit 1
