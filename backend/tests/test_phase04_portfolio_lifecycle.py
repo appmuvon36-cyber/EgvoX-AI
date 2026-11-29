@@ -45,6 +45,7 @@ def test_video_and_evidence_apis_never_return_storage_paths():
     assert "storage_path" not in public_dto
     assert '@router.post("/freelancer/portfolio/rights-documents"' in EVIDENCE
     assert "Content-Disposition" in EVIDENCE
+    assert "async with db.transaction()" in EVIDENCE
     assert "Cache-Control" in EVIDENCE
     response_start = EVIDENCE.index('return {"id": str(document_id), "evidence_type": evidence_type')
     response_end = EVIDENCE.index("\n", response_start)
@@ -76,6 +77,7 @@ def test_lifecycle_workers_have_lock_retry_expiry_and_manual_controls():
     assert "async def retry_lifecycle_job" in ADMIN_API
     assert "async def set_portfolio_legal_hold" in ADMIN_API
     assert "async def set_evidence_legal_hold" in ADMIN_API
+    assert ADMIN_API.count("async with db.transaction()") >= 3
     assert "async with db.transaction()" in ADMIN_API
     assert "on conflict(idempotency_key) do nothing" in ADMIN_API
     assert "async with db.transaction()" in PORTFOLIO
