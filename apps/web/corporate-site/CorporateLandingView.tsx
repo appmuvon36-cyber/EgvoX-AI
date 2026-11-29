@@ -236,15 +236,15 @@ const RAW_PIPELINE_STAGES = [
     descEn:
       'The target workflow includes operator review and removal of sensitive segments before media proceeds to production.',
     outcomeId:
-      'Hasil Tahap 02: Segmen yang memuat wajah orang lain, dokumen pribadi, atau layar sensitif dipotong & dihapus permanen (hard-cut & purge) dari klip.',
+      'Target kontrol Tahap 02: segmen sensitif akan ditinjau dan dihapus sesuai kebijakan hak data sebelum pemrosesan.',
     outcomeEn:
-      'Stage 02 Outcome: Any frames containing bystander faces, IDs, or sensitive screens are permanently hard-cut and purged from the working clip.',
+      'Target Stage 02 control: sensitive segments will be reviewed and removed under the data-rights policy before processing.',
   },
   {
     id: 'meter',
     step: '03',
     titleId: 'Seleksi Segmen Aksi & Kalkulasi Jam Valid',
-    titleEn: 'Action Curation & Verified Hour Metering',
+    titleEn: 'Target Activity Curation & Duration Validation',
     shortId: 'Kalkulasi / Jam',
     shortEn: 'Hourly Metering',
     descId:
@@ -252,9 +252,9 @@ const RAW_PIPELINE_STAGES = [
     descEn:
       'The target model will curate activity segments matching the brief and record validated duration transparently.',
     outcomeId:
-      'Hasil Tahap 03: Tim EgvoX menyeleksi klip pergerakan yang dibutuhkan saja dan mengkalkulasi akumulasi jam tervalidasi sebagai dasar payout kontributor & paket buyer.',
+      'Target kontrol Tahap 03: aktivitas yang sesuai brief akan dicatat dan durasinya divalidasi sebelum dapat digunakan sebagai dasar penerimaan.',
     outcomeEn:
-      'Stage 03 Outcome: EgvoX curates only target movement clips and meters verified active hours transparently for contributor payouts and buyer delivery.',
+      'Target Stage 03 control: activity matching the brief will be recorded and its duration validated before acceptance.',
   },
 ];
 
@@ -546,12 +546,12 @@ export const CorporateLandingView: React.FC = () => {
               {(locale === 'id'
                 ? [
                     'Perekaman video egocentric terstruktur dengan versi Capture Specification baku.',
-                    'Layanan anotasi manusia opsional oleh annotator terverifikasi (Vendor tetap dapat memakai tim internal).',
+                    'Layanan anotasi manusia direncanakan sebagai opsi setelah Freelancer Service Catalog tersedia.',
                     'Private raw video submission & Data Rights Manifest untuk kepatuhan privasi dan lisensi.',
                   ]
                 : [
                     'Structured first-person egocentric video capture under versioned Capture Specifications.',
-                    'Optional human annotation services by verified annotators (Vendors may keep internal annotators).',
+                    'Optional human annotation is planned after the Freelancer Service Catalog becomes available.',
                     'Private raw video submission & Data Rights Manifest ensuring privacy and licensing compliance.',
                   ]
               ).map((point) => (
@@ -627,7 +627,7 @@ export const CorporateLandingView: React.FC = () => {
                         { title: 'Publish Project Catalog', desc: 'Launch project listings detailing target video hours, camera mounts, regions, and QA criteria.' },
                         { title: 'Planned Specialist Recruitment', desc: 'Talent discovery is planned after Freelancer profiles and catalogs are delivered.' },
                         { title: 'Optional Flexible Annotation', desc: 'Order collection-only when using internal annotators, or add freelance annotation hours anytime.' },
-                        { title: 'QA Gate & Structured Delivery', desc: 'Receive SHA-256 verified raw assets bundled with rights manifests and full ledger auditability.' },
+                        { title: 'QA Gate & Structured Delivery', desc: 'The target delivery model includes checksum-verified assets, rights manifests and auditable financial records after the related phases are delivered.' },
                       ]
                   ).map((item) => (
                     <div key={item.title} className="rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-4">
@@ -682,16 +682,16 @@ export const CorporateLandingView: React.FC = () => {
                 steps:
                   locale === 'id'
                     ? [
-                        'Vendor mempublikasikan Project Catalog dengan Capture Specification & tarif per jam.',
-                        'Freelancer mengajukan proposal sesuai kapasitas jam & perangkat.',
-                        'Negosiasi membentuk Work Order berversi tetap.',
-                        'Upload raw video privat, QA review, lalu delivery ke Vendor.',
+                        'Vendor Project Catalog dirancang untuk mempublikasikan brief setelah domain katalog tersedia.',
+                        'Freelancer nantinya dapat mengajukan minat sesuai kapabilitas setelah katalog dibuka.',
+                        'Work Order berversi akan dibuat melalui workflow kontrak pada fase lanjutan.',
+                        'Pengiriman media privat, QA, dan delivery akan tersedia setelah fase produksi terkait diluncurkan.',
                       ]
                     : [
-                        'Vendors publish Project Catalog briefs with versioned Capture Specs & hourly rates.',
-                        'Freelancers submit proposals tailored to weekly hourly capacity & camera rig.',
-                        'Negotiation locks an immutable Work Order.',
-                        'Private raw upload, QA verification, and structured dataset delivery.',
+                        'The Vendor Project Catalog is planned to publish briefs after its catalog domain is delivered.',
+                        'Freelancers will be able to express interest based on capability once the catalog opens.',
+                        'Versioned Work Orders are planned for a later contract workflow.',
+                        'Private media submission, QA and structured dataset delivery are planned for later production phases.',
                       ],
                 ctaHref: '/marketplace/projects',
                 ctaLabel: locale === 'id' ? 'Lihat Project Catalog' : 'Browse Project Catalog',
@@ -702,16 +702,16 @@ export const CorporateLandingView: React.FC = () => {
                 steps:
                   locale === 'id'
                     ? [
-                        'Contributor, Annotator & QA Specialist menampilkan keahlian, perangkat & portfolio terverifikasi.',
-                        'Vendor terverifikasi KYB (min. saldo Rp 5 jt) mengirim penawaran rekrutmen privat.',
-                        'Negosiasi berversi membentuk Work Order & reservasi dana terotorisasi di ledger.',
-                        'Payout diproses bertahap sesuai unit yang lolos QA Acceptance Criteria.',
+                        'Profil Contributor, Annotator & QA Specialist dirancang untuk menampilkan keahlian, perangkat, dan portfolio yang disetujui.',
+                        'Penawaran rekrutmen privat direncanakan setelah verifikasi Vendor dan workflow recruitment tersedia.',
+                        'Negosiasi dan reservasi dana akan mengikuti workflow kontrak dan ledger pada fase lanjutan.',
+                        'Payout hanya akan diproses setelah workflow pembayaran dan QA acceptance diluncurkan.',
                       ]
                     : [
-                        'Contributors, Annotators & QA Specialists showcase verified skills, equipment & consented portfolios.',
-                        'KYB-verified Vendors (min. Rp 5M settled balance) send private recruitment offers.',
-                        'Versioned negotiation locks the Work Order & authorized ledger fund reservation.',
-                        'Payouts settle per unit passing objective QA Acceptance Criteria.',
+                        'Contributor, Annotator and QA profiles are designed to show approved skills, equipment and consented portfolios.',
+                        'Private recruitment offers are planned after Vendor verification and recruitment workflows are delivered.',
+                        'Negotiation and fund reservation will follow the later contract and ledger workflows.',
+                        'Payouts will only be processed after payment and QA acceptance workflows are delivered.',
                       ],
                 ctaHref: '/marketplace/services',
                 ctaLabel: locale === 'id' ? 'Jelajahi Katalog Freelancer' : 'Browse Freelancer Catalog',
@@ -722,16 +722,16 @@ export const CorporateLandingView: React.FC = () => {
                 steps:
                   locale === 'id'
                     ? [
-                        'Enterprise mengirim RFP melalui Enterprise Data Request.',
-                        'EgvoX menyusun proposal, SLA, dan kontrak resmi.',
-                        'Platform membentuk Official Project & mengalokasikan tenaga kerja.',
-                        'Collection, annotation, QA, packaging, dan delivery terkelola.',
+                        'Enterprise dapat mengirim inquiry awal melalui formulir partnership.',
+                        'Proposal, SLA, dan kontrak memerlukan peninjauan serta fase Enterprise lanjutan.',
+                        'Official Project dan alokasi workforce direncanakan pada fase lanjutan.',
+                        'Collection, annotation, QA, packaging, dan delivery merupakan target workflow produksi.',
                       ]
                     : [
-                        'Enterprise submits requirements via Enterprise Data Request.',
-                        'EgvoX prepares tailored SLA scope, pricing, and formal contract.',
-                        'Platform provisions Official Project and allocates vetted talent.',
-                        'Managed capture, annotation, QA, packaging, and delivery.',
+                        'Enterprise can submit an initial inquiry through the partnership form.',
+                        'Proposal, SLA and contracts require review and later Enterprise phases.',
+                        'Official Projects and workforce allocation are planned for later phases.',
+                        'Managed capture, annotation, QA, packaging and delivery are target production workflows.',
                       ],
                 ctaHref: '/enterprise/partnership',
                 ctaLabel: locale === 'id' ? 'Ajukan Enterprise Request' : 'Submit Enterprise Request',
@@ -1237,12 +1237,12 @@ export const CorporateLandingView: React.FC = () => {
                 <h3 className="text-lg font-bold text-[var(--egvox-text-primary)]">
                   {locale === 'id'
                     ? 'Alur Pengolahan Video Mentah, Penghapusan Wajah & Kalkulasi Jam Valid'
-                    : 'Raw Footage Sanitization, Face Removal & Verified Hour Metering'}
+                    : 'Target Media Governance & Duration Validation Model'}
                 </h3>
                 <p className="mt-1 text-xs sm:text-sm text-[var(--egvox-text-secondary)]">
                   {locale === 'id'
                     ? 'Setiap setor video mentah diseleksi secara objektif: hanya segmen gerakan yang dibutuhkan yang diambil, frame berisi wajah dipotong permanen, dan durasi valid dihitung per jam oleh Tim EgvoX.'
-                    : 'Every raw submission is objectively curated: only required task movements are extracted, accidental face frames are permanently cut, and verified active hours are metered by EgvoX.'}
+                    : 'The target media workflow is designed to review task relevance, privacy risks and duration before production acceptance becomes available.'}
                 </p>
               </div>
               <div className="inline-flex flex-wrap gap-1.5 rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-1 shrink-0">
@@ -1361,8 +1361,8 @@ export const CorporateLandingView: React.FC = () => {
               <div className="pt-2 border-t border-[var(--egvox-border-default)] flex flex-wrap items-center justify-between gap-3 text-xs">
                 <span className="text-[var(--egvox-text-muted)]">
                   {locale === 'id'
-                    ? 'Hanya durasi aktivitas valid & bebas wajah yang dihitung ke payout'
-                    : 'Only face-free, task-relevant duration counts toward payout'}
+                    ? 'Validasi durasi dan payout akan mengikuti workflow QA serta pembayaran pada fase lanjutan'
+                    : 'Duration validation and payouts depend on later QA and payment workflows'}
                 </span>
                 <Link
                   href="/onboarding/freelancer"
@@ -1435,8 +1435,8 @@ export const CorporateLandingView: React.FC = () => {
               title: locale === 'id' ? 'Kontributor / Freelancer' : 'Contributors / Freelancers',
               desc:
                 locale === 'id'
-                  ? 'Ambil proyek video egocentric, tawarkan jasa perekaman atau anotasi per jam, dan pantau pembayaran milestone.'
-                  : 'Take egocentric capture briefs, publish hourly capture/annotation gigs, and track milestone payouts.',
+                  ? 'Daftarkan minat sebagai Contributor; katalog layanan dan pembayaran milestone akan dibuka bertahap.'
+                  : 'Register interest as a Contributor; service listings and milestone payments will roll out in later phases.',
               href: '/onboarding/freelancer',
               cta: locale === 'id' ? 'Daftar Freelancer' : 'Join as Freelancer',
               icon: Camera,
@@ -1445,8 +1445,8 @@ export const CorporateLandingView: React.FC = () => {
               title: 'Dataset Vendor / Provider',
               desc:
                 locale === 'id'
-                  ? 'Publikasikan Project Catalog, rekrut kontributor terverifikasi, dan kelola pengumpulan dataset dengan QA.'
-                  : 'Publish Project Catalog briefs, hire vetted contributors, and oversee QA-backed collection.',
+                  ? 'Daftarkan organisasi Vendor; publikasi project dan recruitment akan tersedia setelah fase katalog dan matching.'
+                  : 'Register a Vendor organization; project publishing and recruitment will follow the catalog and matching phases.',
               href: '/onboarding/vendor',
               cta: locale === 'id' ? 'Daftar Dataset Vendor' : 'Register Dataset Vendor',
               icon: Building2,
@@ -1596,8 +1596,8 @@ export const CorporateLandingView: React.FC = () => {
                 </div>
                 <p className="text-sm text-[var(--egvox-text-secondary)]">
                   {locale === 'id'
-                    ? 'Tim Partnership EgvoX akan menghubungi Anda untuk sesi discovery, penentuan spesifikasi teknis, dan penyusunan proposal resmi.'
-                    : 'EgvoX Partnership Team will reach out for discovery, technical capture specification alignment, and official proposal drafting.'}
+                    ? 'Permintaan Anda telah tersimpan untuk ditinjau tim Partnership. Pengiriman formulir belum menghasilkan proposal atau kontrak otomatis.'
+                    : 'Your inquiry has been recorded for Partnership team review. Submission does not automatically create a proposal or contract.'}
                 </p>
                 <button
                   type="button"
@@ -1736,10 +1736,10 @@ export const CorporateLandingView: React.FC = () => {
                       className="mt-1 w-full rounded-lg border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] px-3.5 py-2.5 text-sm focus:border-[#027F86] focus:outline-none"
                     >
                       <option value="20 – 50 jam">
-                        {locale === 'id' ? '20 – 50 jam video tervalidasi' : '20 – 50 verified video hours'}
+                        {locale === 'id' ? 'Estimasi 20 – 50 jam video' : 'Estimated 20 – 50 video hours'}
                       </option>
                       <option value="50 – 250 jam">
-                        {locale === 'id' ? '50 – 250 jam video tervalidasi' : '50 – 250 verified video hours'}
+                        {locale === 'id' ? 'Estimasi 50 – 250 jam video' : 'Estimated 50 – 250 video hours'}
                       </option>
                       <option value="250 – 1.000 jam">
                         {locale === 'id' ? '250 – 1.000 jam (Skala Enterprise)' : '250 – 1,000 hours (Enterprise Scale)'}
