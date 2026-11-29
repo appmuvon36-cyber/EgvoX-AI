@@ -30,6 +30,7 @@ alter table public.portfolio_assets
   add column if not exists quarantined_at timestamptz,
   add column if not exists retention_until timestamptz not null default (now()+interval '30 days'),
   add column if not exists preview_expires_at timestamptz,
+  add column if not exists scheduled_takedown_at timestamptz,
   add column if not exists legal_hold boolean not null default false,
   add column if not exists ownership_confirmed boolean not null default false,
   add column if not exists permission_to_publish_preview boolean not null default false,
@@ -170,7 +171,7 @@ create policy rights_evidence_worker_all on public.rights_evidence_documents for
 drop policy if exists portfolio_jobs_api_insert on public.portfolio_lifecycle_jobs;
 create policy portfolio_jobs_api_insert on public.portfolio_lifecycle_jobs for insert to egvox_api
  with check (
-   (job_type='video_transcode' and resource_type='portfolio_asset'
+   (job_type in ('video_transcode','portfolio_expiry') and resource_type='portfolio_asset'
      and (public.has_permission('freelancer.portfolio.manage',null) or public.has_permission('freelancer.moderation.decide',null))
      and exists(select 1 from public.portfolio_assets a where a.id=resource_id
        and (a.freelancer_user_id=auth.uid() or public.has_permission('freelancer.moderation.decide',null))))
@@ -208,6 +209,7 @@ create policy portfolio_assets_api_select on public.portfolio_assets for select 
    and ownership_confirmed=true and permission_to_publish_preview=true and consent_confirmed=true
    and (consent_expires_at is null or consent_expires_at>now())
    and (preview_expires_at is null or preview_expires_at>now())
+   and (scheduled_takedown_at is null or scheduled_takedown_at>now())
    and exists(select 1 from public.rights_evidence_documents d where d.id=rights_evidence_document_id
      and d.document_status='approved' and d.revoked_at is null and d.purged_at is null
      and (d.expires_at is null or d.expires_at>now()))
