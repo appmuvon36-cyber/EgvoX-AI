@@ -1,0 +1,231 @@
+from __future__ import annotations
+import hashlib, json, re
+from datetime import datetime, timezone
+from typing import Literal
+from uuid import UUID
+import asyncpg
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, EmailStr, Field
+from shared.security import Actor, db_connection, public_db_connection, rate_limit, require_actor, require_permission
+
+router = APIRouter(tags=["public content and CMS"])
+ContentType = Literal["landing_section", "faq", "resource"]
+ContentStatus = Literal["draft", "published", "scheduled", "archived"]
+InquiryStatus = Literal["submitted", "reviewing", "contacted", "qualified", "closed"]
+
+class ContentFields(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    content_type: ContentType
+    slug: str = Field(min_length=2,max_length=120,pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    locale: Literal["id","en"]
+    title: str = Field(min_length=2,max_length=180)
+    summary: str | None = Field(default=None,max_length=500)
+    body: str = Field(min_length=1,max_length=30000)
+    seo_title: str | None = Field(default=None,max_length=70)
+    seo_description: str | None = Field(default=None,max_length=180)
+    featured_image_url: AnyHttpUrl | None = None
+    sort_order: int = Field(default=0,ge=-10000,le=10000)
+class ContentCreate(ContentFields): pass
+class ContentUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    slug: str | None = Field(default=None,min_length=2,max_length=120,pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    locale: Literal["id","en"] | None = None
+    title: str | None = Field(default=None,min_length=2,max_length=180)
+    summary: str | None = Field(default=None,max_length=500)
+    body: str | None = Field(default=None,min_length=1,max_length=30000)
+    seo_title: str | None = Field(default=None,max_length=70)
+    seo_description: str | None = Field(default=None,max_length=180)
+    featured_image_url: AnyHttpUrl | None = None
+    sort_order: int | None = Field(default=None,ge=-10000,le=10000)
+class PublishInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    publish_at: datetime | None = None
+class EnterpriseInquiryCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    company_name: str = Field(min_length=2,max_length=180)
+    country: str = Field(min_length=2,max_length=80)
+    company_website: AnyHttpUrl | None = None
+    business_email: EmailStr
+    contact_person: str = Field(min_length=2,max_length=160)
+    contact_phone: str = Field(min_length=8,max_length=40)
+    domain_category: str = Field(min_length=2,max_length=120)
+    estimated_volume: str = Field(min_length=2,max_length=80)
+    delivery_format: str | None = Field(default=None,max_length=120)
+    target_deadline: str | None = Field(default=None,max_length=120)
+    requirement_summary: str = Field(min_length=20,max_length=5000)
+    consent_to_contact: Literal[True]
+    locale: Literal["id","en"] = "id"
+    source: Literal["corporate_website","enterprise_partnership"] = "corporate_website"
+    fax_number: str | None = Field(default=None,max_length=120)
+class InquiryStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: InquiryStatus
+
+CONTENT_COLUMNS={"slug","locale","title","summary","body","seo_title","seo_description","featured_image_url","sort_order"}
+CONTENT_SELECT="""id::text,content_type,slug,locale,title,summary,body,seo_title,seo_description,
+featured_image_url,sort_order,status,publish_at,published_at,created_by::text,updated_by::text,created_at,updated_at"""
+
+def _content_row(row):
+    item=dict(row)
+    if item.get("featured_image_url") is not None: item["featured_image_url"]=str(item["featured_image_url"])
+    return item
+
+async def _publish_due_content(db):
+    due=await db.fetch("""update public.public_content set status='published',published_at=now(),updated_at=now()
+        where status='scheduled' and publish_at is not null and publish_at<=now()
+        returning id::text,content_type,slug,locale""")
+    for item in due:
+        await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id,metadata)
+            values(null,'content.auto_published','public_content',$1::uuid,$2::jsonb)""",
+            item["id"],json.dumps({k:item[k] for k in ("content_type","slug","locale")}))
+
+@router.get("/content")
+async def public_content_list(content_type: ContentType | None = Query(default=None),
+    locale: Literal["id","en"] = Query(default="id"),limit: int = Query(default=100,ge=1,le=100),
+    db=Depends(public_db_connection)):
+    await _publish_due_content(db)
+    rows=await db.fetch(f"""select {CONTENT_SELECT} from public.public_content
+        where status='published' and published_at is not null and published_at<=now()
+        and locale=$1 and ($2::text is null or content_type=$2)
+        order by content_type,sort_order,created_at desc limit $3""",locale,content_type,limit)
+    return {"items":[_content_row(row) for row in rows]}
+
+@router.get("/content/{content_type}/{slug}")
+async def public_content_detail(content_type: ContentType,slug: str,
+    locale: Literal["id","en"] = Query(default="id"),db=Depends(public_db_connection)):
+    await _publish_due_content(db)
+    row=await db.fetchrow(f"""select {CONTENT_SELECT} from public.public_content
+        where content_type=$1 and slug=$2 and locale=$3 and status='published'
+        and published_at is not null and published_at<=now()""",content_type,slug,locale)
+    if not row: raise HTTPException(404,"Published content not found")
+    return _content_row(row)
+
+@router.post("/public/enterprise-inquiries",status_code=201)
+async def create_enterprise_inquiry(payload: EnterpriseInquiryCreate,request: Request,db=Depends(public_db_connection)):
+    if payload.fax_number and payload.fax_number.strip(): raise HTTPException(400,"Request could not be accepted")
+    remote_ip=request.client.host if request.client else "unknown"
+    user_agent=request.headers.get("user-agent","")[:256]
+    key_hash=hashlib.sha256(f"{remote_ip}|{user_agent}".encode("utf-8")).hexdigest()
+    hit=await db.fetchval("""insert into public.public_inquiry_rate_limits(key_hash,window_started_at,hit_count)
+        values($1,date_trunc('hour',now()),1)
+        on conflict(key_hash,window_started_at) do update
+        set hit_count=public.public_inquiry_rate_limits.hit_count+1
+        where public.public_inquiry_rate_limits.hit_count<5 returning hit_count""",key_hash)
+    if hit is None: raise HTTPException(429,"Too many inquiries. Please try again later.",headers={"Retry-After":"3600"})
+    await db.execute("delete from public.public_inquiry_rate_limits where window_started_at<now()-interval '2 days'")
+    row=await db.fetchrow("""insert into public.enterprise_inquiries
+        (company_name,country,company_website,business_email,contact_person,contact_phone,domain_category,
+        estimated_volume,delivery_format,target_deadline,requirement_summary,consent_to_contact,locale,source)
+        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true,$12,$13) returning id::text,status,created_at""",
+        payload.company_name.strip(),payload.country.strip(),str(payload.company_website) if payload.company_website else None,
+        str(payload.business_email).lower(),payload.contact_person.strip(),re.sub(r"[^0-9+]","",payload.contact_phone),
+        payload.domain_category.strip(),payload.estimated_volume.strip(),payload.delivery_format,payload.target_deadline,
+        payload.requirement_summary.strip(),payload.locale,payload.source)
+    await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id,metadata)
+        values(null,'inquiry.submitted','enterprise_inquiry',$1::uuid,jsonb_build_object('source',$2,'locale',$3))""",
+        row["id"],payload.source,payload.locale)
+    return dict(row)
+
+@router.get("/admin/content")
+async def admin_content_list(content_type: ContentType | None = Query(default=None),
+    status: ContentStatus | None = Query(default=None),locale: Literal["id","en"] | None = Query(default=None),
+    actor: Actor = Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"content.read")
+    rows=await db.fetch(f"""select {CONTENT_SELECT} from public.public_content
+        where ($1::text is null or content_type=$1) and ($2::text is null or status=$2)
+        and ($3::text is null or locale=$3) order by content_type,sort_order,locale,updated_at desc""",
+        content_type,status,locale)
+    return {"items":[_content_row(row) for row in rows]}
+
+@router.post("/admin/content",status_code=201)
+async def admin_content_create(payload: ContentCreate,_rate=Depends(rate_limit("cms.content_create",30,3600)),
+    actor: Actor = Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"content.create")
+    try:
+        row=await db.fetchrow(f"""insert into public.public_content
+            (content_type,slug,locale,title,summary,body,seo_title,seo_description,featured_image_url,
+            sort_order,status,created_by,updated_by)
+            values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'draft',$11::uuid,$11::uuid) returning {CONTENT_SELECT}""",
+            payload.content_type,payload.slug,payload.locale,payload.title.strip(),payload.summary,payload.body,
+            payload.seo_title,payload.seo_description,str(payload.featured_image_url) if payload.featured_image_url else None,
+            payload.sort_order,actor.user_id)
+    except asyncpg.UniqueViolationError as exc:
+        raise HTTPException(409,"A content item with this type, slug and locale already exists") from exc
+    await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id,metadata)
+        values($1::uuid,'content.created','public_content',$2::uuid,jsonb_build_object('content_type',$3,'slug',$4,'locale',$5))""",
+        actor.user_id,row["id"],payload.content_type,payload.slug,payload.locale)
+    return _content_row(row)
+
+@router.patch("/admin/content/{content_id}")
+async def admin_content_update(content_id: UUID,payload: ContentUpdate,
+    _rate=Depends(rate_limit("cms.content_update",60,3600)),actor: Actor = Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"content.update")
+    values=payload.model_dump(exclude_unset=True)
+    if not values: raise HTTPException(422,"At least one content field must be supplied")
+    assignments,params=[],[str(content_id)]
+    for key,value in values.items():
+        if key not in CONTENT_COLUMNS: continue
+        if key=="featured_image_url" and value is not None: value=str(value)
+        params.append(value)
+        assignments.append("{}=$".format(key)+str(len(params)))
+    params.append(actor.user_id)
+    assignments.extend(["updated_by=$"+str(len(params))+"::uuid","updated_at=now()"])
+    try:
+        row=await db.fetchrow(f"""update public.public_content set {','.join(assignments)}
+            where id=$1::uuid returning {CONTENT_SELECT}""",*params)
+    except asyncpg.UniqueViolationError as exc:
+        raise HTTPException(409,"A content item with this type, slug and locale already exists") from exc
+    if not row: raise HTTPException(404,"Content item not found")
+    await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id,metadata)
+        values($1::uuid,'content.updated','public_content',$2::uuid,jsonb_build_object('fields',$3::text[]))""",
+        actor.user_id,content_id,sorted(values.keys()))
+    return _content_row(row)
+
+@router.post("/admin/content/{content_id}/publish")
+async def admin_content_publish(content_id: UUID,payload: PublishInput,
+    _rate=Depends(rate_limit("cms.content_publish",30,3600)),actor: Actor = Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"content.publish")
+    publish_at=payload.publish_at or datetime.now(timezone.utc)
+    if publish_at.tzinfo is None: publish_at=publish_at.replace(tzinfo=timezone.utc)
+    scheduled=publish_at>datetime.now(timezone.utc)
+    row=await db.fetchrow(f"""update public.public_content set status=$2,publish_at=$3,
+        published_at=case when $2='published' then now() else null end,updated_by=$4::uuid,updated_at=now()
+        where id=$1::uuid returning {CONTENT_SELECT}""",content_id,"scheduled" if scheduled else "published",publish_at,actor.user_id)
+    if not row: raise HTTPException(404,"Content item not found")
+    await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id,metadata)
+        values($1::uuid,$2,'public_content',$3::uuid,jsonb_build_object('publish_at',$4::timestamptz))""",
+        actor.user_id,"content.scheduled" if scheduled else "content.published",content_id,publish_at)
+    return _content_row(row)
+
+@router.post("/admin/content/{content_id}/archive")
+async def admin_content_archive(content_id: UUID,_rate=Depends(rate_limit("cms.content_archive",30,3600)),
+    actor: Actor = Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"content.archive")
+    row=await db.fetchrow(f"""update public.public_content set status='archived',updated_by=$2::uuid,updated_at=now()
+        where id=$1::uuid and status<>'archived' returning {CONTENT_SELECT}""",content_id,actor.user_id)
+    if not row: raise HTTPException(404,"Content item not found")
+    await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id)
+        values($1::uuid,'content.archived','public_content',$2::uuid)""",actor.user_id,content_id)
+    return _content_row(row)
+
+@router.get("/admin/enterprise-inquiries")
+async def admin_enterprise_inquiries(status: InquiryStatus | None = Query(default=None),
+    actor: Actor = Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"enterprise.inquiry.read")
+    rows=await db.fetch("""select id::text,company_name,country,company_website,business_email,contact_person,
+        contact_phone,domain_category,estimated_volume,delivery_format,target_deadline,requirement_summary,
+        locale,source,status,created_at,updated_at from public.enterprise_inquiries
+        where ($1::text is null or status=$1) order by created_at desc limit 250""",status)
+    return {"items":[dict(row) for row in rows]}
+
+@router.patch("/admin/enterprise-inquiries/{inquiry_id}")
+async def admin_update_enterprise_inquiry(inquiry_id: UUID,payload: InquiryStatusUpdate,
+    _rate=Depends(rate_limit("cms.inquiry_update",60,3600)),actor: Actor = Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"enterprise.inquiry.update")
+    row=await db.fetchrow("""update public.enterprise_inquiries set status=$2,updated_at=now()
+        where id=$1::uuid returning id::text,status,updated_at""",inquiry_id,payload.status)
+    if not row: raise HTTPException(404,"Enterprise inquiry not found")
+    await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id,metadata)
+        values($1::uuid,'inquiry.status_updated','enterprise_inquiry',$2::uuid,jsonb_build_object('status',$3))""",
+        actor.user_id,inquiry_id,payload.status)
+    return dict(row)
