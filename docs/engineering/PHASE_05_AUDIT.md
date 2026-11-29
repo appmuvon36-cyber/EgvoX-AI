@@ -33,7 +33,16 @@ Audit baseline: `main` at `07847c7a083a897e6274d7d20df1ba5c81a9f3f8` (2026-11-30
 - Public endpoints use explicit DTO/select lists and require approved, currently eligible Vendor publication.
 - Business browser CRUD remains routed through FastAPI and the typed same-origin API client.
 
-## Remaining verification gates
-- Run repository CI against the exact Phase 05 commit.
-- Apply the ordered migration chain only under a separately authorized release.
-- Verify hosted API/database behavior only after the dependency migrations have been applied under release authorization.
+## Verification result — exact Phase 05 commit
+- Final implementation commit: `24752b0e80709b73ed97adb45aed98bd02953879`.
+- GitHub Actions run: [46292775388](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46292775388) — **success** on the exact commit.
+- Frontend ESLint, TypeScript and Next.js production build: passed.
+- Gitleaks, Semgrep and Trivy: passed.
+- Disposable local Supabase startup and all repository migrations: passed.
+- Phase 02 security/invitation/verification pgTAP, Phase 03 CMS pgTAP, Phase 04 freelancer/portfolio pgTAP and Phase 05 Vendor Project Catalog pgTAP: passed.
+- Python static checks, isolated identity/invitation tests and static migration validation: passed.
+
+## Remaining release gates
+- Hosted Phase 03/04 migrations are not recorded in the target Supabase migration ledger. Phase 04 must be released before Phase 05 because Phase 05 application/invitation eligibility depends on Phase 04 freelancer tables.
+- Apply Phase 04 and then Phase 05 migrations only under separately authorized release approval.
+- Hosted API/database verification and deployment remain pending; neither was performed in this implementation.
