@@ -64,13 +64,13 @@ alter table public.portfolio_assets add constraint portfolio_assets_media_durati
 alter table public.portfolio_assets drop constraint if exists portfolio_assets_preview_permission_check;
 alter table public.portfolio_assets add constraint portfolio_assets_preview_permission_check
   check (not permission_to_publish_preview or (ownership_confirmed and consent_confirmed));
-do $
+do $phase04$
 begin
   if not exists(select 1 from pg_constraint where conname='portfolio_assets_id_owner_unique') then
     alter table public.portfolio_assets add constraint portfolio_assets_id_owner_unique unique(id,freelancer_user_id);
   end if;
 end;
-$;
+$phase04$;
 
 create table if not exists public.rights_evidence_documents (
   id uuid primary key default gen_random_uuid(),
