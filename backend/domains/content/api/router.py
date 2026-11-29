@@ -1,5 +1,5 @@
 from __future__ import annotations
-import hashlib, json, re
+import hashlib, hmac, json, re
 from datetime import datetime, timezone
 from typing import Literal
 from uuid import UUID
@@ -137,8 +137,11 @@ async def create_enterprise_inquiry(payload: EnterpriseInquiryCreate,request: Re
     if request.headers.get("origin") != allowed_origin:
         raise HTTPException(403,"Request origin is not allowed")
     if payload.fax_number and payload.fax_number.strip(): raise HTTPException(400,"Request could not be accepted")
-    remote_ip=request.client.host if request.client else "unknown"
-    key_hash=hashlib.sha256(remote_ip.encode("utf-8")).hexdigest()
+    normalized_email=str(payload.business_email).strip().lower()
+    pepper=settings.inquiry_rate_limit_secret or settings.supabase_service_role_key or settings.supabase_jwt_secret or settings.database_url
+    if not pepper:
+        raise HTTPException(503,"Inquiry intake is temporarily unavailable")
+    key_hash=hmac.new(pepper.encode("utf-8"),normalized_email.encode("utf-8"),hashlib.sha256).hexdigest()
     normalized_phone=re.sub(r"[^0-9+]","",payload.contact_phone)
     if len(normalized_phone)<8:
         raise HTTPException(422,"A valid contact phone number is required")
@@ -154,7 +157,7 @@ async def create_enterprise_inquiry(payload: EnterpriseInquiryCreate,request: Re
         estimated_volume,delivery_format,target_deadline,requirement_summary,consent_to_contact,locale,source)
         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true,$12,$13) returning id::text,status,created_at""",
         payload.company_name.strip(),payload.country.strip(),str(payload.company_website) if payload.company_website else None,
-        str(payload.business_email).lower(),payload.contact_person.strip(),normalized_phone,
+        normalized_email,payload.contact_person.strip(),normalized_phone,
         payload.domain_category.strip(),payload.estimated_volume.strip(),payload.delivery_format,payload.target_deadline,
         payload.requirement_summary.strip(),payload.locale,payload.source)
     await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id,metadata)
@@ -260,10 +263,25 @@ async def admin_enterprise_inquiries(status: InquiryStatus | None = Query(defaul
 async def admin_update_enterprise_inquiry(inquiry_id: UUID,payload: InquiryStatusUpdate,
     _rate=Depends(rate_limit("cms.inquiry_update",60,3600)),actor: Actor = Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"enterprise.inquiry.update")
+    current=await db.fetchrow("select status from public.enterprise_inquiries where id=$1::uuid for update",inquiry_id)
+    if not current: raise HTTPException(404,"Enterprise inquiry not found")
+    allowed_transitions={
+        "submitted":{"reviewing","closed"},
+        "reviewing":{"contacted","qualified","closed"},
+        "contacted":{"qualified","closed"},
+        "qualified":{"closed"},
+        "closed":set(),
+    }
+    previous=current["status"]
+    if payload.status==previous:
+        row=await db.fetchrow("select id::text,status,updated_at from public.enterprise_inquiries where id=$1::uuid",inquiry_id)
+        return dict(row)
+    if payload.status not in allowed_transitions[previous]:
+        raise HTTPException(409,f"Invalid inquiry status transition: {previous} -> {payload.status}")
     row=await db.fetchrow("""update public.enterprise_inquiries set status=$2,updated_at=now()
         where id=$1::uuid returning id::text,status,updated_at""",inquiry_id,payload.status)
-    if not row: raise HTTPException(404,"Enterprise inquiry not found")
     await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id,metadata)
-        values($1::uuid,'inquiry.status_updated','enterprise_inquiry',$2::uuid,jsonb_build_object('status',$3))""",
-        actor.user_id,inquiry_id,payload.status)
+        values($1::uuid,'inquiry.status_updated','enterprise_inquiry',$2::uuid,
+          jsonb_build_object('from',$3,'to',$4))""",
+        actor.user_id,inquiry_id,previous,payload.status)
     return dict(row)
