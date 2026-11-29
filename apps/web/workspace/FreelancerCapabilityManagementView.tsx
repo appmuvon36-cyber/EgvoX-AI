@@ -2,11 +2,12 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import {egvoxApi} from '@/lib/egvox-api';
 import {useAppState} from '@/lib/hooks/useAppState';
+import type {FreelancerProfileDTO,FreelancerProfileResponseDTO,FreelancerProfileUpsertRequestDTO,FreelancerCapabilityListingDTO,FreelancerCapabilityCreateRequestDTO,FreelancerPortfolioAssetDTO,FreelancerSkillDTO,FreelancerSkillCreateRequestDTO,FreelancerRoleId,FreelancerPortfolioRightsRequestDTO} from '@/packages/api-contracts';
 
-type Listing={id:string;slug:string;role_id:string;title:string;summary:string;description:string;status:string;capability_tags:string[];equipment_tools:string[];qualifications:string[];technical_details:Record<string,unknown>;skill_ids:string[];capacity_units:number;capacity_period:string;availability_status:string;sla_response_hours:number;service_scope:string;exclusions:string;review_reason?:string|null};
-type Asset={id:string;listing_id:string|null;original_filename:string;rights_status:string;moderation_status:string;license_identifier:string;consent_expires_at:string|null;watermark_applied:boolean};
-type Skill={id:string;skill_code:string;display_name:string;category:string;verification_status:string;evidence_reference?:string|null};
-type Role='freelancer_contributor'|'freelancer_annotator'|'freelancer_qa_specialist';
+type Listing=FreelancerCapabilityListingDTO;
+type Asset=FreelancerPortfolioAssetDTO;
+type Skill=FreelancerSkillDTO;
+type Role=FreelancerRoleId;
 const ROLE_LABEL:Record<Role,string>={freelancer_contributor:'Video Contributor',freelancer_annotator:'Data Annotator',freelancer_qa_specialist:'QA Specialist'};
 const DEFAULT_DETAILS:Record<Role,string>={
  freelancer_contributor:JSON.stringify({activity_domains:[],capture_perspective:'egocentric',mounting:[],devices:[],resolutions:[],fps:[],formats:[],audio_capability:'optional'},null,2),
@@ -16,7 +17,7 @@ const DEFAULT_DETAILS:Record<Role,string>={
 const blankListing={slug:'',role_id:'freelancer_contributor' as Role,title:'',summary:'',description:'',capability_tags:'',equipment_tools:'',qualifications:'',technical_details:'{}',capacity_units:'1',capacity_period:'week',availability_status:'available',sla_response_hours:'48',service_scope:'',exclusions:''};
 export const FreelancerCapabilityManagementView:React.FC=()=>{
  const {locale}=useAppState();const id=locale==='id';
- const [profile,setProfile]=useState<any>(null);const [listings,setListings]=useState<Listing[]>([]);const [assets,setAssets]=useState<Asset[]>([]);const [skills,setSkills]=useState<Skill[]>([]);const [availableRoles,setAvailableRoles]=useState<Role[]>([]);
+ const [profile,setProfile]=useState<FreelancerProfileDTO|null>(null);const [listings,setListings]=useState<Listing[]>([]);const [assets,setAssets]=useState<Asset[]>([]);const [skills,setSkills]=useState<Skill[]>([]);const [availableRoles,setAvailableRoles]=useState<Role[]>([]);
  const [roles,setRoles]=useState<Role[]>(['freelancer_contributor']);const [details,setDetails]=useState<Record<Role,string>>(DEFAULT_DETAILS);
  const [form,setForm]=useState({public_handle:'',headline:'',biography:'',experience_years:'0',country_code:'ID',city:'',coverage:'',capacity_units:'1',capacity_period:'week',availability_status:'available',sla_response_hours:'48',service_scope:'',exclusions:''});
  const [listing,setListing]=useState(blankListing);const [editingId,setEditingId]=useState<string|null>(null);const [selectedSkillIds,setSelectedSkillIds]=useState<string[]>([]);const [skillForm,setSkillForm]=useState({skill_code:'',display_name:'',category:'domain',evidence_reference:''});
@@ -25,12 +26,12 @@ export const FreelancerCapabilityManagementView:React.FC=()=>{
  const load=useCallback(async()=>{
    setError('');
    const [p,l,a,s]=await Promise.all([
-     egvoxApi<any>('freelancer/profile'),egvoxApi<{items:Listing[]}>('freelancer/services'),egvoxApi<{items:Asset[]}>('freelancer/portfolio'),egvoxApi<{items:Skill[]}>('freelancer/skills')
+     egvoxApi<FreelancerProfileResponseDTO>('freelancer/profile'),egvoxApi<{items:Listing[]}>('freelancer/services'),egvoxApi<{items:Asset[]}>('freelancer/portfolio'),egvoxApi<{items:Skill[]}>('freelancer/skills')
    ]);
    setProfile(p.profile);setListings(l.items);setAssets(a.items);setSkills(s.items);setAvailableRoles((p.available_roles||[]) as Role[]);
    if(p.profile){
      const x=p.profile;setForm({public_handle:x.public_handle,headline:x.headline,biography:x.biography,experience_years:String(x.experience_years),country_code:x.country_code,city:x.city,coverage:(x.coverage||[]).join(', '),capacity_units:String(x.capacity_units),capacity_period:x.capacity_period,availability_status:x.availability_status,sla_response_hours:String(x.sla_response_hours),service_scope:x.service_scope,exclusions:x.exclusions||''});
-     const profileRoles=(p.roles||[]) as {role_id:Role;role_details:Record<string,unknown>}[];
+     const profileRoles=p.roles||[];
      if(profileRoles.length){setRoles(profileRoles.map(r=>r.role_id));setDetails(old=>({...old,...Object.fromEntries(profileRoles.map(r=>[r.role_id,JSON.stringify(r.role_details,null,2)]))}));}else{setRoles((p.available_roles||[]) as Role[]);}
    }
  },[]);
@@ -40,7 +41,7 @@ export const FreelancerCapabilityManagementView:React.FC=()=>{
    e.preventDefault();setBusy(true);setError('');setNotice('');
    try{
      const rolePayload=roles.map(role_id=>({role_id,role_details:JSON.parse(details[role_id]||'{}')}));
-     await egvoxApi('freelancer/profile',{method:'PUT',body:JSON.stringify({...form,experience_years:Number(form.experience_years),country_code:form.country_code.toUpperCase(),coverage:form.coverage.split(',').map(v=>v.trim()).filter(Boolean),capacity_units:Number(form.capacity_units),sla_response_hours:Number(form.sla_response_hours),roles:rolePayload})});
+     await egvoxApi('freelancer/profile',{method:'PUT',body:JSON.stringify({...form,experience_years:Number(form.experience_years),country_code:form.country_code.toUpperCase(),coverage:form.coverage.split(',').map(v=>v.trim()).filter(Boolean),capacity_units:Number(form.capacity_units),sla_response_hours:Number(form.sla_response_hours),roles:rolePayload} satisfies FreelancerProfileUpsertRequestDTO)});
      setNotice(id?'Profil tersimpan sebagai draft. Ajukan moderasi untuk ditinjau.':'Profile saved as draft. Submit it for moderation when ready.');
      await refresh();
    }catch(e){setError(e instanceof Error?e.message:'Profile could not be saved');}finally{setBusy(false);}
@@ -51,7 +52,7 @@ export const FreelancerCapabilityManagementView:React.FC=()=>{
    e.preventDefault();setBusy(true);setError('');setNotice('');
    try{
      const technicalDetails=JSON.parse(listing.technical_details);
-     const payload={...listing,skill_ids:selectedSkillIds,capacity_units:Number(listing.capacity_units),sla_response_hours:Number(listing.sla_response_hours),capability_tags:listing.capability_tags.split(',').map(v=>v.trim()).filter(Boolean),equipment_tools:listing.equipment_tools.split(',').map(v=>v.trim()).filter(Boolean),qualifications:listing.qualifications.split(',').map(v=>v.trim()).filter(Boolean),technical_details:technicalDetails};
+     const payload={...listing,skill_ids:selectedSkillIds,capacity_units:Number(listing.capacity_units),sla_response_hours:Number(listing.sla_response_hours),capability_tags:listing.capability_tags.split(',').map(v=>v.trim()).filter(Boolean),equipment_tools:listing.equipment_tools.split(',').map(v=>v.trim()).filter(Boolean),qualifications:listing.qualifications.split(',').map(v=>v.trim()).filter(Boolean),technical_details:technicalDetails} satisfies FreelancerCapabilityCreateRequestDTO;
      if(editingId){const {slug:_,role_id:__,...patch}=payload;await egvoxApi('freelancer/services/'+editingId,{method:'PATCH',body:JSON.stringify(patch)});}
      else await egvoxApi('freelancer/services',{method:'POST',body:JSON.stringify(payload)});
      resetListing();setNotice(id?'Capability listing tersimpan.':'Capability listing saved.');await refresh();
@@ -60,12 +61,12 @@ export const FreelancerCapabilityManagementView:React.FC=()=>{
  const editListing=(item:Listing)=>{
    setEditingId(item.id);setSelectedSkillIds(item.skill_ids||[]);setListing({slug:item.slug,role_id:item.role_id as Role,title:item.title,summary:item.summary,description:item.description,capability_tags:(item.capability_tags||[]).join(', '),equipment_tools:(item.equipment_tools||[]).join(', '),qualifications:(item.qualifications||[]).join(', '),technical_details:JSON.stringify(item.technical_details||{},null,2),capacity_units:String(item.capacity_units),capacity_period:item.capacity_period,availability_status:item.availability_status,sla_response_hours:String(item.sla_response_hours),service_scope:item.service_scope,exclusions:item.exclusions||''});
  };
- const saveSkill=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError('');try{await egvoxApi('freelancer/skills',{method:'POST',body:JSON.stringify({...skillForm,evidence_reference:skillForm.evidence_reference||null})});setSkillForm({skill_code:'',display_name:'',category:'domain',evidence_reference:''});setNotice(id?'Skill tersimpan.':'Skill saved.');await refresh();}catch(e){setError(e instanceof Error?e.message:'Skill could not be saved');}finally{setBusy(false);}};
+ const saveSkill=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError('');try{await egvoxApi('freelancer/skills',{method:'POST',body:JSON.stringify({...skillForm,evidence_reference:skillForm.evidence_reference||null} satisfies FreelancerSkillCreateRequestDTO)});setSkillForm({skill_code:'',display_name:'',category:'domain',evidence_reference:''});setNotice(id?'Skill tersimpan.':'Skill saved.');await refresh();}catch(e){setError(e instanceof Error?e.message:'Skill could not be saved');}finally{setBusy(false);}};
  const submitListing=async(item:Listing)=>{setBusy(true);setError('');try{await egvoxApi('freelancer/services/'+item.id+'/submit',{method:'POST',body:'{}'});setNotice(id?'Listing diajukan untuk moderasi.':'Listing submitted for moderation.');await refresh();}catch(e){setError(e instanceof Error?e.message:'Submission failed');}finally{setBusy(false);}};
  const archiveListing=async(item:Listing)=>{setBusy(true);setError('');try{await egvoxApi('freelancer/services/'+item.id+'/archive',{method:'POST',body:'{}'});await refresh();}catch(e){setError(e instanceof Error?e.message:'Archive failed');}finally{setBusy(false);}};
  const uploadAsset=async(e:React.FormEvent)=>{
    e.preventDefault();if(!assetFile)return;setBusy(true);setError('');setNotice('');
-   try{const body=new FormData();body.set('file',assetFile);body.set('rights',JSON.stringify({...rights,listing_id:portfolioListingId,consent_confirmed:true,permitted_purpose:['public_portfolio_preview'],consent_expires_at:rights.consent_expires_at?new Date(rights.consent_expires_at).toISOString():null}));await egvoxApi('freelancer/portfolio',{method:'POST',body});setAssetFile(null);setNotice(id?'Sampel tersimpan secara privat dan menunggu moderasi rights.':'Sample stored privately and awaiting rights moderation.');await refresh();}
+   try{const body=new FormData();body.set('file',assetFile);body.set('rights',JSON.stringify({...rights,listing_id:portfolioListingId,consent_confirmed:true,permitted_purpose:['public_portfolio_preview'],consent_expires_at:rights.consent_expires_at?new Date(rights.consent_expires_at).toISOString():null} satisfies FreelancerPortfolioRightsRequestDTO));await egvoxApi('freelancer/portfolio',{method:'POST',body});setAssetFile(null);setNotice(id?'Sampel tersimpan secara privat dan menunggu moderasi rights.':'Sample stored privately and awaiting rights moderation.');await refresh();}
    catch(e){setError(e instanceof Error?e.message:'Portfolio upload failed');}finally{setBusy(false);}
  };
  const revokeAsset=async(asset:Asset)=>{setBusy(true);setError('');try{await egvoxApi('freelancer/portfolio/'+asset.id,{method:'DELETE'});setNotice(id?'Akses publik dicabut.':'Public access revoked.');await refresh();}catch(e){setError(e instanceof Error?e.message:'Consent revocation failed');}finally{setBusy(false);}};
