@@ -878,7 +878,7 @@ export const CorporateLandingView: React.FC = () => {
         <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           <div className="col-span-full rounded-2xl border border-dashed border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-8 text-center">
             <h3 className="font-semibold text-[var(--egvox-text-primary)]">
-              {locale === 'id' ? (catalogTab === 'projects' ? 'Belum ada project publik yang disetujui' : 'Belum ada freelancer publik yang disetujui') : (catalogTab === 'projects' ? 'No approved public projects yet' : 'No approved public freelancer listings yet')}
+              {locale === 'id' ? (catalogTab === 'projects' ? 'Katalog project publik belum tersedia' : 'Katalog layanan Freelancer belum tersedia') : (catalogTab === 'projects' ? 'Public project catalog is not available yet' : 'Public Freelancer catalog is not available yet')}
             </h3>
             <p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">
               {locale === 'id' ? 'Preview katalog akan muncul setelah tersedia listing nyata yang telah melalui persetujuan publikasi.' : 'Catalog previews will appear when real listings are available and approved for public display.'}
