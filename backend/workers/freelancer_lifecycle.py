@@ -209,6 +209,16 @@ async def enqueue_due_jobs(conn: asyncpg.Connection) -> None:
     """)
 
 
+    await conn.execute("""
+      insert into public.portfolio_lifecycle_jobs
+        (job_type,resource_type,idempotency_key,available_at)
+      values('storage_reconcile','system',
+        'storage-reconcile:'||to_char(now() at time zone 'utc','YYYYMMDDHH24'),
+        date_trunc('hour',now())+interval '1 hour')
+      on conflict(idempotency_key) do nothing
+    """)
+
+
 async def claim_job(conn: asyncpg.Connection, worker_id: UUID) -> asyncpg.Record | None:
     return await conn.fetchrow("""
       with candidate as (
@@ -413,6 +423,11 @@ async def finish_job(conn: asyncpg.Connection, job: asyncpg.Record) -> None:
 
 async def fail_job(conn: asyncpg.Connection, job: asyncpg.Record, error: Exception) -> None:
     message = str(error).replace("\x00", "")[:2000]
+    if job["job_type"] == "video_transcode" and job["resource_id"]:
+        await conn.execute("""
+          update public.portfolio_assets set media_processing_status='failed',media_error=$2,updated_at=now()
+          where id=$1::uuid and media_processing_status<>'ready'
+        """, job["resource_id"], message)
     terminal = job["attempt_count"] >= job["max_attempts"]
     delay = retry_delay_seconds(job["attempt_count"])
     await conn.execute("""
