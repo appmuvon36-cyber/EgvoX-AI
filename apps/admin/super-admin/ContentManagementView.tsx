@@ -24,10 +24,9 @@ export const ContentManagementView: React.FC = () => {
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const load=useCallback(async()=>{
-  setLoading(true);setError('');
   try{
    const content=await egvoxApi<{items:AdminContentDTO[]}>('/admin/content');
-   setItems(content.items);
+   setItems(content.items);setError('');
   }catch(e){setError(e instanceof Error?e.message:'Unable to load CMS content');}
   finally{setLoading(false);}
  },[]);
@@ -40,7 +39,6 @@ export const ContentManagementView: React.FC = () => {
   finally{setLoading(false);}
  },[]);
  useEffect(()=>{void load();},[load]);
- useEffect(()=>{if(tab==='inquiries')void loadInquiries();},[tab,loadInquiries]);
  const setField=<K extends keyof FormState>(key:K,value:FormState[K])=>setForm(old=>({...old,[key]:value}));
  const reset=()=>{setEditing(null);setForm(blank);setPreview(false);};
  const edit=(item:AdminContentDTO)=>{
@@ -95,7 +93,7 @@ export const ContentManagementView: React.FC = () => {
   <header><h1 className="text-xl font-bold">Content Management System</h1><p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">{isId?'Kelola landing page, FAQ, resources, publikasi, dan inquiry partnership.':'Manage landing page, FAQ, resources, publishing and partnership inquiries.'}</p></header>
   <div className="flex gap-2 border-b border-[var(--egvox-border-default)]">
    <button type="button" onClick={()=>setTab('content')} className={tab==='content'?'border-b-2 border-[#027F86] px-4 py-2 text-sm font-semibold text-[#027F86]':'px-4 py-2 text-sm'}>{isId?'Konten Publik':'Public Content'}</button>
-   <button type="button" onClick={()=>setTab('inquiries')} className={tab==='inquiries'?'border-b-2 border-[#027F86] px-4 py-2 text-sm font-semibold text-[#027F86]':'px-4 py-2 text-sm'}>Enterprise Inquiries ({leads.length})</button>
+   <button type="button" onClick={()=>{setTab('inquiries');void loadInquiries();}} className={tab==='inquiries'?'border-b-2 border-[#027F86] px-4 py-2 text-sm font-semibold text-[#027F86]':'px-4 py-2 text-sm'}>Enterprise Inquiries ({leads.length})</button>
   </div>
   {error&&<p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
   {notice&&<p role="status" className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
