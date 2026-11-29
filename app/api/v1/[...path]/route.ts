@@ -30,6 +30,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const headers = new Headers();
   const contentType = request.headers.get('content-type');
   if (contentType) headers.set('content-type', contentType);
+  const range = request.headers.get('range');
+  if (range) headers.set('range', range);
   if (access && !isPublicRoute) headers.set('authorization', `Bearer ${access}`);
   if (publicInquiry) headers.set('origin', request.nextUrl.origin);
   headers.set('x-request-id', request.headers.get('x-request-id') || crypto.randomUUID());
@@ -41,13 +43,13 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     const responseHeaders = new Headers();
     const upstreamType = upstream.headers.get('content-type');
     if (upstreamType) responseHeaders.set('content-type', upstreamType);
-    for (const name of ['cache-control', 'x-content-type-options', 'content-security-policy']) {
+    for (const name of ['cache-control', 'x-content-type-options', 'content-security-policy', 'content-range', 'accept-ranges', 'content-length', 'etag']) {
       const value = upstream.headers.get(name);
       if (value) responseHeaders.set(name, value);
     }
     const requestId = upstream.headers.get('x-request-id');
     if (requestId) responseHeaders.set('x-request-id', requestId);
-    return new NextResponse(await upstream.arrayBuffer(), { status: upstream.status, headers: responseHeaders });
+    return new NextResponse(upstream.body, { status: upstream.status, headers: responseHeaders });
   } catch {
     return NextResponse.json({ error: { code: 'API_UNAVAILABLE', message: 'EgvoX API is unavailable' } }, { status: 502 });
   }
