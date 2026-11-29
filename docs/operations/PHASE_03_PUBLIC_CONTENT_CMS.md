@@ -3,7 +3,7 @@
 ## Required runtime settings
 
 - Next.js: `EGVOX_API_URL` for same-origin BFF and server-side published content metadata/sitemap retrieval.
-- FastAPI: `DATABASE_URL`, `SUPABASE_URL`, and `PUBLIC_WEB_URL` (website origin; default `https://egvox.ai`).
+- FastAPI: `DATABASE_URL`, `SUPABASE_URL`, and `PUBLIC_WEB_URL` (website origin; default `https://egvox.ai`). `SUPABASE_SERVICE_ROLE_KEY` is required only for server-side Storage uploads. Set `INQUIRY_RATE_LIMIT_SECRET` to a dedicated high-entropy secret; otherwise the backend uses an existing server-only credential as HMAC pepper.
 - Reverse proxy: configure trusted proxy handling so ASGI `request.client.host` represents the real client IP; do not accept untrusted client-supplied forwarded headers.
 
 ## Scheduled publication
@@ -18,7 +18,8 @@ CI runs disposable local Supabase migrations and pgTAP, backend pytest/static ch
 
 1. Confirm `EGVOX_API_URL` targets the existing FastAPI service.
 2. Confirm `PUBLIC_WEB_URL` exactly matches the public origin accepted by inquiry intake.
-3. Verify trusted proxy IP handling and API rate-limit behavior during separately authorized release validation.
-4. Apply the ordered migration only under separate hosted-change authorization.
-5. Configure production content assets and editorial approval through CMS.
-6. Confirm sitemap and canonical host align with the approved domain before enabling indexing.
+3. Verify inquiry email-HMAC rate limiting and configured Origin during separately authorized release validation.
+4. Verify the public-read `egvox-public-content` bucket and server-only upload credentials; never add browser write policies.
+5. Apply the ordered migration only under separate hosted-change authorization.
+6. Configure production content assets and editorial approval through CMS.
+7. Confirm sitemap and canonical host align with the approved domain before enabling indexing.
