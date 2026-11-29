@@ -63,6 +63,7 @@ def test_every_cms_write_and_inquiry_read_uses_server_permission():
 
 def test_public_bff_allowlist_does_not_open_general_anonymous_business_api():
     assert "public/enterprise-inquiries" in PROXY
+    assert "headers.set('origin', request.nextUrl.origin)" in PROXY
     assert "content" in PROXY
     assert "Authentication required" in PROXY
     assert "validCsrf" in PROXY
