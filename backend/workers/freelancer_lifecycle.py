@@ -354,6 +354,8 @@ def _write_watermark(path: str) -> None:
 
 
 async def transcode_video(conn: asyncpg.Connection, job: asyncpg.Record, storage: StorageClient) -> None:
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        raise RuntimeError("FFmpeg and ffprobe are required for video_transcode jobs; database-only expiry and purge jobs remain available")
     asset = await conn.fetchrow("""
       select a.id::text,a.freelancer_user_id::text,a.storage_path,a.original_filename,a.mime_type,
         a.media_version,a.rights_status,a.retention_until,a.consent_expires_at,a.preview_expires_at,
@@ -680,8 +682,6 @@ async def run_worker() -> None:
         raise RuntimeError("SUPABASE_URL is required for lifecycle worker")
     if not settings.supabase_service_role_key:
         raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY is required by the private lifecycle worker")
-    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
-        raise RuntimeError("FFmpeg and ffprobe binaries must be installed in the existing backend runtime")
     worker_id = uuid4()
     pool = await asyncpg.create_pool(
         settings.database_url, min_size=1, max_size=3, command_timeout=60,
