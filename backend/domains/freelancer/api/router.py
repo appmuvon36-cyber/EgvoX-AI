@@ -591,6 +591,30 @@ async def retry_portfolio_purge(asset_id:UUID,actor:Actor=Depends(require_actor)
     await db.execute("update public.portfolio_assets set storage_purge_pending=$2,updated_at=now() where id=$1::uuid",asset_id,not purged)
     return {"id":str(asset_id),"purged":purged,"storage_purge_pending":not purged}
 
+class QualificationInput(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    decision: Literal["verify","reject","request_revision"]
+    reason: str|None=Field(default=None,max_length=2000)
+    @model_validator(mode="after")
+    def reason_required(self):
+        if self.decision in {"reject","request_revision"} and not (self.reason or "").strip():
+            raise ValueError("A reason is required")
+        return self
+
+@router.post("/admin/freelancer/profiles/{user_id}/roles/{role_id}/qualification")
+async def moderate_qualification(user_id:UUID,role_id:Role,payload:QualificationInput,
+    actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"freelancer.moderation.decide")
+    row=await db.fetchrow("""select qualification_status from public.freelancer_profile_roles
+    where user_id=$1::uuid and role_id=$2 for update""",user_id,role_id)
+    if not row: raise HTTPException(404,"Freelancer role profile not found")
+    target={"verify":"verified","reject":"rejected","request_revision":"pending"}[payload.decision]
+    decision={"verify":"qualification.verified","reject":"qualification.rejected","request_revision":"qualification.revision_requested"}[payload.decision]
+    await db.execute("""update public.freelancer_profile_roles set qualification_status=$3,updated_at=now()
+    where user_id=$1::uuid and role_id=$2""",user_id,role_id,target)
+    await _event(db,"profile",str(user_id),str(user_id),row["qualification_status"],target,decision,payload.reason,actor.user_id)
+    return {"user_id":str(user_id),"role_id":role_id,"qualification_status":target,"moderator_user_id":actor.user_id}
+
 @router.get("/admin/freelancer/moderation")
 async def moderation_queue(resource_type:Resource|None=Query(default=None),status:str|None=Query(default=None,max_length=40),role_id:Role|None=Query(default=None),limit:int=Query(default=50,ge=1,le=200),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.moderation.read")
