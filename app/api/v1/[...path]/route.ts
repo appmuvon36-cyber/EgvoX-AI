@@ -12,47 +12,33 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const access = request.cookies.get(ACCESS)?.value;
   const route = path.join('/');
   const publicRead = request.method === 'GET' &&
-    (route === 'content' || /^content\/(landing_section|faq|resource)\/[a-z0-9-]+$/.test(route) || route === 'public/services' || /^public\/services\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/portfolio\/[0-9a-f-]{36}\/(preview|thumbnail)$/.test(route));
+    (route === 'content' || /^content\/(landing_section|faq|resource)\/[a-z0-9-]+$/.test(route) || route === 'public/services' || /^public\/services\/[a-z0-9-]+$/.test(route) || route === 'public/projects' || /^public\/projects\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/portfolio\/[0-9a-f-]{36}\/(preview|thumbnail)$/.test(route));
   const publicInquiry = request.method === 'POST' && route === 'public/enterprise-inquiries';
   const isPublicRoute = publicRead || publicInquiry;
-  if (!isPublicRoute && !access) {
-    return NextResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'Authentication required' } }, { status: 401 });
-  }
-  if (publicInquiry && request.headers.get('origin') !== request.nextUrl.origin) {
-    return NextResponse.json({ error: { code: 'ORIGIN_REJECTED', message: 'Same-origin request required' } }, { status: 403 });
-  }
-  if (!isPublicRoute && !['GET', 'HEAD', 'OPTIONS'].includes(request.method) && !validCsrf(request)) {
-    return NextResponse.json({ error: { code: 'CSRF_FAILED', message: 'CSRF validation failed' } }, { status: 403 });
-  }
+  if (!isPublicRoute && !access) return NextResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'Authentication required' } }, { status: 401 });
+  if (publicInquiry && request.headers.get('origin') !== request.nextUrl.origin) return NextResponse.json({ error: { code: 'ORIGIN_REJECTED', message: 'Same-origin request required' } }, { status: 403 });
+  if (!isPublicRoute && !['GET', 'HEAD', 'OPTIONS'].includes(request.method) && !validCsrf(request)) return NextResponse.json({ error: { code: 'CSRF_FAILED', message: 'CSRF validation failed' } }, { status: 403 });
   const base = process.env.EGVOX_API_URL?.replace(/\/$/, '');
   if (!base) return NextResponse.json({ error: { code: 'API_NOT_CONFIGURED', message: 'EgvoX API URL is not configured' } }, { status: 503 });
   const target = `${base}/api/v1/${path.map(encodeURIComponent).join('/')}${request.nextUrl.search}`;
   const headers = new Headers();
-  const contentType = request.headers.get('content-type');
-  if (contentType) headers.set('content-type', contentType);
-  const range = request.headers.get('range');
-  if (range) headers.set('range', range);
+  const contentType = request.headers.get('content-type'); if (contentType) headers.set('content-type', contentType);
+  const range = request.headers.get('range'); if (range) headers.set('range', range);
   if (access && !isPublicRoute) headers.set('authorization', `Bearer ${access}`);
   if (publicInquiry) headers.set('origin', request.nextUrl.origin);
   headers.set('x-request-id', request.headers.get('x-request-id') || crypto.randomUUID());
-  const idempotencyKey = request.headers.get('idempotency-key');
-  if (idempotencyKey) headers.set('idempotency-key', idempotencyKey);
+  const idempotencyKey = request.headers.get('idempotency-key'); if (idempotencyKey) headers.set('idempotency-key', idempotencyKey);
   const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.arrayBuffer();
   try {
     const upstream = await fetch(target, { method: request.method, headers, body, cache: 'no-store' });
     const responseHeaders = new Headers();
-    const upstreamType = upstream.headers.get('content-type');
-    if (upstreamType) responseHeaders.set('content-type', upstreamType);
-    for (const name of ['cache-control', 'x-content-type-options', 'content-security-policy', 'content-range', 'accept-ranges', 'content-length', 'etag']) {
-      const value = upstream.headers.get(name);
-      if (value) responseHeaders.set(name, value);
+    const upstreamType = upstream.headers.get('content-type'); if (upstreamType) responseHeaders.set('content-type', upstreamType);
+    for (const name of ['cache-control','x-content-type-options','content-security-policy','content-range','accept-ranges','content-length','etag']) {
+      const value = upstream.headers.get(name); if (value) responseHeaders.set(name, value);
     }
-    const requestId = upstream.headers.get('x-request-id');
-    if (requestId) responseHeaders.set('x-request-id', requestId);
+    const requestId = upstream.headers.get('x-request-id'); if (requestId) responseHeaders.set('x-request-id', requestId);
     return new NextResponse(upstream.body, { status: upstream.status, headers: responseHeaders });
-  } catch {
-    return NextResponse.json({ error: { code: 'API_UNAVAILABLE', message: 'EgvoX API is unavailable' } }, { status: 502 });
-  }
+  } catch { return NextResponse.json({ error: { code: 'API_UNAVAILABLE', message: 'EgvoX API is unavailable' } }, { status: 502 }); }
 }
 export const GET = proxy;
 export const POST = proxy;

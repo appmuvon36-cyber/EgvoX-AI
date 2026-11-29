@@ -35,6 +35,7 @@ import { SuperAdminDashboardView } from './SuperAdminDashboardView';
 import { BreakGlassAccessModal } from './SuperAdminModals';
 import { ContentManagementView } from './ContentManagementView';
 import { FreelancerModerationView } from './FreelancerModerationView';
+import { VendorProjectModerationView } from './VendorProjectModerationView';
 import { egvoxAuth, egvoxApi } from '@/lib/egvox-api';
 import {
   AdminModulePart1Id,
@@ -45,7 +46,7 @@ import {
   SuperAdminModulesPart2,
 } from './SuperAdminModulesPart2';
 
-export type AdminModuleId = 'dashboard' | 'content' | 'freelancer_network' | AdminModulePart1Id | AdminModulePart2Id;
+export type AdminModuleId = 'dashboard' | 'content' | 'freelancer_network' | 'vendor_projects' | AdminModulePart1Id | AdminModulePart2Id;
 
 const ADMIN_NAV_ITEMS: {
   id: AdminModuleId;
@@ -59,6 +60,7 @@ const ADMIN_NAV_ITEMS: {
   { id: 'verification', labelId: 'Verifikasi Pengguna', labelEn: 'User Verification', icon: UserCheck },
   { id: 'moderation', labelId: 'Moderasi Listing', labelEn: 'Listing Moderation', icon: CheckCircle2 },
   { id: 'projects', labelId: 'Manajemen Proyek', labelEn: 'Project Management', icon: FolderKanban },
+  { id: 'vendor_projects', labelId: 'Moderasi Project Vendor', labelEn: 'Vendor Project Moderation', icon: FolderKanban },
   { id: 'orders', labelId: 'Orders & Work Order', labelEn: 'Orders & Work Orders', icon: FileCheck2 },
   { id: 'ops_monitor', labelId: 'Data Operations (Monitor)', labelEn: 'Data Operations (Monitor)', icon: Activity },
   { id: 'media_qa', labelId: 'Media & QA Review', labelEn: 'Media & QA Review', icon: Eye },
@@ -474,7 +476,9 @@ export const SuperAdminPortal: React.FC<{
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
-          {activeModule === 'freelancer_network' ? (
+          {activeModule === 'vendor_projects' ? (
+            <VendorProjectModerationView />
+          ) : activeModule === 'freelancer_network' ? (
             <FreelancerModerationView />
           ) : activeModule === 'content' ? (
             <ContentManagementView />

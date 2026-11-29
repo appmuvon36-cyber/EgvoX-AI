@@ -132,6 +132,8 @@ jobs:
         run: supabase test db supabase/tests/phase04_freelancer_network.test.sql
       - name: Run Phase 04 portfolio media and lifecycle pgTAP tests
         run: supabase test db supabase/tests/phase04_portfolio_lifecycle.test.sql
+      - name: Run Phase 05 Vendor Project Catalog pgTAP tests
+        run: supabase test db supabase/tests/phase05_vendor_project_catalog.test.sql
       - name: Install FFmpeg for isolated media pipeline validation
         run: |
           sudo apt-get update
