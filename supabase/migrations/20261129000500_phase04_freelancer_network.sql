@@ -79,10 +79,11 @@ create table if not exists public.service_listings (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique(id,freelancer_user_id),
+  constraint service_listing_persona_fk foreign key (freelancer_user_id,role_id) references public.freelancer_profile_roles(user_id,role_id) on delete restrict,
   check (role_id in ('freelancer_contributor','freelancer_annotator','freelancer_qa_specialist'))
 );
 create index if not exists service_listings_public_catalog_idx
-  on public.service_listings(role_id,updated_at desc,id)
+  on public.service_listings(role_id,published_at desc,id)
   where status='published';
 create index if not exists service_listings_owner_idx
   on public.service_listings(freelancer_user_id,status,updated_at desc);
@@ -97,7 +98,7 @@ create table if not exists public.service_listing_skills (
 create table if not exists public.portfolio_assets (
   id uuid primary key default gen_random_uuid(),
   freelancer_user_id uuid not null references public.freelancer_profiles(user_id) on delete cascade,
-  listing_id uuid,
+  listing_id uuid not null,
   storage_path text not null unique,
   preview_storage_path text not null unique,
   original_filename text not null check (length(original_filename) between 1 and 240),
