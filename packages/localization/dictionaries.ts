@@ -109,17 +109,17 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       whatIsTitle: 'Apa itu EgvoX?',
       whatIsSubtitle:
         'Platform marketplace rekrutmen talenta data dan operasi produksi terkelola untuk perekaman video sudut pandang pertama (egocentric), anotasi manusia terstandar, QA independen, dan pengiriman dataset siap pakai.',
-      benefitsTitle: 'Manfaat & Keunggulan Ekosistem',
-      howItWorksTitle: 'Bagaimana Cara Kerja EgvoX?',
+      benefitsTitle: 'Model Nilai & Rencana Kemampuan',
+      howItWorksTitle: 'Rancangan Alur Kerja EgvoX',
       howItWorksSubtitle:
-        'Tiga alur rekrutmen dan produksi terstruktur: Vendor Project Catalog, Rekrutmen Freelancer Privat, dan Enterprise Managed Data Project.',
-      systemTitle: 'Enam Pilar Sistem EgvoX',
+        'Alur target yang dirancang untuk diluncurkan bertahap. Katalog publik dan workflow produksi belum tersedia sebagai layanan aktif.',
+      systemTitle: 'Enam Domain Sistem EgvoX · Peluncuran Bertahap',
       catalogPreviewTitle: 'Katalog Marketplace EgvoX',
       catalogPreviewSubtitle:
-        'Jelajahi proyek pengumpulan dataset aktif dan profil kapabilitas kontributor, annotator, serta QA specialist terverifikasi.',
+        'Listing project dan profil talenta hanya akan ditampilkan setelah tersedia dan disetujui untuk publikasi. Saat ini belum ada listing publik.',
       moreProjects: 'Lihat Semua Proyek',
       moreFreelancers: 'Lihat Semua Freelancer',
-      annotationShowcaseTitle: 'Contoh Data Annotation per Kategori Platform',
+      annotationShowcaseTitle: 'Ilustrasi Anotasi per Kategori Platform',
       annotationShowcaseSubtitle:
         'Berbagai standar perekaman egocentric dan jenis anotasi manusia untuk membangun dataset berkualitas di tiap industri.',
       supportedAnnotationTitle: 'Jenis Anotasi yang Didukung',
@@ -127,7 +127,7 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       industriesTitle: 'Solusi untuk Berbagai Industri',
       privacyCaptureTitle: 'Standar Perekaman Video & Perlindungan Data Pribadi',
       privacyCaptureSubtitle:
-        'Setiap video mentah melewati penyaringan privasi ketat, pemotongan segmen non-relevan, dan verifikasi durasi aktif oleh tim EgvoX sesuai standar industri AI global.',
+        'Rancangan tata kelola EgvoX menempatkan privasi, persetujuan, sanitasi media, dan verifikasi kualitas sebagai kontrol yang harus tersedia sebelum workflow produksi diaktifkan.',
       trustTitle: 'Kepercayaan, Hak Data & Kualitas Terverifikasi',
       enterpriseFormTitle: 'Permintaan Kemitraan Enterprise',
       enterpriseFormSubtitle:
@@ -191,17 +191,17 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       whatIsTitle: 'What is EgvoX?',
       whatIsSubtitle:
         'A recruitment-based B2B marketplace and managed data operations platform built for first-person egocentric video capture, human annotation, independent QA, and rights-governed dataset delivery.',
-      benefitsTitle: 'Benefits Across Every Persona',
-      howItWorksTitle: 'How EgvoX Works',
+      benefitsTitle: 'Value Model & Planned Capabilities',
+      howItWorksTitle: 'EgvoX Planned Operating Model',
       howItWorksSubtitle:
-        'Three structured recruitment & production workflows: Vendor Project Catalog, Private Freelancer Recruitment, and Enterprise Managed Data Projects.',
-      systemTitle: 'The Six-Part EgvoX System',
+        'These target workflows are planned for phased delivery. Public catalogs and production workflows are not currently available as active services.',
+      systemTitle: 'Six EgvoX Platform Domains · Phased Rollout',
       catalogPreviewTitle: 'EgvoX Marketplace Preview',
       catalogPreviewSubtitle:
-        'Browse active vendor collection projects alongside verified video contributor, annotator, and QA specialist capability profiles.',
+        'Project listings and talent profiles will appear only after real records are available and approved for publication. No public listings are available yet.',
       moreProjects: 'More Projects',
       moreFreelancers: 'More Freelancers',
-      annotationShowcaseTitle: 'Data Annotation Examples by Platform Category',
+      annotationShowcaseTitle: 'Illustrative Annotation Examples by Platform Category',
       annotationShowcaseSubtitle:
         'Human-verified annotation schemas paired with versioned egocentric capture standards across every category.',
       supportedAnnotationTitle: 'Supported Annotation Types',
@@ -209,7 +209,7 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       industriesTitle: 'Industry Solutions',
       privacyCaptureTitle: 'Capture Guidelines & Personal Data Protection',
       privacyCaptureSubtitle:
-        'Every raw recording undergoes strict privacy sanitization, face-frame trimming, and objective active-hour verification by EgvoX Operations in line with global AI industry standards.',
+        'EgvoX is designed around privacy, consent, media sanitization and quality controls that must be implemented before production collection workflows are activated.',
       trustTitle: 'Trust, Rights Governance & Quality Assurance',
       enterpriseFormTitle: 'Enterprise Partnership Request',
       enterpriseFormSubtitle:
