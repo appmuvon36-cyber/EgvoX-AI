@@ -223,7 +223,7 @@ create policy freelancer_skills_api_all on public.freelancer_skills for all to e
 
 drop policy if exists service_listings_api_select on public.service_listings;
 create policy service_listings_api_select on public.service_listings for select to egvox_api
- using (freelancer_user_id=auth.uid() or status='published' or public.has_permission('freelancer.moderation.read',null));
+ using (freelancer_user_id=auth.uid() or (status='published' and exists(select 1 from public.freelancer_profiles p where p.user_id=service_listings.freelancer_user_id and p.profile_status='approved')) or public.has_permission('freelancer.moderation.read',null));
 drop policy if exists service_listings_api_insert on public.service_listings;
 create policy service_listings_api_insert on public.service_listings for insert to egvox_api
  with check (freelancer_user_id=auth.uid() and public.has_permission('freelancer.listing.write',null));
@@ -242,7 +242,7 @@ create policy portfolio_assets_api_select on public.portfolio_assets for select 
  using (freelancer_user_id=auth.uid() or (
    moderation_status='approved' and rights_status='active' and consent_confirmed=true
    and (consent_expires_at is null or consent_expires_at>now())
-   and exists(select 1 from public.service_listings l where l.id=listing_id and l.status='published')
+   and exists(select 1 from public.service_listings l join public.freelancer_profiles p on p.user_id=l.freelancer_user_id and p.profile_status='approved' where l.id=listing_id and l.status='published')
  ) or public.has_permission('freelancer.moderation.read',null));
 drop policy if exists portfolio_assets_api_insert on public.portfolio_assets;
 create policy portfolio_assets_api_insert on public.portfolio_assets for insert to egvox_api
