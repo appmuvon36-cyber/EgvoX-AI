@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import suppress
 import hashlib
 import json
 import logging
@@ -695,6 +696,57 @@ async def fail_job(conn: asyncpg.Connection, job: asyncpg.Record, error: Excepti
     })
 
 
+class LeaseLost(RuntimeError):
+    pass
+
+
+async def renew_job_lease(pool, job_id: UUID, worker_id: UUID) -> None:
+    interval = max(10, LEASE_SECONDS // 3)
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            async with pool.acquire() as conn:
+                status = await conn.execute("""
+                  update public.portfolio_lifecycle_jobs
+                  set lease_expires_at=now()+($3::int*interval '1 second'),updated_at=now()
+                  where id=$1::uuid and lease_owner=$2::uuid
+                    and status='running' and lease_expires_at>now()
+                """, job_id, worker_id, LEASE_SECONDS)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            raise LeaseLost("Lifecycle job lease could not be renewed") from exc
+        if status != "UPDATE 1":
+            raise LeaseLost("Lifecycle job lease ownership was lost")
+
+
+async def _execute_claimed_job(pool, job: asyncpg.Record, storage: StorageClient) -> None:
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await process_job(conn, job, storage)
+            await finish_job(conn, job)
+
+
+async def run_claimed_job(pool, job: asyncpg.Record, worker_id: UUID, storage: StorageClient) -> None:
+    work = asyncio.create_task(_execute_claimed_job(pool, job, storage))
+    heartbeat = asyncio.create_task(renew_job_lease(pool, job["id"], worker_id))
+    try:
+        done, _ = await asyncio.wait({work, heartbeat}, return_when=asyncio.FIRST_COMPLETED)
+        if work in done:
+            await work
+            return
+        await heartbeat
+        raise LeaseLost("Lifecycle job lease heartbeat stopped unexpectedly")
+    finally:
+        for task in (work, heartbeat):
+            if not task.done():
+                task.cancel()
+        with suppress(asyncio.CancelledError):
+            await work
+        with suppress(asyncio.CancelledError):
+            await heartbeat
+
+
 async def run_worker() -> None:
     if not settings.database_url:
         raise RuntimeError("DATABASE_URL is required for lifecycle worker")
@@ -717,10 +769,12 @@ async def run_worker() -> None:
                     await asyncio.sleep(POLL_SECONDS)
                     continue
                 try:
-                    async with pool.acquire() as conn:
-                        async with conn.transaction():
-                            await process_job(conn, job, storage)
-                            await finish_job(conn, job)
+                    await run_claimed_job(pool, job, worker_id, storage)
+                except LeaseLost as exc:
+                    logger.warning("freelancer_lifecycle_lease_lost", extra={
+                        "job_id": str(job["id"]), "job_type": job["job_type"],
+                        "reason": str(exc),
+                    })
                 except Exception as exc:
                     logger.exception("freelancer_lifecycle_job_failed", extra={
                         "job_id": str(job["id"]), "job_type": job["job_type"],
