@@ -202,7 +202,7 @@ async def _publish_due_content(db):
 @router.get("/content")
 async def public_content_list(content_type: ContentType | None = Query(default=None),
     locale: Literal["id","en"] = Query(default="id"),limit: int = Query(default=100,ge=1,le=100),
-    db=Depends(public_db_connection)):
+    offset: int = Query(default=0,ge=0,le=100000),db=Depends(public_db_connection)):
     await _publish_due_content(db)
     rows=await db.fetch(f"""select {PUBLIC_CONTENT_SELECT} from public.public_content c
         where c.status='published' and c.published_at is not null and c.published_at<=now()
