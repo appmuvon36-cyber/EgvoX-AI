@@ -12,7 +12,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const access = request.cookies.get(ACCESS)?.value;
   const route = path.join('/');
   const publicRead = request.method === 'GET' &&
-    (route === 'content' || /^content\/(landing_section|faq|resource)\/[a-z0-9-]+$/.test(route) || route === 'public/services' || /^public\/services\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/portfolio\/[0-9a-f-]{36}\/preview-url$/.test(route));
+    (route === 'content' || /^content\/(landing_section|faq|resource)\/[a-z0-9-]+$/.test(route) || route === 'public/services' || /^public\/services\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/portfolio\/[0-9a-f-]{36}\/preview$/.test(route));
   const publicInquiry = request.method === 'POST' && route === 'public/enterprise-inquiries';
   const isPublicRoute = publicRead || publicInquiry;
   if (!isPublicRoute && !access) {
@@ -41,6 +41,10 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     const responseHeaders = new Headers();
     const upstreamType = upstream.headers.get('content-type');
     if (upstreamType) responseHeaders.set('content-type', upstreamType);
+    for (const name of ['cache-control', 'x-content-type-options', 'content-security-policy']) {
+      const value = upstream.headers.get(name);
+      if (value) responseHeaders.set(name, value);
+    }
     for (const name of ['cache-control', 'x-content-type-options', 'content-security-policy']) {
       const value = upstream.headers.get(name);
       if (value) responseHeaders.set(name, value);
