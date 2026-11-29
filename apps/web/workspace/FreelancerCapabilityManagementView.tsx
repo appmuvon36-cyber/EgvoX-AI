@@ -36,6 +36,11 @@ export const FreelancerCapabilityManagementView:React.FC=()=>{
    }
  },[]);
  useEffect(()=>{let active=true;Promise.resolve().then(()=>load()).catch(e=>{if(active)setError(e instanceof Error?e.message:'Unable to load freelancer workspace');}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[load]);
+ useEffect(()=>{
+   if(!assets.some(asset=>asset.media_processing_status==='queued'||asset.media_processing_status==='processing'))return;
+   const timer=window.setInterval(()=>{load().catch(e=>setError(e instanceof Error?e.message:'Unable to refresh media processing status'));},5000);
+   return ()=>window.clearInterval(timer);
+ },[assets,load]);
  const refresh=async()=>{try{await load();}catch(e){setError(e instanceof Error?e.message:'Unable to refresh data');}};
  const saveProfile=async(e:React.FormEvent)=>{
    e.preventDefault();setBusy(true);setError('');setNotice('');
