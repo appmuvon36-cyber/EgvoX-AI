@@ -80,3 +80,46 @@ The resource support form currently clears local state and displays a success to
 - No Phase 03 application code, schema or hosted Supabase changes have been made in this audit step.
 - Highest-priority blockers are false local-only lead submission and synthetic public catalog previews.
 - CMS/API/schema implementation is required before Phase 03 can be called complete.
+
+
+---
+
+## 7. Implementation progress and evidence reconciliation — 2026-11-29
+
+The following records supersede the initial baseline findings above where implementation has since been committed. The original findings remain as the audit history.
+
+### Implemented on main
+
+- Ordered migration `20261129000400_phase03_public_content_cms_inquiries.sql` adds `public_content`, `enterprise_inquiries`, `public_inquiry_rate_limits`, and `content_audit_events`, with constraints, indexes, RLS, backend-only grants, content/inquiry permissions and bilingual editorial seed. This is a local/CI migration artifact only; hosted Supabase was not changed.
+- FastAPI content router is registered in the existing application and provides public published content list/detail, CMS list/create/update/publish/schedule/archive, and enterprise inquiry create/list/status update endpoints.
+- Content contracts enforce `id`/`en`, content types, slug and field lengths; the public inquiry contract validates consent, email, phone, source and required business context.
+- CMS actions check server-issued permissions on every operation. Platform-role actions inherit recent MFA enforcement from Phase 02. Content and inquiry actions write audit events.
+- Enterprise intake persists before returning HTTP 201. It checks configured Origin, honeypot, IP-digest hourly rate limit and stores no raw IP/user-agent.
+- Super Admin has a CMS & Inquiries navigation module using the existing shell and typed API client.
+- Landing page and enterprise partnership form use FastAPI rather than local-only inquiry submission. Public FAQ, landing editorial sections and resources retrieve published locale-specific CMS content.
+- Synthetic project/freelancer previews and unsupported public operational statistics were removed from public paths. Unapproved listing detail paths return 404 and catalog pages show honest empty states.
+- Resource detail, sitemap, robots, canonical, language alternates and Open Graph metadata routes were added. Locale selector synchronizes URL query state and document language.
+- New focused backend contract/static security tests and a 23-assertion Phase 03 pgTAP suite were added to CI.
+
+### Migration and data impact
+
+Migration adds four tables: `public.public_content`, `public.enterprise_inquiries`, `public.public_inquiry_rate_limits`, and `public.content_audit_events`. It adds seven permission records and Super Admin role-permission links. Seeded rows are editorial content only (landing intro, FAQ and enterprise guide in Indonesian and English); no business inventory, profile, vendor, project, freelancer, rating, availability or transaction fixtures are created.
+
+### Current verification state
+
+- **Implemented:** Phase 03 files and direct commits exist on `main`.
+- **Locally Verified:** not independently run in this agent session; CI disposable local Supabase and backend/frontend jobs are the required evidence.
+- **CI Verified:** pending. An initial CI run found and prompted fixes for malformed JSX, a public API client path expression and a React effect lint rule. The latest exact-main run must finish all five jobs successfully before certification.
+- **Hosted Verified:** not performed; hosted Supabase was not mutated.
+- **Release Pending:** `EGVOX_API_URL`, FastAPI `PUBLIC_WEB_URL`, hosted migration authorization, trusted reverse-proxy client-IP handling, and approved domain/SEO settings require separate release preparation. No deployment or production smoke test was performed.
+
+### Known scope boundaries
+
+- No public project or freelancer records are shown until real records are approved by their future domains. This is intentional and does not implement Phase 04/05 catalog workflows.
+- Scheduled publication is processed on a public content read when the scheduled timestamp is due; exact-time publication without traffic would require a later separately scoped scheduler.
+- Phase 03 does not implement CMS media upload; the CMS accepts a validated HTTPS/HTTP image URL only. No Storage policy or upload bucket is introduced.
+- No enterprise CRM pipeline, quote/contract, recruitment, payment, media upload or later-phase workflow is implemented.
+
+### Phase status
+
+**IN PROGRESS — NOT ENGINEERING COMPLETE.** The latest exact-main CI result and any unresolved required checks govern final status. Do not mark complete while CI is pending or failing, or while a critical implementation defect remains.
