@@ -57,7 +57,7 @@ def test_phase02_typed_contracts_cover_identity_organization_verification_and_mf
     required = [
         "ProfilePatchRequest", "FreelancerOnboardingRequest", "OrganizationOnboardingRequest",
         "MemberListDTO", "MembershipStatusRequest", "InvitationCreateRequest",
-        "InvitationTokenRequest", "InvitationListDTO", "VerificationCreateRequest",
+        "InvitationTokenRequest", "InvitationListDTO", "InvitationCreateResponseDTO", "InvitationResendResponseDTO", "VerificationCreateRequest",
         "VerificationDecisionRequest", "VerificationStatusDTO", "VerificationDocumentListDTO",
         "VerificationDownloadDTO", "AuthSessionStateDTO", "AuthActionResultDTO", "MfaFactorListDTO",
     ]
@@ -84,7 +84,7 @@ def test_phase02_response_dtos_match_organization_and_invitation_handlers():
     assert "export type InvitationAcceptDTO = { status: 'accepted'; organization_id: string }" in contracts
     assert "export type InvitationRejectDTO = { status: 'rejected' }" in contracts
     assert "export type InvitationRevokeDTO = { status: 'revoked' }" in contracts
-    assert "export interface InvitationDeliveryEnvelopeDTO" in contracts
+    assert "export interface InvitationCreateResponseDTO" in contracts and "export interface InvitationResendResponseDTO" in contracts
     organizations = (ROOT / "backend/domains/organizations/api/router.py").read_text()
     assert 'return {"active_organization_id":oid}' in organizations
     assert 'return {"status":"accepted","organization_id":str(org_id)}' in organizations
