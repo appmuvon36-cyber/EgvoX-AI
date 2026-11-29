@@ -87,7 +87,8 @@ async def own_evidence_documents(
     rows = await db.fetch("""
       select id::text,evidence_type,document_version,original_filename,mime_type,size_bytes,
         checksum_sha256,document_status,reviewer_reason,expires_at,retention_until,legal_hold,
-        created_at
+        created_at,(document_status='approved' and revoked_at is null and purged_at is null
+          and (expires_at is null or expires_at>now())) is_eligible
       from public.rights_evidence_documents
       where freelancer_user_id=$1::uuid order by evidence_type,document_version desc
     """, actor.user_id)
