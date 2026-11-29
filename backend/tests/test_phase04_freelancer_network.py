@@ -17,7 +17,7 @@ from domains.freelancer.api.common import (
     _assert_moderation_transition, _contains_commercial_text, _public_role_details,
 )
 from domains.freelancer.api.profiles import get_profile
-from domains.freelancer.api.capabilities import patch_listing
+from domains.freelancer.api.capabilities import PublicCapabilityDTO, patch_listing
 from domains.freelancer.api.portfolio import _sanitize_image, revoke_portfolio
 from domains.freelancer.api.moderation import moderate
 from domains.freelancer.api.router import router
