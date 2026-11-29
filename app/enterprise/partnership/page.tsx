@@ -12,8 +12,8 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
     : 'Sampaikan kebutuhan pengumpulan dan anotasi data organisasi Anda kepada tim partnership EgvoX.';
   return {
     title, description,
-    alternates: { canonical: '/enterprise/partnership', languages: { 'id-ID': '/enterprise/partnership?locale=id', 'en-US': '/enterprise/partnership?locale=en' } },
-    openGraph: { title, description, type: 'website', url: '/enterprise/partnership' },
+    alternates: { canonical: '/enterprise/partnership?locale=' + (isEn ? 'en' : 'id'), languages: { 'id-ID': '/enterprise/partnership?locale=id', 'en-US': '/enterprise/partnership?locale=en' } },
+    openGraph: { title, description, type: 'website', url: '/enterprise/partnership?locale=' + (isEn ? 'en' : 'id') },
   };
 }
 
