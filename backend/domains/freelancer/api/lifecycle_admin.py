@@ -79,9 +79,10 @@ async def retry_lifecycle_job(
     payload = {"manual_retry_of": str(job_id), "moderator_id": actor.user_id}
     if job["resource_type"] == "portfolio_asset" and job["resource_id"]:
         asset = await db.fetchrow("""
-          select media_kind,media_version,media_processing_status,rights_status,retention_until,legal_hold,
-            storage_purge_pending
-          from public.portfolio_assets where id=$1::uuid for update
+          select a.media_kind,a.media_version,a.media_processing_status,a.rights_status,a.retention_until,
+            a.legal_hold,a.storage_purge_pending,d.legal_hold evidence_legal_hold
+          from public.portfolio_assets a left join public.rights_evidence_documents d on d.id=a.rights_evidence_document_id
+          where a.id=$1::uuid for update
         """, job["resource_id"])
         if not asset:
             raise HTTPException(404, "Portfolio asset not found")
@@ -107,7 +108,7 @@ async def retry_lifecycle_job(
         elif job["job_type"] == "storage_purge":
             if asset["rights_status"] not in {"revoked", "expired", "takedown"} or not asset["storage_purge_pending"]:
                 raise HTTPException(409, "Portfolio asset is not eligible for purge")
-            if asset["legal_hold"] or asset["retention_until"] > datetime.now(timezone.utc):
+            if asset["legal_hold"] or asset["evidence_legal_hold"] or asset["retention_until"] > datetime.now(timezone.utc):
                 raise HTTPException(409, "Retention or legal hold blocks purge")
             payload["media_version"] = asset["media_version"]
         else:
