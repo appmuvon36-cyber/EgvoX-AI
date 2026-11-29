@@ -174,3 +174,21 @@ Phase 01 remains IN PROGRESS until the CI run and closure evidence are verified.
 - [ ] Exact latest-main CI must pass the original 28 pgTAP assertions plus invitation-delivery and verification-idempotency suites, all backend pytest/static checks, and frontend/security checks.
 - [ ] Hosted SMTP/Auth settings remain UNVERIFIED; no hosted configuration or database mutation is authorized in this task.
 - [ ] Phase 02 remains IN PROGRESS until exact-commit evidence and release-only prerequisites are reconciled. Phase 03 is blocked.
+
+## Phase 02 — superseding exact-main evidence (2026-11-29)
+
+The prior checklist entries above are historical snapshots. The following exact-main result supersedes any earlier item that said the latest CI or ordered migration validation was still pending:
+
+- [x] Exact latest validated commit: `b1c6709bbb56a9d1c17d0bc6df2894649bbffd03`.
+- [x] [CI run 46184472243](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46184472243) — overall success; all five jobs completed.
+- [x] Disposable local Supabase startup and all 3 ordered repository migrations applied.
+- [x] Identity/RLS pgTAP 28/28; invitation delivery pgTAP 10/10; verification idempotency pgTAP 4/4 — total 42/42 PASS.
+- [x] Backend Ruff/compileall, 31 pytest tests and static validation of 3 migrations passed.
+- [x] Frontend ESLint, TypeScript and Next.js production build passed.
+- [x] Trivy, Semgrep and Gitleaks passed.
+- [x] Invitation delivery adapter, manual dual-control MFA recovery runbook, hosted Auth/SMTP configuration checklist and honest UNVERIFIED status are documented.
+- [ ] Hosted Supabase Auth/SMTP settings and production DB-role assumption: UNVERIFIED; require authorized verification and approved secret configuration.
+- [ ] Hosted production schema/RLS/Storage provisioning: not applied by design; requires separate migration plan, backup/security review and explicit release authorization.
+- [ ] Real invitation email delivery: not tested because SMTP credentials are not configured; adapter returns `failed/provider_not_configured` instead of false success.
+
+**Phase 02 status: IN PROGRESS.** Engineering implementation and exact-commit automated gate are green. Hosted/release prerequisites remain unverified, so Phase 02 must not be labeled COMPLETE and Phase 03 must not begin. This is not a Product Owner acceptance gate. No hosted mutation, deployment, staging or real-user test was performed.
