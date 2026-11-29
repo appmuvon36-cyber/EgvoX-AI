@@ -113,11 +113,19 @@ export interface MembershipStatusRequest { status: MemberDTO['status'] }
 export interface InvitationCreateRequest { email: string; role_id: string; expires_in_days?: number }
 export interface InvitationTokenRequest { token: string }
 export interface InvitationListDTO { items: InvitationDTO[] }
-export interface InvitationMutationDTO {
-  ok: boolean; status?: string;
-  delivery?: { status: 'pending' | 'sent' | 'failed'; attempts: number; error_code?: string | null };
+export interface InvitationDeliveryDTO {
+  status: 'pending' | 'sent' | 'failed';
+  attempts: number;
+  error_code?: string | null;
 }
-export interface OrganizationContextDTO { active_organization_id: string; switched: boolean }
+export type InvitationAcceptDTO = { status: 'accepted'; organization_id: string };
+export type InvitationRejectDTO = { status: 'rejected' };
+export type InvitationRevokeDTO = { status: 'revoked' };
+export interface InvitationDeliveryEnvelopeDTO {
+  invitation: Pick<InvitationDTO, 'id' | 'email' | 'role_id' | 'status' | 'expires_at'> & { organization_id?: string };
+  delivery: InvitationDeliveryDTO;
+}
+export interface OrganizationContextDTO { active_organization_id: string }
 export interface VerificationCreateRequest {
   subject_type: 'freelancer' | 'organization'; subject_id?: string | null;
   case_type: string; notes?: string | null;
