@@ -1,57 +1,53 @@
-# Phase 04 API Contract
+# Phase 04 API — Freelancer Network, Portfolio Media & Rights Vault
 
-Base path: `/api/v1`. All write operations require a valid Supabase Auth actor, permission checks and resource ownership checks. Public routes use a privacy-preserving HMAC/IP rate limit and bounded pagination.
+All routes are under `/api/v1`. Business operations use FastAPI and the typed API client. Storage paths and signed URLs are not returned.
 
-## Freelancer workspace
+## Freelancer profile and capability
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/freelancer/profile` | Own profile, assigned roles, skills and available freelancer personas |
-| PUT | `/freelancer/profile` | Create/update profile and role details |
-| POST | `/freelancer/profile/submit` | Submit profile for moderation |
-| GET | `/freelancer/skills` | Own skills |
-| POST | `/freelancer/skills` | Add/update a skill; resets verification to pending |
-| GET | `/freelancer/services` | Own capability listings and associated skill IDs |
-| POST | `/freelancer/services` | Create a draft listing |
-| PATCH | `/freelancer/services/{listing_id}` | Update an owned draft/revision listing |
-| POST | `/freelancer/services/{listing_id}/submit` | Submit listing for moderation |
-| POST | `/freelancer/services/{listing_id}/archive` | Archive owned listing |
-| GET | `/freelancer/portfolio` | Own portfolio rights and moderation state |
-| POST | `/freelancer/portfolio` | Upload private image sample and rights declaration |
-| DELETE | `/freelancer/portfolio/{asset_id}` | Revoke consent, block public access and purge objects |
+- `GET/PUT /freelancer/profile`
+- `GET/POST/DELETE /freelancer/profile/roles`
+- `GET/POST/PATCH/DELETE /freelancer/skills`
+- `GET/POST/PATCH/DELETE /freelancer/services`
+- `POST /freelancer/services/{listing_id}/submit`
+- `GET /freelancer/portfolio`
 
-## Public discovery
+Role-specific profile fields are allowlisted. QA Specialist requires a conflict-of-interest declaration. Moderator verification is separate from freelancer-provided claims.
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/public/services?role=&category=&q=&limit=&offset=` | Published catalog, maximum page size 100 |
-| GET | `/public/services/{slug}` | Published capability detail, verified skills and approved preview references |
-| GET | `/public/freelancers/{username}` | Approved public freelancer profile and published services |
-| GET | `/public/freelancers/portfolio/{asset_id}/preview` | Watermarked WebP preview only; active, unexpired consent required |
+## Portfolio media
 
-## Super Admin moderation
+- `POST /freelancer/portfolio` — image upload; validates, re-encodes and watermarks image. Requires an approved rights evidence document.
+- `POST /freelancer/portfolio/video` — multipart video upload with rights JSON; returns HTTP 202 after private quarantine and durable transcode enqueue.
+- `GET /freelancer/portfolio/{asset_id}/processing` — owner-only processing status, metadata and sanitized error.
+- `DELETE /freelancer/portfolio/{asset_id}` — immediate public takedown by revocation; schedules private purge after retention.
+- `POST /freelancer/portfolio/{asset_id}/schedule-takedown` — schedule a future takedown; send `scheduled_at: null` to cancel.
+- `GET /public/freelancers/portfolio/{asset_id}/preview` — only ready, approved, rights-valid derivative; supports byte ranges.
+- `GET /public/freelancers/portfolio/{asset_id}/thumbnail` — eligible video thumbnail.
+- `GET /admin/freelancer/portfolio/{asset_id}/preview` — moderator-only derivative preview.
+- `POST /admin/freelancer/portfolio/{asset_id}/retry-transcode` — moderator recovery.
+- `POST /admin/freelancer/portfolio/{asset_id}/retry-purge` — moderator purge recovery.
+- `POST /admin/freelancer/portfolio/{asset_id}/legal-hold` — place/release asset legal hold.
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/admin/freelancer/moderation` | Queue filtered by resource type, status and role |
-| POST | `/admin/freelancer/moderation/{resource_type}/{resource_id}` | Profile/listing/portfolio/skill decision |
-| POST | `/admin/freelancer/profiles/{user_id}/roles/{role_id}/qualification` | Verify/reject/request revision for role qualification |
-| GET | `/admin/freelancer/portfolio/{asset_id}/preview` | Authenticated moderator-only watermarked preview |
-| POST | `/admin/freelancer/portfolio/{asset_id}/retry-purge` | Retry private object purge after revoke/takedown/archive |
+Video request rights JSON requires `listing_id`, `evidence_document_id`, ownership basis, explicit ownership and consent confirmation, explicit preview permission and license identifier. Redistribution and commercial-use permissions are independent booleans. AI training remains false and outside Phase 04.
 
-## Public DTO rules
+## Rights evidence vault
 
-Public service endpoints return Pydantic allowlisted models. Internal owner IDs, email, moderation reasons, private evidence references, private storage paths, raw media, purge metadata and unlisted technical fields are excluded. Public skills are verified-only. Commercial keys and commercial text are rejected from public profile/listing content; public APIs do not accept price filters or sort fields.
+- `POST /freelancer/portfolio/rights-documents?evidence_type=ownership|consent|license|release|authorization|other` — PDF/JPEG/PNG up to 10 MiB.
+- `GET /freelancer/portfolio/rights-documents` — owner metadata and versions.
+- `GET /freelancer/portfolio/rights-documents/{document_id}/download` — owner-authorized private proxy.
+- `DELETE /freelancer/portfolio/rights-documents/{document_id}` — revoke; blocks dependent public media immediately and schedules retention-aware purge.
+- `GET /admin/freelancer/rights-documents` — moderation queue.
+- `GET /admin/freelancer/rights-documents/{document_id}/download` — moderator-authorized private proxy and audit.
+- `POST /admin/freelancer/rights-documents/{document_id}/review` — approve, reject or request revision.
+- `POST /admin/freelancer/rights-documents/{document_id}/legal-hold` — place/release evidence legal hold.
 
-## Errors
+No permanent signed URLs are issued. Evidence downloads are streamed through the API with private no-store headers.
 
-- `401/403`: missing actor or permission.
-- `404`: resource absent or not owned/eligible for public read.
-- `409`: invalid lifecycle transition, role mismatch, unapproved profile or active listing dependency.
-- `410`: portfolio consent revoked or expired.
-- `413/415`: image size/type/decoding rejected.
-- `422`: DTO validation, forbidden commercial field or invalid request.
-- `429`: rate limit exceeded; `Retry-After` is returned.
-- `502/503`: private Storage configuration or upstream Storage failure.
+## Lifecycle operations
 
-Recruit Freelancer is an entry CTA only. It does not create a request or offer in Phase 04.
+- `GET /admin/freelancer/lifecycle-jobs` — counts, attempts, leases, last error and dead-letter visibility.
+- `GET /admin/freelancer/lifecycle-events` — append-only lifecycle audit.
+- `POST /admin/freelancer/lifecycle-jobs/{job_id}/retry` — moderator retry after eligibility, retention and legal-hold checks.
+
+## Public response allowlist
+
+Public capability DTO includes only capability/profile fields and approved preview identifiers, media kind and same-origin preview/thumbnail endpoints. It excludes original media, Storage paths, evidence documents, private rights metadata, moderation notes and all commercial pricing fields.
