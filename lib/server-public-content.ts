@@ -26,15 +26,21 @@ export async function fetchPublishedContentList(
   locale: 'id' | 'en' = 'id'
 ): Promise<PublicContentDTO[]> {
   if (!API_BASE) return [];
+  const pageSize = 100;
+  const allItems: PublicContentDTO[] = [];
   try {
-    const response = await fetch(
-      API_BASE + '/api/v1/content?content_type=' + encodeURIComponent(contentType) +
-      '&locale=' + locale + '&limit=100',
-      { next: { revalidate: 300 } }
-    );
-    if (!response.ok) return [];
-    const result = await response.json() as PublicContentListDTO;
-    return result.items;
+    for (let offset = 0; ; offset += pageSize) {
+      const response = await fetch(
+        API_BASE + '/api/v1/content?content_type=' + encodeURIComponent(contentType) +
+        '&locale=' + locale + '&limit=' + pageSize + '&offset=' + offset,
+        { next: { revalidate: 300 } }
+      );
+      if (!response.ok) return [];
+      const result = await response.json() as PublicContentListDTO;
+      allItems.push(...result.items);
+      if (result.items.length < pageSize) break;
+    }
+    return allItems;
   } catch {
     return [];
   }
