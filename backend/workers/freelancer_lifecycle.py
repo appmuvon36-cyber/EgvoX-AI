@@ -136,15 +136,16 @@ async def _probe(path: str) -> dict[str, Any]:
 
 class StorageClient:
     def __init__(self) -> None:
-        if not settings.supabase_url or not settings.supabase_service_role_key:
-            raise RuntimeError("Private Supabase Storage is not configured")
-        self.base = str(settings.supabase_url).rstrip("/")
-        self.headers = {
-            "apikey": settings.supabase_service_role_key,
-            "Authorization": f"Bearer {settings.supabase_service_role_key}",
-        }
+        self.base = str(settings.supabase_url).rstrip("/") if settings.supabase_url else ""
+        key = settings.supabase_service_role_key
+        self.headers = ({"apikey": key, "Authorization": f"Bearer {key}"} if key else {})
+
+    def _require_storage(self) -> None:
+        if not self.base or not self.headers:
+            raise RuntimeError("Private Supabase Storage is not configured; database-only expiry processing remains available")
 
     async def download(self, bucket: str, path: str) -> bytes:
+        self._require_storage()
         async with httpx.AsyncClient(timeout=90) as client:
             response = await client.get(
                 f"{self.base}/storage/v1/object/{bucket}/{path}", headers=self.headers
@@ -154,6 +155,7 @@ class StorageClient:
         return response.content
 
     async def upload(self, bucket: str, path: str, data: bytes, mime_type: str) -> None:
+        self._require_storage()
         headers = {**self.headers, "Content-Type": mime_type, "x-upsert": "true"}
         async with httpx.AsyncClient(timeout=90) as client:
             response = await client.post(
@@ -163,6 +165,7 @@ class StorageClient:
             raise RuntimeError(f"Derived object upload failed ({response.status_code})")
 
     async def exists(self, bucket: str, path: str) -> bool:
+        self._require_storage()
         async with httpx.AsyncClient(timeout=30) as client:
             response = await client.head(
                 f"{self.base}/storage/v1/object/{bucket}/{path}", headers=self.headers
@@ -174,6 +177,7 @@ class StorageClient:
         return True
 
     async def list_objects(self, bucket: str) -> set[str]:
+        self._require_storage()
         found: set[str] = set()
         visited: set[str] = set()
 
@@ -212,6 +216,7 @@ class StorageClient:
         return found
 
     async def delete(self, bucket: str, paths: list[str]) -> None:
+        self._require_storage()
         safe = [path for path in paths if path and not path.startswith("/") and ".." not in path.split("/")]
         existing = []
         for path in safe:
@@ -678,10 +683,6 @@ async def fail_job(conn: asyncpg.Connection, job: asyncpg.Record, error: Excepti
 async def run_worker() -> None:
     if not settings.database_url:
         raise RuntimeError("DATABASE_URL is required for lifecycle worker")
-    if not settings.supabase_url:
-        raise RuntimeError("SUPABASE_URL is required for lifecycle worker")
-    if not settings.supabase_service_role_key:
-        raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY is required by the private lifecycle worker")
     worker_id = uuid4()
     pool = await asyncpg.create_pool(
         settings.database_url, min_size=1, max_size=3, command_timeout=60,
