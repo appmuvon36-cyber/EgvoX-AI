@@ -139,7 +139,7 @@ class ListingPatch(BaseModel):
 
 class RightsInput(BaseModel):
     model_config=ConfigDict(extra="forbid")
-    listing_id: UUID|None=None
+    listing_id: UUID
     ownership_basis: Literal["created_by_uploader","licensed","authorized_agent"]
     consent_confirmed: Literal[True]
     license_identifier: str=Field(min_length=2,max_length=160)
