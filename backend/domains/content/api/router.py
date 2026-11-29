@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import UUID
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, EmailStr, Field, field_validator
 from shared.config import settings
 from shared.security import Actor, db_connection, public_db_connection, rate_limit, require_actor, require_permission
 
@@ -16,6 +16,15 @@ InquiryStatus = Literal["submitted", "reviewing", "contacted", "qualified", "clo
 
 class ContentFields(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("slug", "title", "body", mode="before")
+    @classmethod
+    def strip_required_content(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+        if not isinstance(value, str) or not value:
+            raise ValueError("This field must not be blank")
+        return value
     content_type: ContentType
     slug: str = Field(min_length=2,max_length=120,pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
     locale: Literal["id","en"]
@@ -29,6 +38,17 @@ class ContentFields(BaseModel):
 class ContentCreate(ContentFields): pass
 class ContentUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("slug", "title", "body", mode="before")
+    @classmethod
+    def strip_non_null_content(cls, value):
+        if value is None:
+            return value
+        if isinstance(value, str):
+            value = value.strip()
+        if not isinstance(value, str) or not value:
+            raise ValueError("This field must not be blank")
+        return value
     slug: str | None = Field(default=None,min_length=2,max_length=120,pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
     locale: Literal["id","en"] | None = None
     title: str | None = Field(default=None,min_length=2,max_length=180)
@@ -43,6 +63,16 @@ class PublishInput(BaseModel):
     publish_at: datetime | None = None
 class EnterpriseInquiryCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("company_name", "country", "contact_person", "contact_phone",
+                     "domain_category", "estimated_volume", "requirement_summary", mode="before")
+    @classmethod
+    def strip_required_inquiry_fields(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+        if not isinstance(value, str) or not value:
+            raise ValueError("This field must not be blank")
+        return value
     company_name: str = Field(min_length=2,max_length=180)
     country: str = Field(min_length=2,max_length=80)
     company_website: AnyHttpUrl | None = None
@@ -168,6 +198,8 @@ async def admin_content_update(content_id: UUID,payload: ContentUpdate,
     await require_permission(db,actor,"content.update")
     values=payload.model_dump(exclude_unset=True)
     if not values: raise HTTPException(422,"At least one content field must be supplied")
+    if any(values.get(key) is None for key in ("slug","locale","title","body","sort_order") if key in values):
+        raise HTTPException(422,"Required content fields cannot be null")
     assignments,params=[],[str(content_id)]
     for key,value in values.items():
         if key not in CONTENT_COLUMNS: continue
