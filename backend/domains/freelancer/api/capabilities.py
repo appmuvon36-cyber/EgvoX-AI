@@ -199,15 +199,21 @@ async def public_service(slug:str,_rate=Depends(public_rate_limit("freelancer.pu
     if not row: raise HTTPException(404,"Published capability not found")
     skills=await db.fetch("""select s.display_name,s.category,s.verification_status from public.service_listing_skills ls
     join public.freelancer_skills s on s.id=ls.skill_id where ls.listing_id=$1::uuid and s.verification_status='verified'""",row["id"])
-    assets=await db.fetch("""select a.id::text from public.portfolio_assets a where a.listing_id=$1::uuid
-    and a.moderation_status='approved' and a.rights_status='active' and a.consent_confirmed
-    and (a.consent_expires_at is null or a.consent_expires_at>now()) order by a.created_at desc limit 6""",row["id"])
+    assets=await db.fetch("""select a.id::text,a.media_kind,a.preview_mime_type from public.portfolio_assets a
+    join public.rights_evidence_documents d on d.id=a.rights_evidence_document_id
+    where a.listing_id=$1::uuid and a.moderation_status='approved' and a.rights_status='active'
+      and a.media_processing_status='ready' and a.ownership_confirmed and a.permission_to_publish_preview
+      and a.consent_confirmed and d.document_status='approved' and d.revoked_at is null and d.purged_at is null
+      and (d.expires_at is null or d.expires_at>now())
+      and (a.consent_expires_at is null or a.consent_expires_at>now())
+      and (a.preview_expires_at is null or a.preview_expires_at>now())
+    order by a.created_at desc limit 6""",row["id"])
     out=dict(row)
     for key in ("technical_details","coverage"):
         if isinstance(out.get(key),str): out[key]=json.loads(out[key])
     out["technical_details"]=_public_role_details(out["role_id"],out.get("technical_details"))
     out["skills"]=[dict(s) for s in skills]
-    out["portfolio_previews"]=[{"id":a["id"],"preview_endpoint":f"/api/v1/public/freelancers/portfolio/{a['id']}/preview"} for a in assets]
+    out["portfolio_previews"]=[{"id":a["id"],"media_kind":a["media_kind"],"preview_endpoint":f"/api/v1/public/freelancers/portfolio/{a['id']}/preview","thumbnail_endpoint":f"/api/v1/public/freelancers/portfolio/{a['id']}/thumbnail" if a["media_kind"]=="video" else None} for a in assets]
     out["recruit_path"]="/login?next=%2Fworkspace"
     return out
 
