@@ -234,7 +234,7 @@ def test_public_catalog_uses_hmac_ip_rate_limits_without_storing_raw_addresses()
 
 def test_phase04_public_preview_bff_is_explicitly_allowlisted():
     assert r"public\/freelancers\/portfolio" in PROXY
-    assert "preview$" in PROXY
+    assert "(preview|thumbnail)$" in PROXY
     assert "cache-control" in PROXY.lower()
     assert "Authentication required" in PROXY
     assert "validCsrf" in PROXY
