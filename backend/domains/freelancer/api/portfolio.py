@@ -7,7 +7,8 @@ from io import BytesIO
 from uuid import UUID, uuid4
 
 import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
+from starlette.responses import StreamingResponse
 from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
 
 from shared.config import settings
@@ -126,58 +127,135 @@ async def upload_portfolio(file:UploadFile=File(...),rights:str="",_rate=Depends
             await client.delete(f"{base}/storage/v1/object/egvox-freelancer-portfolio/{prv}",headers=headers)
         raise
 
-@router.delete("/freelancer/portfolio/{asset_id}")
-async def revoke_portfolio(asset_id:UUID,_rate=Depends(rate_limit("freelancer.portfolio_revoke",20,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
-    await require_permission(db,actor,"freelancer.portfolio.manage")
-    row=await db.fetchrow("select rights_status,moderation_status,storage_path,preview_storage_path from public.portfolio_assets where id=$1::uuid and freelancer_user_id=$2::uuid for update",asset_id,actor.user_id)
-    if not row: raise HTTPException(404,"Portfolio asset not found")
-    await db.execute("update public.portfolio_assets set rights_status='revoked',moderation_status='archived',revoked_at=now(),storage_purge_pending=true,updated_at=now() where id=$1::uuid",asset_id)
-    purged=await _purge_portfolio_objects([row["storage_path"],row["preview_storage_path"]])
-    await db.execute("update public.portfolio_assets set storage_purge_pending=$2,updated_at=now() where id=$1::uuid",asset_id,not purged)
-    await _event(db,"portfolio",str(asset_id),actor.user_id,row["moderation_status"],"archived","consent_revoked","Consent revoked by owner")
-    return {"id":str(asset_id),"rights_status":"revoked","public_access":"revoked","storage_purge_pending":not purged}
-
-@router.get("/public/freelancers/portfolio/{asset_id}/preview")
-async def public_portfolio_preview(asset_id:UUID,_rate=Depends(public_rate_limit("freelancer.public_preview",60,60)),db=Depends(public_db_connection)):
-    row=await db.fetchrow("""select a.preview_storage_path from public.portfolio_assets a
-    join public.service_listings l on l.id=a.listing_id join public.freelancer_profiles p on p.user_id=a.freelancer_user_id
-    where a.id=$1::uuid and l.status='published' and p.profile_status='approved' and a.moderation_status='approved'
-    and a.rights_status='active' and a.consent_confirmed and (a.consent_expires_at is null or a.consent_expires_at>now())""",asset_id)
-    if not row: raise HTTPException(404,"Portfolio preview is not public")
-    if not settings.supabase_url or not settings.supabase_service_role_key: raise HTTPException(503,"Portfolio preview is not configured")
-    base=str(settings.supabase_url).rstrip("/")
-    headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}"}
-    async with httpx.AsyncClient(timeout=20) as client:
-        res=await client.get(f"{base}/storage/v1/object/egvox-freelancer-portfolio/{row['preview_storage_path']}",headers=headers)
-    if res.status_code!=200: raise HTTPException(502,"Portfolio preview unavailable")
-    return Response(content=res.content,media_type="image/webp",headers={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"})
-
-@router.post("/admin/freelancer/portfolio/{asset_id}/retry-purge")
-async def retry_portfolio_purge(asset_id:UUID,_rate=Depends(rate_limit("freelancer.portfolio_purge_retry",30,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
-    await require_permission(db,actor,"freelancer.moderation.decide")
-    row=await db.fetchrow("""select rights_status,moderation_status,storage_path,preview_storage_path
-    from public.portfolio_assets where id=$1::uuid for update""",asset_id)
-    if not row: raise HTTPException(404,"Portfolio asset not found")
-    if row["rights_status"] not in {"revoked","takedown"} and row["moderation_status"]!="archived":
-        raise HTTPException(409,"Portfolio must be revoked, taken down or archived before purge")
-    purged=await _purge_portfolio_objects([row["storage_path"],row["preview_storage_path"]])
-    await db.execute("update public.portfolio_assets set storage_purge_pending=$2,updated_at=now() where id=$1::uuid",asset_id,not purged)
-    return {"id":str(asset_id),"purged":purged,"storage_purge_pending":not purged}
-
-@router.get("/admin/freelancer/portfolio/{asset_id}/preview")
-async def admin_portfolio_preview(asset_id:UUID,_rate=Depends(rate_limit("freelancer.portfolio_admin_preview",60,3600)),
-    actor:Actor=Depends(require_actor),db=Depends(db_connection)):
-    await require_permission(db,actor,"freelancer.moderation.read")
-    row=await db.fetchrow("""select preview_storage_path,rights_status,consent_expires_at
-    from public.portfolio_assets where id=$1::uuid""",asset_id)
-    if not row: raise HTTPException(404,"Portfolio asset not found")
-    if row["rights_status"]!="active" or (row["consent_expires_at"] and row["consent_expires_at"]<=datetime.now(timezone.utc)):
-        raise HTTPException(410,"Portfolio consent is revoked or expired")
+async def _stream_private_object(path: str, mime_type: str, request: Request) -> StreamingResponse:
     if not settings.supabase_url or not settings.supabase_service_role_key:
         raise HTTPException(503,"Private portfolio storage is not configured")
     base=str(settings.supabase_url).rstrip("/")
     headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}"}
-    async with httpx.AsyncClient(timeout=20) as client:
-        media=await client.get(f"{base}/storage/v1/object/authenticated/egvox-freelancer-portfolio/{row['preview_storage_path']}",headers=headers)
-    if media.status_code!=200: raise HTTPException(502,"Moderation preview is unavailable")
-    return Response(content=media.content,media_type="image/webp",headers={"Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff"})
+    if request.headers.get("range"):
+        headers["Range"]=request.headers["range"]
+    client=httpx.AsyncClient(timeout=90)
+    upstream_request=client.build_request("GET",f"{base}/storage/v1/object/egvox-freelancer-portfolio/{path}",headers=headers)
+    upstream=await client.send(upstream_request,stream=True)
+    if upstream.status_code not in (200,206):
+        await upstream.aclose(); await client.aclose()
+        raise HTTPException(502,"Private portfolio preview is unavailable")
+    response_headers={
+        "Cache-Control":"private, no-store, max-age=0",
+        "X-Content-Type-Options":"nosniff",
+        "Content-Security-Policy":"default-src 'none'; sandbox",
+        "Accept-Ranges":upstream.headers.get("accept-ranges","bytes"),
+    }
+    for key in ("content-length","content-range","etag"):
+        if key in upstream.headers: response_headers[key.title()]=upstream.headers[key]
+    async def stream():
+        try:
+            async for chunk in upstream.aiter_bytes():
+                yield chunk
+        finally:
+            await upstream.aclose()
+            await client.aclose()
+    return StreamingResponse(stream(),status_code=upstream.status_code,
+        media_type=mime_type,headers=response_headers)
+
+
+@router.delete("/freelancer/portfolio/{asset_id}")
+async def revoke_portfolio(asset_id:UUID,_rate=Depends(rate_limit("freelancer.portfolio_revoke",20,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"freelancer.portfolio.manage")
+    row=await db.fetchrow("""select rights_status,moderation_status,media_version,retention_until
+      from public.portfolio_assets where id=$1::uuid and freelancer_user_id=$2::uuid for update""",asset_id,actor.user_id)
+    if not row: raise HTTPException(404,"Portfolio asset not found")
+    await db.execute("""update public.portfolio_assets set rights_status='revoked',moderation_status='archived',
+      revoked_at=now(),storage_purge_pending=true,updated_at=now() where id=$1::uuid""",asset_id)
+    await db.execute("""insert into public.portfolio_lifecycle_jobs
+      (job_type,resource_type,resource_id,idempotency_key,available_at)
+      values('storage_purge','portfolio_asset',$1::uuid,$2,$3)
+      on conflict(idempotency_key) do nothing""",asset_id,f"purge-asset:{asset_id}:{row['media_version']}",row["retention_until"])
+    await db.execute("""insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
+      values('portfolio_asset',$1::uuid,'portfolio.consent_revoked',$2::jsonb)""",
+      asset_id,json.dumps({"owner_id":actor.user_id,"public_access":"blocked","purge_scheduled":True}))
+    await _event(db,"portfolio",str(asset_id),actor.user_id,row["moderation_status"],"archived","consent_revoked","Consent revoked by owner")
+    return {"id":str(asset_id),"rights_status":"revoked","public_access":"blocked",
+      "storage_purge_pending":True,"purge_after":row["retention_until"].isoformat()}
+
+
+@router.get("/public/freelancers/portfolio/{asset_id}/preview")
+async def public_portfolio_preview(asset_id:UUID,request:Request,
+    _rate=Depends(public_rate_limit("freelancer.public_preview",60,60)),db=Depends(public_db_connection)):
+    row=await db.fetchrow("""select a.preview_storage_path,a.preview_mime_type from public.portfolio_assets a
+      join public.service_listings l on l.id=a.listing_id
+      join public.freelancer_profiles p on p.user_id=a.freelancer_user_id
+      join public.rights_evidence_documents d on d.id=a.rights_evidence_document_id
+      where a.id=$1::uuid and l.status='published' and p.profile_status='approved'
+        and a.moderation_status='approved' and a.rights_status='active'
+        and a.media_processing_status='ready' and a.ownership_confirmed
+        and a.consent_confirmed and a.permission_to_publish_preview
+        and d.document_status='approved' and d.revoked_at is null and d.purged_at is null
+        and (d.expires_at is null or d.expires_at>now())
+        and (a.consent_expires_at is null or a.consent_expires_at>now())
+        and (a.preview_expires_at is null or a.preview_expires_at>now())""",asset_id)
+    if not row: raise HTTPException(404,"Portfolio preview is not public")
+    return await _stream_private_object(row["preview_storage_path"],row["preview_mime_type"],request)
+
+
+@router.get("/public/freelancers/portfolio/{asset_id}/thumbnail")
+async def public_portfolio_thumbnail(asset_id:UUID,
+    _rate=Depends(public_rate_limit("freelancer.public_thumbnail",60,60)),db=Depends(public_db_connection)):
+    row=await db.fetchrow("""select a.thumbnail_storage_path from public.portfolio_assets a
+      join public.service_listings l on l.id=a.listing_id
+      join public.freelancer_profiles p on p.user_id=a.freelancer_user_id
+      join public.rights_evidence_documents d on d.id=a.rights_evidence_document_id
+      where a.id=$1::uuid and a.media_kind='video' and a.media_processing_status='ready'
+        and l.status='published' and p.profile_status='approved' and a.moderation_status='approved'
+        and a.rights_status='active' and a.ownership_confirmed and a.consent_confirmed
+        and a.permission_to_publish_preview and d.document_status='approved'
+        and d.revoked_at is null and d.purged_at is null
+        and (d.expires_at is null or d.expires_at>now())
+        and (a.consent_expires_at is null or a.consent_expires_at>now())
+        and (a.preview_expires_at is null or a.preview_expires_at>now())""",asset_id)
+    if not row or not row["thumbnail_storage_path"]: raise HTTPException(404,"Portfolio thumbnail is not public")
+    return await _stream_private_object(row["thumbnail_storage_path"],"image/webp",Request)
+
+
+@router.post("/admin/freelancer/portfolio/{asset_id}/retry-purge")
+async def retry_portfolio_purge(asset_id:UUID,_rate=Depends(rate_limit("freelancer.portfolio_purge_retry",30,3600)),
+    actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"freelancer.moderation.decide")
+    row=await db.fetchrow("""select rights_status,moderation_status,media_version,retention_until,legal_hold,storage_purge_pending
+      from public.portfolio_assets where id=$1::uuid for update""",asset_id)
+    if not row: raise HTTPException(404,"Portfolio asset not found")
+    if row["rights_status"] not in {"revoked","expired","takedown"} or not row["storage_purge_pending"]:
+        raise HTTPException(409,"Portfolio must be revoked, expired or taken down before purge")
+    if row["legal_hold"] or row["retention_until"]>datetime.now(timezone.utc):
+        raise HTTPException(409,"Retention or legal hold blocks purge")
+    result=await db.execute("""insert into public.portfolio_lifecycle_jobs
+      (job_type,resource_type,resource_id,idempotency_key,status,attempt_count,available_at)
+      values('storage_purge','portfolio_asset',$1::uuid,$2,'queued',0,now())
+      on conflict(idempotency_key) do update set status='queued',attempt_count=0,
+        available_at=now(),lease_owner=null,lease_expires_at=null,last_error=null,
+        completed_at=null,updated_at=now()""",asset_id,f"purge-asset:{asset_id}:{row['media_version']}")
+    await db.execute("""insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
+      values('portfolio_asset',$1::uuid,'portfolio.purge_manual_retry',$2::jsonb)""",
+      asset_id,json.dumps({"moderator_id":actor.user_id}))
+    return {"id":str(asset_id),"purge_queued":True,"result":result}
+
+
+@router.get("/admin/freelancer/portfolio/{asset_id}/preview")
+async def admin_portfolio_preview(asset_id:UUID,request:Request,
+    _rate=Depends(rate_limit("freelancer.portfolio_admin_preview",60,3600)),
+    actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"freelancer.moderation.read")
+    row=await db.fetchrow("""select a.preview_storage_path,a.preview_mime_type,a.rights_status,
+      a.consent_expires_at,a.preview_expires_at,a.media_processing_status,a.rights_evidence_document_id,
+      d.document_status evidence_status,d.expires_at evidence_expires_at
+      from public.portfolio_assets a left join public.rights_evidence_documents d on d.id=a.rights_evidence_document_id
+      where a.id=$1::uuid""",asset_id)
+    if not row: raise HTTPException(404,"Portfolio asset not found")
+    now=datetime.now(timezone.utc)
+    if row["rights_status"]!="active" or row["media_processing_status"]!="ready":
+        raise HTTPException(410,"Portfolio media is revoked, expired or not ready")
+    if row["consent_expires_at"] and row["consent_expires_at"]<=now: raise HTTPException(410,"Portfolio consent expired")
+    if row["preview_expires_at"] and row["preview_expires_at"]<=now: raise HTTPException(410,"Portfolio preview expired")
+    if row["evidence_status"]!="approved" or (row["evidence_expires_at"] and row["evidence_expires_at"]<=now):
+        raise HTTPException(410,"Rights evidence is not valid")
+    return await _stream_private_object(row["preview_storage_path"],row["preview_mime_type"],request)
