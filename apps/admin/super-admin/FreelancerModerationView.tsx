@@ -1,7 +1,7 @@
 'use client';
 import React,{useCallback,useEffect,useState} from 'react';
 import {egvoxApi} from '@/lib/egvox-api';
-import type {FreelancerModerationItemDTO,FreelancerModerationDecisionRequestDTO} from '@/packages/api-contracts';
+import type {FreelancerModerationItemDTO,FreelancerModerationDecisionRequestDTO,FreelancerQualificationDecisionRequestDTO} from '@/packages/api-contracts';
 type Item=FreelancerModerationItemDTO;
 export const FreelancerModerationView:React.FC=()=>{
  const [items,setItems]=useState<Item[]>([]);const [type,setType]=useState('');const [status,setStatus]=useState('');const [role,setRole]=useState('');const [reasons,setReasons]=useState<Record<string,string>>({});
@@ -10,7 +10,7 @@ export const FreelancerModerationView:React.FC=()=>{
  useEffect(()=>{let active=true;Promise.resolve().then(()=>load()).catch(e=>{if(active)setError(e instanceof Error?e.message:'Unable to load moderation queue');}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[load]);
  const qualify=async(item:Item,roleId:string,decision:string)=>{const key=item.resource_type+':'+item.resource_id;setBusy(key);setError('');try{await egvoxApi('admin/freelancer/profiles/'+item.resource_id+'/roles/'+roleId+'/qualification',{method:'POST',body:JSON.stringify({decision,reason:reasons[key]||null} as FreelancerModerationDecisionRequestDTO)});setNotice('Role qualification decision recorded.');await load();}catch(e){setError(e instanceof Error?e.message:'Qualification review failed');}finally{setBusy('');}};
  const retryPurge=async(item:Item)=>{const key=item.resource_type+':'+item.resource_id;setBusy(key);setError('');try{await egvoxApi('admin/freelancer/portfolio/'+item.resource_id+'/retry-purge',{method:'POST',body:'{}'});setNotice('Private portfolio storage purge retried.');await load();}catch(e){setError(e instanceof Error?e.message:'Storage purge retry failed');}finally{setBusy('');}};
- const decide=async(item:Item,decision:string)=>{const key=item.resource_type+':'+item.resource_id;setBusy(key);setError('');setNotice('');try{await egvoxApi('admin/freelancer/moderation/'+item.resource_type+'/'+item.resource_id,{method:'POST',body:JSON.stringify({decision,reason:reasons[key]||null})});setNotice('Moderation decision recorded.');await load();}catch(e){setError(e instanceof Error?e.message:'Moderation decision failed');}finally{setBusy('');}};
+ const decide=async(item:Item,decision:string)=>{const key=item.resource_type+':'+item.resource_id;setBusy(key);setError('');setNotice('');try{await egvoxApi('admin/freelancer/moderation/'+item.resource_type+'/'+item.resource_id,{method:'POST',body:JSON.stringify({decision,reason:reasons[key]||null} as FreelancerQualificationDecisionRequestDTO)});setNotice('Moderation decision recorded.');await load();}catch(e){setError(e instanceof Error?e.message:'Moderation decision failed');}finally{setBusy('');}};
  return <section className="space-y-5"><header><h1 className="text-xl font-bold">Freelancer Network Moderation</h1><p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">Review profiles, capability listings and portfolio rights. Every decision is permission-checked and audited by FastAPI.</p></header>
  {error&&<p role="alert" className="rounded-xl border border-[#C43D3D]/30 p-3 text-sm text-[#C43D3D]">{error}<button type="button" onClick={()=>load().catch(e=>setError(String(e)))} className="ml-2 underline">Retry</button></p>}
  {notice&&<p role="status" className="rounded-xl border border-[#16835D]/30 p-3 text-sm text-[#16835D]">{notice}</p>}
