@@ -168,33 +168,6 @@ const ANNOTATION_TYPES = [
   },
 ] as const;
 
-const FAQ_ITEMS = [
-  {
-    qId: 'Apa perbedaan antara Dataset Vendor dan Enterprise Buyer di EgvoX?',
-    qEn: 'What is the difference between a Dataset Vendor and an Enterprise Buyer on EgvoX?',
-    aId: 'Dataset Vendor dapat mempublikasikan Project Catalog dan merekrut kontributor atau memesan layanan freelancer melalui marketplace. Enterprise Buyer tidak mempublikasikan job publik, melainkan mengajukan Enterprise Data Request untuk berkontrak resmi dengan EgvoX sebagai proyek terkelola (Official Project).',
-    aEn: 'Dataset Vendors publish public Project Catalog jobs and hire freelancers directly in the marketplace. Enterprise Buyers do not post public jobs; instead they submit an Enterprise Data Request to contract directly with EgvoX for a managed Official Project.',
-  },
-  {
-    qId: 'Apakah full raw video milik kontributor ditampilkan secara publik?',
-    qEn: 'Is a contributor’s full raw video ever exposed publicly?',
-    aId: 'Tidak pernah. Listing freelancer hanya menampilkan portfolio preview berdurasi terbatas (30–60 detik) dengan persetujuan dan watermark. Full raw video hanya diserahkan melalui sesi upload privat setelah Work Order disetujui.',
-    aEn: 'Never. Freelancer profiles show only 30–60s consented watermarked portfolio previews. Full raw video is transferred solely via encrypted private upload sessions tied to an active Work Order.',
-  },
-  {
-    qId: 'Apakah Vendor wajib memesan layanan anotasi dari freelancer?',
-    qEn: 'Are Vendors required to order annotation services from freelancers?',
-    aId: 'Tidak wajib. Vendor yang sudah memiliki tim anotator internal dapat memesan pengumpulan raw video saja (collection-only), atau menambahkan freelance annotator secara opsional.',
-    aEn: 'No. Vendors with internal annotation teams can order raw video collection only, or optionally attach freelance annotator capacity.',
-  },
-  {
-    qId: 'Bagaimana mekanisme tarif per jam dan kelayakan payout bekerja?',
-    qEn: 'How do hourly rates and QA payout eligibility work?',
-    aId: 'Seluruh tarif proyek dan jasa dihitung per jam video tervalidasi dengan rincian biaya platform transparan sebelum persetujuan. Kelayakan payout dihitung berdasarkan jam/unit yang lolos QA Acceptance Criteria (mendukung partial acceptance per file/batch).',
-    aEn: 'All project budgets and service rates are priced transparently per verified hour. Payout eligibility is calculated directly from hours/files passing QA Acceptance Criteria (including partial batch acceptance).',
-  },
-];
-
 const CAPTURE_STANDARDS_RULES = [
   {
     num: '01',
