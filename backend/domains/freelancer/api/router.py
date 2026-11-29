@@ -538,8 +538,9 @@ async def public_services(role:Role|None=Query(default=None),category:str|None=Q
 async def public_service(slug:str,db=Depends(public_db_connection)):
     row=await db.fetchrow("""select l.id::text,l.slug,l.role_id,l.title,l.summary,l.description,l.capability_tags,l.equipment_tools,
     l.qualifications,l.technical_details,l.capacity_units,l.capacity_period,l.availability_status,l.sla_response_hours,
-    l.service_scope,l.exclusions,l.published_at,p.public_handle,p.headline,p.biography,p.experience_years,p.country_code,p.city,p.coverage
+    l.service_scope,l.exclusions,l.published_at,p.public_handle,p.headline,p.biography,p.experience_years,p.country_code,p.city,p.coverage,pr.qualification_status
     from public.service_listings l join public.freelancer_profiles p on p.user_id=l.freelancer_user_id
+    join public.freelancer_profile_roles pr on pr.user_id=p.user_id and pr.role_id=l.role_id
     where l.slug=$1 and l.status='published' and p.profile_status='approved'""",slug)
     if not row: raise HTTPException(404,"Published capability not found")
     skills=await db.fetch("""select s.display_name,s.category,s.verification_status from public.service_listing_skills ls
