@@ -21,7 +21,7 @@ create table if not exists public.public_content (
   updated_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique(content_type,slug),
+  unique(content_type,slug,locale),
   check ((status <> 'scheduled') or publish_at is not null),
   check ((status <> 'published') or published_at is not null)
 );
@@ -53,10 +53,10 @@ create table if not exists public.enterprise_inquiries (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create index enterprise_inquiries_status_created_idx
+create index if not exists enterprise_inquiries_status_created_idx
   on public.enterprise_inquiries(status,created_at desc);
 
--- Fixed-window abuse controls use a one-way digest; raw IP/user-agent is never stored.
+-- Fixed-window abuse controls use an HMAC of normalized business email; raw email is never stored.
 create table if not exists public.public_inquiry_rate_limits (
   key_hash text not null check (key_hash ~ '^[a-f0-9]{64}$'),
   window_started_at timestamptz not null,
@@ -79,9 +79,9 @@ create table if not exists public.content_audit_events (
   request_id text default nullif(current_setting('egvox.request_id',true),''),
   created_at timestamptz not null default now()
 );
-create index content_audit_target_idx
+create index if not exists content_audit_target_idx
   on public.content_audit_events(target_type,target_id,created_at desc);
-create index content_audit_actor_idx
+create index if not exists content_audit_actor_idx
   on public.content_audit_events(actor_user_id,created_at desc);
 
 insert into public.permissions(id,description) values
@@ -90,6 +90,7 @@ insert into public.permissions(id,description) values
   ('content.update','Edit CMS content drafts'),
   ('content.publish','Publish or schedule CMS content'),
   ('content.archive','Archive CMS content'),
+  ('content.media.upload','Upload sanitized CMS featured images through backend Storage'),
   ('enterprise.inquiry.read','Read private enterprise partnership inquiries'),
   ('enterprise.inquiry.update','Update enterprise inquiry status')
 on conflict(id) do update set description=excluded.description;
@@ -208,4 +209,5 @@ values
  'EgvoX Partnership Guide','What to prepare before submitting an EgvoX partnership inquiry.',10,'published',now())
 on conflict(content_type,slug,locale) do nothing;
 
-commit;
+commit
+on conflict (content_type,slug,locale) do nothing;;
