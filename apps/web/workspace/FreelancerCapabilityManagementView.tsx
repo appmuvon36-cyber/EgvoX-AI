@@ -16,7 +16,7 @@ const DEFAULT_DETAILS:Record<Role,string>={
  freelancer_qa_specialist:JSON.stringify({qa_capabilities:[],domain_knowledge:[],tools:[],checklists:[],qualifications:[],conflict_declaration:'I will declare any actual or potential conflict of interest before accepting an assignment.'},null,2),
 };
 const blankListing={slug:'',role_id:'freelancer_contributor' as Role,title:'',summary:'',description:'',capability_tags:'',equipment_tools:'',qualifications:'',technical_details:'{}',capacity_units:'1',capacity_period:'week',availability_status:'available',sla_response_hours:'48',service_scope:'',exclusions:''};
-export const FreelancerCapabilityManagementView:React.FC=()=>{
+export function FreelancerCapabilityManagementView(){
  const {locale}=useAppState();const id=locale==='id';
  const [profile,setProfile]=useState(null as FreelancerProfileDTO | null);
  const [listings,setListings]=useState([] as Listing[]);
@@ -169,4 +169,4 @@ export const FreelancerCapabilityManagementView:React.FC=()=>{
    <div className="space-y-2">{assets.length===0?<p className="text-sm text-[var(--egvox-text-muted)]">{id?'Belum ada portfolio preview.':'No portfolio previews yet.'}</p>:assets.map(asset=><div key={asset.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--egvox-border-default)] p-3"><div className="min-w-0"><p className="text-sm font-semibold">{asset.original_filename}</p><p className="text-xs text-[var(--egvox-text-muted)]">{asset.media_kind||'image'} · {asset.media_processing_status||'ready'} · {asset.moderation_status} · {asset.rights_status} · {asset.license_identifier} · {listings.find(l=>l.id===asset.listing_id)?.title||'Private / unlinked'} · {asset.media_error||''} {asset.watermark_applied?'Watermarked':''} {asset.scheduled_takedown_at?' · Takedown: '+new Date(asset.scheduled_takedown_at).toLocaleString():''}</p><div className="mt-2 flex flex-wrap items-center gap-2"><input type="datetime-local" value={takedownAt} onChange={e=>setTakedownAt(e.target.value)} className="rounded-md border bg-[var(--egvox-bg-canvas)] px-2 py-1 text-[11px]"/><button type="button" disabled={busy} onClick={()=>scheduleTakedown(asset)} className="rounded-md border px-2 py-1 text-[11px] font-semibold">{takedownAt?'Schedule takedown':'Cancel schedule'}</button></div></div><button type="button" disabled={busy||asset.rights_status==='revoked'} onClick={()=>revokeAsset(asset)} className="rounded-lg border border-[#C43D3D]/40 px-3 py-1.5 text-xs font-semibold text-[#C43D3D]">{id?'Cabut izin':'Revoke consent'}</button></div>)}</div>
   </section>
  </div>;
-};
+}
