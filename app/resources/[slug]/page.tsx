@@ -18,10 +18,10 @@ export async function generateMetadata({ params, searchParams }: ResourceProps):
     title,
     description,
     alternates: {
-      canonical: '/resources/' + slug,
+      canonical: '/resources/' + slug + '?locale=' + locale,
       languages: { 'id-ID': '/resources/' + slug + '?locale=id', 'en-US': '/resources/' + slug + '?locale=en' },
     },
-    openGraph: { title, description, type: 'article', url: '/resources/' + slug, images: content.featured_image_url ? [content.featured_image_url] : undefined },
+    openGraph: { title, description, type: 'article', url: '/resources/' + slug + '?locale=' + locale, images: content.featured_image_url ? [content.featured_image_url] : undefined },
   };
 }
 
@@ -33,7 +33,7 @@ export default async function PublicResourcePage({ params, searchParams }: Resou
   return (
     <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
       <article className="rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-6 sm:p-10">
-        <p className="text-xs font-semibold uppercase tracking-wide text-[#027F86]">EgvoX Resources · {locale.toUpperCase()}</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-[#027F86]">EgvoX Resources · {content.locale.toUpperCase()}</p>
         {content.featured_image_url && <img src={content.featured_image_url} alt={content.title} className="mt-4 max-h-80 w-full rounded-xl object-cover" />}
         <h1 className="mt-3 text-3xl font-bold text-[var(--egvox-text-primary)]">{content.title}</h1>
         {content.summary && <p className="mt-3 text-base text-[var(--egvox-text-secondary)]">{content.summary}</p>}
