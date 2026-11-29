@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { egvoxApi } from '@/lib/egvox-api';
 import { useAppState } from '@/lib/hooks/useAppState';
-import type { EnterpriseInquiryDTO, PublicContentDTO, PublicContentType } from '@/packages/api-contracts';
+import type { AdminContentDTO, EnterpriseInquiryDTO, PublicContentCreateRequest, PublicContentType } from '@/packages/api-contracts';
 
 type FormState = { content_type: PublicContentType; slug: string; locale: 'id'|'en'; title: string; summary: string; body: string; seo_title: string; seo_description: string; featured_image_url: string; sort_order: number };
 const blank: FormState = { content_type:'landing_section',slug:'',locale:'id',title:'',summary:'',body:'',seo_title:'',seo_description:'',featured_image_url:'',sort_order:0 };
