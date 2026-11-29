@@ -331,12 +331,18 @@ async def transcode_video(conn: asyncpg.Connection, job: asyncpg.Record, storage
         or (asset["evidence_expires_at"] and asset["evidence_expires_at"] <= now)
     )
     if rights_invalid:
+        target_rights = (
+            "takedown" if asset["scheduled_takedown_at"] and asset["scheduled_takedown_at"] <= now
+            else "revoked" if asset["rights_status"] == "revoked" or asset["evidence_status"] == "revoked"
+            else asset["rights_status"] if asset["rights_status"] == "takedown"
+            else "expired"
+        )
         await conn.execute("""
-          update public.portfolio_assets set rights_status='expired',moderation_status='archived',
+          update public.portfolio_assets set rights_status=$2,moderation_status='archived',
             media_processing_status='expired',storage_purge_pending=true,
             retention_until=greatest(retention_until,now()+interval '30 days'),updated_at=now()
           where id=$1::uuid
-        """, job["resource_id"])
+        """, job["resource_id"], target_rights)
         return
     if not safe_storage_path(asset["storage_path"], asset["freelancer_user_id"], asset["id"]):
         raise RuntimeError("Stored quarantine path failed server-side ownership validation")
