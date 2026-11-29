@@ -216,7 +216,7 @@ async def download_evidence_for_review(
       insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
       values('rights_evidence_document',$1::uuid,'evidence.review_accessed',$2::jsonb)
     """, document_id, json.dumps({"moderator_id": actor.user_id}))
-    filename = row["original_filename"].replace('"', "")
+    filename = "".join(ch for ch in row["original_filename"] if ch.isalnum() or ch in "._- ")[:180] or "evidence-document"
     return Response(data, media_type=row["mime_type"], headers={
         "Content-Disposition": f'inline; filename="{filename}"',
         "Cache-Control": "private, no-store, max-age=0",
