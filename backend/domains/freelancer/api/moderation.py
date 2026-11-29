@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 from typing import Literal
 from uuid import UUID
 
@@ -10,7 +12,6 @@ from shared.security import Actor, db_connection, rate_limit, require_actor, req
 from .common import (
     ModerationInput, Resource, Role, _assert_moderation_transition, _event,
 )
-from .portfolio import _purge_portfolio_objects
 
 router = APIRouter(tags=["freelancer moderation"])
 
@@ -108,7 +109,7 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
         await db.execute("""update public.service_listings set status=$2,review_reason=$3,reviewed_by=$4::uuid,reviewed_at=now(),
         published_at=case when $2='published' then now() else published_at end,updated_at=now() where id=$1::uuid""",resource_id,target,payload.reason,actor.user_id)
     elif resource_type=="portfolio":
-        row=await db.fetchrow("select freelancer_user_id::text owner_id,moderation_status status,storage_path,preview_storage_path from public.portfolio_assets where id=$1::uuid for update",resource_id)
+        row=await db.fetchrow("select freelancer_user_id::text owner_id,moderation_status status,media_version,retention_until,legal_hold from public.portfolio_assets where id=$1::uuid for update",resource_id)
         if not row: raise HTTPException(404,"Portfolio not found")
         _assert_moderation_transition("portfolio",row["status"],payload.decision)
         if payload.decision in {"approve","restore"}:
@@ -120,8 +121,16 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
         purged=False
         if payload.decision=="takedown":
             await db.execute("update public.portfolio_assets set rights_status='takedown',moderation_status='archived',storage_purge_pending=true,moderation_reason=$2,moderated_by=$3::uuid,moderated_at=now(),updated_at=now() where id=$1::uuid",resource_id,payload.reason,actor.user_id)
-            purged=await _purge_portfolio_objects([row["storage_path"],row["preview_storage_path"]])
-            await db.execute("update public.portfolio_assets set storage_purge_pending=$2,updated_at=now() where id=$1::uuid",resource_id,not purged)
+            if not row["legal_hold"]:
+                await db.execute("""insert into public.portfolio_lifecycle_jobs
+                  (job_type,resource_type,resource_id,idempotency_key,available_at)
+                  values('storage_purge','portfolio_asset',$1::uuid,$2,$3)
+                  on conflict(idempotency_key) do nothing""",
+                  resource_id,f"purge-asset:{resource_id}:{row['media_version']}",row["retention_until"])
+            await db.execute("""insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
+              values('portfolio_asset',$1::uuid,'portfolio.takedown_scheduled',$2::jsonb)""",
+              resource_id,json.dumps({"moderator_id":actor.user_id,"legal_hold":row["legal_hold"],
+                "purge_after":row["retention_until"].isoformat()}))
         else:
             await db.execute("update public.portfolio_assets set moderation_status=$2,moderation_reason=$3,moderated_by=$4::uuid,moderated_at=now(),updated_at=now() where id=$1::uuid",resource_id,target,payload.reason,actor.user_id)
     else:
@@ -136,5 +145,5 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
         resource_id,target,actor.user_id)
     await _event(db,resource_type,str(resource_id),row["owner_id"],row["status"],target,payload.decision,payload.reason,actor.user_id)
     result={"resource_type":resource_type,"resource_id":str(resource_id),"status":target,"moderator_user_id":actor.user_id}
-    if resource_type=="portfolio" and payload.decision=="takedown": result["storage_purge_pending"]=not purged
+    if resource_type=="portfolio" and payload.decision=="takedown": result["storage_purge_pending"]=True
     return result
