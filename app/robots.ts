@@ -15,6 +15,8 @@ export default function robots(): MetadataRoute.Robots {
         '/workspace/',
         '/account',
         '/account/',
+        '/checkout',
+        '/checkout/',
         '/api',
         '/api/',
         '/login',
