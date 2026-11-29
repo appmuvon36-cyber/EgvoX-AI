@@ -6,7 +6,7 @@ Base prefix: `/api/v1`. All persistence is served by the existing FastAPI applic
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/content?content_type=landing_section&locale=id` | Published content list |
+| GET | `/content?content_type=landing_section&locale=id&limit=100&offset=0` | Published content list; stable pagination supports complete sitemap generation |
 | GET | `/content/{content_type}/{slug}?locale=en` | Published content detail |
  
 Allowed content types are `landing_section`, `faq`, and `resource`; locales are `id` and `en`. The API returns only rows whose status is published and publication timestamp is due. If the requested locale is missing for a slug, the other published locale is returned as a safe fallback. Public responses omit status, schedule, creator and updater metadata. Scheduled rows are transitioned to published by the backend on public reads and audited. Draft and archived rows are never returned.
