@@ -27,7 +27,7 @@ All four tables revoke access from PUBLIC, anon and authenticated roles. Only ba
 - Inquiry reads/updates to the corresponding server permission.
 - Rate-limit and audit writes to the backend role only.
 
-The migration provisions the `egvox-public-content` Supabase Storage bucket as public-read with a 4 MiB object limit and JPEG/PNG/WebP MIME allowlist. Only the backend service role uploads after image decode, dimension checks, EXIF orientation and metadata-stripping re-encode. No browser upload policy is added. The migration seeds editorial introduction, FAQ and partnership guide in Indonesian and English. These are editorial CMS rows, not business inventory, users, projects, vendors, freelancers, statistics or testimonials.
+The migration provisions the `egvox-public-content` Supabase Storage bucket as public-read with a 4 MiB object limit and JPEG/PNG/WebP MIME allowlist. Only the backend service role uploads after image decode, dimension checks, EXIF orientation and metadata-stripping re-encode. Restrictive Storage object policies explicitly deny browser insert, update and delete for this bucket, even if broader policies are introduced later. The migration seeds editorial introduction, FAQ and partnership guide in Indonesian and English. These are editorial CMS rows, not business inventory, users, projects, vendors, freelancers, statistics or testimonials.
 
 ## Validation
 
