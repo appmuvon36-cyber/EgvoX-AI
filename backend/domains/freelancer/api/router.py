@@ -1,5 +1,5 @@
 from __future__ import annotations
-import hashlib, json
+import hashlib, json, re
 from datetime import datetime, timezone
 from io import BytesIO
 from typing import Literal
@@ -21,6 +21,29 @@ ROLE_KEYS = {
  "freelancer_qa_specialist":{"qa_capabilities","domain_knowledge","tools","checklists","qualifications","conflict_declaration","independence_notes"},
 }
 FORBIDDEN_COMMERCIAL={"price","pricing","rate","hourly_rate","unit_rate","price_range","budget","fee","fees","currency"}
+COMMERCIAL_TEXT=re.compile(r"\\b(price|pricing|hourly\\s+rate|unit\\s+rate|price\\s+range|budget|fee|fees|idr|usd|eur)\\b|[$€£]\\s?\\d",re.I)
+PUBLIC_ROLE_FIELDS={
+ "freelancer_contributor":{"activity_domains","capture_perspective","mounting","devices","resolutions","fps","formats","audio_capability","stabilization","field_of_view"},
+ "freelancer_annotator":{"specializations","domain_knowledge","tools","schemas","formats","verified_qualifications","sample_output_anonymized"},
+ "freelancer_qa_specialist":{"qa_capabilities","domain_knowledge","tools","checklists","qualifications","independence_notes"},
+}
+def _contains_commercial_text(value):
+    if isinstance(value,str): return bool(COMMERCIAL_TEXT.search(value))
+    if isinstance(value,dict): return any(_contains_commercial_text(k) or _contains_commercial_text(v) for k,v in value.items())
+    if isinstance(value,(list,tuple)): return any(_contains_commercial_text(v) for v in value)
+    return False
+def _public_role_details(role_id,value):
+    if not isinstance(value,dict): return {}
+    safe={}
+    for key in PUBLIC_ROLE_FIELDS.get(role_id,set()):
+        item=value.get(key)
+        if isinstance(item,bool): safe[key]=item
+        elif isinstance(item,str) and len(item)<=160 and not _contains_commercial_text(item): safe[key]=item
+        elif isinstance(item,list):
+            values=[v[:160] for v in item if isinstance(v,str) and len(v)<=160 and not _contains_commercial_text(v)]
+            if values: safe[key]=values[:100]
+    return safe
+
 
 def _has_commercial(value):
     if isinstance(value,dict):
