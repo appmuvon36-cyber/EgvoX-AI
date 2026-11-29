@@ -318,3 +318,17 @@ export interface FreelancerModerationDecisionRequestDTO {
   decision: 'start_review' | 'approve' | 'publish' | 'reject' | 'request_revision' | 'suspend' | 'restore' | 'archive' | 'takedown';
   reason?: string | null;
 }
+
+export interface PublicFreelancerProfileDTO {
+  public_handle: string; headline: string; biography: string; experience_years: number;
+  country_code: string; city: string; coverage: string[];
+}
+export interface PublicFreelancerProfileServiceDTO {
+  slug: string; role_id: FreelancerRoleId; title: string; summary: string;
+  capability_tags: string[]; availability_status: FreelancerAvailability;
+  capacity_units: number; capacity_period: FreelancerCapacityPeriod;
+  qualification_status: FreelancerQualificationStatus;
+}
+export interface PublicFreelancerProfileResponseDTO {
+  profile: PublicFreelancerProfileDTO; services: PublicFreelancerProfileServiceDTO[];
+}
