@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import tempfile
 from datetime import datetime, timezone
@@ -36,10 +37,14 @@ def retry_delay_seconds(attempt: int) -> int:
 
 
 def safe_storage_path(path: str, owner_id: str, resource_id: str) -> bool:
-    if not path or path.startswith("/") or "\\" in path or ".." in path.split("/"):
+    if not path or path.startswith("/") or "\\" in path or "%" in path or any(ord(char) < 32 for char in path):
         return False
     parts = path.split("/")
-    return len(parts) >= 4 and parts[1] == owner_id and parts[2] == resource_id
+    if len(parts) < 5 or parts[0] not in {"quarantine", "original", "derived", "evidence"}:
+        return False
+    if parts[1] != owner_id or parts[2] != resource_id:
+        return False
+    return all(re.fullmatch(r"[A-Za-z0-9._-]+", part) and part not in {".", ".."} for part in parts)
 
 
 def video_signature_valid(data: bytes, mime_type: str) -> bool:
