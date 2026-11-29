@@ -75,7 +75,13 @@ def test_phase02_api_router_routes_are_covered_by_current_contract_inventory():
         '"/organizations/{oid}/members"', '"/organizations/{oid}/invitations"',
         '"/verification/drafts"', '"/verification/submissions"', '"/verification/status"',
     ):
-        assert route in organizations and route in api_docs
+        assert route in organizations
+    for documented_route in (
+        "/onboarding/organizations", "/organizations", "/organizations/{id}/context",
+        "/organizations/{id}/members", "/organizations/{id}/invitations",
+        "/verification/drafts", "/verification/submissions", "/verification/status",
+    ):
+        assert documented_route in api_docs
 
 
 def test_phase02_response_dtos_match_organization_and_invitation_handlers():
