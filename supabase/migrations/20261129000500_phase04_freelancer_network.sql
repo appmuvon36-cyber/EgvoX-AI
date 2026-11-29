@@ -123,6 +123,7 @@ create table if not exists public.portfolio_assets (
   moderated_by uuid references public.profiles(id),
   moderated_at timestamptz,
   revoked_at timestamptz,
+  storage_purge_pending boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   foreign key(listing_id,freelancer_user_id) references public.service_listings(id,freelancer_user_id) on delete cascade
