@@ -49,8 +49,9 @@ export const FreelancerCapabilityManagementView:React.FC=()=>{
  const resetListing=()=>{setListing(blankListing);setEditingId(null);};
  const saveListing=async(e:React.FormEvent)=>{
    e.preventDefault();setBusy(true);setError('');setNotice('');
-   const payload={...listing,skill_ids:selectedSkillIds,capacity_units:Number(listing.capacity_units),sla_response_hours:Number(listing.sla_response_hours),capability_tags:listing.capability_tags.split(',').map(v=>v.trim()).filter(Boolean),equipment_tools:listing.equipment_tools.split(',').map(v=>v.trim()).filter(Boolean),qualifications:listing.qualifications.split(',').map(v=>v.trim()).filter(Boolean),technical_details:JSON.parse(listing.technical_details)};
    try{
+     const technicalDetails=JSON.parse(listing.technical_details);
+     const payload={...listing,skill_ids:selectedSkillIds,capacity_units:Number(listing.capacity_units),sla_response_hours:Number(listing.sla_response_hours),capability_tags:listing.capability_tags.split(',').map(v=>v.trim()).filter(Boolean),equipment_tools:listing.equipment_tools.split(',').map(v=>v.trim()).filter(Boolean),qualifications:listing.qualifications.split(',').map(v=>v.trim()).filter(Boolean),technical_details:technicalDetails};
      if(editingId){const {slug:_,role_id:__,...patch}=payload;await egvoxApi('freelancer/services/'+editingId,{method:'PATCH',body:JSON.stringify(patch)});}
      else await egvoxApi('freelancer/services',{method:'POST',body:JSON.stringify(payload)});
      resetListing();setNotice(id?'Capability listing tersimpan.':'Capability listing saved.');await refresh();
