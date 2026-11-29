@@ -45,7 +45,7 @@ Mandatory rules for all contributors, coding agents and automation. Read before 
 - Web and Expo clients use typed FastAPI APIs for all business operations. No direct client-side Supabase business CRUD.
 - Keep domain rules on the backend. Do not duplicate authorization, financial logic or state transitions in clients.
 - Avoid unnecessary Railway services. Inventory existing services before proposing additions.
-- No production schema changes, destructive operations or deployments without an approved plan, backups, security review and explicit release authorization.
+- No production schema changes, destructive operations or deployments without an approved plan, security review and explicit release authorization. A backup is recommended but is not a mandatory release gate when the project owner explicitly waives it; record the waiver and accepted recovery risk in release evidence.
 
 ## 6. Database and security
 - Represent schema changes as ordered, reviewed SQL migrations. Never reset shared/production data.
