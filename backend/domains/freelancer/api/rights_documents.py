@@ -190,7 +190,7 @@ async def evidence_review_queue(
     rows = await db.fetch("""
       select id::text,freelancer_user_id::text,evidence_type,document_version,
         original_filename,mime_type,size_bytes,checksum_sha256,document_status,
-        reviewer_reason,expires_at,retention_until,created_at
+        reviewer_reason,expires_at,retention_until,legal_hold,created_at
       from public.rights_evidence_documents
       where ($1::text is null or document_status=$1)
       order by created_at limit $2
