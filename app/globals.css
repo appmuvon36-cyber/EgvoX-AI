@@ -45,9 +45,11 @@
   --egvox-border-default: #D7E1E1;
   --egvox-border-strong: #A9BABB;
 
-  --egvox-font-sans: var(--font-sans), Aptos, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --egvox-font-display: var(--font-sans), Aptos, system-ui, sans-serif;
-  --egvox-font-mono: var(--font-mono), ui-monospace, monospace;
+  --font-sans: Inter, Aptos, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --egvox-font-sans: var(--font-sans);
+  --egvox-font-display: var(--font-sans);
+  --egvox-font-mono: var(--font-mono);
   --egvox-container-sm: 640px;
   --egvox-container-md: 768px;
   --egvox-container-lg: 1024px;
