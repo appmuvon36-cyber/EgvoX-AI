@@ -121,24 +121,36 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
         if not row: raise HTTPException(404,"Portfolio not found")
         _assert_moderation_transition("portfolio",row["status"],payload.decision)
         if payload.decision in {"approve","restore"}:
-            rights=await db.fetchval("select rights_status='active' and consent_confirmed and (consent_expires_at is null or consent_expires_at>now()) from public.portfolio_assets where id=$1::uuid",resource_id)
-            if not rights: raise HTTPException(409,"Active, unexpired consent is required")
+            rights=await db.fetchval("""select a.rights_status='active' and a.ownership_confirmed
+              and a.consent_confirmed and a.permission_to_publish_preview and a.media_processing_status='ready'
+              and (a.consent_expires_at is null or a.consent_expires_at>now())
+              and (a.preview_expires_at is null or a.preview_expires_at>now())
+              and (a.scheduled_takedown_at is null or a.scheduled_takedown_at>now())
+              and exists(select 1 from public.rights_evidence_documents d
+                where d.id=a.rights_evidence_document_id and d.document_status='approved'
+                  and d.revoked_at is null and d.purged_at is null
+                  and (d.expires_at is null or d.expires_at>now()))
+              from public.portfolio_assets a where a.id=$1::uuid""",resource_id)
+            if not rights: raise HTTPException(409,"Ready media, explicit preview permission and approved unexpired rights evidence are required")
         targets={"start_review":"under_review","approve":"approved","reject":"rejected","request_revision":"changes_requested","suspend":"suspended","restore":"approved","archive":"archived","takedown":"archived"}
         if payload.decision not in targets: raise HTTPException(422,"Unsupported portfolio decision")
         target=targets[payload.decision]
-        purged=False
         if payload.decision=="takedown":
-            await db.execute("update public.portfolio_assets set rights_status='takedown',moderation_status='archived',storage_purge_pending=true,retention_until=greatest(retention_until,now()+interval '30 days'),moderation_reason=$2,moderated_by=$3::uuid,moderated_at=now(),updated_at=now() where id=$1::uuid",resource_id,payload.reason,actor.user_id)
+            retention=await db.fetchval("""update public.portfolio_assets set rights_status='takedown',
+              moderation_status='archived',storage_purge_pending=true,
+              retention_until=greatest(retention_until,now()+interval '30 days'),
+              moderation_reason=$2,moderated_by=$3::uuid,moderated_at=now(),updated_at=now()
+              where id=$1::uuid returning retention_until""",resource_id,payload.reason,actor.user_id)
             if not row["legal_hold"]:
                 await db.execute("""insert into public.portfolio_lifecycle_jobs
                   (job_type,resource_type,resource_id,idempotency_key,available_at)
                   values('storage_purge','portfolio_asset',$1::uuid,$2,$3)
                   on conflict(idempotency_key) do nothing""",
-                  resource_id,f"purge-asset:{resource_id}:{row['media_version']}",row["retention_until"])
+                  resource_id,f"purge-asset:{resource_id}:{row['media_version']}",retention)
             await db.execute("""insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
               values('portfolio_asset',$1::uuid,'portfolio.takedown_scheduled',$2::jsonb)""",
               resource_id,json.dumps({"moderator_id":actor.user_id,"legal_hold":row["legal_hold"],
-                "purge_after":row["retention_until"].isoformat()}))
+                "purge_after":retention.isoformat()}))
         else:
             await db.execute("update public.portfolio_assets set moderation_status=$2,moderation_reason=$3,moderated_by=$4::uuid,moderated_at=now(),updated_at=now() where id=$1::uuid",resource_id,target,payload.reason,actor.user_id)
     else:
