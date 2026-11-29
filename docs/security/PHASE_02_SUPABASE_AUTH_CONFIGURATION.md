@@ -1,6 +1,6 @@
 # EgvoX — Supabase Auth Operational Configuration (Phase 02)
 
-**Purpose:** Release checklist only. This document does not authorize or perform hosted configuration changes.
+**Purpose:** Operational Auth configuration checklist. This document does not authorize or perform hosted Auth configuration changes. Phase 02 engineering and hosted database foundation can close independently of this operational activation checklist.
 
 ## Configuration status
 
@@ -44,3 +44,14 @@ Do not change hosted Auth settings, send production emails, apply migrations, cr
 ## Current audit result
 
 As of 2026-11-29, hosted SMTP, templates, redirect allowlist, password policy, TOTP policy, JWT lifetime/signing, refresh/session settings and hosted database role membership are not verified. Keep the release blocked until these checks are completed under separate authorization.
+
+
+## Phase 02 execution boundary — 2026-11-29
+
+The four Phase 02 database migrations have been applied and verified in hosted Supabase. The backend role, profile/session foundations, RLS and private verification bucket are provisioned. This does **not** verify the hosted Auth operational settings listed above.
+
+- Hosted Auth Site URL, redirect allowlist, email confirmation, SMTP, templates, password policy, TOTP policy, JWT lifetime/signing and session lifetime: **UNVERIFIED**.
+- No hosted Auth configuration was changed.
+- No SMTP credentials were configured or tested; no production email was sent.
+- No real-user, staging or production smoke test was performed.
+- Do not enable public production registration or invitation-email delivery until the applicable hosted settings have been independently verified through authorized configuration access.
