@@ -17,6 +17,7 @@ Allowed content types are `landing_section`, `faq`, and `resource`; locales are 
 |---|---|---|
 | GET | `/admin/content` | `content.read` |
 | POST | `/admin/content` | `content.create` |
+| POST | `/admin/content/media` | `content.media.upload` — sanitized JPEG/PNG/WebP, max 4 MiB |
 | PATCH | `/admin/content/{id}` | `content.update` |
 | POST | `/admin/content/{id}/publish` | `content.publish` |
 | POST | `/admin/content/{id}/archive` | `content.archive` |
@@ -31,7 +32,7 @@ All admin endpoints require a verified actor, active profile, server-issued plat
 |---|---|---|
 | POST | `/public/enterprise-inquiries` | Persist an inquiry; returns ID, submitted status and timestamp |
 
-Required fields include company, country, business email, contact person/phone, domain category, estimated volume, requirement summary, explicit contact consent and locale. The backend validates fields, checks configured Origin, rejects a populated honeypot, limits each IP digest to five submissions per fixed hour, stores the inquiry and records an audit event. The raw IP is not stored. The public response contains no private inquiry fields.
+Required fields include company, country, business email, contact person/phone, domain category, estimated volume, requirement summary, explicit contact consent and locale. The backend validates fields, checks configured Origin, rejects a populated honeypot, limits each normalized business-email HMAC digest to five submissions per fixed hour, stores the inquiry and records an audit event. HMAC uses `INQUIRY_RATE_LIMIT_SECRET` or a backend-only secret fallback. The raw IP is not stored. The public response contains no private inquiry fields. Status transitions are forward-only: submitted → reviewing/closed → contacted/qualified → closed; closed is terminal. Same-status updates are idempotent.
 
 ## Error behavior
 
@@ -41,5 +42,5 @@ Validation errors return 422; invalid origin returns 403; rate-limit rejection r
 
 - Next.js BFF and server metadata/sitemap fetch require `EGVOX_API_URL` pointing at the existing FastAPI service.
 - FastAPI `PUBLIC_WEB_URL` must match the public website origin (default `https://egvox.ai`).
-- `DATABASE_URL` must connect to the existing Supabase PostgreSQL project using the backend connection role.
+- `DATABASE_URL` must connect to the existing Supabase PostgreSQL project using the backend connection role. `SUPABASE_SERVICE_ROLE_KEY` is required only for backend Storage upload and must never be exposed to the browser. `INQUIRY_RATE_LIMIT_SECRET` is recommended to pepper email rate-limit digests; when omitted, a backend-only database/service secret is used.
 - No hosted setting or production deployment was changed during Phase 03 implementation.
