@@ -12,7 +12,10 @@ from shared.security import (
     Actor, db_connection, public_db_connection, public_rate_limit, rate_limit,
     require_actor, require_permission,
 )
-from .common import ListingInput, ListingPatch, Role, _event, _freelancer_roles
+from .common import (
+    ListingInput, ListingPatch, Role, _contains_commercial_text, _event,
+    _freelancer_roles, _public_role_details,
+)
 
 router = APIRouter(tags=["freelancer capabilities"])
 
