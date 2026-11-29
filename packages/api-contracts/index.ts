@@ -150,3 +150,72 @@ export interface MfaFactorDTO {
   id: string; factor_type: 'totp'; status: 'unverified' | 'verified'; friendly_name?: string;
 }
 export interface MfaFactorListDTO { all: MfaFactorDTO[]; totp: MfaFactorDTO[] }
+
+
+export type PublicContentType = 'landing_section' | 'faq' | 'resource';
+export type PublicContentStatus = 'draft' | 'published' | 'scheduled' | 'archived';
+export interface PublicContentDTO {
+  id: string;
+  content_type: PublicContentType;
+  slug: string;
+  locale: 'id' | 'en';
+  title: string;
+  summary: string | null;
+  body: string;
+  seo_title: string | null;
+  seo_description: string | null;
+  featured_image_url: string | null;
+  sort_order: number;
+  status: PublicContentStatus;
+  publish_at: string | null;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface PublicContentListDTO { items: PublicContentDTO[] }
+export interface PublicContentCreateRequest extends Omit<PublicContentDTO,
+  'id' | 'status' | 'publish_at' | 'published_at' | 'created_at' | 'updated_at' | 'created_by' | 'updated_by'> {}
+export type PublicContentUpdateRequest = Partial<Pick<PublicContentDTO,
+  'slug' | 'locale' | 'title' | 'summary' | 'body' | 'seo_title' |
+  'seo_description' | 'featured_image_url' | 'sort_order'>>;
+export interface EnterpriseInquiryCreateRequest {
+  company_name: string;
+  country: string;
+  company_website?: string | null;
+  business_email: string;
+  contact_person: string;
+  contact_phone: string;
+  domain_category: string;
+  estimated_volume: string;
+  delivery_format?: string | null;
+  target_deadline?: string | null;
+  requirement_summary: string;
+  consent_to_contact: true;
+  locale: 'id' | 'en';
+  source: 'corporate_website' | 'enterprise_partnership';
+  fax_number?: string;
+}
+export interface EnterpriseInquirySubmissionDTO {
+  id: string;
+  status: 'submitted';
+  created_at: string;
+}
+export interface EnterpriseInquiryDTO {
+  id: string;
+  company_name: string;
+  country: string;
+  company_website: string | null;
+  business_email: string;
+  contact_person: string;
+  contact_phone: string;
+  domain_category: string;
+  estimated_volume: string;
+  delivery_format: string | null;
+  target_deadline: string | null;
+  requirement_summary: string;
+  locale: 'id' | 'en';
+  source: 'corporate_website' | 'enterprise_partnership';
+  status: 'submitted' | 'reviewing' | 'contacted' | 'qualified' | 'closed';
+  created_at: string;
+  updated_at: string;
+}
