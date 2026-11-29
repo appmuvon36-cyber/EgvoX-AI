@@ -135,7 +135,7 @@ async def orgs(a:Actor=Depends(require_actor),db=Depends(db_connection)):
         order by o.created_at desc""",a.user_id)
     return {"items":[dict(r) for r in rows]}
 @router.post("/organizations/{oid}/context")
-async def switch_org(oid:UUID,a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def switch_org(oid:UUID,_rate=Depends(rate_limit("organization.context_switch",60,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     ok=await db.fetchval("""select exists(select 1 from public.organization_members where organization_id=$1::uuid and user_id=$2::uuid and status='active')
         or public.has_permission('organization.read',$1::uuid)
         or exists(select 1 from public.resource_assignments ra where ra.user_id=$2::uuid and ra.organization_id=$1::uuid and ra.status='active')""",oid,a.user_id)
@@ -192,8 +192,15 @@ async def list_invitations(oid: UUID, a: Actor = Depends(require_actor), db=Depe
 @router.post("/organizations/{oid}/invitations",status_code=201)
 async def invite(oid: UUID, p: InviteInput, _rate=Depends(rate_limit("organization.invite",10,3600)), a: Actor = Depends(require_actor), db=Depends(db_connection)):
     await require_permission(db, a, "organization.members.invite", str(oid))
-    if p.role_id not in {"vendor_admin", "vendor_project_manager", "enterprise_member"}:
-        raise HTTPException(422, "Invitation role is not assignable")
+    org_kind = await db.fetchval("select kind from public.organizations where id=$1::uuid", oid)
+    if org_kind is None:
+        raise HTTPException(404, "Organization not found")
+    assignable_roles = {
+        "vendor": {"vendor_admin", "vendor_project_manager"},
+        "enterprise": {"enterprise_member"},
+    }
+    if p.role_id not in assignable_roles.get(org_kind, set()):
+        raise HTTPException(422, "Invitation role is not assignable for this organization type")
     raw = secrets.token_urlsafe(40)
     digest = hashlib.sha256(raw.encode()).hexdigest()
     try:
@@ -215,7 +222,7 @@ async def invite(oid: UUID, p: InviteInput, _rate=Depends(rate_limit("organizati
 
 
 @router.post("/organizations/invitations/accept")
-async def accept(p:TokenInput,a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def accept(p:TokenInput,_rate=Depends(rate_limit("organization.invitation_accept",10,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     digest=hashlib.sha256(p.token.encode()).hexdigest()
     try:
         org_id=await db.fetchval("select public.accept_org_invitation($1)",digest)
@@ -239,7 +246,7 @@ async def accept_org_member(oid:UUID,p:TokenInput,a:Actor=Depends(require_actor)
     return {"status":"accepted","organization_id":str(org_id)}
 
 @router.post("/organizations/invitations/reject")
-async def reject(p:TokenInput,a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def reject(p:TokenInput,_rate=Depends(rate_limit("organization.invitation_reject",10,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     digest=hashlib.sha256(p.token.encode()).hexdigest()
     try: await db.fetchval("select public.reject_org_invitation($1)",digest)
     except asyncpg.PostgresError as exc:
@@ -248,7 +255,7 @@ async def reject(p:TokenInput,a:Actor=Depends(require_actor),db=Depends(db_conne
         raise
     return {"status":"rejected"}
 @router.post("/organizations/{oid}/invitations/{iid}/revoke")
-async def revoke(oid:UUID,iid:UUID,a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def revoke(oid:UUID,iid:UUID,_rate=Depends(rate_limit("organization.invitation_revoke",20,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     try:
         ok=await db.fetchval("select public.mutate_org_invitation($1::uuid,$2::uuid,'revoke',null)",oid,iid)
     except asyncpg.PostgresError as exc:
@@ -276,7 +283,7 @@ async def resend(oid:UUID,iid:UUID,_rate=Depends(rate_limit("organization.invita
     )
     return {"invitation":{"id":row["id"],"email":row["email"],"role_id":row["role_id"],"expires_at":row["expires_at"]},"delivery":delivery}
 @router.patch("/organizations/{oid}/members/{mid}")
-async def member_status(oid:UUID,mid:UUID,p:MemberStatus,a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def member_status(oid:UUID,mid:UUID,p:MemberStatus,_rate=Depends(rate_limit("organization.membership_update",30,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,a,"organization.members.manage",str(oid))
     result=await db.execute("update public.organization_members set status=$3,updated_at=now() where id=$1::uuid and organization_id=$2::uuid and role_id not in ('vendor_owner','enterprise_owner')",mid,oid,p.status)
     if result.endswith(" 0"): raise HTTPException(404,"Member not found or owner cannot be changed")
@@ -329,7 +336,7 @@ async def create_verification_draft(p:VerificationInput,_rate=Depends(rate_limit
     return dict(row)
 
 @router.post("/verification/{case_id}/submit")
-async def submit_verification_draft(case_id:UUID,a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def submit_verification_draft(case_id:UUID,_rate=Depends(rate_limit("verification.draft_submit",5,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     try:
         row=await db.fetchrow("select * from public.submit_verification_case($1::uuid)",case_id)
     except asyncpg.PostgresError as exc:
@@ -411,7 +418,7 @@ async def download_document(case_id:UUID,document_id:UUID,a:Actor=Depends(requir
     return {"url":base+"/storage/v1"+signed,"expires_in":300}
 
 @router.patch("/verification/{case_id}/decision")
-async def decision(case_id:UUID,p:DecisionInput,a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def decision(case_id:UUID,p:DecisionInput,_rate=Depends(rate_limit("verification.decision",30,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     try:
         row=await db.fetchrow("select * from public.review_verification_case($1::uuid,$2,$3)",case_id,p.status,p.reason)
     except asyncpg.PostgresError as exc:
