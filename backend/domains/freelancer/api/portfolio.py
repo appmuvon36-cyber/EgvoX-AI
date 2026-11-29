@@ -256,6 +256,6 @@ async def admin_portfolio_preview(asset_id:UUID,request:Request,
     if row["consent_expires_at"] and row["consent_expires_at"]<=now: raise HTTPException(410,"Portfolio consent expired")
     if row["preview_expires_at"] and row["preview_expires_at"]<=now: raise HTTPException(410,"Portfolio preview expired")
     if row["scheduled_takedown_at"] and row["scheduled_takedown_at"]<=now: raise HTTPException(410,"Portfolio takedown is effective")
-    if row["evidence_status"] in {None,"revoked","expired"} or (row["evidence_expires_at"] and row["evidence_expires_at"]<=now):
+    if row["evidence_status"] not in {"pending","under_review","approved"} or (row["evidence_expires_at"] and row["evidence_expires_at"]<=now):
         raise HTTPException(410,"Rights evidence is not valid")
     return await _stream_private_object(row["preview_storage_path"],row["preview_mime_type"],request)
