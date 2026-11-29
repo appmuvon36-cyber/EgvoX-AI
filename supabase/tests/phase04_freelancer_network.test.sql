@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(30);
+select plan(31);
 
 select has_table('public','freelancer_profiles','freelancer profiles table exists');
 select has_table('public','freelancer_profile_roles','freelancer role profiles exist');
@@ -36,6 +36,7 @@ select has_column('public','portfolio_assets','storage_purge_pending','portfolio
 select ok(exists(select 1 from pg_constraint where conname='service_listing_persona_fk'),'listing role must be present on freelancer profile');
 select ok(exists(select 1 from pg_constraint where conname='portfolio_listing_owner_fk'),'portfolio listing must belong to the same freelancer');
 select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='freelancer_skills' and policyname='freelancer_skills_api_all' and qual like '%verification_status%'),'only verified listing-linked skills can be read publicly');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='freelancer_profile_roles' and policyname='freelancer_profile_roles_api_all' and qual like '%published%'),'only published approved role qualification status is public');
 
 select * from finish();
 rollback;
