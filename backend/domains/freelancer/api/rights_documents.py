@@ -13,7 +13,6 @@ from starlette.responses import Response
 
 from shared.config import settings
 from shared.security import Actor, db_connection, rate_limit, require_actor, require_permission
-from .common import _event
 
 router = APIRouter(tags=["freelancer rights evidence"])
 MAX_EVIDENCE_BYTES = 10 * 1024 * 1024
