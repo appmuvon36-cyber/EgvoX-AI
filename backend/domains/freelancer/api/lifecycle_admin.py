@@ -166,20 +166,21 @@ async def set_portfolio_legal_hold(
     db=Depends(db_connection),
 ):
     await require_permission(db, actor, "freelancer.moderation.decide")
-    row = await db.fetchrow("""
-      select rights_status,media_version,retention_until from public.portfolio_assets
-      where id=$1::uuid for update
-    """, asset_id)
-    if not row:
-        raise HTTPException(404, "Portfolio asset not found")
-    await db.execute("""
-      update public.portfolio_assets set legal_hold=$2,updated_at=now() where id=$1::uuid
-    """, asset_id, payload.enabled)
-    await db.execute("""
-      insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
-      values('portfolio_asset',$1::uuid,'portfolio.legal_hold_changed',$2::jsonb)
-    """, asset_id, json.dumps({"moderator_id": actor.user_id, "enabled": payload.enabled, "reason": payload.reason}))
-    return {"id": str(asset_id), "legal_hold": payload.enabled}
+    async with db.transaction():
+        row = await db.fetchrow("""
+          select rights_status,media_version,retention_until from public.portfolio_assets
+          where id=$1::uuid for update
+        """, asset_id)
+        if not row:
+            raise HTTPException(404, "Portfolio asset not found")
+        await db.execute("""
+          update public.portfolio_assets set legal_hold=$2,updated_at=now() where id=$1::uuid
+        """, asset_id, payload.enabled)
+        await db.execute("""
+          insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
+          values('portfolio_asset',$1::uuid,'portfolio.legal_hold_changed',$2::jsonb)
+        """, asset_id, json.dumps({"moderator_id": actor.user_id, "enabled": payload.enabled, "reason": payload.reason}))
+        return {"id": str(asset_id), "legal_hold": payload.enabled}
 
 
 @router.post("/admin/freelancer/rights-documents/{document_id}/legal-hold")
@@ -190,17 +191,18 @@ async def set_evidence_legal_hold(
     db=Depends(db_connection),
 ):
     await require_permission(db, actor, "freelancer.moderation.decide")
-    row = await db.fetchrow("""
-      select document_status,document_version from public.rights_evidence_documents
-      where id=$1::uuid for update
-    """, document_id)
-    if not row:
-        raise HTTPException(404, "Rights evidence document not found")
-    await db.execute("""
-      update public.rights_evidence_documents set legal_hold=$2,updated_at=now() where id=$1::uuid
-    """, document_id, payload.enabled)
-    await db.execute("""
-      insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
-      values('rights_evidence_document',$1::uuid,'evidence.legal_hold_changed',$2::jsonb)
-    """, document_id, json.dumps({"moderator_id": actor.user_id, "enabled": payload.enabled, "reason": payload.reason}))
-    return {"id": str(document_id), "legal_hold": payload.enabled}
+    async with db.transaction():
+        row = await db.fetchrow("""
+          select document_status,document_version from public.rights_evidence_documents
+          where id=$1::uuid for update
+        """, document_id)
+        if not row:
+            raise HTTPException(404, "Rights evidence document not found")
+        await db.execute("""
+          update public.rights_evidence_documents set legal_hold=$2,updated_at=now() where id=$1::uuid
+        """, document_id, payload.enabled)
+        await db.execute("""
+          insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
+          values('rights_evidence_document',$1::uuid,'evidence.legal_hold_changed',$2::jsonb)
+        """, document_id, json.dumps({"moderator_id": actor.user_id, "enabled": payload.enabled, "reason": payload.reason}))
+        return {"id": str(document_id), "legal_hold": payload.enabled}
