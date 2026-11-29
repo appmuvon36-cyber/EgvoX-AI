@@ -16,7 +16,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
       canonical: '/status',
       languages: { 'id-ID': '/status?locale=id', 'en-US': '/status?locale=en' },
     },
-    openGraph: { title, description, type: 'website', url: 'https://egvox.ai/status' },
+    openGraph: { title, description, type: 'website', url: '/status' },
   };
 }
 
