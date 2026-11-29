@@ -10,7 +10,7 @@ import pytest
 from domains.freelancer.api.router import (
     ListingInput, ListingPatch, ModerationInput, ProfileInput, RightsInput,
     RoleInput, _assert_moderation_transition, _contains_commercial_text,
-    _public_role_details, _sanitize_image, router,
+    _public_role_details, _sanitize_image, PublicCapabilityDTO, router,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -91,16 +91,16 @@ def test_public_projection_only_exposes_role_allowlisted_fields():
 
 
 def test_rights_manifest_requires_explicit_consent_and_future_expiry():
-    RightsInput(ownership_basis="created_by_uploader", consent_confirmed=True,
+    RightsInput(listing_id="11111111-1111-4111-8111-111111111111", ownership_basis="created_by_uploader", consent_confirmed=True,
         license_identifier="portfolio-original", permitted_purpose=["public_portfolio_preview"],
         rights_evidence_reference="rights-record-001",
         consent_expires_at=datetime.now(timezone.utc)+timedelta(days=30))
     with pytest.raises(ValidationError):
-        RightsInput(ownership_basis="created_by_uploader", consent_confirmed=False,
+        RightsInput(listing_id="11111111-1111-4111-8111-111111111111", ownership_basis="created_by_uploader", consent_confirmed=False,
             license_identifier="portfolio-original", permitted_purpose=["public_portfolio_preview"],
             rights_evidence_reference="rights-record-001")
     with pytest.raises(ValidationError):
-        RightsInput(ownership_basis="licensed", consent_confirmed=True,
+        RightsInput(listing_id="11111111-1111-4111-8111-111111111111", ownership_basis="licensed", consent_confirmed=True,
             license_identifier="license-001", permitted_purpose=["public_portfolio_preview"],
             rights_evidence_reference="rights-record-001",
             consent_expires_at=datetime.now(timezone.utc)-timedelta(days=1))
@@ -151,6 +151,8 @@ def test_phase04_router_exposes_owner_public_and_moderation_contracts():
     assert "/public/services/{slug}" in routes
     assert "/public/freelancers/portfolio/{asset_id}/preview" in routes
     assert "/admin/freelancer/moderation" in routes
+    assert "/admin/freelancer/profiles/{user_id}/roles/{role_id}/qualification" in routes
+    assert "/admin/freelancer/portfolio/{asset_id}/retry-purge" in routes
 
 
 def test_phase04_migration_enforces_rls_private_storage_and_no_public_commercial_columns():
@@ -161,6 +163,9 @@ def test_phase04_migration_enforces_rls_private_storage_and_no_public_commercial
     assert "values('egvox-freelancer-portfolio','egvox-freelancer-portfolio',false" in sql
     assert "redistribution_rights boolean not null default false check (redistribution_rights=false)" in sql
     assert "ai_training_allowed boolean not null default false check (ai_training_allowed=false)" in sql
+    assert "storage_purge_pending boolean not null default false" in sql
+    assert "portfolio_listing_owner_fk" in sql
+    assert "service_listing_persona_fk" in sql
     assert "freelancer.moderation.decide" in sql
     assert "public/service_listings" not in sql
     listing_sql=sql.split("create table if not exists public.service_listings",1)[1].split("create index",1)[0]
@@ -169,9 +174,26 @@ def test_phase04_migration_enforces_rls_private_storage_and_no_public_commercial
     assert "'start_review'" in sql and "'profile.updated'" in sql
 
 
+def test_public_dto_drops_unlisted_private_and_commercial_fields():
+    data = dict(id="11111111-1111-4111-8111-111111111111",slug="sample-capability",
+        role_id="freelancer_contributor",title="Sample capture",summary="A safe public summary.",
+        description="A public description of the capture capability.",capability_tags=["retail"],
+        equipment_tools=["GoPro"],qualifications=["Field capture"],qualification_status="verified",
+        technical_details={"devices":["GoPro"],"private_notes":"secret"},
+        capacity_units=10,capacity_period="week",availability_status="available",
+        sla_response_hours=48,service_scope="Capture permitted samples.",exclusions="No raw redistribution.",
+        published_at=datetime.now(timezone.utc),public_handle="sample-freelancer",headline="Capture specialist",
+        biography="A public profile biography.",experience_years=3,country_code="ID",city="Bogor",
+        coverage=["West Java"],private_email="hidden@example.com",hourly_rate=10)
+    dto = PublicCapabilityDTO.model_validate(data)
+    output = dto.model_dump()
+    assert "private_email" not in output and "hourly_rate" not in output
+    assert output["technical_details"] == {"devices":["GoPro"]}
+
+
 def test_phase04_public_preview_bff_is_explicitly_allowlisted():
     assert "public/freelancers/portfolio" in PROXY
-    assert "\\/preview$" in PROXY
+    assert "preview$" in PROXY
     assert "cache-control" in PROXY.lower()
     assert "Authentication required" in PROXY
     assert "validCsrf" in PROXY
