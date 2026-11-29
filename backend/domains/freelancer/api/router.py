@@ -6,8 +6,9 @@ from datetime import datetime, timezone
 from io import BytesIO
 from typing import Literal
 from uuid import UUID, uuid4
+
 import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from shared.config import settings
@@ -26,7 +27,7 @@ FORBIDDEN_COMMERCIAL={"price","pricing","rate","hourly_rate","unit_rate","price_
 COMMERCIAL_TEXT=re.compile(r"\b(price|pricing|rate|hourly|unit\s+rate|price\s+range|budget|fee|fees|cost|charge|compensation|commission|idr|usd|eur|rupiah)\b|[$€£]\s?\d|\b\d+\s*/\s*(hr|hour|day|week|month)\b",re.I)
 PUBLIC_ROLE_FIELDS={
  "freelancer_contributor":{"activity_domains","capture_perspective","mounting","devices","resolutions","fps","formats","audio_capability","stabilization","field_of_view"},
- "freelancer_annotator":{"specializations","domain_knowledge","tools","schemas","formats","verified_qualifications","sample_output_anonymized"},
+ "freelancer_annotator":{"specializations","domain_knowledge","tools","schemas","formats","sample_output_anonymized"},
  "freelancer_qa_specialist":{"qa_capabilities","domain_knowledge","tools","checklists","qualifications","independence_notes"},
 }
 def _contains_commercial_text(value):
