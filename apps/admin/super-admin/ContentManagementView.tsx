@@ -12,7 +12,7 @@ const label = 'mb-1 block text-xs font-semibold text-[var(--egvox-text-secondary
 export const ContentManagementView: React.FC = () => {
  const {locale}=useAppState(); const isId=locale==='id';
  const [tab,setTab]=useState<'content'|'inquiries'>('content');
- const [items,setItems]=useState<PublicContentDTO[]>([]);
+ const [items,setItems]=useState<AdminContentDTO[]>([]);
  const [leads,setLeads]=useState<EnterpriseInquiryDTO[]>([]);
  const [form,setForm]=useState<FormState>(blank);
  const [editing,setEditing]=useState<string|null>(null);
@@ -26,7 +26,7 @@ export const ContentManagementView: React.FC = () => {
  const load=useCallback(async()=>{
   setLoading(true);setError('');
   try{
-   const content=await egvoxApi<{items:PublicContentDTO[]}>('/admin/content');
+   const content=await egvoxApi<{items:AdminContentDTO[]}>('/admin/content');
    setItems(content.items);
   }catch(e){setError(e instanceof Error?e.message:'Unable to load CMS content');}
   finally{setLoading(false);}
