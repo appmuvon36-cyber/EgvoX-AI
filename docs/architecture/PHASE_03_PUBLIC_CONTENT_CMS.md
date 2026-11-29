@@ -21,7 +21,7 @@ Phase 03 manages editorial content and captures an initial enterprise inquiry on
 
 ## Publication lifecycle
 
-Draft → published immediately or scheduled → published by backend once due → archived. Every mutation, media upload and automatic scheduled transition writes a content audit event. Public list/detail APIs expose only published and due records for a valid locale.
+Draft → published immediately or scheduled → published by backend once due → archived. Every mutation, media upload and automatic scheduled transition writes a content audit event. Public list/detail APIs expose only published and due records for a valid locale, falling back to the other published locale when a translation is missing. Public projections exclude privileged author and publication metadata.
 
 ## Public preview
 
