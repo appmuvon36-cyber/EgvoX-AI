@@ -210,3 +210,52 @@ No Phase 03 work was started.
 - Universal idempotency-key replay storage is not introduced for all mutations. Domain constraints/row-locked one-time transitions protect registration/invitation paths; verification submission has explicit replay semantics. If future endpoint semantics require replay, add endpoint-scoped keys with matching transaction semantics.
 
 **Current phase status: IN PROGRESS** pending final exact-commit CI across all migrations and suites, and any external release-only hosted configuration verification. Phase 03 remains blocked.
+
+## 14. Exact-main validation closure evidence — 2026-11-29
+
+**Validated commit:** `b1c6709bbb56a9d1c17d0bc6df2894649bbffd03`  
+**CI run:** [EgvoX CI #286 — success](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46184472243)  
+**Workflow conclusion:** `success`; all five jobs completed successfully.
+
+### 02F — local database validation: PASS
+
+- CI started the disposable local Supabase stack and applied all repository migrations in order, including the identity/organization, invitation-delivery and verification-idempotency migrations.
+- `phase02_identity_rls.test.sql`: **28/28 PASS**.
+- `phase02_invitation_delivery.test.sql`: **10/10 PASS**.
+- `phase02_verification_idempotency.test.sql`: **4/4 PASS**.
+- Total: **42/42 pgTAP assertions PASS**. Static migration validation passed for all 3 migration files.
+- This evidence applies only to the disposable local database. No hosted schema or production data was changed.
+
+### 02G — backend verification: PASS for automated repository scope
+
+- Ruff F checks and Python compileall passed.
+- Pytest: **31 passed**, 1 non-failing warning (`InsecureKeyLengthWarning`) in the test that verifies rejection of unconfigured HS256.
+- JWT, actor/session validation, RBAC, invitation authorization/lifecycle regressions, rate limits, delivery behavior and verification idempotency are covered by the current automated tests and database assertions.
+- Idempotency is deliberately endpoint-scoped to verification submission; no universal replay-key facility is claimed for every mutation.
+
+### 02H — frontend integration: automated static/contract checks PASS; no browser acceptance claimed
+
+- ESLint, TypeScript and Next.js production build passed on the exact validated commit.
+- `backend/tests/test_frontend_phase02_contracts.py` verifies the same-origin Auth BFF/typed API path, verification idempotency header propagation, invitation response token non-disclosure, and absence of browser local/session auth flags or direct Supabase business-table access on the enumerated Phase 02 pages.
+- This is source/contract evidence, not a live browser session or real-user end-to-end test. No browser acceptance, staging or production smoke test was performed, per scope constraints.
+
+### 02I — operational security: implementation/documentation present; hosted activation UNVERIFIED
+
+- Provider-neutral invitation email adapter, TLS-configurable SMTP, escaped template, fragment-token link, bounded retry and backend-only delivery status are implemented. If SMTP is absent, the API reports `failed/provider_not_configured`; real delivery is not claimed.
+- MFA factor-loss procedure is documented as manual dual-control recovery. There is no self-service factor-loss workflow or AAL2 bypass.
+- Hosted Supabase Auth SMTP, email templates, redirect allowlist, password policy, MFA/TOTP policy, JWT lifetime/session settings, and production database-role assumption remain UNVERIFIED. The available project connection does not expose all hosted Auth configuration for read verification; no configuration was mutated.
+
+### 02J — final gate: engineering CI PASS; phase remains IN PROGRESS
+
+- Exact-main CI #286 passed: Trivy dependency scan, Semgrep source scan, Gitleaks secret scan, ESLint, TypeScript, Next.js build, disposable Supabase migrations, all 42 pgTAP assertions, Ruff/compileall, 31 pytest tests and static migration validation.
+- The connected Supabase project was queried read-only on 2026-11-29: `public` currently returns **zero application tables**. This is consistent with the instruction not to apply production migrations. Production schema, RLS and storage therefore remain unprovisioned/unverified in the hosted project.
+- No hosted SMTP/Auth settings, database DDL, Storage bucket, production deployment, staging, real-user test or production smoke test was performed.
+- **Phase 02 status: IN PROGRESS (engineering implementation and exact-commit CI gate passed; hosted release prerequisites remain unverified).** Do not mark COMPLETE and do not start Phase 03 until the authorized hosted configuration/release prerequisites have been separately verified. This is not a Product Owner acceptance gate.
+
+### Remaining blockers and next actions
+
+1. Obtain an authorized, read-only verification path for hosted Supabase Auth settings and production database role assumptions; record each setting as verified or unverified.
+2. Supply approved SMTP/provider credentials through the secret-management path, then validate provider configuration in an isolated non-production test context. Do not claim email delivery until verified.
+3. Before any production schema/bucket changes, prepare backup, migration diff, role-membership and rollback review; obtain separate explicit release authorization. No production mutation is implied by this audit.
+4. Keep the existing manual dual-control MFA recovery process; any automation requires a separately scoped security design and must not weaken AAL2.
+5. Phase 03 remains blocked until the Phase 02 exit evidence and hosted prerequisites are closed.
