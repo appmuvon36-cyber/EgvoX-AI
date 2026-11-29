@@ -153,9 +153,6 @@ export const SiteHeader: React.FC = () => {
             <PWAInstallButton compact />
           </div>
 
-            </button>
-          )}
-
           <Link
             href="/login"
             className="hidden sm:inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-[var(--egvox-text-secondary)] hover:text-[#027F86] dark:hover:text-[#04B8B4] whitespace-nowrap shrink-0"
