@@ -483,8 +483,7 @@ async def reconcile_storage(conn: asyncpg.Connection, job: asyncpg.Record, stora
         active_job = await conn.fetchval("""
           select exists(select 1 from public.portfolio_lifecycle_jobs
             where job_type='video_transcode' and resource_id=$1::uuid
-              and status in ('queued','running','retry') and
-              (status<>'running' or lease_expires_at>now()))
+              and status in ('queued','running','retry'))
         """, row["id"])
         if not active_job:
             await conn.execute("""
