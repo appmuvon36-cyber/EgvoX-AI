@@ -384,7 +384,7 @@ async def own_portfolio(actor:Actor=Depends(require_actor),db=Depends(db_connect
     await require_permission(db,actor,"freelancer.profile.read")
     rows=await db.fetch("""select id::text,listing_id::text,original_filename,mime_type,size_bytes,ownership_basis,
     license_identifier,permitted_purpose,redistribution_rights,ai_training_allowed,restriction_notes,rights_evidence_reference,
-    anonymized,watermark_applied,consent_expires_at,rights_status,moderation_status,moderation_reason,created_at
+    anonymized,watermark_applied,consent_expires_at,rights_status,moderation_status,moderation_reason,storage_purge_pending,created_at
     from public.portfolio_assets where freelancer_user_id=$1::uuid order by created_at desc limit 100""",actor.user_id)
     return {"items":[dict(r) for r in rows]}
 
@@ -438,8 +438,9 @@ async def revoke_portfolio(asset_id:UUID,actor:Actor=Depends(require_actor),db=D
     await require_permission(db,actor,"freelancer.portfolio.manage")
     row=await db.fetchrow("select rights_status,moderation_status,storage_path,preview_storage_path from public.portfolio_assets where id=$1::uuid and freelancer_user_id=$2::uuid for update",asset_id,actor.user_id)
     if not row: raise HTTPException(404,"Portfolio asset not found")
-    await db.execute("update public.portfolio_assets set rights_status='revoked',moderation_status='archived',revoked_at=now(),updated_at=now() where id=$1::uuid",asset_id)
+    await db.execute("update public.portfolio_assets set rights_status='revoked',moderation_status='archived',revoked_at=now(),storage_purge_pending=true,updated_at=now() where id=$1::uuid",asset_id)
     purged=await _purge_portfolio_objects([row["storage_path"],row["preview_storage_path"]])
+    await db.execute("update public.portfolio_assets set storage_purge_pending=$2,updated_at=now() where id=$1::uuid",asset_id,not purged)
     await _event(db,"portfolio",str(asset_id),actor.user_id,row["moderation_status"],"archived","consent_revoked","Consent revoked by owner")
     return {"id":str(asset_id),"rights_status":"revoked","public_access":"revoked","storage_purge_pending":not purged}
 
@@ -578,6 +579,18 @@ async def public_portfolio_preview(asset_id:UUID,db=Depends(public_db_connection
     if res.status_code!=200: raise HTTPException(502,"Portfolio preview unavailable")
     return Response(content=res.content,media_type="image/webp",headers={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"})
 
+@router.post("/admin/freelancer/portfolio/{asset_id}/retry-purge")
+async def retry_portfolio_purge(asset_id:UUID,actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"freelancer.moderation.decide")
+    row=await db.fetchrow("""select rights_status,moderation_status,storage_path,preview_storage_path
+    from public.portfolio_assets where id=$1::uuid for update""",asset_id)
+    if not row: raise HTTPException(404,"Portfolio asset not found")
+    if row["rights_status"] not in {"revoked","takedown"} and row["moderation_status"]!="archived":
+        raise HTTPException(409,"Portfolio must be revoked, taken down or archived before purge")
+    purged=await _purge_portfolio_objects([row["storage_path"],row["preview_storage_path"]])
+    await db.execute("update public.portfolio_assets set storage_purge_pending=$2,updated_at=now() where id=$1::uuid",asset_id,not purged)
+    return {"id":str(asset_id),"purged":purged,"storage_purge_pending":not purged}
+
 @router.get("/admin/freelancer/moderation")
 async def moderation_queue(resource_type:Resource|None=Query(default=None),status:str|None=Query(default=None,max_length=40),role_id:Role|None=Query(default=None),limit:int=Query(default=50,ge=1,le=200),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.moderation.read")
@@ -614,7 +627,7 @@ async def moderation_queue(resource_type:Resource|None=Query(default=None),statu
           'redistribution_rights',a.redistribution_rights,'ai_training_allowed',a.ai_training_allowed,
           'restriction_notes',a.restriction_notes,'rights_evidence_reference',a.rights_evidence_reference,
           'data_rights_manifest',a.data_rights_manifest,'anonymized',a.anonymized,
-          'consent_expires_at',a.consent_expires_at,'rights_status',a.rights_status) review_details
+          'consent_expires_at',a.consent_expires_at,'rights_status',a.rights_status,'storage_purge_pending',a.storage_purge_pending) review_details
         from public.portfolio_assets a left join public.service_listings l on l.id=a.listing_id
         where a.moderation_status in ('pending','under_review','changes_requested','suspended')
         and ($1::text is null or a.moderation_status=$1) and ($2::text is null or l.role_id=$2) order by a.created_at limit $3""",status,role_id,limit);items.extend(dict(r) for r in rows)
@@ -656,8 +669,9 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
         target=targets[payload.decision]
         purged=False
         if payload.decision=="takedown":
-            await db.execute("update public.portfolio_assets set rights_status='takedown',moderation_status='archived',moderation_reason=$2,moderated_by=$3::uuid,moderated_at=now(),updated_at=now() where id=$1::uuid",resource_id,payload.reason,actor.user_id)
+            await db.execute("update public.portfolio_assets set rights_status='takedown',moderation_status='archived',storage_purge_pending=true,moderation_reason=$2,moderated_by=$3::uuid,moderated_at=now(),updated_at=now() where id=$1::uuid",resource_id,payload.reason,actor.user_id)
             purged=await _purge_portfolio_objects([row["storage_path"],row["preview_storage_path"]])
+            await db.execute("update public.portfolio_assets set storage_purge_pending=$2,updated_at=now() where id=$1::uuid",resource_id,not purged)
         else:
             await db.execute("update public.portfolio_assets set moderation_status=$2,moderation_reason=$3,moderated_by=$4::uuid,moderated_at=now(),updated_at=now() where id=$1::uuid",resource_id,target,payload.reason,actor.user_id)
     else:
