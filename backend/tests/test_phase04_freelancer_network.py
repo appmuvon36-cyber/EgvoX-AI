@@ -1,19 +1,19 @@
+import inspect
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
 
+import pytest
 from fastapi import HTTPException
 from PIL import Image
 from pydantic import ValidationError
-import inspect
-import pytest
 
-from shared.security import public_rate_limit
 from domains.freelancer.api.router import (
-    ListingInput, ListingPatch, ModerationInput, ProfileInput, RightsInput,
-    RoleInput, _assert_moderation_transition, _contains_commercial_text,
-    _public_role_details, _sanitize_image, PublicCapabilityDTO, router,
+    ListingInput, ListingPatch, ModerationInput, ProfileInput, PublicCapabilityDTO,
+    RightsInput, RoleInput, _assert_moderation_transition, _contains_commercial_text,
+    _public_role_details, _sanitize_image, router,
 )
+from shared.security import public_rate_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATION = (ROOT / "supabase/migrations/20261129000500_phase04_freelancer_network.sql").read_text()
