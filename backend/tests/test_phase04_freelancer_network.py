@@ -12,24 +12,15 @@ import importlib
 from types import SimpleNamespace
 from uuid import UUID
 
-from domains.freelancer.api.router import (
-    get_profile,
-    patch_listing,
-    revoke_portfolio,
-    moderate,
-    ListingInput,
-    ListingPatch,
-    ModerationInput,
-    ProfileInput,
-    PublicCapabilityDTO,
-    RightsInput,
-    RoleInput,
-    _assert_moderation_transition,
-    _contains_commercial_text,
-    _public_role_details,
-    _sanitize_image,
-    router,
+from domains.freelancer.api.common import (
+    ListingInput, ListingPatch, ModerationInput, ProfileInput, RightsInput, RoleInput,
+    _assert_moderation_transition, _contains_commercial_text, _public_role_details,
 )
+from domains.freelancer.api.profiles import get_profile
+from domains.freelancer.api.capabilities import patch_listing
+from domains.freelancer.api.portfolio import _sanitize_image, revoke_portfolio
+from domains.freelancer.api.moderation import moderate
+from domains.freelancer.api.router import router
 from shared.security import public_rate_limit
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -278,7 +269,7 @@ async def test_profile_read_is_scoped_to_authenticated_freelancer(monkeypatch):
     async def allow_permission(*args, **kwargs):
         return None
 
-    api = importlib.import_module("domains.freelancer.api.router")
+    api = importlib.import_module("domains.freelancer.api.profiles")
     monkeypatch.setattr(api, "require_permission", allow_permission)
     db = _AuthorizationDB(fetchrow_result=None)
     result = await get_profile(actor=_test_actor(), db=db)
@@ -293,7 +284,7 @@ async def test_listing_patch_cannot_access_another_freelancers_resource(monkeypa
     async def allow_permission(*args, **kwargs):
         return None
 
-    api = importlib.import_module("domains.freelancer.api.router")
+    api = importlib.import_module("domains.freelancer.api.capabilities")
     monkeypatch.setattr(api, "require_permission", allow_permission)
     db = _AuthorizationDB(fetchrow_result=None)
     with pytest.raises(HTTPException) as exc:
@@ -313,7 +304,7 @@ async def test_portfolio_revoke_cannot_access_another_freelancers_asset(monkeypa
     async def allow_permission(*args, **kwargs):
         return None
 
-    api = importlib.import_module("domains.freelancer.api.router")
+    api = importlib.import_module("domains.freelancer.api.portfolio")
     monkeypatch.setattr(api, "require_permission", allow_permission)
     db = _AuthorizationDB(fetchrow_result=None)
     with pytest.raises(HTTPException) as exc:
@@ -332,7 +323,7 @@ async def test_moderation_decision_requires_backend_permission(monkeypatch):
     async def deny_permission(*args, **kwargs):
         raise HTTPException(403, "Insufficient permission")
 
-    api = importlib.import_module("domains.freelancer.api.router")
+    api = importlib.import_module("domains.freelancer.api.moderation")
     monkeypatch.setattr(api, "require_permission", deny_permission)
     db = _AuthorizationDB()
     with pytest.raises(HTTPException) as exc:
