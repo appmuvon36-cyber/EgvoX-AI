@@ -100,3 +100,36 @@ def test_sensitive_identity_mutations_have_durable_rate_limits():
         "verification.decision",
     }
     assert all(f'rate_limit("{action}"' in ORG_ROUTER for action in expected)
+
+
+IDENTITY_ROUTER = (ROOT / "backend/domains/identity/api/router.py").read_text()
+AUTH_BFF = (ROOT / "app/api/auth/[action]/route.ts").read_text()
+
+
+def test_identity_profile_and_freelancer_mutations_have_durable_rate_limits():
+    assert 'rate_limit("identity.profile_update",30,3600)' in IDENTITY_ROUTER
+    assert 'rate_limit("identity.freelancer_onboard",5,3600)' in IDENTITY_ROUTER
+    assert "public.consume_identity_rate_limit($1,$2,$3)" in (
+        ROOT / "backend/shared/security.py"
+    ).read_text()
+
+
+def test_mfa_factor_mutations_are_same_origin_and_csrf_protected():
+    protected = [
+        "mfa-enroll", "mfa-challenge", "mfa-verify", "mfa-unenroll",
+    ]
+    guard = AUTH_BFF.split("if (['signout'", 1)[1].split(") && !validCsrf", 1)[0]
+    assert all(f"'{action}'" in guard for action in protected)
+    assert "if (!sameOrigin(request))" in AUTH_BFF
+    assert "case 'mfa-enroll':" in AUTH_BFF
+    assert "case 'mfa-verify':" in AUTH_BFF
+    assert "case 'mfa-unenroll':" in AUTH_BFF
+
+
+def test_identity_profile_preferences_and_live_session_contracts_are_server_resolved():
+    assert '@router.get("/me"' in IDENTITY_ROUTER
+    assert '@router.patch("/me"' in IDENTITY_ROUTER
+    assert "public.user_preferences" in IDENTITY_ROUTER
+    assert '@router.get("/sessions"' in IDENTITY_ROUTER
+    security = (ROOT / "backend/shared/security.py").read_text()
+    assert "public.is_auth_session_active($1::uuid,$2::uuid)" in security
