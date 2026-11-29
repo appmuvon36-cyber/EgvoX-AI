@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(23);
+select plan(26);
 
 select has_table('public','freelancer_profiles','freelancer profiles table exists');
 select has_table('public','freelancer_profile_roles','freelancer role profiles exist');
