@@ -234,27 +234,28 @@ async def review_evidence_document(
     db=Depends(db_connection),
 ):
     await require_permission(db, actor, "freelancer.moderation.decide")
-    row = await db.fetchrow("""
-      select freelancer_user_id::text owner_id,document_status
-      from public.rights_evidence_documents where id=$1::uuid for update
-    """, document_id)
-    if not row:
-        raise HTTPException(404, "Evidence document not found")
-    if row["document_status"] not in {"pending", "under_review"}:
-        raise HTTPException(409, "Evidence document is not awaiting review")
-    target = {"approve": "approved", "reject": "rejected", "request_revision": "pending"}[payload.decision]
-    await db.execute("""
-      update public.rights_evidence_documents set document_status=$2,reviewer_reason=$3,
-        reviewed_by=$4::uuid,reviewed_at=now(),expires_at=$5,updated_at=now()
-      where id=$1::uuid
-    """, document_id, target, payload.reason, actor.user_id, payload.expires_at)
-    await db.execute("""
-      insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
-      values('rights_evidence_document',$1::uuid,'evidence.review_decision',$2::jsonb)
-    """, document_id, json.dumps({"moderator_id": actor.user_id,
-        "previous_status": row["document_status"], "new_status": target,
-        "decision": payload.decision, "reason": payload.reason}))
-    return {"id": str(document_id), "document_status": target, "reviewed_by": actor.user_id}
+    async with db.transaction():
+        row = await db.fetchrow("""
+          select freelancer_user_id::text owner_id,document_status
+          from public.rights_evidence_documents where id=$1::uuid for update
+        """, document_id)
+        if not row:
+            raise HTTPException(404, "Evidence document not found")
+        if row["document_status"] not in {"pending", "under_review"}:
+            raise HTTPException(409, "Evidence document is not awaiting review")
+        target = {"approve": "approved", "reject": "rejected", "request_revision": "pending"}[payload.decision]
+        await db.execute("""
+          update public.rights_evidence_documents set document_status=$2,reviewer_reason=$3,
+            reviewed_by=$4::uuid,reviewed_at=now(),expires_at=$5,updated_at=now()
+          where id=$1::uuid
+        """, document_id, target, payload.reason, actor.user_id, payload.expires_at)
+        await db.execute("""
+          insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
+          values('rights_evidence_document',$1::uuid,'evidence.review_decision',$2::jsonb)
+        """, document_id, json.dumps({"moderator_id": actor.user_id,
+            "previous_status": row["document_status"], "new_status": target,
+            "decision": payload.decision, "reason": payload.reason}))
+        return {"id": str(document_id), "document_status": target, "reviewed_by": actor.user_id}
 
 
 @router.delete("/freelancer/portfolio/rights-documents/{document_id}")
@@ -262,25 +263,26 @@ async def revoke_own_evidence(
     document_id: UUID, actor: Actor = Depends(require_actor), db=Depends(db_connection)
 ):
     await require_permission(db, actor, "freelancer.portfolio.manage")
-    row = await db.fetchrow("""
-      select document_status,retention_until from public.rights_evidence_documents
-      where id=$1::uuid and freelancer_user_id=$2::uuid for update
-    """, document_id, actor.user_id)
-    if not row:
-        raise HTTPException(404, "Evidence document not found")
-    if row["document_status"] in {"revoked", "expired"}:
-        return {"id": str(document_id), "document_status": row["document_status"]}
-    await db.execute("""
-      update public.rights_evidence_documents set document_status='revoked',revoked_at=now(),retention_until=greatest(retention_until,now()+interval '365 days'),updated_at=now()
-      where id=$1::uuid
-    """, document_id)
-    await db.execute("""
-      update public.portfolio_assets set rights_status='revoked',moderation_status='archived',
-        revoked_at=now(),storage_purge_pending=true,retention_until=greatest(retention_until,now()+interval '30 days'),updated_at=now()
-      where rights_evidence_document_id=$1::uuid and rights_status='active'
-    """, document_id)
-    await db.execute("""
-      insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
-      values('rights_evidence_document',$1::uuid,'evidence.revoked',$2::jsonb)
-    """, document_id, json.dumps({"owner_id": actor.user_id, "public_assets_blocked": True}))
-    return {"id": str(document_id), "document_status": "revoked", "public_access": "blocked"}
+    async with db.transaction():
+        row = await db.fetchrow("""
+          select document_status,retention_until from public.rights_evidence_documents
+          where id=$1::uuid and freelancer_user_id=$2::uuid for update
+        """, document_id, actor.user_id)
+        if not row:
+            raise HTTPException(404, "Evidence document not found")
+        if row["document_status"] in {"revoked", "expired"}:
+            return {"id": str(document_id), "document_status": row["document_status"]}
+        await db.execute("""
+          update public.rights_evidence_documents set document_status='revoked',revoked_at=now(),retention_until=greatest(retention_until,now()+interval '365 days'),updated_at=now()
+          where id=$1::uuid
+        """, document_id)
+        await db.execute("""
+          update public.portfolio_assets set rights_status='revoked',moderation_status='archived',
+            revoked_at=now(),storage_purge_pending=true,retention_until=greatest(retention_until,now()+interval '30 days'),updated_at=now()
+          where rights_evidence_document_id=$1::uuid and rights_status='active'
+        """, document_id)
+        await db.execute("""
+          insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
+          values('rights_evidence_document',$1::uuid,'evidence.revoked',$2::jsonb)
+        """, document_id, json.dumps({"owner_id": actor.user_id, "public_assets_blocked": True}))
+        return {"id": str(document_id), "document_status": "revoked", "public_access": "blocked"}
