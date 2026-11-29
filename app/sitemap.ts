@@ -11,6 +11,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
   const entries: MetadataRoute.Sitemap = staticRoutes.map((path) => ({
     url: base + path,
+    alternates: {
+      languages: {
+        'id-ID': base + path + '?locale=id',
+        'en-US': base + path + '?locale=en',
+      },
+    },
     changeFrequency: path === '/' ? 'weekly' : 'monthly',
     priority: path === '/' ? 1 : 0.6,
   }));
