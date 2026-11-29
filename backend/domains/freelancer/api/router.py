@@ -31,7 +31,10 @@ PUBLIC_ROLE_FIELDS={
  "freelancer_qa_specialist":{"qa_capabilities","domain_knowledge","tools","checklists","qualifications","independence_notes"},
 }
 def _contains_commercial_text(value):
-    if isinstance(value,str): return bool(COMMERCIAL_TEXT.search(value))
+    if isinstance(value,str):
+        normalized=re.sub(r"(?<=[a-z0-9])(?=[A-Z])"," ",value)
+        normalized=re.sub(r"[_-]+"," ",normalized)
+        return bool(COMMERCIAL_TEXT.search(normalized))
     if isinstance(value,dict): return any(_contains_commercial_text(k) or _contains_commercial_text(v) for k,v in value.items())
     if isinstance(value,(list,tuple)): return any(_contains_commercial_text(v) for v in value)
     return False
@@ -58,6 +61,17 @@ class RoleInput(BaseModel):
     model_config=ConfigDict(extra="forbid")
     role_id: Role
     role_details: dict[str,object]=Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validate_role_details(self):
+        if _has_commercial(self.role_details) or _contains_commercial_text(self.role_details):
+            raise ValueError("Commercial terms are prohibited in freelancer role details")
+        unknown=set(self.role_details)-ROLE_KEYS[self.role_id]
+        if unknown:
+            raise ValueError("Unsupported role profile fields: "+", ".join(sorted(unknown)))
+        if self.role_id=="freelancer_qa_specialist" and not str(self.role_details.get("conflict_declaration","")).strip():
+            raise ValueError("QA conflict-of-interest declaration is required")
+        return self
 
 class ProfileInput(BaseModel):
     model_config=ConfigDict(extra="forbid")
