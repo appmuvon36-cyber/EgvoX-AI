@@ -474,7 +474,9 @@ export const SuperAdminPortal: React.FC<{
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
-          {activeModule === 'content' ? (
+          {activeModule === 'freelancer_network' ? (
+            <FreelancerModerationView />
+          ) : activeModule === 'content' ? (
             <ContentManagementView />
           ) : activeModule === 'dashboard' ? (
             <SuperAdminDashboardView
