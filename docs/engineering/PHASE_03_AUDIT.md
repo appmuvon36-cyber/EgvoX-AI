@@ -4,7 +4,7 @@
 **Repository:** `appmuvon36-cyber/EgvoX-AI`  
 **Branch:** `main` (direct commits only)  
 **Canonical scope:** `MASTER_PRD.md` v1.3, Phase 03  
-**Status:** IN PROGRESS — audit baseline established; implementation not yet certified.
+**Status:** ENGINEERING COMPLETE — initial audit baseline retained below as historical evidence; final certification is in Section 9.
 
 ## 1. Governing requirements
 
@@ -109,20 +109,20 @@ Migration adds four tables: `public.public_content`, `public.enterprise_inquirie
 
 - **Implemented:** Phase 03 files and direct commits exist on `main`.
 - **Locally Verified:** not independently run in this agent session; CI disposable local Supabase and backend/frontend jobs are the required evidence.
-- **CI Verified:** pending. An initial CI run found and prompted fixes for malformed JSX, a public API client path expression and a React effect lint rule. The latest exact-main run must finish all five jobs successfully before certification.
+- **CI Verified:** GitHub Actions run #560 passed on exact main implementation commit `44141fb210a845cd9389c73df9f268bab1fb489e`. All five required jobs succeeded: backend + isolated Supabase migration checks, frontend lint/typecheck/build, Semgrep, Trivy and Gitleaks.
 - **Hosted Verified:** not performed; hosted Supabase was not mutated.
-- **Release Pending:** `EGVOX_API_URL`, FastAPI `PUBLIC_WEB_URL`, hosted migration authorization, trusted reverse-proxy client-IP handling, and approved domain/SEO settings require separate release preparation. No deployment or production smoke test was performed.
+- **Release Pending:** `EGVOX_API_URL`, FastAPI `PUBLIC_WEB_URL`, backend-only `SUPABASE_SERVICE_ROLE_KEY`, dedicated `INQUIRY_RATE_LIMIT_SECRET`, hosted migration authorization and approved domain/SEO settings require separate release preparation. Inquiry rate limiting is HMAC-keyed by normalized business email, not proxy IP. No deployment or production smoke test was performed.
 
 ### Known scope boundaries
 
 - No public project or freelancer records are shown until real records are approved by their future domains. This is intentional and does not implement Phase 04/05 catalog workflows.
 - Scheduled publication is processed on a public content read when the scheduled timestamp is due; exact-time publication without traffic would require a later separately scoped scheduler.
-- Phase 03 does not implement CMS media upload; the CMS accepts a validated HTTPS/HTTP image URL only. No Storage policy or upload bucket is introduced.
-- No enterprise CRM pipeline, quote/contract, recruitment, payment, media upload or later-phase workflow is implemented.
+- CMS featured-image upload is implemented through the existing FastAPI service and Supabase Storage. Raw production media submission, video collection and project delivery remain out of scope.
+- No enterprise CRM pipeline, quote/contract, recruitment, payment, raw production media submission or later-phase workflow is implemented.
 
 ### Phase status
 
-**IN PROGRESS — NOT ENGINEERING COMPLETE.** The latest exact-main CI result and any unresolved required checks govern final status. Do not mark complete while CI is pending or failing, or while a critical implementation defect remains.
+**Historical status only.** Final certification and current status are recorded in Section 9 below.
 
 
 ---
@@ -158,9 +158,9 @@ It adds eight permission records, assigns them to the existing Super Admin platf
 ### Updated verification requirements
 
 - Backend unit coverage now includes CMS field validation, inquiry consent, lifecycle transitions, HMAC key privacy/normalization, image decode/MIME/size validation, upload authorization and migration rerun assertions.
-- Phase 03 pgTAP plan is 29 assertions, including RLS/grant checks, CMS media permission, public Storage bucket and immutable audit grant checks.
+- Phase 03 pgTAP plan is 42 assertions, including RLS/grant checks, CMS media permission, public Storage bucket and immutable audit grant checks.
 - The CI run on commit 21e9238de9c291963b8b022823826846acf6f358 passed ESLint, TypeScript, Semgrep, Trivy and Gitleaks, but Next.js production build failed because client components were missing use client directives. That issue was corrected in subsequent commits. The next CI run must validate the latest exact-main SHA; do not reuse the earlier partial result as final evidence.
-- Current certification status remains IN PROGRESS. Latest-main CI, migration/pgTAP and backend test results are pending.
+- This was an intermediate verification snapshot. Final exact-main CI, migration, pgTAP and backend results are recorded in Section 9.
 
 ### Current operational and release boundaries
 
@@ -170,4 +170,68 @@ It adds eight permission records, assigns them to the existing Super Admin platf
 - Set INQUIRY_RATE_LIMIT_SECRET to a dedicated high-entropy secret for stable HMAC keys across credential rotation. If unset, the API falls back to a backend-only credential.
 - No deployment, staging, production smoke test, real-user test, real transaction, or Phase 04 implementation has occurred.
 
-Phase status: IN PROGRESS — NOT ENGINEERING COMPLETE. Exact latest-main CI and all required database/backend/frontend checks must pass before certification.
+Phase status: see the final ENGINEERING COMPLETE certification in Section 9.
+
+
+---
+
+## 9. Final engineering certification — 2026-11-29
+
+**Phase 03 — Public Website, Content API, CMS & Enterprise Inquiry: ENGINEERING COMPLETE.**
+
+### Exact implementation and CI evidence
+
+- Implementation commit validated: `44141fb210a845cd9389c73df9f268bab1fb489e`
+- GitHub Actions: [Run #560 — SUCCESS](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46257339520)
+- CI ran against the exact `main` head SHA. All five required jobs completed successfully:
+  1. FastAPI tests and isolated Supabase migration checks.
+  2. Frontend ESLint, TypeScript and Next.js production build.
+  3. Semgrep source scan.
+  4. Trivy dependency scan.
+  5. Gitleaks secret scan.
+
+### Verification detail
+
+- **Database / locally verified in disposable CI Supabase:** all five ordered migrations applied successfully, including `20261129000400_phase03_public_content_cms_inquiries.sql`.
+- **Phase 03 pgTAP:** 42/42 assertions passed. These cover Phase 03 table/RLS/grant controls, permission policies, private inquiry access, published content read boundary, immutable audit privileges, locale-scoped slug uniqueness, Storage RLS and restrictive browser-write denial.
+- **Existing Phase 02 database suites:** identity/RLS, invitation delivery and verification idempotency suites all passed on the same disposable database.
+- **Backend:** 56 tests passed; Ruff passed; Python compileall passed; static migration validator passed for 5 migration files.
+- **Frontend:** ESLint passed, TypeScript passed and optimized Next.js production build passed (49/49 static pages generated).
+- **Security:** Semgrep, Trivy and Gitleaks all passed.
+
+### Delivered implementation
+
+- FastAPI public content list/detail endpoints with published-only filtering, safe public DTO projection, locale fallback and stable pagination.
+- Super Admin CMS create/edit/order/preview/publish/schedule/archive for landing sections, FAQ and resources.
+- Backend permission checks, recent-MFA inheritance, immutable content/inquiry audit events and CMS media permission.
+- Featured-image upload via FastAPI to the existing Supabase Storage project; JPEG/PNG/WebP validation, 4 MiB and 40-megapixel limits, re-encoding/metadata stripping, and restrictive browser write denial.
+- Enterprise inquiry persistence and lifecycle, consent validation, origin check, honeypot, HMAC-based email rate limiting and truthful post-persistence confirmation.
+- Public project/freelancer previews with no fabricated inventory, counts, ratings or availability; empty states explain that public catalogs are not yet available.
+- Bilingual public content with locale fallback, localized metadata, canonical/hreflang URLs, Open Graph, dynamic sitemap and robots/noindex for private routes.
+- Updated API, database, architecture, security, operations and engineering documentation.
+
+### Migration footprint
+
+Migration `20261129000400_phase03_public_content_cms_inquiries.sql` adds four PostgreSQL tables:
+- `public.public_content`
+- `public.enterprise_inquiries`
+- `public.public_inquiry_rate_limits`
+- `public.content_audit_events`
+
+It registers eight permissions, assigns them to the existing Super Admin role and provisions the existing project's `egvox-public-content` Storage bucket. No new database, Supabase project, backend service, application or repository was created.
+
+### Verification boundary and release-pending items
+
+- **Implemented:** all in-scope Phase 03 code and integrations are committed.
+- **Locally Verified:** disposable local Supabase migrations, RLS/pgTAP, backend tests, static migration checks and frontend build passed in CI.
+- **CI Verified:** exact implementation SHA above; all five jobs passed.
+- **Hosted Verified:** not performed. Hosted Supabase project `chbnaxhkklwudynedhki` was not mutated.
+- **Release Pending:** apply the migration to hosted Supabase only under separate authorization; configure `EGVOX_API_URL`, `PUBLIC_WEB_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `INQUIRY_RATE_LIMIT_SECRET`, and approved public domain/SEO settings. No staging, deployment, production smoke test, real-user test or live transaction was performed.
+
+Scheduled publication is transitioned by the backend when public content is read after the due time. Exact-time publication during zero traffic would require a separately scoped scheduler. This does not block the Phase 03 engineering DoD. CMS editorial image upload is implemented; raw production video/media submission is a later workflow.
+
+### Phase decision
+
+**Phase 03 ENGINEERING COMPLETE.** No Product Owner Acceptance or Acceptance Owner approval is required. Hosted configuration and release validation remain separate operational work and do not reverse engineering completion.
+
+**Next phase:** Phase 04 — Freelancer Network & Service Catalog. Phase 04 has not been started in this implementation.
