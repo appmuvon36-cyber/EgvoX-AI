@@ -96,8 +96,15 @@ on conflict(id) do update set description=excluded.description;
 insert into public.role_permissions(role_id,permission_id)
   select 'super_admin',id from public.permissions
   where id in ('content.read','content.create','content.update','content.publish',
-    'content.archive','enterprise.inquiry.read','enterprise.inquiry.update')
+    'content.archive','content.media.upload','enterprise.inquiry.read','enterprise.inquiry.update')
 on conflict do nothing;
+
+-- Publicly readable, backend-upload-only CMS media. The service key never reaches browsers.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('egvox-public-content','egvox-public-content',true,5242880,
+  array['image/jpeg','image/png','image/webp'])
+on conflict(id) do update set
+  public=true,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
 
 alter table public.public_content enable row level security;
 alter table public.enterprise_inquiries enable row level security;
