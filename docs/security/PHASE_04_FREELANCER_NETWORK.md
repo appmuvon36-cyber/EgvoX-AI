@@ -1,50 +1,40 @@
-# Phase 04 Security & Privacy
+# Phase 04 Security — Portfolio Media & Rights Evidence
 
 ## Authentication and authorization
 
-- Supabase Auth remains the identity source.
-- Every workspace mutation uses the existing FastAPI actor dependency.
-- Profile/listing/portfolio ownership is checked against the authenticated user on every mutation.
-- Freelancer role IDs must be present in active Phase 02 persona assignments and profile-role records.
-- Listing creation is restricted to an assigned, profile-configured role.
-- Super Admin actions require the existing permission system; privileged platform roles inherit recent MFA enforcement.
-- Frontend persona state is never used as authorization evidence.
+All profile, listing, media, evidence and moderation business operations pass through FastAPI `/api/v1`. Supabase Auth identity is resolved server-side. Role and ownership are not accepted from frontend metadata. Freelancer mutations are scoped to the authenticated user; moderator actions require backend permission checks.
 
-## Permissions
+## Media upload and preview
 
-- `freelancer.profile.read`, `freelancer.profile.write`
-- `freelancer.listing.read`, `freelancer.listing.write`, `freelancer.listing.submit`
-- `freelancer.portfolio.manage`
-- `freelancer.moderation.read`, `freelancer.moderation.decide`
+- Image upload is bounded, MIME/signature checked, re-encoded and watermarked.
+- Video upload is bounded to 100 MiB, accepts only MP4/MOV/WebM MIME with matching container signature, and enters a private quarantine prefix.
+- Worker ffprobe validation restricts codecs, source duration to 120 seconds, dimensions to 7680×4320 and 16 megapixels.
+- Video derivative is H.264/AAC MP4, at most 30 seconds, width capped at 1280 px, with watermark and WebP thumbnail.
+- Original video remains private. Public preview reads only the derivative; range requests are proxied through FastAPI/BFF.
+- Server-side generated object paths are loaded from database, checked against owner/resource identity and never trusted from request payloads.
 
-## BOLA/IDOR controls
+## Rights and evidence
 
-- Owner-scoped SQL predicates are applied to profile, skill, listing and portfolio queries.
-- Listing-to-persona and portfolio-to-listing ownership are enforced by composite foreign keys.
-- Skill association is verified against the same owner before insert.
-- Moderator queue/detail endpoints require moderation permissions.
-- Public APIs expose only published/approved resources and allowlisted fields.
-- API regression tests exercise owner-scoped profile/listing/portfolio access and backend permission enforcement for moderation.
-- The shared public rate-limit cleanup runs while its pooled connection is still acquired; a regression test guards this connection lifecycle.
+Ownership, consent, license, permission to publish preview, redistribution and commercial-use permissions are separate fields. AI training permission remains false and outside this phase. A versioned, SHA-256 checked evidence document must be approved and unexpired before media upload/publication. Evidence bucket is private. Owner/moderator downloads are authorized API proxies with no-store headers and access audit. No permanent signed URL is issued.
 
-## Portfolio rights
+## Public eligibility
 
-The upload contract requires ownership basis, explicit consent, license identifier, permitted public-preview purpose, rights evidence reference, restriction notes, anonymization declaration and optional expiry. The Data Rights Manifest records owner, consent, license, permitted purpose, redistribution=false, AI-training=false, restrictions, evidence reference and expiry.
+Every public preview request and public RLS check requires:
+- published listing and approved freelancer profile;
+- approved portfolio moderation and active rights;
+- ready media derivative;
+- explicit ownership, consent and preview-publication permission;
+- unexpired consent and preview, and no effective scheduled takedown;
+- approved, non-revoked, non-purged and unexpired rights evidence.
 
-Original assets remain private. Public and moderator endpoints return only the watermarked WebP preview, never the source path or raw source object. Revoke/takedown updates database access state before object purge. Expired consent is rejected at read time. Failed purge is persisted and retriable.
+A delayed worker cannot make an expired or revoked asset public.
 
-## Public rate limiting and privacy
+## Worker and purge safety
 
-Public catalog/profile/detail/preview routes use HMAC-SHA256 over an action namespace and the request client's network address, stored only as a hash in the existing backend-only rate-limit table. Raw IP values are not stored. The existing `INQUIRY_RATE_LIMIT_SECRET` is reused; missing configuration fails closed with 503. Authenticated writes use the existing per-actor durable rate limiter. Responses carry request IDs.
+Worker role is NOLOGIN and subject to RLS. Queue claims use row locks with SKIP LOCKED and a bounded lease. Jobs are idempotent, retryable with bounded exponential backoff, audited and dead-lettered after the maximum attempts. Worker does not accept object paths from the client. Purge checks resource ownership, rights state, retention, asset and associated evidence legal holds, and active evidence dependencies. Deletion is idempotent; a retry after an object has already disappeared is safe.
 
-## Commercial restrictions
+Legal hold can be placed/released by authorized moderators. Manual retry is permission-checked and revalidates eligibility, retention and legal hold. Reconciliation checks original/derivative object existence and evidence object existence; missing evidence is rejected and dependent public media is blocked.
 
-- No commercial columns in capability listing storage.
-- Pydantic DTOs explicitly allowlist public response fields.
-- Pydantic validation rejects commercial field names and pricing language in profile/listing public text.
-- No public price filter, price sort, bid or buy-now route.
-- Private commercial offers remain outside Phase 04.
+## Secrets and release
 
-## Operational limitations
-
-Image-only previews are supported. No video preview/transcoding, public legal evidence document upload, or scheduled expiry worker is implemented in this phase. No hosted settings, migration or deployment changes are made.
+`SUPABASE_SERVICE_ROLE_KEY` is backend-only and never passed to the browser. The lifecycle worker uses the existing private PostgreSQL connection and existing Supabase Storage. No hosted migration, staging, production deployment, smoke test or real-user test was performed. Release remains pending separate authorization.
