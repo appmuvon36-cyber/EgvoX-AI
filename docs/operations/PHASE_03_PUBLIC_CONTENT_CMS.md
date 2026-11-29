@@ -3,7 +3,8 @@
 ## Required runtime settings
 
 - Next.js: `EGVOX_API_URL` for same-origin BFF and server-side published content metadata/sitemap retrieval.
-- FastAPI: `DATABASE_URL`, `SUPABASE_URL`, and `PUBLIC_WEB_URL` (website origin; default `https://egvox.ai`). `SUPABASE_SERVICE_ROLE_KEY` is required only for server-side Storage uploads. Set `INQUIRY_RATE_LIMIT_SECRET` to a dedicated high-entropy secret; otherwise the backend uses an existing server-only credential as HMAC pepper.
+- FastAPI: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (server-only CMS image upload), and `PUBLIC_WEB_URL` (website origin; default `https://egvox.ai`).
+- FastAPI: `INQUIRY_RATE_LIMIT_SECRET` (recommended dedicated high-entropy HMAC pepper; backend-only credential fallback is supported). `SUPABASE_SERVICE_ROLE_KEY` is required only for server-side Storage uploads. Set `INQUIRY_RATE_LIMIT_SECRET` to a dedicated high-entropy secret; otherwise the backend uses an existing server-only credential as HMAC pepper.
 - Inquiry limiter: rate limits are keyed by a server-side HMAC digest of normalized business email, not the shared Next.js-to-FastAPI proxy IP. Keep the HMAC pepper server-only.
 
 ## Scheduled publication
