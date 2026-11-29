@@ -168,6 +168,7 @@ export default function ResourcesPage() {
           <div className="grid gap-4 md:grid-cols-2">
             {resources.map((item) => (
               <article key={item.id} className="rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-5">
+                {item.featured_image_url && <img src={item.featured_image_url} alt={item.title} loading="lazy" className="mb-4 max-h-48 w-full rounded-lg object-cover" />}
                 <Link href={"/resources/" + encodeURIComponent(item.slug) + "?locale=" + locale} className="font-bold text-[var(--egvox-text-primary)] hover:text-[#027F86]">{item.title}</Link>
                 {item.summary && <p className="mt-2 text-sm font-medium text-[var(--egvox-text-secondary)]">{item.summary}</p>}
                 <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[var(--egvox-text-secondary)]">{item.body.slice(0, 180)}{item.body.length > 180 ? "…" : ""}</p>
