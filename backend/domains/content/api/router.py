@@ -104,8 +104,10 @@ async def public_content_detail(content_type: ContentType,slug: str,
 async def create_enterprise_inquiry(payload: EnterpriseInquiryCreate,request: Request,db=Depends(public_db_connection)):
     if payload.fax_number and payload.fax_number.strip(): raise HTTPException(400,"Request could not be accepted")
     remote_ip=request.client.host if request.client else "unknown"
-    user_agent=request.headers.get("user-agent","")[:256]
-    key_hash=hashlib.sha256(f"{remote_ip}|{user_agent}".encode("utf-8")).hexdigest()
+    key_hash=hashlib.sha256(remote_ip.encode("utf-8")).hexdigest()
+    normalized_phone=re.sub(r"[^0-9+]","",payload.contact_phone)
+    if len(normalized_phone)<8:
+        raise HTTPException(422,"A valid contact phone number is required")
     hit=await db.fetchval("""insert into public.public_inquiry_rate_limits(key_hash,window_started_at,hit_count)
         values($1,date_trunc('hour',now()),1)
         on conflict(key_hash,window_started_at) do update
@@ -118,7 +120,7 @@ async def create_enterprise_inquiry(payload: EnterpriseInquiryCreate,request: Re
         estimated_volume,delivery_format,target_deadline,requirement_summary,consent_to_contact,locale,source)
         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true,$12,$13) returning id::text,status,created_at""",
         payload.company_name.strip(),payload.country.strip(),str(payload.company_website) if payload.company_website else None,
-        str(payload.business_email).lower(),payload.contact_person.strip(),re.sub(r"[^0-9+]","",payload.contact_phone),
+        str(payload.business_email).lower(),payload.contact_person.strip(),normalized_phone,
         payload.domain_category.strip(),payload.estimated_volume.strip(),payload.delivery_format,payload.target_deadline,
         payload.requirement_summary.strip(),payload.locale,payload.source)
     await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id,metadata)
