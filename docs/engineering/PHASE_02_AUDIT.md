@@ -354,3 +354,58 @@ Backup/PITR availability, retention and restore-point completion could not be ve
 **Engineering status:** COMPLETE for repository implementation and exact-commit isolated CI evidence.  
 **Hosted production release:** BLOCKED / PENDING EXPLICIT RELEASE AUTHORIZATION. No hosted mutation, deployment, real-user test or production smoke test was performed.  
 This section supersedes older CI #300/#301 and historical IN PROGRESS statements in this audit. The current evidence commit itself must still pass its own CI before it becomes the final documentation commit.
+
+
+## 16. Hosted Phase 02 completion and RLS recursion correction — 2026-11-29
+
+This section supersedes the historical hosted-release PENDING / NOT APPLIED statements above for the database migration scope. It does not claim a production app deployment, live-user test or production smoke test.
+
+### Canonical scope and governance
+- Master PRD v1.3 Phase 02: Supabase Auth, profile lifecycle, organization onboarding, membership/invitations, RBAC/permissions, verification submission, privileged-role MFA and session management.
+- No AI features were introduced. Existing Web PWA surfaces were preserved; customer business operations remain routed through the same-origin BFF and FastAPI.
+- Production mutations were performed only after the project owner explicitly instructed completion of the hosted Phase 02 release. Backup/PITR was explicitly waived by the owner and recovery risk accepted; availability remains UNVERIFIED and no backup/restore path is claimed.
+- No deployment, staging environment, real-user test, production smoke test, live transaction or production email was performed, per AGENTS.md.
+
+### Repository and CI evidence
+- Exact implementation/test commit: `8664d4e4fa1b7b923de499bd406fb891cd15a265`.
+- CI #313: [SUCCESS](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46248895762); all five jobs passed.
+- Frontend: locked dependency install, ESLint, TypeScript and Next.js production build passed.
+- Backend: Ruff and compileall passed; pytest **41 passed, 1 warning**. The warning is the deliberately short key used only by the negative HS256 rejection test.
+- Database: all 4 ordered repository migrations applied to a disposable local Supabase stack; pgTAP suites passed: identity/RLS 29, invitation delivery 10, verification idempotency 4 (**43 planned assertions**).
+- Static migration validation passed for all 4 migration files.
+- Trivy 0.76.2, Semgrep 1.187.0 and Gitleaks 8.30.1 passed.
+
+### Hosted Supabase execution
+Project: `chbnaxhkklwudynedhki`, PostgreSQL 17.12, ap-southeast-1, ACTIVE_HEALTHY.
+
+Applied and ledger-reconciled migration versions:
+1. `20261128000100 identity_organizations`
+2. `20261129000100 invitation_email_delivery`
+3. `20261129000200 verification_idempotency`
+4. `20261129000300 phase02_membership_rls_recursion_fix`
+
+The migration tool initially recorded execution-time versions. Each row's exact migration name and stored SQL were verified before its ledger version was reconciled to the repository timestamp. No application migration was rerun during this metadata-only reconciliation.
+
+Verified hosted state:
+- 15 application tables; RLS enabled on all 15; 24 public policies.
+- `egvox_api` exists as NOLOGIN, non-superuser, non-BYPASSRLS; postgres can assume it.
+- Auth profile creation trigger exists; `ensure_rls` remains enabled.
+- anon/authenticated/PUBLIC execution of `public.rls_auto_enable()` is revoked; no anonymous execution remains.
+- Invitation delivery table is accessible to `egvox_api`, not anon/authenticated.
+- Private `verification-private` Storage bucket exists; 10 MiB limit; PDF/JPEG/PNG only; no public Storage object policy. FastAPI is the only application path for scoped storage access.
+- Required Auth session and refresh-token catalog columns exist for live session/revocation checks.
+- Backend source uses `SET LOCAL ROLE egvox_api`; the role assumption and required function/table privileges were verified in a controlled SQL transaction.
+
+### Defect discovered and fixed
+The initial hosted role-context check exposed a recursive RLS dependency between `profiles_select_self` and `members_read`. The fix removes the profile-table lookup from the membership SELECT policy while retaining active-organization and `organization.members.read` checks for access to other members. A pgTAP regression assertion verifies profile reads do not recurse; CI #313 passed. The migration was applied to hosted Supabase and a synthetic authenticated-role query completed without the recursion error. This was not a real-user test.
+
+### Advisor disposition
+- Security Advisor: one INFO finding for backend-only `identity_rate_limits` having no policy; four WARN findings for actor-scoped SECURITY DEFINER helper functions intentionally callable by authenticated sessions for RLS checks (`has_permission`, `has_resource_permission`, `is_active_org_member`, `organization_owner_role_valid`). Anonymous execution is revoked; these functions are read-only boolean authorization helpers scoped to `auth.uid()`. Keep this design documented and consider moving them to a non-exposed schema in a later hardening pass.
+- Performance Advisor: 17 unindexed-FK notices, 19 auth/RLS init-plan notices, 2 multiple-permissive-policy notices and 9 unused-index notices. These are optimization findings; no unmeasured index/policy changes were made during release.
+- Health Advisor: no findings.
+
+### Residual operational boundary
+Hosted Auth operational values remain UNVERIFIED through available project tools: production Site URL/redirect allowlist, SMTP sender/credentials, email templates, password policy, TOTP policy, JWT lifetime/signing and session lifetime. No hosted Auth setting was changed and no production email was sent. Runtime deployment environment values are not exposed for inspection; the repository requires `DATABASE_URL` and `SUPABASE_URL` at FastAPI startup and the database role assumption is implemented in source.
+
+### Phase 02 disposition
+**Phase 02 engineering implementation and hosted database foundation: COMPLETE.** The PRD Phase 02 code, ordered migrations, CI coverage, hosted schema/RLS/role/Storage foundation and migration ledger are complete. The remaining Auth/SMTP settings and app runtime activation are explicitly operational follow-up; no production deployment or real-world validation is claimed. Phase 03 — Public Website & CMS — is the next implementation phase and must remain within its own PRD scope.
