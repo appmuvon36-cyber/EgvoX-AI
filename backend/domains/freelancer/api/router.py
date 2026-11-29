@@ -644,7 +644,7 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
         target=targets[payload.decision]
         await db.execute("""update public.service_listings set status=$2,review_reason=$3,reviewed_by=$4::uuid,reviewed_at=now(),
         published_at=case when $2='published' then now() else published_at end,updated_at=now() where id=$1::uuid""",resource_id,target,payload.reason,actor.user_id)
-    else:
+    elif resource_type=="portfolio":
         row=await db.fetchrow("select freelancer_user_id::text owner_id,moderation_status status,storage_path,preview_storage_path from public.portfolio_assets where id=$1::uuid for update",resource_id)
         if not row: raise HTTPException(404,"Portfolio not found")
         _assert_moderation_transition("portfolio",row["status"],payload.decision)
@@ -660,6 +660,16 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
             purged=await _purge_portfolio_objects([row["storage_path"],row["preview_storage_path"]])
         else:
             await db.execute("update public.portfolio_assets set moderation_status=$2,moderation_reason=$3,moderated_by=$4::uuid,moderated_at=now(),updated_at=now() where id=$1::uuid",resource_id,target,payload.reason,actor.user_id)
+    else:
+        row=await db.fetchrow("select user_id::text owner_id,verification_status status from public.freelancer_skills where id=$1::uuid for update",resource_id)
+        if not row: raise HTTPException(404,"Freelancer skill not found")
+        _assert_moderation_transition("skill",row["status"],payload.decision)
+        targets={"approve":"verified","reject":"rejected","request_revision":"pending"}
+        target=targets[payload.decision]
+        await db.execute("""update public.freelancer_skills set verification_status=$2,
+        verified_by=case when $2='verified' then $3::uuid else null end,
+        verified_at=case when $2='verified' then now() else null end where id=$1::uuid""",
+        resource_id,target,actor.user_id)
     await _event(db,resource_type,str(resource_id),row["owner_id"],row["status"],target,payload.decision,payload.reason,actor.user_id)
     result={"resource_type":resource_type,"resource_id":str(resource_id),"status":target,"moderator_user_id":actor.user_id}
     if resource_type=="portfolio" and payload.decision=="takedown": result["storage_purge_pending"]=not purged
