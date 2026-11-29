@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from uuid import uuid4
 import shutil
 
@@ -16,7 +17,6 @@ from workers.freelancer_lifecycle import (
     _probe,
     _run,
     _write_watermark,
-    run_worker,
 )
 
 
