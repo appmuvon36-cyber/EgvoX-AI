@@ -114,7 +114,7 @@ def inquiry_rate_limit_key(email: str, pepper: str) -> str:
     return hmac.new(pepper.encode("utf-8"), normalized.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
-MAX_FEATURED_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_FEATURED_IMAGE_BYTES = 4 * 1024 * 1024
 FEATURED_IMAGE_FORMATS = {
     "JPEG": ("image/jpeg", "jpg"),
     "PNG": ("image/png", "png"),
@@ -124,7 +124,7 @@ FEATURED_IMAGE_FORMATS = {
 
 def sanitize_featured_image(content: bytes, declared_type: str | None = None) -> tuple[bytes, str, str]:
     if not content or len(content) > MAX_FEATURED_IMAGE_BYTES:
-        raise HTTPException(413, "Image must be between 1 byte and 5 MiB")
+        raise HTTPException(413, "Image must be between 1 byte and 4 MiB")
     try:
         with Image.open(BytesIO(content)) as probe:
             image_format = probe.format
@@ -151,7 +151,7 @@ def sanitize_featured_image(content: bytes, declared_type: str | None = None) ->
             image.save(output, format=image_format, optimize=True, quality=88)
             sanitized = output.getvalue()
         if not sanitized or len(sanitized) > MAX_FEATURED_IMAGE_BYTES:
-            raise HTTPException(413, "Optimized image exceeds the 5 MiB limit")
+            raise HTTPException(413, "Optimized image exceeds the 4 MiB limit")
         return sanitized, mime_type, extension
     except HTTPException:
         raise
