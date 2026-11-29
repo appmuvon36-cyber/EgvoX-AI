@@ -29,6 +29,6 @@ select ok((select count(*)>=2 from public.public_content where content_type='lan
 select ok(exists(select 1 from storage.buckets where id='egvox-public-content' and public=true),'CMS featured image bucket exists and is public-read');
 select ok(not has_table_privilege('egvox_api','public.content_audit_events','UPDATE'),'backend role cannot update immutable audit events');
 select ok(not has_table_privilege('egvox_api','public.content_audit_events','DELETE'),'backend role cannot delete immutable audit events');
-select ok(exists(select 1 from pg_constraint where conrelid='public.public_content'::regclass and contype='u' and pg_get_constraintdef(oid) like '%(content_type, slug)%'),'localized content shares one slug across locales');
+select ok(exists(select 1 from pg_constraint where conrelid='public.public_content'::regclass and contype='u' and pg_get_constraintdef(oid) like '%(content_type, slug, locale)%'),'content slug uniqueness is scoped to content type, slug and locale');
 select * from finish();
 rollback;
