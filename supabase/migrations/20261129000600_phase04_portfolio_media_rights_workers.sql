@@ -29,6 +29,7 @@ alter table public.portfolio_assets
   add column if not exists media_processed_at timestamptz,
   add column if not exists quarantined_at timestamptz,
   add column if not exists retention_until timestamptz not null default (now()+interval '30 days'),
+  add column if not exists preview_expires_at timestamptz,
   add column if not exists legal_hold boolean not null default false,
   add column if not exists ownership_confirmed boolean not null default false,
   add column if not exists permission_to_publish_preview boolean not null default false,
