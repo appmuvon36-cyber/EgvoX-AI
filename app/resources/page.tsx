@@ -13,10 +13,10 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return {
     title, description,
     alternates: {
-      canonical: '/resources',
+      canonical: '/resources?locale=' + (isEn ? 'en' : 'id'),
       languages: { 'id-ID': '/resources?locale=id', 'en-US': '/resources?locale=en' },
     },
-    openGraph: { title, description, type: 'website', url: '/resources' },
+    openGraph: { title, description, type: 'website', url: '/resources?locale=' + (isEn ? 'en' : 'id') },
   };
 }
 
