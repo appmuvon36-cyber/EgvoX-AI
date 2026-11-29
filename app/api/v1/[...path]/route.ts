@@ -12,7 +12,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const access = request.cookies.get(ACCESS)?.value;
   const route = path.join('/');
   const publicRead = request.method === 'GET' &&
-    (route === 'content' || /^content\/(landing_section|faq|resource)\/[a-z0-9-]+$/.test(route));
+    (route === 'content' || /^content\/(landing_section|faq|resource)\/[a-z0-9-]+$/.test(route) || route === 'public/services' || /^public\/services\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/portfolio\/[0-9a-f-]{36}\/preview-url$/.test(route));
   const publicInquiry = request.method === 'POST' && route === 'public/enterprise-inquiries';
   const isPublicRoute = publicRead || publicInquiry;
   if (!isPublicRoute && !access) {
