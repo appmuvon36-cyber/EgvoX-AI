@@ -24,27 +24,23 @@ export const ContentManagementView: React.FC = () => {
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const load=useCallback(async()=>{
-  setError('');
+  setLoading(true);setError('');
   try{
-   const [content,inquiries]=await Promise.all([
-    egvoxApi<{items:PublicContentDTO[]}>('/admin/content'),
-    egvoxApi<{items:EnterpriseInquiryDTO[]}>('/admin/enterprise-inquiries')
-   ]);
-   setItems(content.items);setLeads(inquiries.items);
-  }catch(e){setError(e instanceof Error?e.message:'Unable to load CMS data');}
+   const content=await egvoxApi<{items:PublicContentDTO[]}>('/admin/content');
+   setItems(content.items);
+  }catch(e){setError(e instanceof Error?e.message:'Unable to load CMS content');}
   finally{setLoading(false);}
  },[]);
- useEffect(()=>{
-  let active=true;
-  Promise.all([
-   egvoxApi<{items:PublicContentDTO[]}>('/admin/content'),
-   egvoxApi<{items:EnterpriseInquiryDTO[]}>('/admin/enterprise-inquiries')
-  ]).then(([content,inquiries])=>{
-   if(active){setItems(content.items);setLeads(inquiries.items);}
-  }).catch(e=>{if(active)setError(e instanceof Error?e.message:'Unable to load CMS data');})
-    .finally(()=>{if(active)setLoading(false);});
-  return ()=>{active=false;};
+ const loadInquiries=useCallback(async()=>{
+  setLoading(true);setError('');
+  try{
+   const inquiries=await egvoxApi<{items:EnterpriseInquiryDTO[]}>('/admin/enterprise-inquiries');
+   setLeads(inquiries.items);
+  }catch(e){setError(e instanceof Error?e.message:'Unable to load enterprise inquiries');}
+  finally{setLoading(false);}
  },[]);
+ useEffect(()=>{void load();},[load]);
+ useEffect(()=>{if(tab==='inquiries')void loadInquiries();},[tab,loadInquiries]);
  const setField=<K extends keyof FormState>(key:K,value:FormState[K])=>setForm(old=>({...old,[key]:value}));
  const reset=()=>{setEditing(null);setForm(blank);setPreview(false);};
  const edit=(item:PublicContentDTO)=>{
@@ -84,7 +80,7 @@ export const ContentManagementView: React.FC = () => {
  };
  const updateLead=async(id:string,status:string)=>{
   setSaving(true);setError('');
-  try{await egvoxApi('/admin/enterprise-inquiries/'+id,{method:'PATCH',body:JSON.stringify({status})});await load();}
+  try{await egvoxApi('/admin/enterprise-inquiries/'+id,{method:'PATCH',body:JSON.stringify({status})});await loadInquiries();}
   catch(e){setError(e instanceof Error?e.message:'Unable to update inquiry');}finally{setSaving(false);}
  };
  return <div className="space-y-5">
