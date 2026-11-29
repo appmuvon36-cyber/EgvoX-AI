@@ -170,6 +170,15 @@ async def _freelancer_roles(db,user_id):
     if not roles: raise HTTPException(403,"Active Freelancer persona required")
     return roles
 
+def _assert_moderation_transition(resource,status,decision):
+    allowed={
+      "profile":{"submitted":{"start_review"},"under_review":{"approve","reject","request_revision","suspend"},"approved":{"suspend","archive"},"suspended":{"restore","archive"}},
+      "listing":{"submitted":{"start_review"},"under_review":{"approve","reject","request_revision","suspend"},"approved":{"publish","suspend","archive"},"published":{"suspend","archive"},"suspended":{"restore","archive"}},
+      "portfolio":{"pending":{"start_review"},"under_review":{"approve","reject","request_revision","suspend","takedown"},"approved":{"suspend","archive","takedown"},"suspended":{"restore","archive","takedown"},"changes_requested":{"start_review"}}
+    }
+    if decision not in allowed.get(resource,{}).get(status,set()):
+        raise HTTPException(409,"Moderation decision is not valid for the current resource state")
+
 async def _event(db,kind,rid,owner,old,new,decision,reason,moderator=None):
     await db.execute("""insert into public.freelancer_moderation_events
     (resource_type,resource_id,freelancer_user_id,previous_status,new_status,decision,reason,moderator_user_id)
@@ -230,6 +239,13 @@ async def submit_profile(actor:Actor=Depends(require_actor),db=Depends(db_connec
     await db.execute("update public.freelancer_profiles set profile_status='submitted',review_reason=null,updated_at=now() where user_id=$1::uuid",actor.user_id)
     await _event(db,"profile",actor.user_id,actor.user_id,row["profile_status"],"submitted","submitted",None)
     return {"status":"submitted"}
+
+@router.get("/freelancer/skills")
+async def own_skills(actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+    await require_permission(db,actor,"freelancer.profile.read")
+    rows=await db.fetch("""select id::text,skill_code,display_name,category,verification_status,evidence_reference
+    from public.freelancer_skills where user_id=$1::uuid order by display_name limit 200""",actor.user_id)
+    return {"items":[dict(r) for r in rows]}
 
 @router.post("/freelancer/skills",status_code=201)
 async def add_skill(payload:SkillInput,actor:Actor=Depends(require_actor),db=Depends(db_connection)):
@@ -504,6 +520,7 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
     if resource_type=="profile":
         row=await db.fetchrow("select user_id::text owner_id,profile_status status from public.freelancer_profiles where user_id=$1::uuid for update",resource_id)
         if not row: raise HTTPException(404,"Profile not found")
+        _assert_moderation_transition("profile",row["status"],payload.decision)
         targets={"start_review":"under_review","approve":"approved","reject":"archived","request_revision":"changes_requested","suspend":"suspended","restore":"approved","archive":"archived"}
         if payload.decision not in targets: raise HTTPException(422,"Unsupported profile decision")
         target=targets[payload.decision]
@@ -511,6 +528,10 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
     elif resource_type=="listing":
         row=await db.fetchrow("select freelancer_user_id::text owner_id,status from public.service_listings where id=$1::uuid for update",resource_id)
         if not row: raise HTTPException(404,"Listing not found")
+        _assert_moderation_transition("listing",row["status"],payload.decision)
+        if payload.decision=="publish":
+            approved=await db.fetchval("select profile_status='approved' from public.freelancer_profiles where user_id=$1::uuid",row["owner_id"])
+            if not approved: raise HTTPException(409,"Freelancer profile must be approved before publication")
         targets={"start_review":"under_review","approve":"approved","publish":"published","reject":"rejected","request_revision":"changes_requested","suspend":"suspended","restore":"approved","archive":"archived"}
         if payload.decision not in targets: raise HTTPException(422,"Unsupported listing decision")
         if payload.decision=="publish" and row["status"]!="approved": raise HTTPException(409,"Only approved listings can be published")
@@ -520,6 +541,10 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
     else:
         row=await db.fetchrow("select freelancer_user_id::text owner_id,moderation_status status from public.portfolio_assets where id=$1::uuid for update",resource_id)
         if not row: raise HTTPException(404,"Portfolio not found")
+        _assert_moderation_transition("portfolio",row["status"],payload.decision)
+        if payload.decision in {"approve","restore"}:
+            rights=await db.fetchval("select rights_status='active' and consent_confirmed and (consent_expires_at is null or consent_expires_at>now()) from public.portfolio_assets where id=$1::uuid",resource_id)
+            if not rights: raise HTTPException(409,"Active, unexpired consent is required")
         targets={"start_review":"under_review","approve":"approved","reject":"rejected","request_revision":"changes_requested","suspend":"suspended","restore":"approved","archive":"archived","takedown":"archived"}
         if payload.decision not in targets: raise HTTPException(422,"Unsupported portfolio decision")
         target=targets[payload.decision]
