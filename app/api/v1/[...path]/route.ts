@@ -45,10 +45,6 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       const value = upstream.headers.get(name);
       if (value) responseHeaders.set(name, value);
     }
-    for (const name of ['cache-control', 'x-content-type-options', 'content-security-policy']) {
-      const value = upstream.headers.get(name);
-      if (value) responseHeaders.set(name, value);
-    }
     const requestId = upstream.headers.get('x-request-id');
     if (requestId) responseHeaders.set('x-request-id', requestId);
     return new NextResponse(await upstream.arrayBuffer(), { status: upstream.status, headers: responseHeaders });
