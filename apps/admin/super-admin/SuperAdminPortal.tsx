@@ -11,6 +11,7 @@ import {
   CreditCard,
   Eye,
   FileCheck2,
+  FileText,
   FolderKanban,
   Home,
   LayoutDashboard,
@@ -32,6 +33,7 @@ import { EgvoXLogo } from '@/packages/design-system';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { SuperAdminDashboardView } from './SuperAdminDashboardView';
 import { BreakGlassAccessModal } from './SuperAdminModals';
+import { ContentManagementView } from './ContentManagementView';
 import { egvoxAuth, egvoxApi } from '@/lib/egvox-api';
 import {
   AdminModulePart1Id,
@@ -42,7 +44,7 @@ import {
   SuperAdminModulesPart2,
 } from './SuperAdminModulesPart2';
 
-export type AdminModuleId = 'dashboard' | AdminModulePart1Id | AdminModulePart2Id;
+export type AdminModuleId = 'dashboard' | 'content' | AdminModulePart1Id | AdminModulePart2Id;
 
 const ADMIN_NAV_ITEMS: {
   id: AdminModuleId;
@@ -51,6 +53,7 @@ const ADMIN_NAV_ITEMS: {
   icon: React.ElementType;
 }[] = [
   { id: 'dashboard', labelId: 'Dashboard', labelEn: 'Dashboard', icon: LayoutDashboard },
+  { id: 'content', labelId: 'Content & Inquiries', labelEn: 'Content & Inquiries', icon: FileText },
   { id: 'verification', labelId: 'Verifikasi Pengguna', labelEn: 'User Verification', icon: UserCheck },
   { id: 'moderation', labelId: 'Moderasi Listing', labelEn: 'Listing Moderation', icon: CheckCircle2 },
   { id: 'projects', labelId: 'Manajemen Proyek', labelEn: 'Project Management', icon: FolderKanban },
@@ -469,7 +472,9 @@ export const SuperAdminPortal: React.FC<{
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
-          {activeModule === 'dashboard' ? (
+          {activeModule === 'content' ? (
+            <ContentManagementView />
+          ) : activeModule === 'dashboard' ? (
             <SuperAdminDashboardView
               onNavigateModule={(m) => setActiveModule(m as AdminModuleId)}
               onOpenBreakGlass={() => setBreakGlassOpen(true)}
