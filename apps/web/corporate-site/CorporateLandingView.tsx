@@ -211,18 +211,18 @@ const RAW_PIPELINE_STAGES = [
   {
     id: 'quarantine',
     step: '01',
-    titleId: 'Upload Terenkripsi ke Zona Karantina',
-    titleEn: 'Encrypted Upload to Quarantine',
+    titleId: 'Model Target: Upload Privat ke Karantina',
+    titleEn: 'Target Model: Private Upload to Quarantine',
     shortId: 'Signed Session',
     shortEn: 'Signed Session',
     descId:
-      'Video mentah dari kontributor diunggah melalui jalur privat terenkripsi menuju ruang karantina terisolasi—tidak pernah tampil di katalog publik.',
+      'Dalam model target, video mentah akan masuk melalui jalur privat terenkripsi ke ruang karantina terisolasi dan tidak ditampilkan di katalog publik.',
     descEn:
-      'Raw footage from contributors uploads via private encrypted sessions into isolated quarantine storage—never exposed on public catalogs.',
+      'In the target model, raw footage will enter isolated quarantine through private encrypted sessions and will not appear in public catalogs.',
     outcomeId:
-      'Hasil Tahap 01: Berkas raw terkunci di ruang karantina terenkripsi dengan checksum SHA-256 dan pembersihan koordinat GPS/EXIF awal.',
+      'Target kontrol Tahap 01: berkas raw dikunci di karantina dengan checksum SHA-256 dan sanitasi metadata GPS/EXIF.',
     outcomeEn:
-      'Stage 01 Outcome: Raw files remain locked inside encrypted quarantine with SHA-256 verification and initial GPS/EXIF metadata stripping.',
+      'Target Stage 01 control: raw files are locked in quarantine with SHA-256 verification and initial GPS/EXIF metadata sanitization.',
   },
   {
     id: 'trim',
@@ -232,9 +232,9 @@ const RAW_PIPELINE_STAGES = [
     shortId: 'Sanitasi & Cut',
     shortEn: 'Sanitize & Cut',
     descId:
-      'Tim Data Operations melakukan inspeksi dan memotong permanen segmen yang menangkap wajah orang lain, jeda kosong, atau objek pribadi sebelum diproses lebih lanjut.',
+      'Model target menempatkan inspeksi operator dan pemotongan segmen sensitif sebelum media diproses lebih lanjut.',
     descEn:
-      'Data Operations inspects footage and permanently cuts and purges any segment capturing unintended faces, idle gaps, or personal identifiers.',
+      'The target workflow includes operator review and removal of sensitive segments before media proceeds to production.',
     outcomeId:
       'Hasil Tahap 02: Segmen yang memuat wajah orang lain, dokumen pribadi, atau layar sensitif dipotong & dihapus permanen (hard-cut & purge) dari klip.',
     outcomeEn:
@@ -248,9 +248,9 @@ const RAW_PIPELINE_STAGES = [
     shortId: 'Kalkulasi / Jam',
     shortEn: 'Hourly Metering',
     descId:
-      'Hanya rentang pergerakan tangan dan aktivitas sesuai brief yang diseleksi untuk diekstrak, lalu dihitung durasi jam tervalidasinya secara transparan oleh Tim EgvoX.',
+      'Model target akan menyeleksi rentang aktivitas sesuai brief dan mencatat durasi yang tervalidasi secara transparan.',
     descEn:
-      'Only hand-object interaction segments matching the brief are retained and accurately metered into verified billable hours by the EgvoX team.',
+      'The target model will curate activity segments matching the brief and record validated duration transparently.',
     outcomeId:
       'Hasil Tahap 03: Tim EgvoX menyeleksi klip pergerakan yang dibutuhkan saja dan mengkalkulasi akumulasi jam tervalidasi sebagai dasar payout kontributor & paket buyer.',
     outcomeEn:
@@ -263,33 +263,33 @@ const INDUSTRY_SECURITY_CONTROLS = [
     titleId: 'Pembersihan Metadata & Geotag GPS',
     titleEn: 'EXIF & GPS Geotag Stripping',
     descId:
-      'Koordinat GPS presisi, serial perangkat pribadi, dan metadata sensitif otomatis dibersihkan sebelum paket video diteruskan ke tahap anotasi atau buyer.',
+      'Rancangan kontrol mencakup pembersihan koordinat GPS, serial perangkat pribadi, dan metadata sensitif sebelum media dapat diteruskan.',
     descEn:
-      'Precise GPS coordinates, personal device serials, and sensitive EXIF attributes are automatically stripped prior to annotation or delivery.',
+      'The control design includes removing precise GPS coordinates, personal device serials and sensitive EXIF attributes before media can proceed.',
   },
   {
     titleId: 'Isolasi Full Raw vs Pratinjau Berizin',
     titleEn: 'Raw Isolation vs Consented Previews',
     descId:
-      'Profil talenta hanya memuat klip pratinjau 30–60 detik ber-watermark dengan izin eksplisit; berkas produksi penuh dikunci di penyimpanan privat Work Order.',
+      'Model target membatasi profil talenta pada klip pratinjau ber-watermark dengan izin eksplisit; berkas produksi penuh tetap privat.',
     descEn:
-      'Talent profiles show only 30–60s watermarked consented previews; full production assets remain locked inside Work Order storage.',
+      'The target model limits talent profiles to consented watermarked previews while full production assets remain private.',
   },
   {
     titleId: 'Manifest Hak Data & Batas Retensi',
     titleEn: 'Rights Manifest & Retention Bounds',
     descId:
-      'Setiap pengiriman menyertakan catatan persetujuan kontributor/lokasi, ruang lingkup lisensi pelatihan AI, serta jadwal penghapusan data sesuai kontrak.',
+      'Rancangan delivery akan menyertakan catatan persetujuan kontributor/lokasi, ruang lingkup lisensi, dan retensi sesuai kontrak.',
     descEn:
-      'Every dataset package carries signed contributor/site consent records, AI training license scope, and contract-bound retention schedules.',
+      'The delivery design will include contributor/site consent records, license scope and contract-bound retention schedules.',
   },
   {
     titleId: 'Kontrol Akses RBAC & Audit Log Menyeluruh',
     titleEn: 'Zero-Trust RBAC & Immutable Audit Trail',
     descId:
-      'Akses ke berkas karantina dibatasi khusus QA independen dan operator berwenang, dengan pencatatan lengkap atas setiap tinjauan dan pengunduhan.',
+      'Kontrol target membatasi akses karantina kepada QA dan operator berwenang serta mencatat setiap tinjauan dan pengunduhan.',
     descEn:
-      'Quarantine access is restricted to independent QA reviewers and authorized operators, logging every inspection and dataset export event.',
+      'Target controls restrict quarantine access to authorized QA reviewers and operators and record each inspection and export event.',
   },
 ];
 
@@ -597,16 +597,16 @@ export const CorporateLandingView: React.FC = () => {
                 {benefitPersona === 'contributor' &&
                   (locale === 'id'
                     ? [
-                        { title: 'Akses Project & Listing Jasa', desc: 'Terbitkan layanan perekaman atau anotasi per jam di Freelancer Service Catalog dan ajukan proposal ke proyek vendor.' },
-                        { title: 'Work Order & Milestone Jelas', desc: 'Setiap kesepakatan memiliki acceptance criteria objektif, versi spesifikasi tetap, dan negosiasi transparan.' },
-                        { title: 'Private Raw Video Upload', desc: 'Video penuh tidak pernah dijual bebas di katalog publik dan hanya diunggah ke sesi kerja privat.' },
-                        { title: 'Pelacakan QA & Reputasi', desc: 'Pantau status review teknis, partial acceptance per batch, serta histori performa selesai.' },
+                        { title: 'Rencana Akses Project & Listing Jasa', desc: 'Freelancer Service Catalog dirancang untuk menampilkan layanan perekaman dan anotasi setelah fase katalog tersedia.' },
+                        { title: 'Rencana Work Order & Milestone', desc: 'Workflow Work Order nantinya akan mengikat acceptance criteria, versi spesifikasi, dan proses negosiasi.' },
+                        { title: 'Private Raw Video Upload · Planned', desc: 'Pengiriman media privat merupakan fase tersendiri dan belum dibuka sebagai workflow produksi.' },
+                        { title: 'Rencana Pelacakan QA & Reputasi', desc: 'Pelacakan QA dan histori performa akan tersedia setelah workflow QA diluncurkan.' },
                       ]
                     : [
-                        { title: 'Project Access & Service Listings', desc: 'Publish hourly video capture or annotation services in the Freelancer Catalog and submit project proposals.' },
-                        { title: 'Clear Work Orders & Milestones', desc: 'Every contract locks objective acceptance criteria, specification version, and transparent rate negotiation.' },
-                        { title: 'Private Raw Video Uploads', desc: 'Full raw video is never sold openly in public listings and transfers exclusively via private upload sessions.' },
-                        { title: 'QA Tracking & Reputation', desc: 'Monitor file-level QA checks, partial batch approvals, and verified delivery reputation.' },
+                        { title: 'Planned Project Access & Service Listings', desc: 'The Freelancer Catalog is planned to list capture and annotation capabilities after its catalog phase is delivered.' },
+                        { title: 'Planned Work Orders & Milestones', desc: 'The planned Work Order workflow will lock acceptance criteria, specification versions and negotiation records.' },
+                        { title: 'Private Raw Video Uploads · Planned', desc: 'Private media submission is a later workflow and is not yet available as a production capability.' },
+                        { title: 'Planned QA Tracking & Reputation', desc: 'QA tracking and performance history will be available after the QA workflow is delivered.' },
                       ]
                   ).map((item) => (
                     <div key={item.title} className="rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-4">
@@ -618,14 +618,14 @@ export const CorporateLandingView: React.FC = () => {
                 {benefitPersona === 'vendor' &&
                   (locale === 'id'
                     ? [
-                        { title: 'Publikasi Project Catalog', desc: 'Buat listing proyek lengkap dengan target jam video, perangkat kamera, wilayah, dan acceptance criteria.' },
-                        { title: 'Rekrutmen Talenta Terverifikasi', desc: 'Cari kontributor dan annotator berdasarkan resolusi, FPS, lokasi, kapasitas per jam, dan rating selesai.' },
+                        { title: 'Rencana Publikasi Project Catalog', desc: 'Project Catalog dirancang untuk memuat spesifikasi project setelah domain Vendor tersedia.' },
+                        { title: 'Rencana Rekrutmen Talenta', desc: 'Discovery talenta akan tersedia setelah profil dan katalog Freelancer diluncurkan.' },
                         { title: 'Anotasi Opsional Fleksibel', desc: 'Pesan collection-only jika memakai annotator internal, atau tambah layanan anotasi freelance saat dibutuhkan.' },
                         { title: 'QA Gate & Delivery Terstruktur', desc: 'Terima raw video tervalidasi checksum SHA-256 lengkap dengan manifest izin dan riwayat transaksi.' },
                       ]
                     : [
                         { title: 'Publish Project Catalog', desc: 'Launch project listings detailing target video hours, camera mounts, regions, and QA criteria.' },
-                        { title: 'Hire Verified Specialists', desc: 'Filter contributors and annotators by camera gear, FPS, weekly hour capacity, and completion SLA.' },
+                        { title: 'Planned Specialist Recruitment', desc: 'Talent discovery is planned after Freelancer profiles and catalogs are delivered.' },
                         { title: 'Optional Flexible Annotation', desc: 'Order collection-only when using internal annotators, or add freelance annotation hours anytime.' },
                         { title: 'QA Gate & Structured Delivery', desc: 'Receive SHA-256 verified raw assets bundled with rights manifests and full ledger auditability.' },
                       ]
@@ -639,15 +639,15 @@ export const CorporateLandingView: React.FC = () => {
                 {benefitPersona === 'enterprise' &&
                   (locale === 'id'
                     ? [
-                        { title: 'Satu Kontrak Resmi Platform', desc: 'Ajukan Enterprise Data Request dan berkontrak langsung dengan EgvoX tanpa repot merekrut freelancer satu per satu.' },
-                        { title: 'Managed Official Project', desc: 'Tim Project Manager dan Data Operations mengalokasikan kontributor, annotator, dan QA reviewer.' },
-                        { title: 'SLA & Pelaporan Real-Time', desc: 'Pantau progres pengumpulan per jam, tingkat penerimaan QA, jadwal milestone, dan delivery package dari workspace.' },
+                        { title: 'Rencana Kontrak Resmi Platform', desc: 'Enterprise dapat mengirim inquiry awal; kontrak dan Official Project memerlukan fase lanjutan.' },
+                        { title: 'Managed Official Project · Planned', desc: 'Model Enterprise akan mengalokasikan workforce setelah kontrak dan Official Project workflow tersedia.' },
+                        { title: 'Rencana SLA & Pelaporan', desc: 'Pelaporan SLA dan progres akan tersedia setelah workflow project terkelola diluncurkan.' },
                         { title: 'Kepatuhan Rights & Privasi', desc: 'Data Rights Manifest mencatat kepemilikan, consent peserta, lokasi, retensi, dan izin penggunaan komersial.' },
                       ]
                     : [
-                        { title: 'Single Official Platform Contract', desc: 'Submit an Enterprise Data Request and contract directly with EgvoX without managing individual freelancers.' },
-                        { title: 'Managed Official Projects', desc: 'EgvoX Operations & Project Managers allocate vetted capture crews, annotators, and QA engineers.' },
-                        { title: 'Real-Time SLA & Reporting', desc: 'Track collected hours, QA pass rates, milestone schedules, and delivery manifests inside your workspace.' },
+                        { title: 'Planned Official Platform Contract', desc: 'Enterprise can submit an initial inquiry; contracts and Official Projects require later phases.' },
+                        { title: 'Managed Official Projects · Planned', desc: 'The Enterprise model plans workforce allocation after contract and Official Project workflows are delivered.' },
+                        { title: 'Planned SLA & Reporting', desc: 'SLA and progress reporting are planned after managed project workflows are delivered.' },
                         { title: 'Rights & Privacy Compliance', desc: 'Data Rights Manifest records ownership, participant consent, venue clearance, and license bounds.' },
                       ]
                   ).map((item) => (
@@ -779,7 +779,7 @@ export const CorporateLandingView: React.FC = () => {
               {[
                 {
                   name: 'Freelancer Network',
-                  desc: locale === 'id' ? 'Contributor & Annotator terverifikasi' : 'Verified Contributors & Annotators',
+                  desc: locale === 'id' ? 'Profil Contributor & Annotator (bertahap)' : 'Contributor & Annotator profiles (phased)',
                   href: '/workspace?role=freelancer',
                 },
                 {
@@ -1411,8 +1411,8 @@ export const CorporateLandingView: React.FC = () => {
               <div className="pt-2 border-t border-[var(--egvox-border-default)] flex flex-wrap items-center justify-between gap-3 text-xs">
                 <span className="text-[var(--egvox-text-muted)]">
                   {locale === 'id'
-                    ? 'Audit log terverifikasi · Isolasi RBAC · Kepatuhan UU PDP & GDPR'
-                    : 'Verified audit logs · RBAC isolation · GDPR-aligned consent'}
+                    ? 'Rancangan kontrol audit · Akses berbasis peran · Perlindungan hak data'
+                    : 'Audit-control design · Role-based access · Data rights protection'}
                 </span>
                 <Link
                   href="/enterprise/partnership"
