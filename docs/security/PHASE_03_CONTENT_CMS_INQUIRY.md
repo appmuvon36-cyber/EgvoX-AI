@@ -22,7 +22,7 @@ All Phase 03 tables have RLS enabled; direct PUBLIC/anon/authenticated table gra
 
 ## Content safety and media
 
-CMS featured images can be uploaded through the authenticated FastAPI media endpoint to the public-read egvox-public-content bucket. Only the backend service role uploads; no browser write policy is added. JPEG, PNG and WebP files are limited to 4 MiB and 40 megapixels, decoded and re-encoded to strip metadata. SVG and animated images are rejected. External HTTP(S) featured-image URLs remain supported. Media uploads are audited. Rich HTML is not rendered; content body is rendered as escaped text. Any future upload workflow requires a separate scoped design, MIME/size validation and storage policy.
+CMS featured images can be uploaded through the authenticated FastAPI media endpoint to the public-read egvox-public-content bucket. Only the backend service role uploads; restrictive Storage object policies deny browser insert, update and delete for this bucket, even if broader policies are introduced later. JPEG, PNG and WebP files are limited to 4 MiB and 40 megapixels, decoded and re-encoded to strip metadata. SVG and animated images are rejected. External HTTP(S) featured-image URLs remain supported. Media uploads are audited. Rich HTML is not rendered; content body is rendered as escaped text. Any future upload workflow requires a separate scoped design, MIME/size validation and storage policy.
 
 ## Release boundaries and residual controls
 
