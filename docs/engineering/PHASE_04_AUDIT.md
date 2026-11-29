@@ -76,12 +76,12 @@ Migration \`20261129000600_phase04_portfolio_media_rights_workers.sql\` extends 
 
 Final implementation source verification:
 
-- Implementation source SHA: \`f203dae9b29557901d0a44c37a62ff5d661dee32\`.
-- GitHub Actions run: [#869 — EgvoX CI](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46285673773).
+- Implementation source SHA: \`032c161924ba568088dafecbe8ce34595cf335e9\`.
+- GitHub Actions run: [#874 — EgvoX CI](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46286234060).
 - CI result: **success** on the exact implementation source SHA.
 - Frontend: ESLint, TypeScript and Next.js production build passed.
 - Security: Trivy dependency scan, Semgrep source scan and Gitleaks secret scan passed.
-- Backend: Python static checks and isolated identity/invitation tests passed.
+- Backend: Python static checks and backend test suite passed, including worker lease renewal/lost-ownership and FFmpeg cancellation coverage.
 - Database: all ordered repository migrations applied to disposable local Supabase; Phase 02 security/invitation/verification pgTAP, Phase 03 CMS/inquiry pgTAP, Phase 04 freelancer network pgTAP and Phase 04 portfolio media/lifecycle pgTAP passed.
 - Media: FFmpeg/ffprobe were installed in the CI job and the synthetic bounded video transcode + thumbnail test passed.
 - Locally verified: no separate developer-local checkout/runtime execution is claimed; the disposable local Supabase and FFmpeg checks above were executed by CI.
