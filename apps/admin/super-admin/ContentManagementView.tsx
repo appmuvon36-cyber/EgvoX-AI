@@ -94,6 +94,10 @@ export const ContentManagementView: React.FC = () => {
   try{await egvoxApi('/admin/enterprise-inquiries/'+id,{method:'PATCH',body:JSON.stringify({status})});await loadInquiries();}
   catch(e){setError(e instanceof Error?e.message:'Unable to update inquiry');}finally{setSaving(false);}
  };
+ const nextInquiryStatuses: Record<EnterpriseInquiryDTO['status'], EnterpriseInquiryDTO['status'][]> = {
+  submitted:['submitted','reviewing','closed'],reviewing:['reviewing','contacted','qualified','closed'],
+  contacted:['contacted','qualified','closed'],qualified:['qualified','closed'],closed:['closed'],
+ };
  return <div className="space-y-5">
   <header><h1 className="text-xl font-bold">Content Management System</h1><p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">{isId?'Kelola landing page, FAQ, resources, publikasi, dan inquiry partnership.':'Manage landing page, FAQ, resources, publishing and partnership inquiries.'}</p></header>
   <div className="flex gap-2 border-b border-[var(--egvox-border-default)]">
