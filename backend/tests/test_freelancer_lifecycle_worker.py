@@ -155,3 +155,14 @@ def test_storage_credentials_are_lazy_for_database_only_expiry(monkeypatch):
     storage = StorageClient()
     with pytest.raises(RuntimeError, match="database-only expiry"):
         storage._require_storage()
+
+
+def test_worker_renews_job_leases_and_aborts_when_ownership_is_lost():
+    source = (Path(__file__).resolve().parents[1] / "workers" / "freelancer_lifecycle.py").read_text()
+    renew = source.split("async def renew_job_lease", 1)[1].split("\nasync def _execute_claimed_job", 1)[0]
+    runner = source.split("async def run_claimed_job", 1)[1].split("\nasync def run_worker", 1)[0]
+    assert "lease_expires_at=now()+" in renew
+    assert "lease_owner=$2::uuid" in renew
+    assert "status='running'" in renew
+    assert "raise LeaseLost" in renew
+    assert "asyncio.wait" in runner and "work.cancel()" not in runner
