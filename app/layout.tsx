@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { AppStateProvider } from '@/lib/hooks/useAppState';
 import { SiteHeader } from '@/apps/web/shared/SiteHeader';
@@ -7,19 +6,6 @@ import { SiteFooter } from '@/apps/web/shared/SiteFooter';
 import { MobileBottomNav } from '@/apps/web/shared/MobileBottomNav';
 import { GlobalActionModals } from '@/apps/web/shared/GlobalActionModals';
 import { OfflineIndicator } from '@/packages/design-system';
-
-const inter = Inter({
-  subsets: ['latin'],
-  variable: '--font-sans',
-  display: 'swap',
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-mono',
-  display: 'swap',
-});
 
 export const viewport: Viewport = {
   themeColor: '#027F86',
@@ -85,7 +71,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="id"
       suppressHydrationWarning
-      className={`${inter.variable} ${jetbrainsMono.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: DEV_SW_PURGE_SCRIPT }} />
