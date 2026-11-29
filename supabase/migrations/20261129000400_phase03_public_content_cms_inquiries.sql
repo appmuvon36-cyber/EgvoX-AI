@@ -209,6 +209,4 @@ values
  'EgvoX Partnership Guide','What to prepare before submitting an EgvoX partnership inquiry.',10,'published',now())
 on conflict(content_type,slug,locale) do nothing;
 
-on conflict (content_type,slug,locale) do nothing;
-
 commit;
