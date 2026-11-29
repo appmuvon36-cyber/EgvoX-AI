@@ -7,7 +7,7 @@ from io import BytesIO
 from uuid import UUID, uuid4
 
 import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from starlette.responses import StreamingResponse
 from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
 
@@ -69,7 +69,7 @@ async def own_portfolio(actor:Actor=Depends(require_actor),db=Depends(db_connect
     return {"items":[dict(r) for r in rows]}
 
 @router.post("/freelancer/portfolio",status_code=201)
-async def upload_portfolio(file:UploadFile=File(...),rights:str="",_rate=Depends(rate_limit("freelancer.portfolio_upload",10,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def upload_portfolio(file:UploadFile=File(...),rights:str=Form(""),_rate=Depends(rate_limit("freelancer.portfolio_upload",10,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.portfolio.manage")
     await _freelancer_roles(db,actor.user_id)
     try: payload=RightsInput.model_validate_json(rights)
