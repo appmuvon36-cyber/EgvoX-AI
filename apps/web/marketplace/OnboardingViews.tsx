@@ -1277,6 +1277,7 @@ export const EnterprisePartnershipView: React.FC = () => {
             </Link>
           </div>
         ) : (
+          <>
           {submitError && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-800">{submitError}</p>}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -1484,6 +1485,7 @@ export const EnterprisePartnershipView: React.FC = () => {
               {isId ? 'Kirim Permintaan' : 'Submit Request'}
             </button>
           </form>
+          </>
         )}
       </div>
     </div>
