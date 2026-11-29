@@ -1460,41 +1460,6 @@ export const EnterprisePartnershipView: React.FC = () => {
               )}
             </div>
 
-            <div className="rounded-xl border border-dashed border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-3.5 space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--egvox-text-primary)]">
-                  <FileUp className="h-4 w-4 text-[#027F86]" />
-                  <span>
-                    {isId
-                      ? 'Upload Dokumen Penawaran / Brief RFP (Opsional)'
-                      : 'Upload Proposal / RFP Brief Document (Optional)'}
-                  </span>
-                </label>
-                {attachmentName && (
-                  <button
-                    type="button"
-                    onClick={() => setAttachmentName('')}
-                    className="text-[11px] font-semibold text-[#C43D3D] hover:underline"
-                  >
-                    {isId ? 'Hapus Lampiran' : 'Remove'}
-                  </button>
-                )}
-              </div>
-              <input
-                type="file"
-                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.txt"
-                onChange={(e) => setAttachmentName(e.target.files?.[0]?.name || '')}
-                className="block w-full text-xs text-[var(--egvox-text-secondary)] file:mr-3 file:rounded-lg file:border-0 file:bg-[#027F86]/12 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#027F86] hover:file:bg-[#027F86]/20"
-              />
-              <p className="text-[11px] text-[var(--egvox-text-muted)]">
-                {attachmentName
-                  ? `${isId ? 'Dokumen terpilih:' : 'Selected file:'} ${attachmentName}`
-                  : isId
-                  ? 'Tidak wajib diisi. Mendukung PDF, DOCX, XLSX, PPTX, atau ZIP spesifikasi teknis.'
-                  : 'Optional. Supports PDF, DOCX, XLSX, PPTX, or technical spec ZIP.'}
-              </p>
-            </div>
-
             <label className="flex items-start gap-2.5 text-xs text-[var(--egvox-text-secondary)]">
               <input
                 type="checkbox"
