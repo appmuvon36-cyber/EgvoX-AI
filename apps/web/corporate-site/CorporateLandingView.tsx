@@ -306,6 +306,8 @@ export const CorporateLandingView: React.FC = () => {
   const [activePipelineStageId, setActivePipelineStageId] = useState<string>('trim');
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
+  const landingIntro = cmsLanding.find((item) => item.slug === 'public-introduction');
+
   // Enterprise inquiry quick form state
   const [companyName, setCompanyName] = useState('');
   const [country, setCountry] = useState('Indonesia');
@@ -385,13 +387,12 @@ export const CorporateLandingView: React.FC = () => {
                 {t.landing.kicker}
               </p>
               <h1 className="mt-3 text-balance text-3xl font-bold tracking-tight text-[var(--egvox-text-primary)] sm:text-4xl lg:text-[2.85rem] lg:leading-[1.15]">
-                {t.landing.heroTitle}{' '}
-                <span className="text-[#027F86] dark:text-[#04B8B4]">
-                  {t.landing.heroHighlight}
-                </span>
+                {landingIntro ? landingIntro.title : <>{t.landing.heroTitle}{' '}
+                  <span className="text-[#027F86] dark:text-[#04B8B4]">{t.landing.heroHighlight}</span>
+                </>}
               </h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-[var(--egvox-text-secondary)]">
-                {t.landing.heroSubtitle}
+                {landingIntro?.summary || t.landing.heroSubtitle}
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -1557,10 +1558,10 @@ export const CorporateLandingView: React.FC = () => {
         </div>
       </section>
 
-      {cmsLanding.length > 0 && (
+      {cmsLanding.filter((item) => item.slug !== 'public-introduction').length > 0 && (
         <section className="border-t border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] py-10">
           <div className="mx-auto grid max-w-7xl gap-4 px-4 sm:px-6 lg:px-8 md:grid-cols-2">
-            {cmsLanding.map((item) => (
+            {cmsLanding.filter((item) => item.slug !== 'public-introduction').map((item) => (
               <article key={item.id} className="rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-5">
                 <h2 className="text-lg font-bold">{item.title}</h2>
                 {item.summary && <p className="mt-2 text-sm font-medium text-[var(--egvox-text-secondary)]">{item.summary}</p>}
