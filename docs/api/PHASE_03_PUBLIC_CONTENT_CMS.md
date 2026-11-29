@@ -17,6 +17,8 @@ Allowed content types are `landing_section`, `faq`, and `resource`; locales are 
 |---|---|---|
 | GET | `/admin/content` | `content.read` |
 | POST | `/admin/content` | `content.create` |
+| POST | `/admin/content/media` | `content.media.upload`; sanitized JPEG/PNG/WebP, max 4 MiB |
+
 | POST | `/admin/content/media` | `content.media.upload` — sanitized JPEG/PNG/WebP, max 4 MiB |
 | PATCH | `/admin/content/{id}` | `content.update` |
 | POST | `/admin/content/{id}/publish` | `content.publish` |
@@ -25,6 +27,10 @@ Allowed content types are `landing_section`, `faq`, and `resource`; locales are 
 | PATCH | `/admin/enterprise-inquiries/{id}` | `enterprise.inquiry.update` |
 
 All admin endpoints require a verified actor, active profile, server-issued platform role/permission and recent MFA for platform privileged roles. Request models reject unknown fields. Slug conflicts within the same content type and locale return HTTP 409. Use the same slug for Indonesian and English translations to align alternate-language URLs. The browser cannot set publication status or actor identity in content create/update payloads.
+
+## CMS featured media
+
+Featured images are uploaded through the authenticated FastAPI endpoint. FastAPI validates the decoded image, declared MIME, byte size (4 MiB), pixel count (40 megapixels) and animation state, then re-encodes to strip metadata. SVG and animated files are rejected. The backend service credential writes to the existing Supabase Storage bucket `egvox-public-content`; the bucket is public-read but restrictive Storage RLS policies deny browser insert, update and delete. The endpoint records an immutable audit event.
 
 ## Enterprise inquiry
 
