@@ -6,6 +6,7 @@ WORKER = (ROOT / "backend/workers/freelancer_lifecycle.py").read_text()
 PORTFOLIO = (ROOT / "backend/domains/freelancer/api/portfolio.py").read_text()
 EVIDENCE = (ROOT / "backend/domains/freelancer/api/rights_documents.py").read_text()
 VIDEO_API = (ROOT / "backend/domains/freelancer/api/portfolio_media.py").read_text()
+CAPABILITIES = (ROOT / "backend/domains/freelancer/api/capabilities.py").read_text()
 ADMIN_API = (ROOT / "backend/domains/freelancer/api/lifecycle_admin.py").read_text()
 BFF = (ROOT / "app/api/v1/[...path]/route.ts").read_text()
 
@@ -37,7 +38,9 @@ def test_video_and_evidence_apis_never_return_storage_paths():
     assert '@router.post("/freelancer/portfolio/video"' in VIDEO_API
     assert "quarantine/" in VIDEO_API
     assert "evidence_document_id" in VIDEO_API
-    assert "rights_evidence_reference" not in VIDEO_API
+    public_dto = CAPABILITIES.split("class PublicCapabilityDTO", 1)[1].split("\nclass ", 1)[0]
+    assert "rights_evidence_reference" not in public_dto
+    assert "storage_path" not in public_dto
     assert '@router.post("/freelancer/portfolio/rights-documents"' in EVIDENCE
     assert "Content-Disposition" in EVIDENCE
     assert "Cache-Control" in EVIDENCE
