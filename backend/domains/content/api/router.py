@@ -162,6 +162,8 @@ def sanitize_featured_image(content: bytes, declared_type: str | None = None) ->
 CONTENT_COLUMNS={"slug","locale","title","summary","body","seo_title","seo_description","featured_image_url","sort_order"}
 CONTENT_SELECT="""id::text,content_type,slug,locale,title,summary,body,seo_title,seo_description,
 featured_image_url,sort_order,status,publish_at,published_at,created_by::text,updated_by::text,created_at,updated_at"""
+PUBLIC_CONTENT_SELECT="""id::text,content_type,slug,locale,title,summary,body,seo_title,seo_description,
+featured_image_url,sort_order,updated_at"""
 
 def _content_row(row):
     item=dict(row)
@@ -182,19 +184,28 @@ async def public_content_list(content_type: ContentType | None = Query(default=N
     locale: Literal["id","en"] = Query(default="id"),limit: int = Query(default=100,ge=1,le=100),
     db=Depends(public_db_connection)):
     await _publish_due_content(db)
-    rows=await db.fetch(f"""select {CONTENT_SELECT} from public.public_content
-        where status='published' and published_at is not null and published_at<=now()
-        and locale=$1 and ($2::text is null or content_type=$2)
-        order by content_type,sort_order,created_at desc limit $3""",locale,content_type,limit)
+    rows=await db.fetch(f"""select {PUBLIC_CONTENT_SELECT} from public.public_content c
+        where c.status='published' and c.published_at is not null and c.published_at<=now()
+        and ($2::text is null or c.content_type=$2)
+        and (c.locale=$1 or not exists (
+          select 1 from public.public_content translated
+          where translated.content_type=c.content_type and translated.slug=c.slug
+            and translated.locale=$1 and translated.status='published'
+            and translated.published_at is not null and translated.published_at<=now()
+        ))
+        order by c.content_type,c.sort_order,c.created_at desc limit $3""",locale,content_type,limit)
     return {"items":[_content_row(row) for row in rows]}
 
 @router.get("/content/{content_type}/{slug}")
 async def public_content_detail(content_type: ContentType,slug: str,
     locale: Literal["id","en"] = Query(default="id"),db=Depends(public_db_connection)):
     await _publish_due_content(db)
-    row=await db.fetchrow(f"""select {CONTENT_SELECT} from public.public_content
-        where content_type=$1 and slug=$2 and locale=$3 and status='published'
-        and published_at is not null and published_at<=now()""",content_type,slug,locale)
+    row=await db.fetchrow(f"""select {PUBLIC_CONTENT_SELECT} from public.public_content c
+        where c.content_type=$1 and c.slug=$2
+          and c.locale in ($3,case when $3='en' then 'id' else 'en' end)
+          and c.status='published' and c.published_at is not null and c.published_at<=now()
+        order by case when c.locale=$3 then 0 else 1 end
+        limit 1""",content_type,slug,locale)
     if not row: raise HTTPException(404,"Published content not found")
     return _content_row(row)
 
