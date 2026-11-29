@@ -179,3 +179,9 @@ def test_public_content_uses_safe_projection_and_locale_fallback():
     public_projection = ROUTER.split('PUBLIC_CONTENT_SELECT="""', 1)[1].split('"""', 1)[0]
     assert "created_by" not in public_projection
     assert "updated_by" not in public_projection
+
+
+
+def test_public_content_listing_supports_stable_sitemap_pagination():
+    assert "offset: int=Query(0,ge=0,le=100000)" in ROUTER
+    assert "limit $3 offset $4" in ROUTER
