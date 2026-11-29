@@ -24,7 +24,7 @@ Allowed content types are `landing_section`, `faq`, and `resource`; locales are 
 | GET | `/admin/enterprise-inquiries` | `enterprise.inquiry.read` |
 | PATCH | `/admin/enterprise-inquiries/{id}` | `enterprise.inquiry.update` |
 
-All admin endpoints require a verified actor, active profile, server-issued platform role/permission and recent MFA for platform privileged roles. Request models reject unknown fields. Slug conflicts return HTTP 409. The browser cannot set publication status or actor identity in content create/update payloads.
+All admin endpoints require a verified actor, active profile, server-issued platform role/permission and recent MFA for platform privileged roles. Request models reject unknown fields. Slug conflicts within the same content type and locale return HTTP 409. Use the same slug for Indonesian and English translations to align alternate-language URLs. The browser cannot set publication status or actor identity in content create/update payloads.
 
 ## Enterprise inquiry
 
