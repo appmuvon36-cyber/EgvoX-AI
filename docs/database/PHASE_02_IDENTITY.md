@@ -104,3 +104,14 @@ CI run [46184472243](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/4
 This evidence supersedes earlier notes that awaited exact-commit validation. It does not imply the migrations were applied to hosted Supabase. The hosted `public` schema was read-only checked on 2026-11-29 and returned zero application tables; no production DDL or Storage mutation was performed.
 
 Hosted schema/RLS/storage provisioning and production database-role assumption remain release prerequisites requiring a separately authorized migration plan and verification.
+
+## Final local migration evidence and hosted boundary — 2026-11-29
+
+Ordered migration set:
+1. 20261128000100_identity_organizations.sql — profiles/preferences, roles/permissions, organizations/memberships/invitations, verification cases/documents, audit, private egvox_api role, RLS/policies/functions, private verification Storage bucket and durable rate-limit primitive.
+2. 20261129000100_invitation_email_delivery.sql — backend-only invitation delivery status metadata and grants.
+3. 20261129000200_verification_idempotency.sql — hashed idempotency key/request digest and unique partial index for verification submissions.
+
+CI #300 on commit e3f234ff9825a8c7bde909fab49b4e9705371582 started disposable local Supabase and successfully applied the complete migration set. It passed phase02_identity_rls.test.sql, phase02_invitation_delivery.test.sql, phase02_verification_idempotency.test.sql and the static validator for all three migrations. The suites contain 42 assertions (28+10+4); all passed in CI #294 and reran successfully in #300. No hosted schema or production data was touched.
+
+Hosted project chbnaxhkklwudynedhki has NOT been migrated. Hosted role membership, Storage bucket/policies, event-trigger dependencies and Auth configuration must be checked against the live project immediately before a separately authorized release. Follow docs/operations/PHASE_02_HOSTED_MIGRATION_READINESS.md; do not manually execute SQL from this document.

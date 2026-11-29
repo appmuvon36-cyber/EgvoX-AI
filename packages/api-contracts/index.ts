@@ -87,3 +87,54 @@ export interface VerificationDocumentDTO {
   size_bytes: number;
   created_at: string | null;
 }
+
+
+export interface ProfilePatchRequest {
+  display_name?: string | null; phone?: string | null; country_code?: string | null;
+  city?: string | null; bio?: string | null; locale?: 'id' | 'en' | null; timezone?: string | null;
+}
+export interface FreelancerOnboardingRequest {
+  persona_roles: Array<'freelancer_contributor' | 'freelancer_annotator' | 'freelancer_qa_specialist'>;
+  country_code: string; city: string; bio?: string | null;
+}
+export interface OrganizationOnboardingRequest {
+  kind: 'vendor' | 'enterprise'; legal_name: string; trading_name?: string | null;
+  country_code: string; registration_identifier: string; website?: string | null;
+  business_email: string; address: Record<string, unknown>; industry: string;
+  contact_person: string; authorized_representative: string; business_purpose: string;
+  terms_accepted: true; terms_version: '2026-11-26';
+}
+export interface MemberDTO {
+  id: string; user_id: string; display_name: string | null; role_id: string;
+  status: 'active' | 'suspended' | 'removed'; created_at: string;
+}
+export interface MemberListDTO { items: MemberDTO[] }
+export interface MembershipStatusRequest { status: MemberDTO['status'] }
+export interface InvitationCreateRequest { email: string; role_id: string; expires_in_days?: number }
+export interface InvitationTokenRequest { token: string }
+export interface InvitationListDTO { items: InvitationDTO[] }
+export interface InvitationMutationDTO {
+  ok: boolean; status?: string;
+  delivery?: { status: 'pending' | 'sent' | 'failed'; attempts: number; error_code?: string | null };
+}
+export interface OrganizationContextDTO { active_organization_id: string; switched: boolean }
+export interface VerificationCreateRequest {
+  subject_type: 'freelancer' | 'organization'; subject_id?: string | null;
+  case_type: string; notes?: string | null;
+}
+export interface VerificationDecisionRequest {
+  status: 'under_review' | 'changes_requested' | 'approved' | 'rejected'; reason?: string | null;
+}
+export interface VerificationStatusDTO { items: VerificationCaseDTO[] }
+export interface VerificationDocumentListDTO { items: VerificationDocumentDTO[] }
+export interface VerificationDownloadDTO { url: string; expires_in: 300 }
+export interface AuthSessionStateDTO {
+  authenticated: boolean; user?: { id: string; email: string }; aal?: 'aal1' | 'aal2';
+}
+export interface AuthActionResultDTO {
+  ok: boolean; needs_email_verification?: boolean; user?: { id: string; email: string };
+}
+export interface MfaFactorDTO {
+  id: string; factor_type: 'totp'; status: 'unverified' | 'verified'; friendly_name?: string;
+}
+export interface MfaFactorListDTO { all: MfaFactorDTO[]; totp: MfaFactorDTO[] }

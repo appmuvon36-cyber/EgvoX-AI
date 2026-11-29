@@ -85,3 +85,25 @@ Invitation delivery implementation is present, but real delivery is not asserted
 The dual-control factor-loss runbook is a manual operational procedure, not an automated recovery workflow. It requires independent identity verification, two distinct privileged reviewers, supported Auth Admin operations, session revocation, re-enrollment and audit evidence. AAL2 is not bypassed.
 
 **Phase 02 remains IN PROGRESS.** Engineering CI is green, but hosted Auth/SMTP configuration, production schema/role/storage provisioning and the release prerequisites remain unverified. No production or staging tests were run.
+
+## Final security closure evidence — 2026-11-29
+
+CI #300 validates commit e3f234ff9825a8c7bde909fab49b4e9705371582 with all five jobs successful: frontend lint/typecheck/build; Trivy; Semgrep; isolated Supabase migration/pgTAP/backend/static migration tests; Gitleaks. Backend pytest: 38 passed, one warning from a deliberately short test-only HS256 key in the negative-token test.
+
+Controls confirmed in repository and local DB tests:
+- JWT algorithm allowlist, JWKS or explicitly configured legacy HS256, issuer/audience/exp/iat/sub, authenticated-role requirement and anonymous-token rejection.
+- Live session check for JWT session_id and subject against auth.sessions plus unrevoked refresh-token state on protected FastAPI requests.
+- Same-origin BFF with HttpOnly access/refresh cookies, CSRF, refresh flow, global signout, email verification/recovery and TOTP factor lifecycle.
+- Privileged platform RBAC and reviewer RPC enforce AAL2 and recent TOTP AMR. Factor loss follows the dual-control runbook; no MFA bypass or direct Auth-table SQL.
+- RLS, restricted grants, private egvox_api NOLOGIN role, fixed-search-path SECURITY DEFINER functions, audit trail and durable mutation quotas.
+- Invitation digest-only token storage, confirmed-email and organization binding, role-kind constraints, expiry, row lock and audited lifecycle.
+- Verification document ownership and reviewer checks, private bucket and short-lived signed downloads.
+
+Residual boundaries, not CI failures:
+1. Hosted Supabase has not been migrated or mutated. Production role assumptions, Storage bucket and RLS behavior must be verified during release.
+2. Hosted Auth templates, SMTP, redirects, password policy, TOTP enforcement, JWT lifetime and session settings remain unverified. SMTP activation is deferred operational configuration, not a backend foundation blocker.
+3. Factor-loss recovery is a documented manual dual-control procedure, not automated self-service.
+4. No live-user, staging, browser E2E or production smoke test is claimed.
+5. Submission idempotency applies to POST /verification/submissions; draft submit is a locked one-time transition, not a generic replay cache.
+
+No hosted migration, Auth mutation, email send, Storage write, staging/deployment or production smoke test was performed.

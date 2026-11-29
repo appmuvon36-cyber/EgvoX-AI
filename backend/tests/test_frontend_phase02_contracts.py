@@ -50,3 +50,29 @@ def test_phase02_browser_pages_do_not_access_supabase_or_local_auth_flags():
         assert "sessionstorage" not in source, relative
         assert "supabase.from(" not in source, relative
         assert "demo password" not in source, relative
+
+
+def test_phase02_typed_contracts_cover_identity_organization_verification_and_mfa():
+    contracts = (ROOT / "packages/api-contracts/index.ts").read_text()
+    required = [
+        "ProfilePatchRequest", "FreelancerOnboardingRequest", "OrganizationOnboardingRequest",
+        "MemberListDTO", "MembershipStatusRequest", "InvitationCreateRequest",
+        "InvitationTokenRequest", "InvitationListDTO", "VerificationCreateRequest",
+        "VerificationDecisionRequest", "VerificationStatusDTO", "VerificationDocumentListDTO",
+        "VerificationDownloadDTO", "AuthSessionStateDTO", "AuthActionResultDTO", "MfaFactorListDTO",
+    ]
+    assert all(f"interface {name}" in contracts for name in required)
+
+
+def test_phase02_api_router_routes_are_covered_by_current_contract_inventory():
+    identity = (ROOT / "backend/domains/identity/api/router.py").read_text()
+    organizations = (ROOT / "backend/domains/organizations/api/router.py").read_text()
+    api_docs = (ROOT / "docs/api/PHASE_02_IDENTITY_ORGANIZATIONS.md").read_text()
+    for route in ('"/me"', '"/me/roles"', '"/onboarding/freelancer"', '"/sessions"'):
+        assert route in identity and route in api_docs
+    for route in (
+        '"/onboarding/organizations"', '"/organizations"', '"/organizations/{oid}/context"',
+        '"/organizations/{oid}/members"', '"/organizations/{oid}/invitations"',
+        '"/verification/drafts"', '"/verification/submissions"', '"/verification/status"',
+    ):
+        assert route in organizations and route in api_docs
