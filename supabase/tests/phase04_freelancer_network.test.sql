@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(26);
+select plan(30);
 
 select has_table('public','freelancer_profiles','freelancer profiles table exists');
 select has_table('public','freelancer_profile_roles','freelancer role profiles exist');
@@ -32,6 +32,10 @@ select ok((select count(*)=0 from pg_policies where schemaname='storage' and tab
 
 select ok(has_table_privilege('egvox_api','public.freelancer_moderation_events','INSERT'),'API can append moderation audit events');
 select ok(not has_table_privilege('egvox_api','public.freelancer_moderation_events','UPDATE,DELETE'),'API cannot mutate or delete moderation audit events');
+select has_column('public','portfolio_assets','storage_purge_pending','portfolio storage purge retry state is durable');
+select ok(exists(select 1 from pg_constraint where conname='service_listing_persona_fk'),'listing role must be present on freelancer profile');
+select ok(exists(select 1 from pg_constraint where conname='portfolio_listing_owner_fk'),'portfolio listing must belong to the same freelancer');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='freelancer_skills' and policyname='freelancer_skills_api_all' and qual like '%verification_status%'),'only verified listing-linked skills can be read publicly');
 
 select * from finish();
 rollback;
