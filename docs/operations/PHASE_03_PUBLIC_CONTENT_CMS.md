@@ -1,0 +1,24 @@
+# Phase 03 — Operations & Release Readiness
+
+## Required runtime settings
+
+- Next.js: `EGVOX_API_URL` for same-origin BFF and server-side published content metadata/sitemap retrieval.
+- FastAPI: `DATABASE_URL`, `SUPABASE_URL`, and `PUBLIC_WEB_URL` (website origin; default `https://egvox.ai`).
+- Reverse proxy: configure trusted proxy handling so ASGI `request.client.host` represents the real client IP; do not accept untrusted client-supplied forwarded headers.
+
+## Scheduled publication
+
+Scheduled content is transitioned when a public content read observes a due schedule. The transition and audit event run in the same request transaction. This avoids a new worker/service in Phase 03. If publication must occur at an exact wall-clock instant without traffic, a dedicated scheduler is a later operational decision; the public API will not expose scheduled content before the backend transition.
+
+## Verification boundary
+
+CI runs disposable local Supabase migrations and pgTAP, backend pytest/static checks, frontend lint/typecheck/build, Semgrep, Gitleaks and Trivy. This phase did not mutate hosted Supabase, deploy, create staging, run real-user tests, submit live inquiries or execute production smoke tests.
+
+## Release checklist
+
+1. Confirm `EGVOX_API_URL` targets the existing FastAPI service.
+2. Confirm `PUBLIC_WEB_URL` exactly matches the public origin accepted by inquiry intake.
+3. Verify trusted proxy IP handling and API rate-limit behavior during separately authorized release validation.
+4. Apply the ordered migration only under separate hosted-change authorization.
+5. Configure production content assets and editorial approval through CMS.
+6. Confirm sitemap and canonical host align with the approved domain before enabling indexing.
