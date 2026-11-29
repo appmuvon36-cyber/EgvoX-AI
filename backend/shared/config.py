@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     smtp_use_starttls: bool = True
     smtp_use_ssl: bool = False
     smtp_timeout_seconds: int = 10
+    lifecycle_worker_poll_seconds: int = 3
+    lifecycle_worker_lease_seconds: int = 600
 
     @model_validator(mode="after")
     def validate_smtp_transport(self):
