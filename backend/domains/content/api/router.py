@@ -6,6 +6,7 @@ from uuid import UUID
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, EmailStr, Field
+from shared.config import settings
 from shared.security import Actor, db_connection, public_db_connection, rate_limit, require_actor, require_permission
 
 router = APIRouter(tags=["public content and CMS"])
@@ -102,6 +103,9 @@ async def public_content_detail(content_type: ContentType,slug: str,
 
 @router.post("/public/enterprise-inquiries",status_code=201)
 async def create_enterprise_inquiry(payload: EnterpriseInquiryCreate,request: Request,db=Depends(public_db_connection)):
+    allowed_origin = str(settings.public_web_url).rstrip("/")
+    if request.headers.get("origin") != allowed_origin:
+        raise HTTPException(403,"Request origin is not allowed")
     if payload.fax_number and payload.fax_number.strip(): raise HTTPException(400,"Request could not be accepted")
     remote_ip=request.client.host if request.client else "unknown"
     key_hash=hashlib.sha256(remote_ip.encode("utf-8")).hexdigest()
