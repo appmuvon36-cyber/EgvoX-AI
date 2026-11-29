@@ -15,7 +15,7 @@ export const FreelancerCatalogView: React.FC<{ initialRoleFilter?: RoleFilter }>
         <Users className="mx-auto h-8 w-8 text-[var(--egvox-text-muted)]" />
         <h1 className="mt-4 text-2xl font-bold">{isId ? 'Layanan Freelancer' : 'Freelancer Services'}</h1>
         <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-[var(--egvox-text-secondary)]">
-          {isId ? 'Belum ada profil Contributor, Annotator, atau QA Specialist yang disetujui untuk publikasi. Profil, portfolio, rating, kapasitas, dan availability contoh tidak ditampilkan.' : 'No Contributor, Annotator or QA Specialist profiles have been approved for publication. Sample profiles, portfolios, ratings, capacity and availability are not displayed.'}
+          {isId ? 'Katalog layanan Freelancer belum tersedia untuk publik. Profil Contributor, Annotator, dan QA Specialist akan ditampilkan setelah domain katalog dan persetujuan publikasi tersedia. Profil, portfolio, rating, kapasitas, dan availability contoh tidak ditampilkan.' : 'The public Freelancer service catalog is not available yet. Contributor, Annotator and QA Specialist profiles will appear after the catalog domain and publication controls are delivered. Sample profiles, portfolios, ratings, capacity and availability are not displayed.'}
         </p>
         <Link href="/#apa-itu-egvox" className="mt-5 inline-flex rounded-xl border border-[#027F86] px-5 py-2.5 text-sm font-semibold text-[#027F86]">{isId ? 'Pelajari EgvoX' : 'Learn about EgvoX'}</Link>
       </section>
