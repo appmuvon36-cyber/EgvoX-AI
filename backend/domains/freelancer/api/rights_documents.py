@@ -270,12 +270,12 @@ async def revoke_own_evidence(
     if row["document_status"] in {"revoked", "expired"}:
         return {"id": str(document_id), "document_status": row["document_status"]}
     await db.execute("""
-      update public.rights_evidence_documents set document_status='revoked',revoked_at=now(),updated_at=now()
+      update public.rights_evidence_documents set document_status='revoked',revoked_at=now(),retention_until=greatest(retention_until,now()+interval '365 days'),updated_at=now()
       where id=$1::uuid
     """, document_id)
     await db.execute("""
       update public.portfolio_assets set rights_status='revoked',moderation_status='archived',
-        revoked_at=now(),storage_purge_pending=true,updated_at=now()
+        revoked_at=now(),storage_purge_pending=true,retention_until=greatest(retention_until,now()+interval '30 days'),updated_at=now()
       where rights_evidence_document_id=$1::uuid and rights_status='active'
     """, document_id)
     await db.execute("""
