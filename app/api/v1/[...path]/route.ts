@@ -10,8 +10,18 @@ function validCsrf(request: NextRequest) {
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const access = request.cookies.get(ACCESS)?.value;
-  if (!access) return NextResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'Authentication required' } }, { status: 401 });
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && !validCsrf(request)) {
+  const route = path.join('/');
+  const publicRead = request.method === 'GET' &&
+    (route === 'content' || /^content\/(landing_section|faq|resource)\/[a-z0-9-]+$/.test(route));
+  const publicInquiry = request.method === 'POST' && route === 'public/enterprise-inquiries';
+  const isPublicRoute = publicRead || publicInquiry;
+  if (!isPublicRoute && !access) {
+    return NextResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'Authentication required' } }, { status: 401 });
+  }
+  if (publicInquiry && request.headers.get('origin') !== request.nextUrl.origin) {
+    return NextResponse.json({ error: { code: 'ORIGIN_REJECTED', message: 'Same-origin request required' } }, { status: 403 });
+  }
+  if (!isPublicRoute && !['GET', 'HEAD', 'OPTIONS'].includes(request.method) && !validCsrf(request)) {
     return NextResponse.json({ error: { code: 'CSRF_FAILED', message: 'CSRF validation failed' } }, { status: 403 });
   }
   const base = process.env.EGVOX_API_URL?.replace(/\/$/, '');
@@ -20,7 +30,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const headers = new Headers();
   const contentType = request.headers.get('content-type');
   if (contentType) headers.set('content-type', contentType);
-  headers.set('authorization', `Bearer ${access}`);
+  if (access && !isPublicRoute) headers.set('authorization', `Bearer ${access}`);
   headers.set('x-request-id', request.headers.get('x-request-id') || crypto.randomUUID());
   const idempotencyKey = request.headers.get('idempotency-key');
   if (idempotencyKey) headers.set('idempotency-key', idempotencyKey);
