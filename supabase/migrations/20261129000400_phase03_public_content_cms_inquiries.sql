@@ -107,6 +107,21 @@ values('egvox-public-content','egvox-public-content',true,4194304,
 on conflict(id) do update set
   public=true,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
 
+-- Even if a broader Storage policy is added later, browser roles cannot write this bucket.
+drop policy if exists egvox_public_content_no_browser_insert on storage.objects;
+create policy egvox_public_content_no_browser_insert on storage.objects
+  as restrictive for insert to anon,authenticated
+  with check (bucket_id <> 'egvox-public-content');
+drop policy if exists egvox_public_content_no_browser_update on storage.objects;
+create policy egvox_public_content_no_browser_update on storage.objects
+  as restrictive for update to anon,authenticated
+  using (bucket_id <> 'egvox-public-content')
+  with check (bucket_id <> 'egvox-public-content');
+drop policy if exists egvox_public_content_no_browser_delete on storage.objects;
+create policy egvox_public_content_no_browser_delete on storage.objects
+  as restrictive for delete to anon,authenticated
+  using (bucket_id <> 'egvox-public-content');
+
 alter table public.public_content enable row level security;
 alter table public.enterprise_inquiries enable row level security;
 alter table public.public_inquiry_rate_limits enable row level security;
