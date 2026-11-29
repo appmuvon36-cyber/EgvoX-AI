@@ -47,6 +47,7 @@ def test_video_and_evidence_apis_never_return_storage_paths():
     assert "Content-Disposition" in EVIDENCE
     assert '"inline" if inline else "attachment"' in EVIDENCE
     assert "Content-Security-Policy" in EVIDENCE
+    assert "if row[\"purged_at\"]" in EVIDENCE
     assert "async with db.transaction()" in EVIDENCE
     assert "Cache-Control" in EVIDENCE
     response_start = EVIDENCE.index('return {"id": str(document_id), "evidence_type": evidence_type')
