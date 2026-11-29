@@ -208,6 +208,8 @@ async def save_profile(payload:ProfileInput,_rate=Depends(rate_limit("freelancer
     await require_permission(db,actor,"freelancer.profile.write")
     active=await _freelancer_roles(db,actor.user_id)
     if not {r.role_id for r in payload.roles}.issubset(active): raise HTTPException(403,"Profile role is not assigned to this account")
+    removed_roles=await db.fetch("select distinct role_id from public.service_listings where freelancer_user_id=$1::uuid and not (role_id=any($2::text[]))",actor.user_id,[r.role_id for r in payload.roles])
+    if removed_roles: raise HTTPException(409,"Archive or remove existing capability listings before removing their freelancer persona")
     async with db.transaction():
         await db.execute("""insert into public.freelancer_profiles
         (user_id,public_handle,headline,biography,experience_years,country_code,city,coverage,capacity_units,
@@ -225,14 +227,14 @@ async def save_profile(payload:ProfileInput,_rate=Depends(rate_limit("freelancer
         for r in payload.roles:
             await db.execute("""insert into public.freelancer_profile_roles(user_id,role_id,role_details)
             values($1::uuid,$2,$3::jsonb) on conflict(user_id,role_id) do update set
-            role_details=excluded.role_details,qualification_status='unverified',updated_at=now()""",
+            role_details=excluded.role_details,qualification_status='unverified',updated_at=now() where freelancer_profile_roles.role_details is distinct from excluded.role_details""",
             actor.user_id,r.role_id,json.dumps(r.role_details))
         await db.execute("delete from public.freelancer_profile_roles where user_id=$1::uuid and not (role_id=any($2::text[]))",actor.user_id,[r.role_id for r in payload.roles])
         await _event(db,"profile",actor.user_id,actor.user_id,None,"draft","profile.updated",None)
     return {"status":"draft"}
 
 @router.post("/freelancer/profile/submit")
-async def submit_profile(actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def submit_profile(_rate=Depends(rate_limit("freelancer.profile_submit",10,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.profile.write")
     row=await db.fetchrow("select profile_status from public.freelancer_profiles where user_id=$1::uuid for update",actor.user_id)
     if not row: raise HTTPException(404,"Freelancer profile not found")
@@ -249,7 +251,7 @@ async def own_skills(actor:Actor=Depends(require_actor),db=Depends(db_connection
     return {"items":[dict(r) for r in rows]}
 
 @router.post("/freelancer/skills",status_code=201)
-async def add_skill(payload:SkillInput,actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def add_skill(payload:SkillInput,_rate=Depends(rate_limit("freelancer.skill_write",30,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.profile.write")
     await _freelancer_roles(db,actor.user_id)
     row=await db.fetchrow("""insert into public.freelancer_skills(user_id,skill_code,display_name,category,evidence_reference)
@@ -279,7 +281,6 @@ async def _sync_listing_skills(db,listing_id,owner,skill_ids):
 @router.post("/freelancer/services",status_code=201)
 async def create_listing(payload:ListingInput,_rate=Depends(rate_limit("freelancer.listing_write",30,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.listing.write")
-    await _freelancer_roles(db,actor.user_id)
     active_roles=await _freelancer_roles(db,actor.user_id)
     if payload.role_id not in active_roles: raise HTTPException(403,"Freelancer role is not assigned")
     profile_role=await db.fetchval("select exists(select 1 from public.freelancer_profile_roles where user_id=$1::uuid and role_id=$2)",actor.user_id,payload.role_id)
@@ -332,7 +333,7 @@ async def submit_listing(listing_id:UUID,_rate=Depends(rate_limit("freelancer.li
     return {"id":str(listing_id),"status":"submitted"}
 
 @router.post("/freelancer/services/{listing_id}/archive")
-async def archive_listing(listing_id:UUID,actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def archive_listing(listing_id:UUID,_rate=Depends(rate_limit("freelancer.listing_archive",20,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.listing.write")
     row=await db.fetchrow("select status from public.service_listings where id=$1::uuid and freelancer_user_id=$2::uuid for update",listing_id,actor.user_id)
     if not row: raise HTTPException(404,"Listing not found")
@@ -434,7 +435,7 @@ async def upload_portfolio(file:UploadFile=File(...),rights:str="",_rate=Depends
         raise
 
 @router.delete("/freelancer/portfolio/{asset_id}")
-async def revoke_portfolio(asset_id:UUID,actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def revoke_portfolio(asset_id:UUID,_rate=Depends(rate_limit("freelancer.portfolio_revoke",20,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.portfolio.manage")
     row=await db.fetchrow("select rights_status,moderation_status,storage_path,preview_storage_path from public.portfolio_assets where id=$1::uuid and freelancer_user_id=$2::uuid for update",asset_id,actor.user_id)
     if not row: raise HTTPException(404,"Portfolio asset not found")
@@ -580,7 +581,7 @@ async def public_portfolio_preview(asset_id:UUID,db=Depends(public_db_connection
     return Response(content=res.content,media_type="image/webp",headers={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox"})
 
 @router.post("/admin/freelancer/portfolio/{asset_id}/retry-purge")
-async def retry_portfolio_purge(asset_id:UUID,actor:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def retry_portfolio_purge(asset_id:UUID,_rate=Depends(rate_limit("freelancer.portfolio_purge_retry",30,3600)),actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.moderation.decide")
     row=await db.fetchrow("""select rights_status,moderation_status,storage_path,preview_storage_path
     from public.portfolio_assets where id=$1::uuid for update""",asset_id)
@@ -602,7 +603,7 @@ class QualificationInput(BaseModel):
         return self
 
 @router.post("/admin/freelancer/profiles/{user_id}/roles/{role_id}/qualification")
-async def moderate_qualification(user_id:UUID,role_id:Role,payload:QualificationInput,
+async def moderate_qualification(user_id:UUID,role_id:Role,payload:QualificationInput,_rate=Depends(rate_limit("freelancer.qualification_moderation",60,3600)),
     actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.moderation.decide")
     row=await db.fetchrow("""select qualification_status from public.freelancer_profile_roles
