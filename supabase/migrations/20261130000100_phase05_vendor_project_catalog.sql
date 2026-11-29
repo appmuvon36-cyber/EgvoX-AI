@@ -220,6 +220,7 @@ begin
   insert into public.audit_events(actor_user_id,action,target_type,target_id,metadata)
     values(auth.uid(),'vendor.kyb_suspended','verification_case',v_case.id,jsonb_build_object('reason',p_reason));
   return query select v_case.id,v_case.status,v_case.review_reason,v_case.reviewed_at;
+end;
 $$;
 revoke all on function public.suspend_vendor_verification(uuid,text) from public,anon,authenticated;
 grant execute on function public.suspend_vendor_verification(uuid,text) to egvox_api;
@@ -275,6 +276,7 @@ begin
   end if;
   insert into public.audit_events(actor_user_id,action,target_type,target_id,metadata)
     values(auth.uid(),p_action,p_target_type,p_target_id,coalesce(p_metadata,'{}'::jsonb));
+end;
 $$;
 revoke all on function public.write_vendor_audit_event(text,text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.write_vendor_audit_event(text,text,uuid,jsonb) to egvox_api;
