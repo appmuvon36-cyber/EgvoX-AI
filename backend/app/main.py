@@ -10,6 +10,7 @@ from shared.config import settings
 from domains.identity.api.router import router as identity_router
 from domains.organizations.api.router import router as organizations_router
 from domains.content.api.router import router as content_router
+from domains.freelancer.api.router import router as freelancer_router
 
 logger = logging.getLogger("egvox.api")
 
@@ -72,3 +73,4 @@ async def health():
 app.include_router(identity_router, prefix="/api/v1")
 app.include_router(organizations_router, prefix="/api/v1")
 app.include_router(content_router, prefix="/api/v1")
+app.include_router(freelancer_router, prefix="/api/v1")
