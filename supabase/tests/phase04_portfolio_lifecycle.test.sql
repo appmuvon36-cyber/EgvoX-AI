@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(26);
+select plan(25);
 
 select has_table('public','rights_evidence_documents','private rights evidence vault exists');
 select has_table('public','portfolio_lifecycle_jobs','durable lifecycle queue exists');
