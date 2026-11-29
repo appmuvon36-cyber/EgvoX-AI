@@ -582,18 +582,34 @@ async def moderation_queue(resource_type:Resource|None=Query(default=None),statu
     await require_permission(db,actor,"freelancer.moderation.read")
     items=[]
     if resource_type in (None,"profile"):
-        rows=await db.fetch("""select 'profile' resource_type,user_id::text resource_id,user_id::text freelancer_user_id,headline title,
-        profile_status status,null::text role_id,created_at from public.freelancer_profiles
-        where profile_status in ('submitted','under_review','changes_requested','suspended') and ($1::text is null or profile_status=$1)
-        order by created_at limit $2""",status,limit);items.extend(dict(r) for r in rows)
+        rows=await db.fetch("""select 'profile' resource_type,p.user_id::text resource_id,p.user_id::text freelancer_user_id,p.headline title,
+        p.profile_status status,null::text role_id,p.created_at,
+        jsonb_build_object('headline',p.headline,'biography',p.biography,'experience_years',p.experience_years,
+          'city',p.city,'country_code',p.country_code,'coverage',p.coverage,'service_scope',p.service_scope,'exclusions',p.exclusions,
+          'roles',coalesce((select jsonb_agg(jsonb_build_object('role_id',r.role_id,'role_details',r.role_details,'qualification_status',r.qualification_status) order by r.role_id)
+            from public.freelancer_profile_roles r where r.user_id=p.user_id),'[]'::jsonb)) review_details
+        from public.freelancer_profiles p
+        where p.profile_status in ('submitted','under_review','changes_requested','suspended') and ($1::text is null or p.profile_status=$1)
+        order by p.created_at limit $2""",status,limit);items.extend(dict(r) for r in rows)
     if resource_type in (None,"listing"):
-        rows=await db.fetch("""select 'listing' resource_type,id::text resource_id,freelancer_user_id::text freelancer_user_id,title,status,role_id,created_at
-        from public.service_listings where status in ('submitted','under_review','changes_requested','suspended')
-        and ($1::text is null or status=$1) and ($2::text is null or role_id=$2) order by created_at limit $3""",status,role_id,limit);items.extend(dict(r) for r in rows)
+        rows=await db.fetch("""select 'listing' resource_type,l.id::text resource_id,l.freelancer_user_id::text freelancer_user_id,l.title,l.status,l.role_id,l.created_at,
+        jsonb_build_object('summary',l.summary,'description',l.description,'capability_tags',l.capability_tags,
+          'equipment_tools',l.equipment_tools,'qualifications',l.qualifications,'technical_details',l.technical_details,
+          'capacity_units',l.capacity_units,'capacity_period',l.capacity_period,'availability_status',l.availability_status,
+          'sla_response_hours',l.sla_response_hours,'service_scope',l.service_scope,'exclusions',l.exclusions) review_details
+        from public.service_listings l where l.status in ('submitted','under_review','changes_requested','suspended')
+        and ($1::text is null or l.status=$1) and ($2::text is null or l.role_id=$2) order by l.created_at limit $3""",status,role_id,limit);items.extend(dict(r) for r in rows)
     if resource_type in (None,"portfolio"):
         rows=await db.fetch("""select 'portfolio' resource_type,a.id::text resource_id,a.freelancer_user_id::text freelancer_user_id,
-        a.original_filename title,a.moderation_status status,l.role_id,a.created_at from public.portfolio_assets a
-        left join public.service_listings l on l.id=a.listing_id where a.moderation_status in ('pending','under_review','changes_requested','suspended')
+        a.original_filename title,a.moderation_status status,l.role_id,a.created_at,
+        jsonb_build_object('ownership_basis',a.ownership_basis,'consent_confirmed',a.consent_confirmed,
+          'license_identifier',a.license_identifier,'permitted_purpose',a.permitted_purpose,
+          'redistribution_rights',a.redistribution_rights,'ai_training_allowed',a.ai_training_allowed,
+          'restriction_notes',a.restriction_notes,'rights_evidence_reference',a.rights_evidence_reference,
+          'data_rights_manifest',a.data_rights_manifest,'anonymized',a.anonymized,
+          'consent_expires_at',a.consent_expires_at,'rights_status',a.rights_status) review_details
+        from public.portfolio_assets a left join public.service_listings l on l.id=a.listing_id
+        where a.moderation_status in ('pending','under_review','changes_requested','suspended')
         and ($1::text is null or a.moderation_status=$1) and ($2::text is null or l.role_id=$2) order by a.created_at limit $3""",status,role_id,limit);items.extend(dict(r) for r in rows)
     return {"items":sorted(items,key=lambda x:x["created_at"],reverse=True)[:limit]}
 
