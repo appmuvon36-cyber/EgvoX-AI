@@ -624,7 +624,7 @@ export const CorporateLandingView: React.FC = () => {
                         { title: 'QA Gate & Delivery Terstruktur', desc: 'Terima raw video tervalidasi checksum SHA-256 lengkap dengan manifest izin dan riwayat transaksi.' },
                       ]
                     : [
-                        { title: 'Publish Project Catalog', desc: 'Launch project listings detailing target video hours, camera mounts, regions, and QA criteria.' },
+                        { title: 'Planned Project Catalog Publication', desc: 'Vendor project listings are planned after the catalog domain and moderation workflow are delivered.' },
                         { title: 'Planned Specialist Recruitment', desc: 'Talent discovery is planned after Freelancer profiles and catalogs are delivered.' },
                         { title: 'Optional Flexible Annotation', desc: 'Order collection-only when using internal annotators, or add freelance annotation hours anytime.' },
                         { title: 'QA Gate & Structured Delivery', desc: 'The target delivery model includes checksum-verified assets, rights manifests and auditable financial records after the related phases are delivered.' },
@@ -1334,7 +1334,7 @@ export const CorporateLandingView: React.FC = () => {
                 <p className="mt-1.5 text-xs sm:text-sm text-[var(--egvox-text-secondary)]">
                   {locale === 'id'
                     ? 'Ikuti empat aturan perekaman berikut agar video Anda lolos seleksi kualitas, bebas pelanggaran privasi, dan dihitung penuh oleh Tim QA EgvoX.'
-                    : 'Follow these four recording rules so your footage passes quality selection, avoids privacy rejections, and earns full verified hours.'}
+                    : 'Use these four recording guidelines as preparation. Final acceptance criteria will be defined by each future project specification.'}
                 </p>
 
                 <div className="mt-5 divide-y divide-[var(--egvox-border-default)]">
@@ -1538,13 +1538,13 @@ export const CorporateLandingView: React.FC = () => {
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {(locale === 'id'
               ? [
-                  { title: 'Private Raw Video Handling', desc: 'Video mentah hanya diunggah melalui signed upload session menuju zona karantina privat.' },
+                  { title: 'Private Raw Video Handling · Planned', desc: 'Pengiriman media privat dan karantina merupakan workflow fase lanjutan yang belum tersedia.' },
                   { title: 'Data Rights & Consent', desc: 'Mencatat izin kontributor, pihak ketiga, lokasi kerja, retensi, dan batasan lisensi.' },
                   { title: 'Acceptance Criteria Objektif', desc: 'Penolakan wajib disertai kode alasan dan bukti; mendukung partial acceptance.' },
                   { title: 'Audit & RBAC Isolasi', desc: 'Setiap perubahan peran, kontrak, lisensi, dan unduhan media tercatat di audit log.' },
                 ]
               : [
-                  { title: 'Private Raw Video Handling', desc: 'Raw footage uploads exclusively through signed sessions into isolated quarantine storage.' },
+                  { title: 'Private Raw Video Handling · Planned', desc: 'Private media submission and quarantine are later-phase workflows and are not available yet.' },
                   { title: 'Data Rights & Consent', desc: 'Tracks contributor, bystander, and workplace site consent alongside retention bounds.' },
                   { title: 'Objective Acceptance Criteria', desc: 'Rejections require structured QA reason codes and support partial batch approvals.' },
                   { title: 'Audit & RBAC Isolation', desc: 'Every role change, contract snapshot, and media download event is logged.' },
