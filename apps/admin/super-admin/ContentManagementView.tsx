@@ -20,6 +20,7 @@ export const ContentManagementView: React.FC = () => {
  const [preview,setPreview]=useState(false);
  const [loading,setLoading]=useState(true);
  const [saving,setSaving]=useState(false);
+ const [uploading,setUploading]=useState(false);
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const load=useCallback(async()=>{
@@ -58,6 +59,18 @@ export const ContentManagementView: React.FC = () => {
    reset();await load();
   }catch(e){setError(e instanceof Error?e.message:'Unable to save content');}
   finally{setSaving(false);}
+ };
+ const uploadFeaturedImage=async(event:React.ChangeEvent<HTMLInputElement>)=>{
+  const file=event.target.files?.[0];
+  if(!file)return;
+  setUploading(true);setError('');setNotice('');
+  try{
+   const data=new FormData();data.set('file',file);
+   const result=await egvoxApi<{url:string;mime_type:string;size_bytes:number}>('/admin/content/media',{method:'POST',body:data});
+   setField('featured_image_url',result.url);
+   setNotice(isId?'Featured image berhasil diunggah dan siap disimpan.':'Featured image uploaded and ready to save.');
+  }catch(e){setError(e instanceof Error?e.message:'Unable to upload image');}
+  finally{setUploading(false);event.target.value='';}
  };
  const publish=async(id:string)=>{
   setSaving(true);setError('');
@@ -104,9 +117,11 @@ export const ContentManagementView: React.FC = () => {
       <label><span className={label}>Summary</span><input className={input} value={form.summary} onChange={e=>setField('summary',e.target.value)}/></label>
       <label><span className={label}>Body</span><textarea required rows={7} className={input} value={form.body} onChange={e=>setField('body',e.target.value)}/></label>
       <div className="grid gap-3 sm:grid-cols-2"><label><span className={label}>SEO title</span><input className={input} value={form.seo_title} onChange={e=>setField('seo_title',e.target.value)}/></label><label><span className={label}>SEO description</span><input className={input} value={form.seo_description} onChange={e=>setField('seo_description',e.target.value)}/></label></div>
+      <label><span className={label}>{isId?'Unggah Featured Image':'Upload Featured Image'}</span><input type="file" accept="image/jpeg,image/png,image/webp" className={input} disabled={uploading||saving} onChange={uploadFeaturedImage}/><span className="mt-1 block text-[11px] text-[var(--egvox-text-muted)]">{isId?'JPEG, PNG, atau WebP · Maksimal 5 MiB · metadata gambar dibersihkan.':'JPEG, PNG or WebP · Maximum 5 MiB · image metadata is stripped.'}</span></label>
       <label><span className={label}>Featured image URL</span><input type="url" className={input} value={form.featured_image_url} onChange={e=>setField('featured_image_url',e.target.value)}/></label>
+      {form.featured_image_url&&<a href={form.featured_image_url} target="_blank" rel="noreferrer" className="inline-flex text-xs font-semibold text-[#027F86] hover:underline">{isId?'Buka gambar terpilih':'Open selected image'}</a>}
       <label><span className={label}>Sort order</span><input type="number" className={input} value={form.sort_order} onChange={e=>setField('sort_order',Number(e.target.value))}/></label>
-      <div className="flex flex-wrap gap-2"><button type="submit" disabled={saving} className="rounded-lg bg-[#027F86] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving?'Saving…':(isId?'Simpan Draft':'Save Draft')}</button><button type="button" onClick={()=>setPreview(!preview)} className="rounded-lg border px-4 py-2.5 text-sm">{isId?'Pratinjau':'Preview'}</button>{editing&&<button type="button" onClick={reset} className="rounded-lg border px-4 py-2.5 text-sm">Cancel</button>}</div>
+      <div className="flex flex-wrap gap-2"><button type="submit" disabled={saving||uploading} className="rounded-lg bg-[#027F86] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving?'Saving…':(isId?'Simpan Draft':'Save Draft')}</button><button type="button" onClick={()=>setPreview(!preview)} className="rounded-lg border px-4 py-2.5 text-sm">{isId?'Pratinjau':'Preview'}</button>{editing&&<button type="button" onClick={reset} className="rounded-lg border px-4 py-2.5 text-sm">Cancel</button>}</div>
      </form>
      {preview&&<div className="mt-5 rounded-lg bg-[var(--egvox-bg-canvas)] p-4"><p className="text-xs font-semibold text-[#027F86]">{form.content_type} · {form.locale}</p><h3 className="mt-2 text-lg font-bold">{form.title||'—'}</h3><p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{form.body}</p></div>}
     </section>
