@@ -101,6 +101,8 @@ async def upload_video_portfolio(
         raise HTTPException(409, "Rights evidence must be approved before media submission")
     if evidence["expires_at"] and evidence["expires_at"] <= datetime.now(timezone.utc):
         raise HTTPException(409, "Rights evidence has expired")
+    if await db.fetchval("select exists(select 1 from public.portfolio_assets where rights_evidence_document_id=$1::uuid)",payload.evidence_document_id):
+        raise HTTPException(409, "Rights evidence is already linked to a portfolio asset")
     mime = file.content_type or ""
     suffix = VIDEO_TYPES.get(mime)
     if not suffix:
