@@ -107,7 +107,8 @@ alter table public.content_audit_events enable row level security;
 create policy public_content_api_read on public.public_content
   for select to egvox_api
   using (
-    (status='published' and published_at is not null and published_at<=now())
+    ((status='published' and published_at is not null and published_at<=now())
+    or (status='scheduled' and publish_at is not null and publish_at<=now()))
     or public.has_permission('content.read',null)
   );
 create policy public_content_admin_insert on public.public_content
