@@ -130,6 +130,15 @@ async def test_ffmpeg_generates_bounded_watermarked_mp4_and_thumbnail(tmp_path):
     assert output["video_codec"] == "h264"
 
 
+def test_media_subprocesses_are_terminated_on_worker_cancellation():
+    source = (Path(__file__).resolve().parents[1] / "workers" / "freelancer_lifecycle.py").read_text()
+    run = source.split("async def _run", 1)[1].split("\nasync def ", 1)[0]
+    probe = source.split("async def _probe", 1)[1].split("\nclass StorageClient", 1)[0]
+    assert "except asyncio.CancelledError" in run
+    assert "except asyncio.CancelledError" in probe
+    assert "process.kill()" in run and "process.kill()" in probe
+
+
 def test_missing_ffmpeg_does_not_block_database_only_lifecycle_jobs():
     source = (Path(__file__).resolve().parents[1] / "workers" / "freelancer_lifecycle.py").read_text()
     startup = source.split("async def run_worker", 1)[1]
