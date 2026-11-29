@@ -173,6 +173,44 @@ class StorageClient:
             raise RuntimeError(f"Private object reconciliation failed ({response.status_code})")
         return True
 
+    async def list_objects(self, bucket: str) -> set[str]:
+        found: set[str] = set()
+        visited: set[str] = set()
+
+        async def walk(prefix: str, depth: int = 0) -> None:
+            if depth > 8 or prefix in visited:
+                return
+            visited.add(prefix)
+            offset = 0
+            while True:
+                async with httpx.AsyncClient(timeout=45) as client:
+                    response = await client.post(
+                        f"{self.base}/storage/v1/object/list/{bucket}",
+                        headers=self.headers,
+                        json={"prefix": prefix, "limit": 1000, "offset": offset,
+                              "sortBy": {"column": "name", "order": "asc"}},
+                    )
+                if response.status_code != 200:
+                    raise RuntimeError(f"Private object listing failed ({response.status_code})")
+                items = response.json()
+                for item in items:
+                    name = str(item.get("name") or "")
+                    if not name or "/" in name or name in {".", ".."}:
+                        continue
+                    path = prefix + name
+                    if item.get("id") is None and item.get("metadata") is None:
+                        await walk(path.rstrip("/") + "/", depth + 1)
+                    else:
+                        found.add(path)
+                        if len(found) > 100_000:
+                            raise RuntimeError("Storage reconciliation object limit exceeded")
+                if len(items) < 1000:
+                    break
+                offset += 1000
+
+        await walk("")
+        return found
+
     async def delete(self, bucket: str, paths: list[str]) -> None:
         safe = [path for path in paths if path and not path.startswith("/") and ".." not in path.split("/")]
         existing = []
@@ -567,10 +605,30 @@ async def reconcile_storage(conn: asyncpg.Connection, job: asyncpg.Record, stora
               where rights_evidence_document_id=$1::uuid and rights_status='active'
             """, document["id"])
             await record_event(conn, job, "storage.evidence_missing", {"document_id": document["id"]})
+    known_assets = await conn.fetch("""
+      select storage_path,preview_storage_path,thumbnail_storage_path
+      from public.portfolio_assets
+      where rights_status='active' or storage_purge_pending=true
+    """)
+    known_portfolio = {
+        path for row in known_assets
+        for path in (row["storage_path"], row["preview_storage_path"], row["thumbnail_storage_path"])
+        if path
+    }
+    known_documents = await conn.fetch("""
+      select storage_path from public.rights_evidence_documents where purged_at is null
+    """)
+    known_evidence = {row["storage_path"] for row in known_documents if row["storage_path"]}
+    actual_portfolio = await storage.list_objects(PORTFOLIO_BUCKET)
+    actual_evidence = await storage.list_objects(EVIDENCE_BUCKET)
+    orphan_portfolio = sorted(actual_portfolio - known_portfolio)
+    orphan_evidence = sorted(actual_evidence - known_evidence)
     await enqueue_due_jobs(conn)
     await record_event(conn, job, "storage.reconciliation_completed", {
         "checked_ready_assets": len(rows), "stale_processing_assets": len(stale),
         "checked_evidence_documents": len(documents), "missing_evidence_documents": missing_documents,
+        "orphan_portfolio_object_count": len(orphan_portfolio), "orphan_portfolio_paths": orphan_portfolio[:100],
+        "orphan_evidence_object_count": len(orphan_evidence), "orphan_evidence_paths": orphan_evidence[:100],
     })
 
 
