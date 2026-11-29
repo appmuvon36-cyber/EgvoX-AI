@@ -1,23 +1,29 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   BookOpen,
-  CheckCircle2,
   FileText,
   HelpCircle,
   LifeBuoy,
-  Mail,
   ShieldCheck,
   Workflow,
 } from 'lucide-react';
 import { useAppState } from '@/lib/hooks/useAppState';
+import { egvoxPublicApi } from '@/lib/egvox-api';
+import type { PublicContentDTO, PublicContentListDTO } from '@/packages/api-contracts';
 
 export default function ResourcesPage() {
-  const { locale, showToast } = useAppState();
-  const [contactEmail, setContactEmail] = useState('');
-  const [contactBody, setContactBody] = useState('');
+  const { locale } = useAppState();
+  const [resources, setResources] = useState<PublicContentDTO[]>([]);
+  useEffect(() => {
+    let active = true;
+    egvoxPublicApi<PublicContentListDTO>(`content?content_type=resource&locale=${locale}`)
+      .then((result) => { if (active) setResources(result.items); })
+      .catch(() => { if (active) setResources([]); });
+    return () => { active = false; };
+  }, [locale]);
 
   const tiles = [
     {
@@ -40,12 +46,12 @@ export default function ResourcesPage() {
     },
     {
       icon: LifeBuoy,
-      title: locale === 'id' ? 'Pusat Bantuan (Help Center)' : 'Help Center',
+      title: locale === 'id' ? 'Kemitraan Enterprise' : 'Enterprise Partnership',
       desc:
         locale === 'id'
-          ? 'Panduan SOP kontributor, standar mounting kamera, dan checklist QA.'
-          : 'Contributor SOP guides, camera mounting standards, and QA inspection checklists.',
-      href: '#sop',
+          ? 'Hubungi tim EgvoX untuk menyampaikan kebutuhan data dan kerja sama.'
+          : 'Contact EgvoX to discuss data requirements and partnership scope.',
+      href: '/enterprise/partnership',
     },
     {
       icon: ShieldCheck,
@@ -82,15 +88,6 @@ export default function ResourcesPage() {
           ? 'Tiket dukungan operasional dan eskalasi sengketa QA.'
           : 'Operational support desk and QA review dispute escalation.',
       href: '#support',
-    },
-    {
-      icon: CheckCircle2,
-      title: locale === 'id' ? 'Status Layanan' : 'Service Status',
-      desc:
-        locale === 'id'
-          ? 'Marketplace, Private Upload Session, dan API Workspace beroperasi normal.'
-          : 'Marketplace, Private Upload Sessions, and Workspace APIs operational.',
-      href: '/status',
     },
   ];
 
@@ -169,67 +166,29 @@ export default function ResourcesPage() {
         </ul>
       </div>
 
-      <div id="status" className="rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="space-y-4">
         <div>
-          <h2 className="text-base font-bold">
-            {locale === 'id' ? 'Status Sistem EgvoX' : 'EgvoX System Status'}
-          </h2>
-          <p className="text-xs text-[var(--egvox-text-secondary)]">
-            {locale === 'id'
-              ? 'Marketplace Katalog, Upload Karantina Privat, QA Pipeline, dan Google Workspace Plugins aktif.'
-              : 'Marketplace Catalog, Private Quarantine Uploads, QA Pipeline, and Google Workspace Plugins operational.'}
-          </p>
+          <h2 className="text-lg font-bold">{locale === 'id' ? 'Artikel & Resource' : 'Articles & Resources'}</h2>
+          <p className="text-sm text-[var(--egvox-text-secondary)]">{locale === 'id' ? 'Konten resmi yang diterbitkan melalui CMS EgvoX.' : 'Official content published through EgvoX CMS.'}</p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#16835D]/12 px-3 py-1.5 text-xs font-bold text-[#16835D]">
-          <CheckCircle2 className="h-4 w-4" />
-          {locale === 'id' ? 'Operasional' : 'Operational'}
-        </span>
-      </div>
-
-      <div id="support" className="rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-6 space-y-4">
-        <h2 className="text-lg font-bold">
-          {locale === 'id' ? 'Hubungi Tim Support EgvoX' : 'Contact EgvoX Support Team'}
-        </h2>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setContactEmail('');
-            setContactBody('');
-            showToast(
-              locale === 'id'
-                ? 'Pesan dukungan telah dikirim ke tim EgvoX.'
-                : 'Support ticket submitted to the EgvoX team.'
-            );
-          }}
-          className="space-y-3 max-w-xl"
-        >
-          <input
-            type="email"
-            required
-            value={contactEmail}
-            onChange={(e) => setContactEmail(e.target.value)}
-            placeholder="email@company.com"
-            className="w-full rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] px-3.5 py-2.5 text-sm"
-          />
-          <textarea
-            rows={3}
-            required
-            value={contactBody}
-            onChange={(e) => setContactBody(e.target.value)}
-            placeholder={
-              locale === 'id'
-                ? 'Jelaskan kendala atau pertanyaan Anda...'
-                : 'Describe your question or operational issue...'
-            }
-            className="w-full rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] px-3.5 py-2.5 text-sm"
-          />
-          <button
-            type="submit"
-            className="rounded-xl bg-[#027F86] px-5 py-2.5 text-sm font-semibold text-white"
-          >
-            {locale === 'id' ? 'Kirim Pesan' : 'Send Message'}
-          </button>
-        </form>
+        {resources.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-[var(--egvox-border-default)] p-6 text-sm text-[var(--egvox-text-muted)]">{locale === 'id' ? 'Belum ada resource yang dipublikasikan.' : 'No published resources yet.'}</p>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {resources.map((item) => (
+              <article key={item.id} className="rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-5">
+                <h3 className="font-bold">{item.title}</h3>
+                {item.summary && <p className="mt-2 text-sm font-medium text-[var(--egvox-text-secondary)]">{item.summary}</p>}
+                <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[var(--egvox-text-secondary)]">{item.body}</p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+      <div className="rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-6">
+        <h2 className="text-lg font-bold">{locale === 'id' ? 'Butuh Kerja Sama Enterprise?' : 'Need an Enterprise Partnership?'}</h2>
+        <p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">{locale === 'id' ? 'Sampaikan kebutuhan data Anda melalui formulir partnership. Permintaan akan tersimpan setelah backend mengonfirmasi penerimaan.' : 'Share your data requirements through the partnership form. Your inquiry is recorded only after the backend confirms receipt.'}</p>
+        <Link href="/enterprise/partnership" className="mt-4 inline-flex rounded-lg bg-[#027F86] px-4 py-2 text-sm font-semibold text-white">{locale === 'id' ? 'Ajukan Partnership' : 'Submit Partnership Inquiry'}</Link>
       </div>
     </div>
   );
