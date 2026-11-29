@@ -80,15 +80,6 @@ export default function ResourcesPage() {
           : 'Answers covering roles, hourly pricing, QA payouts, and licensing.',
       href: '/#cara-kerja',
     },
-    {
-      icon: Mail,
-      title: locale === 'id' ? 'Hubungi Kami (Support)' : 'Contact Support',
-      desc:
-        locale === 'id'
-          ? 'Tiket dukungan operasional dan eskalasi sengketa QA.'
-          : 'Operational support desk and QA review dispute escalation.',
-      href: '#support',
-    },
   ];
 
   return (
