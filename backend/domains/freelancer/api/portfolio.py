@@ -76,9 +76,11 @@ async def upload_portfolio(file:UploadFile=File(...),rights:str="",_rate=Depends
     except Exception as exc: raise HTTPException(422,"A complete rights declaration and evidence document are required") from exc
     if not await db.fetchval("select exists(select 1 from public.service_listings where id=$1::uuid and freelancer_user_id=$2::uuid and status<>'archived')",payload.listing_id,actor.user_id):
         raise HTTPException(404,"Listing not found")
-    evidence=await db.fetchrow("select document_status,expires_at from public.rights_evidence_documents where id=$1::uuid and freelancer_user_id=$2::uuid",payload.evidence_document_id,actor.user_id)
+    evidence=await db.fetchrow("select document_status,expires_at,portfolio_asset_id from public.rights_evidence_documents where id=$1::uuid and freelancer_user_id=$2::uuid",payload.evidence_document_id,actor.user_id)
     if not evidence or evidence["document_status"]!="approved" or (evidence["expires_at"] and evidence["expires_at"]<=datetime.now(timezone.utc)):
         raise HTTPException(409,"Approved, unexpired rights evidence is required")
+    if evidence["portfolio_asset_id"] is not None:
+        raise HTTPException(409,"Rights evidence is already associated with another portfolio asset")
     raw=await file.read(8*1024*1024+1); source,preview=_sanitize_image(raw,file.content_type or "")
     asset=uuid4(); prefix=f"{actor.user_id}/{asset}/v1"
     src=f"original/{prefix}/source.webp"; prv=f"derived/{prefix}/preview.webp"
