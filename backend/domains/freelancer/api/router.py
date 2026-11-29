@@ -538,7 +538,7 @@ async def public_service(slug:str,db=Depends(public_db_connection)):
     where l.slug=$1 and l.status='published' and p.profile_status='approved'""",slug)
     if not row: raise HTTPException(404,"Published capability not found")
     skills=await db.fetch("""select s.display_name,s.category,s.verification_status from public.service_listing_skills ls
-    join public.freelancer_skills s on s.id=ls.skill_id where ls.listing_id=$1::uuid""",row["id"])
+    join public.freelancer_skills s on s.id=ls.skill_id where ls.listing_id=$1::uuid and s.verification_status='verified'""",row["id"])
     assets=await db.fetch("""select a.id::text from public.portfolio_assets a where a.listing_id=$1::uuid
     and a.moderation_status='approved' and a.rights_status='active' and a.consent_confirmed
     and (a.consent_expires_at is null or a.consent_expires_at>now()) order by a.created_at desc limit 6""",row["id"])
