@@ -154,7 +154,10 @@ async def upload_evidence_document(
 
 @router.get("/freelancer/portfolio/rights-documents/{document_id}/download")
 async def download_own_evidence(
-    document_id: UUID, actor: Actor = Depends(require_actor), db=Depends(db_connection)
+    document_id: UUID,
+    inline: bool = False,
+    actor: Actor = Depends(require_actor),
+    db=Depends(db_connection)
 ):
     await require_permission(db, actor, "freelancer.portfolio.manage")
     row = await db.fetchrow("""
@@ -170,12 +173,13 @@ async def download_own_evidence(
     await db.execute("""
       insert into public.portfolio_lifecycle_events(resource_type,resource_id,event_type,details)
       values('rights_evidence_document',$1::uuid,'evidence.owner_accessed',$2::jsonb)
-    """, document_id, json.dumps({"actor_id": actor.user_id}))
+    """, document_id, json.dumps({"actor_id": actor.user_id, "disposition": "inline" if inline else "attachment"}))
     filename = "".join(ch for ch in row["original_filename"] if ch.isalnum() or ch in "._- ")[:180] or "evidence-document"
     return Response(data, media_type=row["mime_type"], headers={
-        "Content-Disposition": f'attachment; filename="{filename}"',
+        "Content-Disposition": ("inline" if inline else "attachment") + f'; filename="{filename}"',
         "Cache-Control": "private, no-store, max-age=0",
         "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
     })
 
 
