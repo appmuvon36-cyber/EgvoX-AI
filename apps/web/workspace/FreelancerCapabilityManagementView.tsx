@@ -18,8 +18,12 @@ const DEFAULT_DETAILS:Record<Role,string>={
 const blankListing={slug:'',role_id:'freelancer_contributor' as Role,title:'',summary:'',description:'',capability_tags:'',equipment_tools:'',qualifications:'',technical_details:'{}',capacity_units:'1',capacity_period:'week',availability_status:'available',sla_response_hours:'48',service_scope:'',exclusions:''};
 export const FreelancerCapabilityManagementView:React.FC=()=>{
  const {locale}=useAppState();const id=locale==='id';
- const [profile,setProfile]=useState<FreelancerProfileDTO|null>(null);const [listings,setListings]=useState<Listing[]>([]);const [assets,setAssets]=useState<Asset[]>([]);const [skills,setSkills]=useState<Skill[]>([]);const [availableRoles,setAvailableRoles]=useState<Role[]>([]);
- const [roles,setRoles]=useState<Array<Role>>(['freelancer_contributor']);const [details,setDetails]=useState<RoleDetails>(DEFAULT_DETAILS);
+ const [profile,setProfile]=useState(null as FreelancerProfileDTO | null);
+ const [listings,setListings]=useState([] as Listing[]);
+ const [assets,setAssets]=useState([] as Asset[]);
+ const [skills,setSkills]=useState([] as Skill[]);
+ const [availableRoles,setAvailableRoles]=useState([] as Role[]);
+ const [roles,setRoles]=useState(['freelancer_contributor'] as Role[]);const [details,setDetails]=useState(DEFAULT_DETAILS as RoleDetails);
  const [form,setForm]=useState({public_handle:'',headline:'',biography:'',experience_years:'0',country_code:'ID',city:'',coverage:'',capacity_units:'1',capacity_period:'week',availability_status:'available',sla_response_hours:'48',service_scope:'',exclusions:''});
  const [listing,setListing]=useState(blankListing);const [editingId,setEditingId]=useState<string|null>(null);const [selectedSkillIds,setSelectedSkillIds]=useState<string[]>([]);const [skillForm,setSkillForm]=useState({skill_code:'',display_name:'',category:'domain',evidence_reference:''});
  const [assetFile,setAssetFile]=useState<File|null>(null);const [portfolioListingId,setPortfolioListingId]=useState('');const [evidenceDocs,setEvidenceDocs]=useState<FreelancerRightsEvidenceDocumentDTO[]>([]);const [evidenceFile,setEvidenceFile]=useState<File|null>(null);const [evidenceType,setEvidenceType]=useState<FreelancerRightsEvidenceDocumentDTO['evidence_type']>('ownership');const [selectedEvidenceId,setSelectedEvidenceId]=useState('');const [takedownAt,setTakedownAt]=useState('');const [rights,setRights]=useState({ownership_basis:'created_by_uploader',license_identifier:'',rights_evidence_reference:'',restriction_notes:'',anonymized:false,consent_expires_at:'',preview_expires_at:'',permission_to_redistribute:false,permission_for_commercial_use:false});
