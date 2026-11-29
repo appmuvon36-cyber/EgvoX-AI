@@ -27,11 +27,20 @@ async def lifespan(app: FastAPI):
     worker_task = None
     if settings.lifecycle_worker_enabled:
         from workers.freelancer_lifecycle import run_worker
-        worker_task = asyncio.create_task(run_worker(), name="egvox-freelancer-lifecycle-worker")
-        def report_worker_exit(task):
-            if not task.cancelled() and task.exception():
-                logger.error("freelancer_lifecycle_worker_stopped", exc_info=task.exception())
-        worker_task.add_done_callback(report_worker_exit)
+
+        async def supervise_lifecycle_worker():
+            while True:
+                try:
+                    await run_worker()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    logger.exception("freelancer_lifecycle_worker_start_failed; retrying")
+                    await asyncio.sleep(max(5, settings.lifecycle_worker_poll_seconds * 5))
+
+        worker_task = asyncio.create_task(
+            supervise_lifecycle_worker(), name="egvox-freelancer-lifecycle-worker"
+        )
     try:
         yield
     finally:
