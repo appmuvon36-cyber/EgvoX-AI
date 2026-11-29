@@ -9,6 +9,8 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+from PIL import Image, ImageDraw, ImageFont
 from uuid import UUID, uuid4
 
 import asyncpg
@@ -23,7 +25,7 @@ MAX_VIDEO_BYTES = 100 * 1024 * 1024
 MAX_SOURCE_DURATION = 120
 MAX_PREVIEW_DURATION = 30
 SUPPORTED_VIDEO_CODECS = {"h264", "hevc", "vp9", "vp8", "av1", "mpeg4"}
-LEASE_SECONDS = 180
+LEASE_SECONDS = 600
 POLL_SECONDS = 3
 
 
@@ -46,19 +48,18 @@ def video_signature_valid(data: bytes, mime_type: str) -> bool:
     return False
 
 
-def ffmpeg_preview_args(source: str, preview: str, thumbnail: str) -> tuple[list[str], list[str]]:
+def ffmpeg_preview_args(source: str, preview: str, thumbnail: str, watermark: str) -> tuple[list[str], list[str]]:
     video = [
         "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-        "-i", source, "-t", str(MAX_PREVIEW_DURATION), "-map", "0:v:0",
-        "-vf", "scale='min(1280,iw)':-2,fps=30",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
-        "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-        "-map", "0:a:0?", "-c:a", "aac", "-b:a", "96k", "-ac", "2",
-        "-sn", "-dn", preview,
+        "-i", source, "-i", watermark, "-t", str(MAX_PREVIEW_DURATION),
+        "-filter_complex", "[0:v]scale='min(1280,iw)':-2[base];[base][1:v]overlay=W-w-16:H-h-16,fps=30[v]",
+        "-map", "[v]", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "veryfast",
+        "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+        "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-sn", "-dn", preview,
     ]
     thumb = [
         "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-        "-ss", "1", "-i", source, "-frames:v", "1",
+        "-ss", "1", "-i", preview, "-frames:v", "1",
         "-vf", "scale='min(640,iw)':-2", "-c:v", "libwebp", "-quality", "78", thumbnail,
     ]
     return video, thumb
@@ -232,6 +233,13 @@ async def record_event(conn: asyncpg.Connection, job: asyncpg.Record, event: str
     """, job["id"], job["resource_type"], job["resource_id"], event, json.dumps(details))
 
 
+def _write_watermark(path: str) -> None:
+    canvas = Image.new("RGBA", (520, 64), (12, 30, 34, 175))
+    draw = ImageDraw.Draw(canvas)
+    draw.text((18, 18), "EgvoX Portfolio Preview", font=ImageFont.load_default(), fill=(255, 255, 255, 245))
+    canvas.save(path, format="PNG")
+
+
 async def transcode_video(conn: asyncpg.Connection, job: asyncpg.Record, storage: StorageClient) -> None:
     asset = await conn.fetchrow("""
       select id::text,freelancer_user_id::text,storage_path,original_filename,mime_type,
@@ -240,6 +248,7 @@ async def transcode_video(conn: asyncpg.Connection, job: asyncpg.Record, storage
     """, job["resource_id"])
     if not asset:
         raise RuntimeError("Portfolio asset no longer exists")
+    await conn.execute("update public.portfolio_assets set media_processing_status='processing',media_error=null,updated_at=now() where id=$1::uuid", job["resource_id"])
     if asset["rights_status"] != "active":
         await conn.execute("""
           update public.portfolio_assets set media_processing_status='expired',updated_at=now()
@@ -255,9 +264,11 @@ async def transcode_video(conn: asyncpg.Connection, job: asyncpg.Record, storage
         source = str(Path(tmp) / "source.bin")
         preview = str(Path(tmp) / "preview.mp4")
         thumbnail = str(Path(tmp) / "thumbnail.webp")
+        watermark = str(Path(tmp) / "watermark.png")
         Path(source).write_bytes(source_bytes)
+        _write_watermark(watermark)
         metadata = await _probe(source)
-        video_args, thumb_args = ffmpeg_preview_args(source, preview, thumbnail)
+        video_args, thumb_args = ffmpeg_preview_args(source, preview, thumbnail, watermark)
         await _run(video_args)
         await _run(thumb_args)
         preview_bytes = Path(preview).read_bytes()
