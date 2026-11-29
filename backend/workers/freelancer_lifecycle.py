@@ -367,7 +367,8 @@ async def expire_resource(conn: asyncpg.Connection, job: asyncpg.Record) -> None
             """, rid)
             await conn.execute("""
               update public.portfolio_assets set rights_status='expired',moderation_status='archived',
-                media_processing_status='expired',storage_purge_pending=true,updated_at=now()
+                media_processing_status='expired',storage_purge_pending=true,
+                retention_until=greatest(retention_until,now()+interval '30 days'),updated_at=now()
               where rights_evidence_document_id=$1::uuid and rights_status='active'
             """, rid)
             await record_event(conn, job, "rights_evidence.expired", {"public_access": "blocked"})
