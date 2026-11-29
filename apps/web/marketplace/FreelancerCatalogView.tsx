@@ -4,9 +4,10 @@ import Link from 'next/link';
 import {ArrowLeft,Briefcase,Search,ShieldCheck} from 'lucide-react';
 import {useAppState} from '@/lib/hooks/useAppState';
 import {egvoxPublicApi} from '@/lib/egvox-api';
+import type {PublicFreelancerCapabilityDTO} from '@/packages/api-contracts';
 
 type RoleFilter='Semua'|'Video Contributor'|'Data Annotator'|'QA Specialist';
-type Service={id:string;slug:string;role_id:string;title:string;summary:string;description:string;capability_tags:string[];equipment_tools:string[];qualifications:string[];availability_status:string;capacity_units:number;capacity_period:string;sla_response_hours:number;qualification_status:string;public_handle:string;headline:string;country_code:string;city:string};
+type Service=PublicFreelancerCapabilityDTO;
 const ROLE_API:Record<string,string>={'Video Contributor':'freelancer_contributor','Data Annotator':'freelancer_annotator','QA Specialist':'freelancer_qa_specialist'};
 const ROLE_LABEL:Record<string,string>={freelancer_contributor:'Video Contributor',freelancer_annotator:'Data Annotator',freelancer_qa_specialist:'QA Specialist'};
 export const FreelancerCatalogView:React.FC<{initialRoleFilter?:RoleFilter}>=({initialRoleFilter})=>{
