@@ -10,7 +10,7 @@ export const FreelancerServiceDetailView:React.FC<{slug:string}>=({slug})=>{
  const {locale}=useAppState();const id=locale==='id';const [item,setItem]=useState<Detail|null>(null);const [error,setError]=useState('');const [loading,setLoading]=useState(true);
  useEffect(()=>{let active=true;egvoxPublicApi<Detail>('public/services/'+encodeURIComponent(slug)).then(v=>{if(active)setItem(v);}).catch(e=>{if(active)setError(e instanceof Error?e.message:'Unable to load capability');}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[slug]);
  const [previews,setPreviews]=useState<Record<string,string>>({});const [previewError,setPreviewError]=useState('');
- const loadPreview=async(assetId:string)=>{setPreviewError('');try{const result=await egvoxPublicApi<{url:string}>('public/freelancers/portfolio/'+assetId+'/preview-url');setPreviews(old=>({...old,[assetId]:result.url}));}catch(e){setPreviewError(e instanceof Error?e.message:'Preview unavailable');}};
+ const loadPreview=(assetId:string)=>{setPreviewError('');setPreviews(old=>({...old,[assetId]:'/api/v1/public/freelancers/portfolio/'+assetId+'/preview'});
  if(loading)return <main className="mx-auto max-w-5xl px-4 py-12 text-sm">{id?'Memuat kapabilitas…':'Loading capability…'}</main>;
  if(error||!item)return <main className="mx-auto max-w-5xl px-4 py-12"><p role="alert" className="text-sm text-[#C43D3D]">{error||'Capability not found'}</p><Link href="/services" className="mt-4 inline-flex text-sm font-semibold text-[#027F86]">{id?'Kembali ke katalog':'Back to catalog'}</Link></main>;
  return <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
