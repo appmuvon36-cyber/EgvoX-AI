@@ -535,24 +535,7 @@ export const CorporateLandingView: React.FC = () => {
             </div>
           </div>
 
-          {/* 4-Column KPI Strip */}
-          <div className="mt-10 grid grid-cols-2 gap-4 border-t border-[var(--egvox-border-default)] pt-8 lg:grid-cols-4">
-            {[
-              { value: '50K+', label: locale === 'id' ? 'Kontributor Global' : 'Global Contributors' },
-              { value: '10K+', label: locale === 'id' ? 'Proyek Data' : 'Data Projects' },
-              { value: '500+', label: locale === 'id' ? 'Perusahaan & Riset' : 'Enterprise & Research' },
-              { value: '100M+', label: locale === 'id' ? 'Frame & Jam Video Terproses' : 'Processed Frames & Video Hours' },
-            ].map((kpi) => (
-              <div key={kpi.label} className="flex items-baseline gap-3">
-                <span className="text-2xl sm:text-3xl font-bold text-[#027F86] dark:text-[#04B8B4] tabular-nums">
-                  {kpi.value}
-                </span>
-                <span className="text-xs sm:text-sm font-medium text-[var(--egvox-text-secondary)]">
-                  {kpi.label}
-                </span>
-              </div>
-            ))}
-          </div>
+
         </div>
       </section>
 
