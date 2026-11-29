@@ -26,6 +26,7 @@ MAX_VIDEO_BYTES = 100 * 1024 * 1024
 MAX_SOURCE_DURATION = 120
 MAX_PREVIEW_DURATION = 30
 SUPPORTED_VIDEO_CODECS = {"h264", "hevc", "vp9", "vp8", "av1", "mpeg4"}
+SUPPORTED_AUDIO_CODECS = {"aac", "mp3", "opus", "vorbis", "ac3", "eac3", "mp2", "pcm_s16le", "flac"}
 LEASE_SECONDS = max(240, settings.lifecycle_worker_lease_seconds)
 POLL_SECONDS = max(1, settings.lifecycle_worker_poll_seconds)
 
@@ -104,9 +105,22 @@ async def _probe(path: str) -> dict[str, Any]:
         raise RuntimeError("Source video duration exceeds the 120-second policy")
     if not width or not height or width > 7680 or height > 4320 or width * height > 16_000_000:
         raise RuntimeError("Source video dimensions exceed the 16-megapixel policy")
+    frame_rate = str(video.get("avg_frame_rate") or video.get("r_frame_rate") or "0/1")
+    try:
+        numerator, denominator = frame_rate.split("/", 1)
+        fps = float(numerator) / max(float(denominator), 1.0)
+    except (ValueError, ZeroDivisionError):
+        raise RuntimeError("Source frame rate metadata is invalid") from None
+    if fps <= 0 or fps > 120:
+        raise RuntimeError("Source frame rate exceeds the 120-fps policy")
+    audio_codec = str(audio.get("codec_name")).lower() if audio else None
+    if audio_codec and audio_codec not in SUPPORTED_AUDIO_CODECS:
+        raise RuntimeError("Unsupported source audio codec")
+    if audio and int(audio.get("channels") or 0) > 8:
+        raise RuntimeError("Source audio channel count exceeds the 8-channel policy")
     return {
-        "duration": duration, "width": width, "height": height,
-        "video_codec": codec, "audio_codec": str(audio.get("codec_name")) if audio else None,
+        "duration": duration, "width": width, "height": height, "fps": fps,
+        "video_codec": codec, "audio_codec": audio_codec,
     }
 
 
