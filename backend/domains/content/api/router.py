@@ -66,7 +66,7 @@ class ContentUpdate(BaseModel):
     @classmethod
     def strip_non_null_content(cls, value):
         if value is None:
-            return value
+            raise ValueError("This field cannot be null")
         if isinstance(value, str):
             value = value.strip()
         if not isinstance(value, str) or not value:
