@@ -12,8 +12,8 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
     : 'Jelajahi project Vendor yang disetujui untuk publik. Listing contoh atau data bisnis yang belum disetujui tidak ditampilkan.';
   return {
     title, description,
-    alternates: { canonical: '/marketplace/projects', languages: { 'id-ID': '/marketplace/projects?locale=id', 'en-US': '/marketplace/projects?locale=en' } },
-    openGraph: { title, description, type: 'website', url: '/marketplace/projects' },
+    alternates: { canonical: '/marketplace/projects?locale=' + (isEn ? 'en' : 'id'), languages: { 'id-ID': '/marketplace/projects?locale=id', 'en-US': '/marketplace/projects?locale=en' } },
+    openGraph: { title, description, type: 'website', url: '/marketplace/projects?locale=' + (isEn ? 'en' : 'id') },
   };
 }
 
