@@ -14,7 +14,7 @@ from shared.security import Actor, db_connection, public_db_connection, rate_lim
 router = APIRouter(tags=["freelancer network"])
 Role = Literal["freelancer_contributor","freelancer_annotator","freelancer_qa_specialist"]
 Resource = Literal["profile","listing","portfolio"]
-Decision = Literal["approve","publish","reject","request_revision","suspend","restore","archive","takedown"]
+Decision = Literal["start_review","approve","publish","reject","request_revision","suspend","restore","archive","takedown"]
 ROLE_KEYS = {
  "freelancer_contributor":{"activity_domains","capture_perspective","mounting","devices","resolutions","fps","formats","audio_capability","stabilization","field_of_view"},
  "freelancer_annotator":{"specializations","domain_knowledge","tools","schemas","formats","verified_qualifications","sample_output_anonymized"},
@@ -458,14 +458,14 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
     if resource_type=="profile":
         row=await db.fetchrow("select user_id::text owner_id,profile_status status from public.freelancer_profiles where user_id=$1::uuid for update",resource_id)
         if not row: raise HTTPException(404,"Profile not found")
-        targets={"approve":"approved","reject":"archived","request_revision":"changes_requested","suspend":"suspended","restore":"approved","archive":"archived"}
+        targets={"start_review":"under_review","approve":"approved","reject":"archived","request_revision":"changes_requested","suspend":"suspended","restore":"approved","archive":"archived"}
         if payload.decision not in targets: raise HTTPException(422,"Unsupported profile decision")
         target=targets[payload.decision]
         await db.execute("update public.freelancer_profiles set profile_status=$2,review_reason=$3,reviewed_by=$4::uuid,reviewed_at=now(),updated_at=now() where user_id=$1::uuid",resource_id,target,payload.reason,actor.user_id)
     elif resource_type=="listing":
         row=await db.fetchrow("select freelancer_user_id::text owner_id,status from public.service_listings where id=$1::uuid for update",resource_id)
         if not row: raise HTTPException(404,"Listing not found")
-        targets={"approve":"approved","publish":"published","reject":"rejected","request_revision":"changes_requested","suspend":"suspended","restore":"approved","archive":"archived"}
+        targets={"start_review":"under_review","approve":"approved","publish":"published","reject":"rejected","request_revision":"changes_requested","suspend":"suspended","restore":"approved","archive":"archived"}
         if payload.decision not in targets: raise HTTPException(422,"Unsupported listing decision")
         if payload.decision=="publish" and row["status"]!="approved": raise HTTPException(409,"Only approved listings can be published")
         target=targets[payload.decision]
@@ -474,7 +474,7 @@ async def moderate(resource_type:Resource,resource_id:UUID,payload:ModerationInp
     else:
         row=await db.fetchrow("select freelancer_user_id::text owner_id,moderation_status status from public.portfolio_assets where id=$1::uuid for update",resource_id)
         if not row: raise HTTPException(404,"Portfolio not found")
-        targets={"approve":"approved","reject":"rejected","request_revision":"changes_requested","suspend":"suspended","restore":"approved","archive":"archived","takedown":"archived"}
+        targets={"start_review":"under_review","approve":"approved","reject":"rejected","request_revision":"changes_requested","suspend":"suspended","restore":"approved","archive":"archived","takedown":"archived"}
         if payload.decision not in targets: raise HTTPException(422,"Unsupported portfolio decision")
         target=targets[payload.decision]
         if payload.decision=="takedown":
