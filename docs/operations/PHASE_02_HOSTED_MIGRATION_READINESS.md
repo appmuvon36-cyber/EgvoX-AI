@@ -17,14 +17,14 @@ Use the repository's pinned Supabase CLI and migration history, not ad-hoc SQL e
 
 Before release, compare supabase migration list --linked with repository history. Verify no timestamp collision, drift or untracked hosted migration. Do not run db push until the full diff is reviewed against the exact hosted schema.
 
-## 2. Preflight and backup gate
+## 2. Preflight and release gate
 
 - Confirm target project ref exactly chbnaxhkklwudynedhki; confirm project name, region, PostgreSQL version, health and maintenance window.
 - Confirm release commit is reviewed main SHA and CI is green; record SHA in change ticket.
-- Capture a fresh recoverable database backup/PITR restore point and verify completion/time. Protect logical exports as production-sensitive data.
+- Record the project owner's explicit backup/PITR waiver and accepted recovery risk. Backup/PITR availability remains UNVERIFIED; do not represent the waiver as backup evidence.
 - Capture current migration history, schema-only snapshot, role/grant inventory, RLS policies, event triggers, Storage buckets/policies and Auth configuration (read-only).
 - Confirm no long-running transaction, lock-sensitive migration or concurrent deploy. Estimate DDL lock impact and maintenance window.
-- Require operator and independent reviewer approval of diff, backup and rollback plan.
+- Require operator and independent reviewer approval of migration diff and rollback/forward-fix plan; record the owner's backup waiver and accepted recovery risk.
 
 ## 3. Hosted compatibility checks before DDL
 
@@ -39,7 +39,7 @@ Before release, compare supabase migration list --linked with repository history
 ## 4. Apply and verify — only after explicit release authorization
 
 1. Freeze schema-changing deploys and announce the approved window.
-2. Reconfirm backup/PITR restore point and exact target project ref.
+2. Reconfirm exact target project ref and owner-approved backup/PITR waiver; availability remains UNVERIFIED.
 3. Review migration diff; abort on unexpected DROP, privilege widening, data rewrite or drift.
 4. Apply the three migrations in timestamp order using pinned CLI and approved production connection. Capture output and migration ledger after each file.
 5. Run read-only post-migration checks for tables, indexes, functions, grants, RLS, policies, egvox_api membership, event-trigger health and private Storage bucket.
@@ -49,7 +49,7 @@ Before release, compare supabase migration list --linked with repository history
 ## 5. Rollback and recovery
 
 - Prefer a forward-fix migration for application/schema defects when data is valid. Do not run guessed reverse SQL.
-- For corruption or unrecoverable schema state, stop writes, disable affected routes at release layer, preserve evidence and restore pre-change backup/PITR under approved incident procedure.
+- For corruption or unrecoverable schema state, stop writes, disable affected routes at release layer and preserve evidence. Because backup/PITR availability is UNVERIFIED and has been explicitly waived by the owner, recovery may be limited or impossible; do not claim a verified restore path. Escalate through the provider's available recovery options and document data-loss exposure.
 - Storage objects and database metadata must be reconciled separately; restoring PostgreSQL does not guarantee Storage object rollback. Inventory verification documents and do not delete objects without matching restored metadata.
 - Auth settings and email-provider changes are separate operational changes with separate rollback steps. Never use direct SQL against Auth internal tables.
 - After rollback, verify application compatibility and migration ledger state.
@@ -57,7 +57,7 @@ Before release, compare supabase migration list --linked with repository history
 ## 6. Release checklist
 
 - [ ] Explicit release authorization for exact project and commit.
-- [ ] Backup/PITR restore point confirmed; restore procedure reviewed.
+- [x] Backup/PITR requirement explicitly waived by project owner; availability remains UNVERIFIED and recovery risk accepted (not backup evidence).
 - [ ] Migration diff and hosted schema drift reviewed.
 - [ ] Event-trigger owner and egvox_api grants/membership verified.
 - [ ] Storage bucket private; policies reviewed.
@@ -90,9 +90,9 @@ Observed:
 - Existing `public.rls_auto_enable()` is SECURITY DEFINER and has EXECUTE granted to PUBLIC, postgres, anon, authenticated and service_role. Security Advisor flags anon/authenticated access. The migration's revocation is not active in hosted production.
 - Installed extension versions observed: pgcrypto 1.3, uuid-ossp 1.1, pg_stat_statements 1.11, pgtap 1.3.3. Confirm the exact migration prerequisites and extension schema before applying.
 
-### Backup evidence limitation
+### Owner-authorized backup waiver
 
-The available connected read-only tooling did not expose backup inventory, retention configuration, PITR restore-point completion or a restore drill. Therefore backup availability and recovery readiness are **UNVERIFIED**, not PASS. Before any release, the operator must capture timestamped console evidence of the backup/PITR restore point, retention and restore procedure; do not proceed without it.
+The project owner explicitly waived the mandatory backup/PITR gate and accepted the associated recovery risk. The available connected read-only tooling did not expose backup inventory, retention configuration, PITR restore-point completion or a restore drill; availability and recovery readiness therefore remain **UNVERIFIED**. This waiver is not evidence that a backup exists, that PITR is enabled, or that restoration is possible. Preserve the remaining approved-plan, security-review, migration-diff, and explicit-release-authorization requirements.
 
 ### Schema drift and release consequence
 
@@ -105,7 +105,7 @@ The existing SECURITY DEFINER exposure on `public.rls_auto_enable()` is a known 
 - Engineering candidate CI #308: SUCCESS on `1717942756fae47b6ebf09922152f5083147a135`; see [run evidence](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46227157772).
 - Local migration/pgTAP/backend/frontend/security evidence: PASS as recorded in the engineering audit.
 - Hosted migration and post-migration validation: PENDING RELEASE AUTHORIZATION.
-- Backup/PITR proof: UNVERIFIED.
+- Backup/PITR: EXPLICITLY WAIVED BY PROJECT OWNER; availability UNVERIFIED; recovery risk accepted.
 - Hosted schema/role/Storage/Auth prerequisites: NOT PROVISIONED / NOT VERIFIED.
 - Existing hosted `rls_auto_enable()` SECURITY DEFINER grant exposure: OPEN RELEASE BLOCKER.
 - SMTP, sender domain, Auth templates and redirect allowlist: deferred operational setup; not a backend engineering blocker.
