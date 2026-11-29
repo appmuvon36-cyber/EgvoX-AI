@@ -12,8 +12,8 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
     : 'Jelajahi capability Freelancer yang disetujui untuk publik. Profil contoh dan portfolio yang belum diverifikasi tidak ditampilkan.';
   return {
     title, description,
-    alternates: { canonical: '/marketplace/services', languages: { 'id-ID': '/marketplace/services?locale=id', 'en-US': '/marketplace/services?locale=en' } },
-    openGraph: { title, description, type: 'website', url: '/marketplace/services' },
+    alternates: { canonical: '/marketplace/services?locale=' + (isEn ? 'en' : 'id'), languages: { 'id-ID': '/marketplace/services?locale=id', 'en-US': '/marketplace/services?locale=en' } },
+    openGraph: { title, description, type: 'website', url: '/marketplace/services?locale=' + (isEn ? 'en' : 'id') },
   };
 }
 
