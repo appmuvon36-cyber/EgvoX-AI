@@ -386,12 +386,12 @@ async def expire_resource(conn: asyncpg.Connection, job: asyncpg.Record) -> None
                 {"public_access": "blocked", "rights_status": target_rights})
     else:
         row = await conn.fetchrow("""
-          select id,document_status,retention_until
+          select id,document_status,expires_at,retention_until
           from public.rights_evidence_documents where id=$1::uuid for update
         """, rid)
         if not row:
             return
-        if row["document_status"] == "approved":
+        if row["document_status"] == "approved" and row["expires_at"] and row["expires_at"] <= datetime.now(timezone.utc):
             await conn.execute("""
               update public.rights_evidence_documents set document_status='expired',retention_until=greatest(retention_until,now()+interval '365 days'),updated_at=now()
               where id=$1::uuid
