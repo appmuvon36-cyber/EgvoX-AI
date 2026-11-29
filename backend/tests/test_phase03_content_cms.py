@@ -183,5 +183,5 @@ def test_public_content_uses_safe_projection_and_locale_fallback():
 
 
 def test_public_content_listing_supports_stable_sitemap_pagination():
-    assert "offset: int=Query(0,ge=0,le=100000)" in ROUTER
+    assert "offset: int = Query(default=0,ge=0,le=100000)" in ROUTER
     assert "limit $3 offset $4" in ROUTER
