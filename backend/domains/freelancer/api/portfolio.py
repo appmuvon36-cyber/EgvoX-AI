@@ -72,12 +72,15 @@ async def upload_portfolio(file:UploadFile=File(...),rights:str="",_rate=Depends
     await require_permission(db,actor,"freelancer.portfolio.manage")
     await _freelancer_roles(db,actor.user_id)
     try: payload=RightsInput.model_validate_json(rights)
-    except Exception as exc: raise HTTPException(422,"A valid rights declaration is required") from exc
-    if payload.listing_id and not await db.fetchval("select exists(select 1 from public.service_listings where id=$1::uuid and freelancer_user_id=$2::uuid)",payload.listing_id,actor.user_id):
+    except Exception as exc: raise HTTPException(422,"A complete rights declaration and evidence document are required") from exc
+    if not await db.fetchval("select exists(select 1 from public.service_listings where id=$1::uuid and freelancer_user_id=$2::uuid and status<>'archived')",payload.listing_id,actor.user_id):
         raise HTTPException(404,"Listing not found")
+    evidence=await db.fetchrow("select document_status,expires_at from public.rights_evidence_documents where id=$1::uuid and freelancer_user_id=$2::uuid",payload.evidence_document_id,actor.user_id)
+    if not evidence or evidence["document_status"]!="approved" or (evidence["expires_at"] and evidence["expires_at"]<=datetime.now(timezone.utc)):
+        raise HTTPException(409,"Approved, unexpired rights evidence is required")
     raw=await file.read(8*1024*1024+1); source,preview=_sanitize_image(raw,file.content_type or "")
-    asset=uuid4(); prefix=f"{actor.user_id}/{asset}"
-    src=f"{prefix}/source.webp"; prv=f"{prefix}/preview.webp"
+    asset=uuid4(); prefix=f"{actor.user_id}/{asset}/v1"
+    src=f"original/{prefix}/source.webp"; prv=f"derived/{prefix}/preview.webp"
     base=str(settings.supabase_url).rstrip("/") if settings.supabase_url else ""
     headers={"apikey":settings.supabase_service_role_key or "","Authorization":f"Bearer {settings.supabase_service_role_key or ''}","Content-Type":"image/webp","x-upsert":"false"}
     if not base or not settings.supabase_service_role_key: raise HTTPException(503,"Private portfolio storage is not configured")
@@ -88,23 +91,34 @@ async def upload_portfolio(file:UploadFile=File(...),rights:str="",_rate=Depends
         if second.status_code not in (200,201):
             await client.delete(f"{base}/storage/v1/object/egvox-freelancer-portfolio/{src}",headers=headers)
             raise HTTPException(502,"Portfolio preview upload failed")
-    manifest={"version":"1.0","owner":actor.user_id,"ownership_basis":payload.ownership_basis,
-    "consent_confirmed":True,"license_identifier":payload.license_identifier,"permitted_purpose":payload.permitted_purpose,
-    "redistribution_rights":False,"ai_training_allowed":False,"restriction_notes":payload.restriction_notes,
-    "rights_evidence_reference":payload.rights_evidence_reference,
-    "consent_expires_at":payload.consent_expires_at.isoformat() if payload.consent_expires_at else None}
+    manifest={"version":"1.1","owner":actor.user_id,
+      "ownership":{"basis":payload.ownership_basis,"confirmed":True},
+      "consent":{"confirmed":True,"expires_at":payload.consent_expires_at.isoformat() if payload.consent_expires_at else None},
+      "license":{"identifier":payload.license_identifier},
+      "permissions":{"publish_preview":True,"redistribute":payload.permission_to_redistribute,
+        "commercial_use":payload.permission_for_commercial_use,"ai_training":False},
+      "permitted_purpose":payload.permitted_purpose,"restriction_notes":payload.restriction_notes,
+      "evidence_document_id":str(payload.evidence_document_id),
+      "preview_expires_at":payload.preview_expires_at.isoformat() if payload.preview_expires_at else None}
     try:
         row=await db.fetchrow("""insert into public.portfolio_assets
         (id,freelancer_user_id,listing_id,storage_path,preview_storage_path,original_filename,mime_type,size_bytes,
         checksum_sha256,ownership_basis,consent_confirmed,license_identifier,permitted_purpose,redistribution_rights,
         ai_training_allowed,restriction_notes,rights_evidence_reference,data_rights_manifest,anonymized,watermark_applied,
-        preview_duration_seconds,consent_expires_at)
-        values($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,'image/webp',$7,$8,$9,true,$10,$11,false,false,$12,$13,$14::jsonb,$15,true,0,$16)
-        returning id::text,moderation_status,rights_status""",asset,actor.user_id,payload.listing_id,src,prv,(file.filename or "portfolio")[:240],
-        len(source),hashlib.sha256(source).hexdigest(),payload.ownership_basis,payload.license_identifier,
-        payload.permitted_purpose,payload.restriction_notes,payload.rights_evidence_reference,json.dumps(manifest),
-        payload.anonymized,payload.consent_expires_at)
-        await _event(db,"portfolio",str(asset),actor.user_id,None,"pending","submitted","Rights declaration submitted")
+        preview_duration_seconds,consent_expires_at,media_kind,media_processing_status,media_version,preview_mime_type,
+        ownership_confirmed,permission_to_publish_preview,permission_to_redistribute,permission_for_commercial_use,
+        rights_evidence_document_id,preview_expires_at)
+        values($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,'image/webp',$7,$8,$9,true,$10,$11,false,false,$12,$13,$14::jsonb,
+        $15,true,0,$16,'image','ready',1,'image/webp',true,true,$17,$18,$19::uuid,$20)
+        returning id::text,moderation_status,rights_status,media_kind,media_processing_status""",asset,actor.user_id,payload.listing_id,
+        src,prv,(file.filename or "portfolio")[:240],len(source),hashlib.sha256(source).hexdigest(),
+        payload.ownership_basis,payload.license_identifier,payload.permitted_purpose,payload.restriction_notes,
+        payload.rights_evidence_reference,json.dumps(manifest),payload.anonymized,payload.consent_expires_at,
+        payload.permission_to_redistribute,payload.permission_for_commercial_use,payload.evidence_document_id,
+        payload.preview_expires_at)
+        await db.execute("update public.rights_evidence_documents set portfolio_asset_id=$2::uuid,updated_at=now() where id=$1::uuid and freelancer_user_id=$3::uuid and portfolio_asset_id is null",
+            payload.evidence_document_id,asset,actor.user_id)
+        await _event(db,"portfolio",str(asset),actor.user_id,None,"pending","submitted","Rights declaration and evidence submitted")
         return dict(row)
     except Exception:
         async with httpx.AsyncClient(timeout=15) as client:
