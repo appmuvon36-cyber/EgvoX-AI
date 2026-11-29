@@ -284,18 +284,31 @@ export interface FreelancerCapabilityListingDTO extends Omit<FreelancerCapabilit
   reviewed_at?: string | null; published_at?: string | null; created_at: string; updated_at: string;
 }
 export interface FreelancerPortfolioRightsRequestDTO {
-  listing_id: string; ownership_basis: 'created_by_uploader' | 'licensed' | 'authorized_agent';
-  consent_confirmed: true; license_identifier: string; permitted_purpose: ['public_portfolio_preview'];
+  listing_id: string; evidence_document_id: string;
+  ownership_basis: 'created_by_uploader' | 'licensed' | 'authorized_agent';
+  ownership_confirmed: true; consent_confirmed: true; permission_to_publish_preview: true;
+  permission_to_redistribute?: boolean; permission_for_commercial_use?: boolean;
+  license_identifier: string; permitted_purpose: ['public_portfolio_preview'];
   restriction_notes?: string; rights_evidence_reference: string; anonymized?: boolean;
-  consent_expires_at?: string | null;
+  consent_expires_at?: string | null; preview_expires_at?: string | null;
 }
 export interface FreelancerPortfolioAssetDTO {
-  id: string; listing_id: string; original_filename: string; mime_type: 'image/webp';
+  id: string; listing_id: string; original_filename: string; mime_type: string;
   size_bytes: number; ownership_basis: string; license_identifier: string;
   permitted_purpose: string[]; redistribution_rights: false; ai_training_allowed: false;
   restriction_notes: string; rights_evidence_reference: string; anonymized: boolean;
   watermark_applied: boolean; consent_expires_at: string | null; rights_status: string;
   moderation_status: string; moderation_reason?: string | null; storage_purge_pending: boolean;
+  media_kind?: 'image' | 'video'; media_processing_status?: 'quarantined' | 'queued' | 'processing' | 'ready' | 'failed' | 'expired';
+  media_error?: string | null; media_duration_seconds?: number | null; media_width?: number | null;
+  media_height?: number | null; rights_evidence_document_id?: string | null;
+}
+export interface FreelancerRightsEvidenceDocumentDTO {
+  id: string; evidence_type: 'ownership' | 'consent' | 'license' | 'release' | 'authorization' | 'other';
+  document_version: number; original_filename: string; mime_type: string; size_bytes: number;
+  checksum_sha256: string; document_status: 'pending' | 'under_review' | 'approved' | 'rejected' | 'revoked' | 'expired';
+  reviewer_reason?: string | null; expires_at?: string | null; retention_until: string;
+  legal_hold: boolean; portfolio_asset_id?: string | null; created_at: string;
 }
 export interface PublicFreelancerCapabilityDTO {
   id: string; slug: string; role_id: FreelancerRoleId; title: string; summary: string;
