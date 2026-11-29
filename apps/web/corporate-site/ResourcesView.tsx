@@ -40,8 +40,8 @@ export default function ResourcesPage() {
       title: locale === 'id' ? 'Cara Kerja' : 'How It Works',
       desc:
         locale === 'id'
-          ? 'Alur Capture Specification, Work Order, Private Raw Upload, QA & Delivery.'
-          : 'End-to-end Capture Specification, Work Orders, Private Raw Uploads, QA & Delivery.',
+          ? 'Ringkasan alur target EgvoX; workflow produksi akan diluncurkan bertahap.'
+          : 'Overview of EgvoX target workflows; production capabilities will roll out in phases.',
       href: '/#cara-kerja',
     },
     {
@@ -76,8 +76,8 @@ export default function ResourcesPage() {
       title: 'FAQ',
       desc:
         locale === 'id'
-          ? 'Jawaban seputar role, tarif per jam, pembayaran, dan lisensi data.'
-          : 'Answers covering roles, hourly pricing, QA payouts, and licensing.',
+          ? 'Informasi umum tentang platform, inquiry partnership, dan tata kelola hak data.'
+          : 'General information about the platform, partnership inquiries and data rights governance.',
       href: '/#cara-kerja',
     },
   ];
@@ -124,8 +124,8 @@ export default function ResourcesPage() {
         </h2>
         <p className="text-sm leading-relaxed text-[var(--egvox-text-secondary)]">
           {locale === 'id'
-            ? 'Setiap Work Order memisahkan pencatatan hak cipta, izin pemrosesan platform, lisensi komersial Vendor/Enterprise, retensi, dan persetujuan peserta/pihak ketiga. File tanpa bukti consent valid ditahan di zona karantina hingga diselesaikan oleh Compliance Officer.'
-            : 'Every Work Order separates copyright ownership, platform processing permission, Vendor/Enterprise commercial licenses, retention bounds, and participant consent. Assets lacking valid consent remain in isolated quarantine until cleared.'}
+            ? 'Rancangan tata kelola EgvoX memisahkan kepemilikan hak cipta, izin pemrosesan, lisensi komersial, retensi, dan persetujuan peserta/pihak ketiga. Kontrol operasional akan diaktifkan bersama workflow project terkait.'
+            : 'EgvoX governance is designed to separate copyright ownership, processing permission, commercial licenses, retention bounds and participant consent. Operational controls will be activated with the related project workflows.'}
         </p>
       </div>
 
