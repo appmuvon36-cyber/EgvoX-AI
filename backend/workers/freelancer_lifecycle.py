@@ -25,8 +25,8 @@ MAX_VIDEO_BYTES = 100 * 1024 * 1024
 MAX_SOURCE_DURATION = 120
 MAX_PREVIEW_DURATION = 30
 SUPPORTED_VIDEO_CODECS = {"h264", "hevc", "vp9", "vp8", "av1", "mpeg4"}
-LEASE_SECONDS = 600
-POLL_SECONDS = 3
+LEASE_SECONDS = max(240, settings.lifecycle_worker_lease_seconds)
+POLL_SECONDS = max(1, settings.lifecycle_worker_poll_seconds)
 
 
 def retry_delay_seconds(attempt: int) -> int:
