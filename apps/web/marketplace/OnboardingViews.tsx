@@ -1267,15 +1267,9 @@ export const EnterprisePartnershipView: React.FC = () => {
             </p>
             <p className="text-sm text-[var(--egvox-text-secondary)]">
               {isId
-                ? 'Anda dapat memantau status pipeline RFP dan meninjau dokumen melalui Workspace Pelanggan.'
-                : 'You can track RFP status and review onboarding documents inside Customer Workspace.'}
+                ? 'Tim Partnership EgvoX akan meninjau permintaan awal dan menghubungi kontak bisnis melalui email yang dicantumkan.'
+                : 'The EgvoX Partnership team will review your initial inquiry and contact the business email provided.'}
             </p>
-            <Link
-              href="/workspace?role=enterprise"
-              className="inline-flex rounded-lg bg-[#027F86] px-4 py-2 text-xs font-semibold text-white"
-            >
-              {isId ? 'Buka Enterprise Workspace' : 'Open Enterprise Workspace'}
-            </Link>
           </div>
         ) : (
           <>
