@@ -236,7 +236,8 @@ create or replace function public.media_file_visible(p_media_file_id uuid) retur
  select exists(select 1 from public.media_files f where f.id=p_media_file_id and (
    f.freelancer_user_id=auth.uid() or public.has_permission('media.vendor.read',f.organization_id) or public.has_permission('media.review')))
 $$;
-revoke all on function public.media_file_visible(uuid) from public;
+revoke all on function public.media_file_visible(uuid) from public,anon,authenticated;
+revoke all on function public.media_version_guard(),public.media_append_only() from public,anon,authenticated;
 grant execute on function public.media_file_visible(uuid) to egvox_api;
 
 drop policy if exists media_sessions_read on public.media_upload_sessions;
