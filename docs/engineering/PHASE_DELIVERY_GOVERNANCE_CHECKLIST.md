@@ -349,3 +349,15 @@ This supersedes the unchecked Phase 04 item "Record final passing CI run against
 - [x] Exact-commit CI: run #886 failed (Phase 06 pgTAP, auth schema usage); fixed in `49ae28e`; run #887 (46412640555) passed all five jobs including Phase 06 pgTAP 39/39.
 
 Phase 06 status: **ENGINEERING COMPLETE** (2026-11-30). Hosted release pending. Next phase: Phase 07 — Negotiation, Work Order & Contract Engine (not started).
+
+
+## Phase 07 execution record — Negotiation, Work Order & Contract Engine, fail-closed (2026-11-30)
+- [x] Owner instruction: Phase 07 with a fail-closed approach, remediation of Phase 00–06, Expo foundation under a recorded revision (ADR-0002).
+- [x] Phase 00–06 audit: fixture business data and simulated actions removed from production paths; workspace, admin and ops surfaces mapped to FastAPI or explicit phase notices; PRD routes fixed; freelancer applications API added (see `PHASE_07_AUDIT.md` §3–4).
+- [x] Phase 07 schema, fail-closed funding gateway, offers/versions/negotiation, eligibility evidence, agreements, Work Orders, milestones, Change Requests, commission policy, idempotency.
+- [x] Web PWA screens on PRD §4.1 routes; workspace shell integration.
+- [x] Expo SDK 58 app foundation (`apps/mobile`) with CI typecheck and offline bundle.
+- [x] Local checks: pytest 142, migration validation, 9 pgTAP suites, end-to-end 33/33 + 32/32, ESLint/tsc/Next build, mobile tsc + bundle.
+- [x] Final commit `0e4260d` CI run 46417892122 passed all jobs.
+- [ ] Final-head CI for the Expo/docs batch — recorded in `PHASE_07_AUDIT.md`.
+- [ ] Binding offers in production — blocked by Phase 08 provider adapter and PRD §32 decisions (by design).
