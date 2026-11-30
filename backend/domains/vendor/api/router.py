@@ -705,3 +705,47 @@ async def mark_notification_read(notification_id: UUID,actor: Actor=Depends(requ
     result=await db.execute("update public.notifications set read_at=coalesce(read_at,now()) where id=$1::uuid and recipient_user_id=$2::uuid",notification_id,actor.user_id)
     if result.endswith(" 0"): raise HTTPException(404,"Notification not found")
     return {"id":str(notification_id),"read":True}
+
+
+# Phase 05 gap closed in Phase 07: freelancers can list, inspect and withdraw their own applications (PRD §17.4).
+_WITHDRAWABLE = {"submitted", "viewed", "shortlisted", "screening_invited", "qualified"}
+
+
+@router.get("/freelancer/project-applications")
+async def freelancer_applications(actor: Actor=Depends(require_actor), db=Depends(db_connection)):
+    await require_permission(db, actor, "project.application.apply")
+    rows = await db.fetch("""select a.id::text,a.project_id::text,a.status,a.capability_summary,a.vendor_reason,a.created_at,a.updated_at,
+      p.title project_title,p.slug project_slug,o.legal_name vendor_name from public.project_applications a
+      join public.project_listings p on p.id=a.project_id join public.organizations o on o.id=p.organization_id
+      where a.freelancer_user_id=$1::uuid order by a.created_at desc limit 200""", actor.user_id)
+    return {"items": [dict(r) for r in rows]}
+
+
+@router.get("/applications/{application_id}")
+async def get_application(application_id: UUID, actor: Actor=Depends(require_actor), db=Depends(db_connection)):
+    row = await db.fetchrow("""select a.id::text,a.project_id::text,a.freelancer_user_id::text,a.status,a.capability_summary,a.availability,a.location,
+      a.equipment,a.experience_summary,a.screening_answers,a.vendor_reason,a.created_at,a.updated_at,p.title project_title,p.organization_id::text
+      from public.project_applications a join public.project_listings p on p.id=a.project_id where a.id=$1::uuid""", application_id)
+    if not row:
+        raise HTTPException(404, "Application not found")
+    if row["freelancer_user_id"] != actor.user_id:
+        await require_permission(db, actor, "vendor.project.application.read", row["organization_id"])
+    return dict(row)
+
+
+@router.post("/applications/{application_id}/withdraw")
+async def withdraw_application(application_id: UUID, _rate=Depends(rate_limit("freelancer.application_withdraw", 20, 3600)),
+                               actor: Actor=Depends(require_actor), db=Depends(db_connection)):
+    await require_permission(db, actor, "project.application.apply")
+    row = await db.fetchrow("""select a.id::text,a.status,p.title,o.created_by::text vendor_owner from public.project_applications a
+      join public.project_listings p on p.id=a.project_id join public.organizations o on o.id=p.organization_id
+      where a.id=$1::uuid and a.freelancer_user_id=$2::uuid for update of a""", application_id, actor.user_id)
+    if not row:
+        raise HTTPException(404, "Application not found")
+    if row["status"] not in _WITHDRAWABLE:
+        raise HTTPException(409, "This application can no longer be withdrawn")
+    await db.execute("update public.project_applications set status='withdrawn',updated_at=now() where id=$1::uuid", application_id)
+    await _notify(db, row["vendor_owner"], "project.application_withdrawn", "Application withdrawn", f"A freelancer withdrew their application to {row['title']}.",
+                  "project_application", application_id, actor.user_id)
+    await db.execute("select public.write_phase07_audit_event('recruitment.application_withdrawn','project_application',$1::uuid,'{}'::jsonb)", str(application_id))
+    return {"id": str(application_id), "status": "withdrawn"}
