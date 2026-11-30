@@ -8,7 +8,7 @@ left untouched (one empty service, never deployed).
 | Service | Source | Status |
 |---|---|---|
 | `egvox-web` | repo root `Dockerfile`, pinned commit | running; public domain `egvox-web-production.up.railway.app` |
-| `egvox-api` | `/backend`, `backend/Dockerfile`, pinned commit; IPv6 egress for the direct Supabase connection | builds; **fails closed at start until `DATABASE_URL` is set** |
+| `egvox-api` | `/backend`, `backend/Dockerfile`, pinned commit; IPv6 egress for the direct Supabase connection | `DATABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set by the owner; connects as `egvox_app` |
 | `egvox-clamav` | `clamav/clamav:stable`, private network TCP 3310 | running within the plan's 1 GB limit with `CLAMAV_NO_FRESHCLAMD=true` (signature refresh disabled to avoid double loading). Signatures are those bundled in the image; redeploy the service regularly to refresh them, or raise the memory limit and re-enable freshclam. |
 
 Sources are pinned to reviewed commits (`commitSha`), so pushes to `main` never deploy automatically (AGENTS.md §10).
@@ -33,3 +33,9 @@ Set by engineering (non-secret): `SUPABASE_URL`, `SUPABASE_ANON_KEY` (publishabl
 After the variables are saved, deploy the staged changes in Railway; the API then starts, connects as `egvox_app` and runs
 its in-process lifecycle and media workers. Verification is limited to deployment status, health checks and logs — no real
 transactions or real-user tests (AGENTS.md §9).
+
+## Runtime fixes found on the first database-connected deployment
+- `uvicorn --host ::` listened on IPv6 only (asyncio sets `IPV6_V6ONLY`), so Railway's IPv4 health checks failed for 180 s.
+  `backend/app/serve.py` now binds one dual-stack socket (IPv4 fallback where IPv6 is absent).
+- The portfolio lifecycle worker sent ints for `"$n::text || ' seconds'"`; asyncpg rejects that on PostgreSQL 17. Fixed to
+  `"$n::int * interval '1 second'"` with a regression test.
