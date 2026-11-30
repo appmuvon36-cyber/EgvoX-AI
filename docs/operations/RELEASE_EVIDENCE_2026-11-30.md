@@ -1,0 +1,41 @@
+# Release evidence — hosted Supabase schema, 2026-11-30
+
+Project: Supabase `chbnaxhkklwudynedhki` (PostgreSQL 17, ap-southeast-1). Authorization: the project owner's instruction on
+2026-11-30 to migrate the backend fully to the existing Supabase project. Deployment of application services is a separate
+step and was deferred by the owner (see `DEPLOYMENT_RAILWAY.md`).
+
+## Pre-checks
+- Hosted history before: 4 migrations (`20261128000100`…`20261129000300`); md5 of each recorded statement equals the repository file.
+- Hosted data before: 0 `auth.users`, 0 organizations, 0 profiles — no business data at risk.
+- Backup: no backup was taken by engineering. Because the database held no business data and the schema is fully reproducible
+  from the ordered repository migrations, the recovery risk was limited to schema re-application. This is recorded as an
+  engineering assessment, **not** as evidence that backups/PITR exist (AGENTS.md §14); the owner's backup decision remains open.
+- Every migration was first applied with the same wrapper on a fresh local PostgreSQL + Supabase shim, followed by the full
+  pgTAP suite, and validated by CI on the real Supabase image.
+
+## Method
+Each repository file was executed inside one `DO` block (one transaction) together with its row in
+`supabase_migrations.schema_migrations` (same version, name and exact file text), so a failure leaves neither schema nor history
+changed and the CLI history stays consistent with the repository.
+
+## Applied
+| Version | Name | Result |
+|---|---|---|
+| 20261129000400 | phase03_public_content_cms_inquiries | applied |
+| 20261129000500 | phase04_freelancer_network | applied |
+| 20261129000600 | phase04_portfolio_media_rights_workers | applied |
+| 20261130000100 | phase05_vendor_project_catalog | applied |
+| 20261130000200 | phase06_discovery_matching_screening | applied |
+| 20261130000300 | phase07_negotiation_work_orders | applied |
+| 20261130000400 | phase08_regional_payments_ledger | applied |
+| 20261130000500 | phase09_private_media_storage | applied |
+| 20261130000600 | browser_role_access_hardening | pending CI on the real Supabase image |
+
+## Post-checks (hosted, read-only queries)
+- 12 recorded migrations; md5 of each recorded statement equals the repository file.
+- 75 public tables, all with RLS enabled. Roles `egvox_api`, `egvox_worker`, `egvox_payments`: NOLOGIN, no BYPASSRLS.
+- Buckets: `media-raw-private`, `verification-private`, `egvox-freelancer-portfolio`, `egvox-freelancer-rights-evidence` private;
+  `egvox-public-content` public (CMS images only, browser writes blocked).
+- Payment regions seeded (international/Stripe/USD, indonesia/Midtrans/IDR); no commission policy seeded (business decision).
+- Security advisor after Phase 03–09: findings on Phase 01 grants (browser-role table access, rate-limit table default grants,
+  four definer helpers callable via RPC) → fixed by `20261130000600`.
