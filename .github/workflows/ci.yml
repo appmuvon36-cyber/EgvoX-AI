@@ -40,6 +40,35 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
 
+  mobile-expo:
+    name: Expo mobile typecheck (Phase 02-07 scope, ADR-0002)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - name: Install locked mobile dependencies
+        run: npm ci --no-audit --no-fund
+      - name: TypeScript
+        run: npm run typecheck
+      - name: Offline Android bundle (Metro resolution of routes and shared tokens)
+        env:
+          EXPO_OFFLINE: "1"
+          EXPO_NO_TELEMETRY: "1"
+          EXPO_PUBLIC_API_URL: https://api.example.invalid
+          EXPO_PUBLIC_SUPABASE_URL: https://example.invalid
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-not-a-secret
+        run: npx expo export --platform android --output-dir "${RUNNER_TEMP}/egvox-mobile-export"
+
   dependency-security:
     name: Dependency vulnerability scan (Trivy 0.76.2)
     runs-on: ubuntu-latest
