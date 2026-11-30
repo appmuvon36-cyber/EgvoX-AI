@@ -1,26 +1,35 @@
-# Railway deployment plan (deferred)
+# Railway deployment
 
-Status: **deferred by the owner on 2026-11-30.** Railway project `egvox` (production environment) exists with one empty service `egvox-api` (no source, no variables, not running). Creating `egvox-web` and `egvox-clamav` failed: *Free plan resource provision limit exceeded* (the workspace already runs four services of another product). No EgvoX code is deployed.
+## Current deployment (2026-11-30)
+Railway workspace "EgvoX Projects", project `egvox` (`9b0c36c8-494d-48d9-9adc-0f06fc032492`), environment `production`, region
+Singapore (`asia-southeast1-eqsg3a`, closest to Supabase ap-southeast-1). The earlier project in another Railway account was
+left untouched (one empty service, never deployed).
 
-## Target topology
-| Service | Source | Notes |
+| Service | Source | Status |
 |---|---|---|
-| `egvox-web` | repo root `Dockerfile`, `railway.json` | Public domain. Next.js standalone BFF. |
-| `egvox-api` | root directory `backend`, `backend/Dockerfile`, `backend/railway.json` | Private only (reached via `egvox-api.railway.internal`); webhooks need a public domain for Stripe/Midtrans. In-process lifecycle and media workers. |
-| `egvox-clamav` | image `clamav/clamav:stable` | Private network only, TCP 3310, ~1.5–2 GB RAM. |
+| `egvox-web` | repo root `Dockerfile`, pinned commit | running; public domain `egvox-web-production.up.railway.app` |
+| `egvox-api` | `/backend`, `backend/Dockerfile`, pinned commit; IPv6 egress for the direct Supabase connection | builds; **fails closed at start until `DATABASE_URL` is set** |
+| `egvox-clamav` | `clamav/clamav:stable`, private network TCP 3310 | running within the plan's 1 GB limit with `CLAMAV_NO_FRESHCLAMD=true` (signature refresh disabled to avoid double loading). Signatures are those bundled in the image; redeploy the service regularly to refresh them, or raise the memory limit and re-enable freshclam. |
 
-Deploys are pinned to a reviewed commit (`connect-service-source` with `commitSha`), so pushes to `main` do not deploy automatically (AGENTS §10).
+Sources are pinned to reviewed commits (`commitSha`), so pushes to `main` never deploy automatically (AGENTS.md §10).
 
-## Variables (set in Railway only; never committed)
-- `egvox-api`: `SUPABASE_URL`, `DATABASE_URL` (dedicated login role, session pooler), `SUPABASE_SERVICE_ROLE_KEY` (entered by the owner as a sealed variable), `SUPABASE_ANON_KEY`, `PUBLIC_WEB_URL`, `CORS_ORIGINS`, `INQUIRY_RATE_LIMIT_SECRET` (random), `CLAMAV_HOST=egvox-clamav.railway.internal`, optional SMTP, Stripe and Midtrans keys (sealed).
-- `egvox-web`: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `EGVOX_API_URL=http://egvox-api.railway.internal:8000`, `PUBLIC_SITE_URL`, `APP_ORIGINS`, build arg `NEXT_PUBLIC_SITE_URL`.
+## Variables
+Set by engineering (non-secret): `SUPABASE_URL`, `SUPABASE_ANON_KEY` (publishable key), `PUBLIC_WEB_URL`/`PUBLIC_SITE_URL`,
+`CORS_ORIGINS`/`APP_ORIGINS`, `EGVOX_API_URL` (private network), `CLAMAV_HOST`, worker flags, `PORT`.
 
-## Database login role
-The API connects as a dedicated LOGIN role that is a member of `egvox_api`, `egvox_worker` and `egvox_payments` (all NOLOGIN, RLS-subject). Create it at deploy time with a SCRAM verifier computed locally, so the plaintext password exists only in the Railway variable.
+**Owner-only secrets (never pass through chat or the repository):**
+1. Supabase SQL editor: `alter role egvox_app password '<new strong password>';` — `egvox_app` is a LOGIN role with no table
+   privileges that can only switch to the RLS-subject roles `egvox_api`, `egvox_worker`, `egvox_payments`.
+2. Railway `egvox-api` variables:
+   - `DATABASE_URL=postgresql://egvox_app:<password>@db.chbnaxhkklwudynedhki.supabase.co:5432/postgres?sslmode=require`
+   - `SUPABASE_SERVICE_ROLE_KEY` (private media storage), `INQUIRY_RATE_LIMIT_SECRET` (random 48+ characters)
+   - `SUPABASE_JWT_SECRET` only if the project still signs user tokens with HS256 (JWKS is used otherwise)
+   - optional: `SMTP_*`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_IRIS_CREATOR_KEY`
+3. Supabase Auth: custom SMTP; Site URL `https://egvox-web-production.up.railway.app`; redirect allowlist
+   `https://egvox-web-production.up.railway.app/verify-email` (and `/id/verify-email`).
+4. Webhooks (when payment keys exist): Stripe → `https://egvox-api-production.up.railway.app/api/v1/webhooks/stripe`,
+   Midtrans → `https://egvox-api-production.up.railway.app/api/v1/webhooks/midtrans`.
 
-## To resume
-1. Owner: upgrade the Railway workspace (or free capacity).
-2. Create `egvox-web` and `egvox-clamav`; set root directory/Dockerfile paths; pin sources to the release commit.
-3. Create the DB login role and set variables; owner adds sealed secrets.
-4. Configure Supabase Auth: custom SMTP, Site URL and redirect allowlist (`https://<web-domain>/verify-email`).
-5. Deploy, verify each deployment reaches SUCCESS and `/health`, then record evidence. No real transactions or real-user tests are part of verification (AGENTS §9).
+After the variables are saved, deploy the staged changes in Railway; the API then starts, connects as `egvox_app` and runs
+its in-process lifecycle and media workers. Verification is limited to deployment status, health checks and logs — no real
+transactions or real-user tests (AGENTS.md §9).

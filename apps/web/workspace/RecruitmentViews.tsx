@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { egvoxApi } from '@/lib/egvox-api';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { WorkOrderMediaSection } from './MediaViews';
+import { WorkOrderCaptureSection } from './CaptureViews';
 import { card, FeeVersion, FeeWaterfall, formatMinor, idempotencyKey, input, LoadingBlock, Notice, primaryBtn, secondaryBtn, StatusPill, toMinor } from './recruitment-ui';
 
 type Org = { id: string; kind: 'vendor' | 'enterprise'; legal_name: string };
@@ -18,7 +19,7 @@ type OfferDetail = Offer & { viewer_role: 'recruiter' | 'freelancer'; clarificat
 const useLocale = () => { const { locale } = useAppState(); return { locale, id: locale === 'id' }; };
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
-async function activeVendorOrg(): Promise<Org | null> {
+export async function activeVendorOrg(): Promise<Org | null> {
   const orgs = await egvoxApi<{ items: Org[] }>('/organizations');
   const vendor = (orgs.items || []).find((o) => o.kind === 'vendor') || null;
   if (vendor) await egvoxApi('/organizations/' + vendor.id + '/context', { method: 'POST', body: '{}' });
@@ -256,6 +257,7 @@ export const WorkOrderDetailView: React.FC<{ workOrderId: string }> = ({ workOrd
         <label className="text-xs font-semibold md:col-span-2">{id ? 'Alasan' : 'Reason'}<input required minLength={5} value={cr.reason} onChange={(e) => setCr({ ...cr, reason: e.target.value })} className={input} /></label>
         <div><button className={primaryBtn}>{id ? 'Ajukan Change Request' : 'Propose Change Request'}</button></div></form>}
     </section>
+    <div id="capture"><WorkOrderCaptureSection workOrderId={w.id} /></div>
     <div id="media"><WorkOrderMediaSection workOrderId={w.id} workOrderStatus={w.status} /></div>
     <section className={card}><h2 className="font-bold">{id ? 'Versi ketentuan' : 'Terms versions'}</h2><ul className="mt-2 text-xs">{w.terms_versions.map((t) => <li key={t.version_number}>v{t.version_number} · {t.source} · {new Date(t.created_at).toLocaleString()}</li>)}</ul></section></main>;
 };

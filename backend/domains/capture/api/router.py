@@ -362,6 +362,10 @@ async def work_order_capture(work_order_id: UUID, actor: Actor = Depends(require
     if w["party"] == "organization":
         specs = [_row(r) for r in await db.fetch("""select v.id version_id,v.version,s.id specification_id,s.title from public.capture_specification_versions v
           join public.capture_specifications s on s.id=v.specification_id where s.project_id=$1::uuid order by s.title,v.version desc""", w["project_id"])]
+        sops = await db.fetch("""select o.id,o.specification_id,o.version,o.title from public.capture_sop_versions o
+          join public.capture_specifications s on s.id=o.specification_id where s.project_id=$1::uuid order by o.version desc""", w["project_id"])
+        for sp in specs:
+            sp["sop_versions"] = [_row(o) for o in sops if str(o["specification_id"]) == sp["specification_id"]]
     return {"work_order": {"id": w["id"], "code": w["code"], "status": w["status"]}, "viewer_role": w["party"], "binding": b,
             "acknowledged": bool(ack), "acknowledged_at": ack["acknowledged_at"] if ack else None, "statement": statement,
             "sessions": [_row(s) for s in sessions], "available_spec_versions": specs}
