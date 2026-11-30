@@ -1,18 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isAllowedOrigin, siteOrigin, supabaseAuthConfig } from '@/lib/server-env';
 
 const ACCESS = 'egvox_access';
 const REFRESH = 'egvox_refresh';
 const CSRF = 'egvox_csrf';
 
 function config() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) throw new Error('Supabase public URL/key are not configured');
-  return { url: url.replace(/\/$/, ''), key };
+  return supabaseAuthConfig();
 }
 function sameOrigin(request: NextRequest) {
-  const origin = request.headers.get('origin');
-  return Boolean(origin && origin === request.nextUrl.origin);
+  return isAllowedOrigin(request, request.headers.get('origin'));
 }
 function validCsrf(request: NextRequest) {
   return sameOrigin(request) && request.cookies.get(CSRF)?.value &&
@@ -89,7 +86,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
     case 'signup':
       if (typeof body.email !== 'string' || body.email.length > 254 || typeof body.password !== 'string' || body.password.length < 12 || body.password.length > 256 || body.password.length > 256 || typeof body.full_name !== 'string' || body.full_name.trim().length < 2 || body.full_name.trim().length > 120) return failure(422, 'Valid name, email and 12–256 character password are required');
       const persona = ['freelancer','vendor','enterprise'].includes(body.requested_persona) ? body.requested_persona : 'freelancer';
-      result = await supabase('signup?redirect_to=' + encodeURIComponent(request.nextUrl.origin + '/verify-email?persona=' + persona), 'POST', { email: body.email, password: body.password, data: { full_name: body.full_name.trim() } });
+      result = await supabase('signup?redirect_to=' + encodeURIComponent(siteOrigin(request) + '/verify-email?persona=' + persona), 'POST', { email: body.email, password: body.password, data: { full_name: body.full_name.trim() } });
       break;
     case 'signin':
       if (typeof body.email !== 'string' || body.email.length > 254 || typeof body.password !== 'string' || body.password.length > 256) return failure(422, 'Valid email and password are required');
@@ -115,12 +112,23 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
     }
     case 'recover':
       if (typeof body.email !== 'string' || body.email.length > 254) return failure(422, 'Valid email is required');
-      result = await supabase('recover?redirect_to=' + encodeURIComponent(request.nextUrl.origin + '/verify-email'), 'POST', { email: body.email });
+      result = await supabase('recover?redirect_to=' + encodeURIComponent(siteOrigin(request) + '/verify-email'), 'POST', { email: body.email });
       break;
     case 'verify':
       if (typeof body.token_hash !== 'string' || body.token_hash.length < 20 || body.token_hash.length > 256 || !['signup', 'email', 'recovery', 'invite', 'magiclink'].includes(body.type)) return failure(422, 'Verification token and valid type are required');
       result = await supabase('verify', 'POST', { token_hash: body.token_hash, type: body.type });
       break;
+    case 'exchange': {
+      // Supabase's default e-mail templates return tokens in the URL fragment. The page posts them here once; the
+      // access token is validated with Supabase before httpOnly cookies are set, and the fragment is then discarded.
+      if (typeof body.access_token !== 'string' || body.access_token.length < 20 || body.access_token.length > 8192
+        || typeof body.refresh_token !== 'string' || body.refresh_token.length < 8 || body.refresh_token.length > 512) return failure(422, 'Valid session tokens are required');
+      const check = await supabase('user', 'GET', undefined, body.access_token);
+      if (!check.response.ok) return failure(401, 'The verification link is invalid or has expired');
+      const expires = Number(body.expires_in);
+      result = { response: check.response, data: { access_token: body.access_token, refresh_token: body.refresh_token, expires_in: Number.isFinite(expires) && expires > 0 ? Math.min(expires, 86400) : 3600, user: check.data } };
+      break;
+    }
     case 'update-password':
       if (!access || typeof body.password !== 'string' || body.password.length < 12) return failure(422, 'Authenticated session and 12-character password are required');
       result = await supabase('user', 'PUT', { password: body.password }, access);
@@ -162,6 +170,5 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
     challenge: action === 'mfa-challenge' ? result.data : undefined,
   });
   if (result.data?.access_token) setSession(response, result.data);
-  if (action === 'verify' && result.data?.access_token) setSession(response, result.data);
-  return response;
+    return response;
 }

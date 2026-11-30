@@ -1,12 +1,13 @@
 import type { PublicContentDTO, PublicContentListDTO, PublicContentType } from '@/packages/api-contracts';
 
-const API_BASE = process.env.EGVOX_API_URL?.replace(/\/$/, '');
+import { apiBaseUrl } from './server-env';
 
 export async function fetchPublishedContent(
   contentType: PublicContentType,
   slug: string,
   locale: 'id' | 'en' = 'id'
 ): Promise<PublicContentDTO | null> {
+  const API_BASE = apiBaseUrl();
   if (!API_BASE) return null;
   try {
     const response = await fetch(
@@ -25,6 +26,7 @@ export async function fetchPublishedContentList(
   contentType: PublicContentType,
   locale: 'id' | 'en' = 'id'
 ): Promise<PublicContentDTO[]> {
+  const API_BASE = apiBaseUrl();
   if (!API_BASE) return [];
   const pageSize = 100;
   const allItems: PublicContentDTO[] = [];

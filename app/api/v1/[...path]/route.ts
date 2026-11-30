@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiBaseUrl, isAllowedOrigin, requestOrigin } from '@/lib/server-env';
 
 const ACCESS = 'egvox_access';
 const CSRF = 'egvox_csrf';
 function validCsrf(request: NextRequest) {
   const origin = request.headers.get('origin');
   const cookie = request.cookies.get(CSRF)?.value;
-  return Boolean(origin && origin === request.nextUrl.origin && cookie && cookie === request.headers.get('x-egvox-csrf'));
+  return Boolean(isAllowedOrigin(request, origin) && cookie && cookie === request.headers.get('x-egvox-csrf'));
 }
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
@@ -16,16 +17,16 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const publicInquiry = request.method === 'POST' && route === 'public/enterprise-inquiries';
   const isPublicRoute = publicRead || publicInquiry;
   if (!isPublicRoute && !access) return NextResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'Authentication required' } }, { status: 401 });
-  if (publicInquiry && request.headers.get('origin') !== request.nextUrl.origin) return NextResponse.json({ error: { code: 'ORIGIN_REJECTED', message: 'Same-origin request required' } }, { status: 403 });
+  if (publicInquiry && !isAllowedOrigin(request, request.headers.get('origin'))) return NextResponse.json({ error: { code: 'ORIGIN_REJECTED', message: 'Same-origin request required' } }, { status: 403 });
   if (!isPublicRoute && !['GET', 'HEAD', 'OPTIONS'].includes(request.method) && !validCsrf(request)) return NextResponse.json({ error: { code: 'CSRF_FAILED', message: 'CSRF validation failed' } }, { status: 403 });
-  const base = process.env.EGVOX_API_URL?.replace(/\/$/, '');
+  const base = apiBaseUrl();
   if (!base) return NextResponse.json({ error: { code: 'API_NOT_CONFIGURED', message: 'EgvoX API URL is not configured' } }, { status: 503 });
   const target = `${base}/api/v1/${path.map(encodeURIComponent).join('/')}${request.nextUrl.search}`;
   const headers = new Headers();
   const contentType = request.headers.get('content-type'); if (contentType) headers.set('content-type', contentType);
   const range = request.headers.get('range'); if (range) headers.set('range', range);
   if (access && !isPublicRoute) headers.set('authorization', `Bearer ${access}`);
-  if (publicInquiry) headers.set('origin', request.nextUrl.origin);
+  if (publicInquiry) headers.set('origin', requestOrigin(request));
   headers.set('x-request-id', request.headers.get('x-request-id') || crypto.randomUUID());
   const idempotencyKey = request.headers.get('idempotency-key'); if (idempotencyKey) headers.set('idempotency-key', idempotencyKey);
   const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.arrayBuffer();

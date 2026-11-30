@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiBaseUrl, supabaseAuthConfig } from '@/lib/server-env';
 
 const ACCESS = 'egvox_access';
 const REFRESH = 'egvox_refresh';
@@ -59,10 +60,10 @@ export async function middleware(request: NextRequest) {
   const prefix = isId ? '/id' : '';
   const search = new URLSearchParams(request.nextUrl.search); search.delete('locale');
   const login = prefix + '/login?next=' + encodeURIComponent(prefix + path + (search.size ? '?' + search.toString() : ''));
-  const api = process.env.EGVOX_API_URL?.replace(/\/$/, '');
-  const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!api || !supabase || !anon) return redirect(request, login);
+  const api = apiBaseUrl();
+  let supabase: string; let anon: string;
+  try { ({ url: supabase, key: anon } = supabaseAuthConfig()); } catch { return redirect(request, login); }
+  if (!api) return redirect(request, login);
 
   let access = request.cookies.get(ACCESS)?.value;
   const refresh = request.cookies.get(REFRESH)?.value;

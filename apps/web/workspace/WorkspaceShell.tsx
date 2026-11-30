@@ -11,7 +11,6 @@ import {
 import { EgvoXLogo } from '@/packages/design-system';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { egvoxApi } from '@/lib/egvox-api';
-import { GoogleWorkspacePluginPanel } from './GoogleWorkspacePluginPanel';
 import { FreelancerCapabilityManagementView } from './FreelancerCapabilityManagementView';
 import { VendorPortalView } from './VendorPortalView';
 import { VendorDiscoveryView } from './VendorDiscoveryView';
@@ -165,6 +164,12 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
       ['/account/security', isId ? 'Keamanan & MFA' : 'Security & MFA'], ['/account/organizations', isId ? 'Organisasi & anggota tim' : 'Organizations & team members']].map(([href, label]) =>
       <Link key={href} href={href} className="rounded-xl border border-[var(--egvox-border-default)] p-3 text-sm font-semibold hover:bg-[var(--egvox-bg-subtle)]">{label} →</Link>)}</div></section>;
 
+  // The former client-side Google Workspace plugin signed users in with a separate Firebase identity and requested
+  // Gmail/Drive scopes in the browser, bypassing Supabase Auth and FastAPI (AGENTS.md §4–5); it was removed. A
+  // server-side Google Drive intake adapter is optional in Phase 09 and is not enabled.
+  const integrationsPanel = <PhaseUnavailable locale={locale} title={isId ? 'Integrasi Google Workspace' : 'Google Workspace integration'} phase={isId ? 'Tidak aktif — adaptor Google Drive sisi server bersifat opsional' : 'Not enabled — server-side Google Drive intake adapter is optional'}
+    description={isId ? 'Video dikirim melalui upload privat EgvoX pada Work Order. Tautan Drive pribadi tidak diterima sebagai bukti pengiriman.' : 'Videos are submitted through EgvoX private upload on a Work Order. Personal Drive links are not accepted as proof of delivery.'} />;
+
   const phase = (title: string, phaseLabel: string) => <PhaseUnavailable locale={locale} title={title} phase={phaseLabel} />;
 
   const body = (): React.ReactNode => {
@@ -180,7 +185,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'delivery': return phase(isId ? 'Pengiriman Dataset' : 'Deliveries', 'Phase 13 — Dataset Packaging & Delivery');
         case 'earnings': return <FreelancerEarningsView />;
         case 'profile': case 'settings': case 'team': return accountPanel;
-        case 'plugins': return <GoogleWorkspacePluginPanel />;
+        case 'plugins': return integrationsPanel;
         default: break;
       }
     } else if (persona === 'vendor') {
@@ -194,7 +199,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'delivery': return phase(isId ? 'Pengiriman & Manifest' : 'Deliveries & Manifest', 'Phase 13 — Dataset Packaging & Delivery');
         case 'billing': return <VendorBillingView />;
         case 'team': case 'settings': case 'profile': return accountPanel;
-        case 'plugins': return <GoogleWorkspacePluginPanel />;
+        case 'plugins': return integrationsPanel;
         default: break;
       }
     } else {
@@ -206,7 +211,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'billing': return phase(isId ? 'Faktur & Penagihan' : 'Invoices & Billing', 'Phase 16 — Enterprise invoicing via Official Projects');
         case 'reports': return phase(isId ? 'Laporan & Analitik' : 'Reports & Analytics', 'Phase 17 — Control Plane Reports');
         case 'team': case 'settings': case 'profile': return accountPanel;
-        case 'plugins': return <GoogleWorkspacePluginPanel />;
+        case 'plugins': return integrationsPanel;
         default: break;
       }
     }
