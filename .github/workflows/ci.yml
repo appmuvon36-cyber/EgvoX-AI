@@ -170,6 +170,8 @@ jobs:
         run: supabase test db supabase/tests/phase07_negotiation_work_orders.test.sql
       - name: Run Phase 08 regional payments and ledger pgTAP tests
         run: supabase test db supabase/tests/phase08_regional_payments_ledger.test.sql
+      - name: Run Phase 09 private media storage pgTAP tests
+        run: supabase test db supabase/tests/phase09_private_media_storage.test.sql
       - name: Install FFmpeg for isolated media pipeline validation
         run: |
           sudo apt-get update

@@ -16,6 +16,7 @@ from domains.vendor.api.router import router as vendor_router
 from domains.discovery.api.router import router as discovery_router
 from domains.contracts.api.router import router as contracts_router
 from domains.payments.api.router import router as payments_router
+from domains.media.api.router import router as media_router
 
 logger = logging.getLogger("egvox.api")
 
@@ -45,18 +46,34 @@ async def lifespan(app: FastAPI):
         worker_task = asyncio.create_task(
             supervise_lifecycle_worker(), name="egvox-freelancer-lifecycle-worker"
         )
+    media_task = None
+    if settings.media_worker_enabled:
+        from workers.media_pipeline import run_media_worker
+
+        async def supervise_media_worker():
+            while True:
+                try:
+                    await run_media_worker()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    logger.exception("media_worker_start_failed; retrying")
+                    await asyncio.sleep(max(10, settings.media_worker_poll_seconds * 5))
+
+        media_task = asyncio.create_task(supervise_media_worker(), name="egvox-media-worker")
     try:
         yield
     finally:
-        if worker_task:
-            worker_task.cancel()
-            try:
-                await asyncio.wait_for(worker_task, timeout=15)
-            except (asyncio.CancelledError, TimeoutError):
-                pass
+        for task in (worker_task, media_task):
+            if task:
+                task.cancel()
+                try:
+                    await asyncio.wait_for(task, timeout=15)
+                except (asyncio.CancelledError, TimeoutError):
+                    pass
         await app.state.pool.close()
 
-app = FastAPI(title="EgvoX Identity & Organizations API", version="1.0.0",
+app = FastAPI(title="EgvoX API", version="1.0.0",
     openapi_url="/api/v1/openapi.json", docs_url="/api/v1/docs", redoc_url=None, lifespan=lifespan)
 
 @app.middleware("http")
@@ -113,3 +130,4 @@ app.include_router(vendor_router, prefix="/api/v1")
 app.include_router(discovery_router, prefix="/api/v1")
 app.include_router(contracts_router, prefix="/api/v1")
 app.include_router(payments_router, prefix="/api/v1")
+app.include_router(media_router, prefix="/api/v1")

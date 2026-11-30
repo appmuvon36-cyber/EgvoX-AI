@@ -31,6 +31,19 @@ class Settings(BaseSettings):
     midtrans_is_production: bool = False
     midtrans_iris_creator_key: str | None = None
     webhook_max_body_bytes: int = 1_000_000
+    # Phase 09 private media. Storage access is server-side with the service-role key; uploads use short-lived signed
+    # TUS tokens. Malware scanning uses a clamd daemon (INSTREAM); when unset, media stays quarantined (fail closed).
+    supabase_anon_key: str | None = None
+    media_upload_session_ttl_seconds: int = 7200
+    media_download_url_ttl_seconds: int = 300
+    media_max_upload_bytes: int = 5 * 1024 * 1024 * 1024
+    media_max_duration_seconds: int = 4 * 3600
+    media_rejected_retention_days: int = 30
+    media_worker_enabled: bool = True
+    media_worker_poll_seconds: int = 5
+    clamav_host: str | None = None
+    clamav_port: int = 3310
+    clamav_timeout_seconds: int = 600
     lifecycle_worker_enabled: bool = True
     lifecycle_worker_poll_seconds: int = 3
     lifecycle_worker_lease_seconds: int = 600
