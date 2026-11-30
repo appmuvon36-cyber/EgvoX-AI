@@ -13,6 +13,12 @@ class CommissionPolicy:
     platform_fee_payer: Literal["recruiter", "freelancer"]
     processing_fee_bps: int
     withholding_bps: int
+    fee_model: str = "legacy_v1"
+    admin_fee_bps: int = 0
+    admin_fee_fixed_minor: int = 0
+    transaction_fee_bps: int = 0
+    transaction_fee_fixed_minor: int = 0
+    region: str | None = None
 
 
 @dataclass(frozen=True)
@@ -26,6 +32,8 @@ class FeeWaterfall:
     withholding_minor: int
     recruiter_total_minor: int
     freelancer_net_minor: int
+    admin_fee_minor: int = 0
+    transaction_fee_minor: int = 0
 
     def as_dict(self) -> dict:
         return dict(self.__dict__)
@@ -44,9 +52,13 @@ def compute_waterfall(gross_minor: int, policy: CommissionPolicy) -> FeeWaterfal
     platform = bps_of(gross_minor, policy.platform_fee_bps)
     processing = bps_of(gross_minor, policy.processing_fee_bps)
     withholding = bps_of(gross_minor, policy.withholding_bps)
+    admin = bps_of(gross_minor, policy.admin_fee_bps) + policy.admin_fee_fixed_minor
+    transaction = bps_of(gross_minor, policy.transaction_fee_bps) + policy.transaction_fee_fixed_minor
+    if policy.fee_model == "freelancer_borne_v2" and (policy.platform_fee_payer != "freelancer" or processing):
+        raise ValueError("freelancer-borne policies charge no recruiter-side fees")
     recruiter_total = gross_minor + processing + (platform if policy.platform_fee_payer == "recruiter" else 0)
-    net = gross_minor - withholding - (platform if policy.platform_fee_payer == "freelancer" else 0)
+    net = gross_minor - withholding - admin - transaction - (platform if policy.platform_fee_payer == "freelancer" else 0)
     if net < 0:
         raise ValueError("fees exceed the freelancer gross amount")
     return FeeWaterfall(policy.currency, policy.version, gross_minor, platform, policy.platform_fee_payer, processing,
-                        withholding, recruiter_total, net)
+                        withholding, recruiter_total, net, admin, transaction)

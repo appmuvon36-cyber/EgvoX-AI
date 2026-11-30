@@ -37,20 +37,17 @@ def test_fee_rounding_is_half_up_and_rejects_invalid_amounts():
         compute_waterfall(101, CommissionPolicy(3, "IDR", 5000, "freelancer", 0, 5000))
 
 
-def test_default_funding_gateway_fails_closed():
-    gateway = get_funding_gateway()
-    assert isinstance(gateway, UnconfiguredFundingGateway) and gateway.name == "none"
+def test_unconfigured_funding_gateway_fails_closed():
+    gateway = UnconfiguredFundingGateway()
     check = asyncio.run(gateway.check_available("org", "IDR", 1))
     reservation = asyncio.run(gateway.reserve("org", "IDR", 1, "key"))
     assert check.status == "provider_not_configured"
     assert reservation.status == "failed" and reservation.provider_reference is None
 
 
-def test_unknown_provider_name_still_fails_closed(monkeypatch):
-    from shared.config import settings
-    monkeypatch.setattr(settings, "payment_provider", "stripe")
-    gateway = get_funding_gateway()
-    assert asyncio.run(gateway.check_available("org", "IDR", 1)).reason == "provider_adapter_not_implemented"
+def test_production_dependency_is_ledger_backed():
+    import inspect
+    assert "LedgerFundingGateway" in inspect.getsource(get_funding_gateway)
 
 
 def test_offer_terms_require_balanced_milestones_timezones_and_no_extras():

@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from domains.contracts.fees import CommissionPolicy, compute_waterfall
 from domains.contracts.funding import FundingGateway, get_funding_gateway
+from domains.payments.regions import CURRENCY_REGION, REGIONS, region_for_country
 from domains.discovery.api.router import _active_policy, _evaluate_one, _loads, _project_for_discovery
 from domains.freelancer.api.common import _contains_commercial_text
 from shared.security import Actor, db_connection, rate_limit, require_actor, require_permission, require_recent_mfa
@@ -30,8 +31,8 @@ router = APIRouter(tags=["negotiation, work orders and contracts"])
 
 PriceBasis = Literal["fixed", "hourly", "accepted_video_hour", "session", "task", "frame", "clip", "annotation_unit", "qa_unit", "project", "milestone"]
 OFFER_OPEN = ("sent", "viewed")
-FAIL_CLOSED_NOTICE = ("Binding offers require provider-confirmed settled funds. No payment provider is configured yet "
-                      "(Phase 08), so the offer stays in draft and nothing was sent or reserved.")
+FAIL_CLOSED_NOTICE = ("Binding offers require provider-settled Recruitment Balance in the organization's regional ledger "
+                      "(Stripe/USD or Midtrans/IDR). Requirements are not met, so the offer stays in draft and nothing was reserved.")
 
 
 # ---------------------------------------------------------------------------------------------- input contracts
@@ -177,12 +178,15 @@ class ChangeDecisionInput(BaseModel):
 
 
 class CommissionPolicyInput(BaseModel):
+    """Freelancer-borne fee schedule (ADR-0003): service + admin + transaction fees, plus statutory withholding."""
     model_config = ConfigDict(extra="forbid")
-    currency: str = Field(pattern=r"^[A-Z]{3}$")
-    platform_fee_bps: int = Field(ge=0, le=5000)
-    platform_fee_payer: Literal["recruiter", "freelancer"]
-    processing_fee_bps: int = Field(ge=0, le=2000)
-    withholding_bps: int = Field(ge=0, le=5000)
+    currency: Literal["USD", "IDR"]
+    service_fee_bps: int = Field(ge=0, le=5000)
+    admin_fee_bps: int = Field(default=0, ge=0, le=2000)
+    admin_fee_fixed_minor: int = Field(default=0, ge=0, le=10**10)
+    transaction_fee_bps: int = Field(default=0, ge=0, le=2000)
+    transaction_fee_fixed_minor: int = Field(default=0, ge=0, le=10**10)
+    withholding_bps: int = Field(default=0, ge=0, le=5000)
     description: str = Field(min_length=10, max_length=2000)
 
 
@@ -259,13 +263,15 @@ async def _audit(db, action: str, target_type: str, target_id: str, metadata: di
 
 
 async def _policy(db, currency: str) -> CommissionPolicy:
-    row = await db.fetchrow("""select version,currency,platform_fee_bps,platform_fee_payer,processing_fee_bps,withholding_bps
-      from public.commission_policies where currency=$1 order by version desc limit 1""", currency)
+    row = await db.fetchrow("""select version,currency,platform_fee_bps,platform_fee_payer,processing_fee_bps,withholding_bps,fee_model,
+      admin_fee_bps,admin_fee_fixed_minor,transaction_fee_bps,transaction_fee_fixed_minor,region
+      from public.commission_policies where currency=$1 and fee_model='freelancer_borne_v2' order by version desc limit 1""", currency)
     if not row:
-        raise HTTPException(409, f"No commission and fee disclosure policy is configured for {currency}. A platform finance "
+        raise HTTPException(409, f"No freelancer-borne fee policy is configured for {currency}. A platform finance "
                                  "administrator must publish one before offers can be prepared.")
     return CommissionPolicy(row["version"], row["currency"].strip(), row["platform_fee_bps"], row["platform_fee_payer"],
-                            row["processing_fee_bps"], row["withholding_bps"])
+                            row["processing_fee_bps"], row["withholding_bps"], row["fee_model"], row["admin_fee_bps"],
+                            int(row["admin_fee_fixed_minor"]), row["transaction_fee_bps"], int(row["transaction_fee_fixed_minor"]), row["region"])
 
 
 async def _request(db, actor: Actor, request_id: UUID, permission: str, lock: bool = False) -> dict:
@@ -321,11 +327,11 @@ async def _insert_version(db, offer_id: str, number: int, actor: Actor, role: st
     fees = compute_waterfall(int(terms["freelancer_gross_minor"]), policy)
     await db.execute("""insert into public.offer_versions(offer_id,version_number,author_user_id,author_role,action,terms,changed_fields,reason,
         currency,commission_policy_version,freelancer_gross_minor,platform_fee_minor,platform_fee_payer,processing_fee_minor,withholding_minor,
-        recruiter_total_minor,freelancer_net_minor)
-      values($1::uuid,$2,$3::uuid,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)""",
+        recruiter_total_minor,freelancer_net_minor,admin_fee_minor,transaction_fee_minor)
+      values($1::uuid,$2,$3::uuid,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)""",
       offer_id, number, actor.user_id, role, action, json.dumps(terms), changed, reason, fees.currency, fees.commission_policy_version,
       fees.freelancer_gross_minor, fees.platform_fee_minor, fees.platform_fee_payer, fees.processing_fee_minor, fees.withholding_minor,
-      fees.recruiter_total_minor, fees.freelancer_net_minor)
+      fees.recruiter_total_minor, fees.freelancer_net_minor, fees.admin_fee_minor, fees.transaction_fee_minor)
     return fees.as_dict()
 
 
@@ -335,8 +341,7 @@ async def _event(db, offer_id: str, version: int, actor: Actor, event: str, reas
 
 
 async def _reserved_total(db, offer_id: str) -> int:
-    return int(await db.fetchval("""select coalesce(sum(amount_minor),0) from public.fund_reservations
-      where offer_id=$1::uuid and status in ('reserved','authorized','committed')""", offer_id))
+    return int(await db.fetchval("select coalesce(public.offer_reserved_minor($1::uuid),0)", offer_id))
 
 
 async def _funding_gate(db, actor: Actor, offer: dict, version: dict, gateway: FundingGateway, idempotency_key: str) -> list[str]:
@@ -375,7 +380,7 @@ async def _funding_gate(db, actor: Actor, offer: dict, version: dict, gateway: F
         await _event(db, offer["id"], version["version_number"], actor, event, ",".join(reasons))
         return reasons
     if required > 0:
-        result = await gateway.reserve(offer["organization_id"], version["currency"], required, idempotency_key)
+        result = await gateway.reserve(offer["organization_id"], version["currency"], required, idempotency_key, reference_id=offer["id"])
         confirmed = result.status in ("reserved", "authorized") and result.provider != "none" and result.provider_reference
         await db.execute("""insert into public.fund_reservations(organization_id,offer_id,offer_version,currency,amount_minor,status,provider,
             provider_reference,idempotency_key_hash,failure_reason,created_by) values($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11::uuid)
@@ -398,7 +403,7 @@ def _offer_out(offer: dict, version: dict | None = None) -> dict:
     if version:
         out["latest_version"] = {k: version[k] for k in ("version_number", "author_role", "action", "terms", "changed_fields", "reason",
             "currency", "freelancer_gross_minor", "platform_fee_minor", "platform_fee_payer", "processing_fee_minor", "withholding_minor",
-            "recruiter_total_minor", "freelancer_net_minor", "created_at")}
+            "recruiter_total_minor", "freelancer_net_minor", "admin_fee_minor", "transaction_fee_minor", "created_at")}
     return out
 
 
@@ -425,12 +430,15 @@ async def publish_commission_policy(payload: CommissionPolicyInput, _rate=Depend
     await require_permission(db, actor, "commission.policy.manage")
     require_recent_mfa(actor)
     version = int(await db.fetchval("select coalesce(max(version),0)+1 from public.commission_policies"))
+    region = CURRENCY_REGION[payload.currency]
     await db.execute("""insert into public.commission_policies(version,currency,platform_fee_bps,platform_fee_payer,processing_fee_bps,withholding_bps,
-        description,created_by) values($1,$2,$3,$4,$5,$6,$7,$8::uuid)""", version, payload.currency, payload.platform_fee_bps,
-        payload.platform_fee_payer, payload.processing_fee_bps, payload.withholding_bps, payload.description, actor.user_id)
+        description,created_by,region,fee_model,admin_fee_bps,admin_fee_fixed_minor,transaction_fee_bps,transaction_fee_fixed_minor)
+        values($1,$2,$3,'freelancer',0,$4,$5,$6::uuid,$7,'freelancer_borne_v2',$8,$9,$10,$11)""", version, payload.currency, payload.service_fee_bps,
+        payload.withholding_bps, payload.description, actor.user_id, region, payload.admin_fee_bps, payload.admin_fee_fixed_minor,
+        payload.transaction_fee_bps, payload.transaction_fee_fixed_minor)
     await db.execute("select public.write_phase07_audit_event('finance.commission_policy_published','commission_policy',$1::uuid,$2::jsonb)",
                      str(UUID(int=version)), json.dumps(payload.model_dump()))
-    return {"version": version, **payload.model_dump()}
+    return {"version": version, "region": region, "fee_payer": "freelancer", **payload.model_dump()}
 
 
 # ---------------------------------------------------------------------------------------------- recruitment requests
@@ -481,6 +489,11 @@ async def create_offer(request_id: UUID, payload: CreateOfferInput, _rate=Depend
             raise HTTPException(422, "Offers can only be prepared for candidates on this recruitment request")
         if payload.terms.deadline <= datetime.now(timezone.utc):
             raise HTTPException(422, "Offer deadline must be in the future")
+        profile_region = await db.fetchval("select region from public.billing_profiles where organization_id=$1::uuid", req["organization_id"])
+        org_country = await db.fetchval("select country_code from public.organizations where id=$1::uuid", req["organization_id"])
+        expected_region = profile_region or region_for_country(org_country or "")
+        if REGIONS[expected_region].currency != payload.terms.currency:
+            raise HTTPException(422, f"This organization transacts in the {expected_region} region; offers must be in {REGIONS[expected_region].currency}.")
         policy = await _policy(db, payload.terms.currency)
         row = await db.fetchrow("""insert into public.offers(request_id,organization_id,project_id,freelancer_user_id,listing_id,currency,
             commission_policy_version,created_by) values($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6,$7,$8::uuid)
@@ -524,6 +537,11 @@ async def recruitment_inbox(actor: Actor = Depends(require_actor), db=Depends(db
 async def get_offer(offer_id: UUID, actor: Actor = Depends(require_actor), db=Depends(db_connection)):
     offer = await _offer(db, offer_id, lock=True)
     role = await _party(db, actor, offer)
+    if offer["status"] in OFFER_OPEN and offer["effective_status"] == "expired":
+        await db.execute("update public.offers set status='expired',decided_at=now(),updated_at=now() where id=$1::uuid", offer["id"])
+        await db.fetchval("select public.transition_offer_reservations($1::uuid,'release')", offer["id"])
+        await _event(db, offer["id"], offer["current_version"], actor, "expired")
+        offer = await _offer(db, offer_id)
     if role == "freelancer" and offer["status"] == "sent" and offer["effective_status"] == "sent":
         await db.execute("update public.offers set status='viewed',viewed_at=now(),updated_at=now() where id=$1::uuid", offer["id"])
         await _event(db, offer["id"], offer["current_version"], actor, "viewed")
@@ -645,7 +663,7 @@ async def counteroffer(offer_id: UUID, payload: CounterofferInput, _rate=Depends
 
 async def _create_agreement(db, offer: dict, version: dict) -> str:
     fees = {k: version[k] for k in ("currency", "freelancer_gross_minor", "platform_fee_minor", "platform_fee_payer", "processing_fee_minor",
-                                    "withholding_minor", "recruiter_total_minor", "freelancer_net_minor")}
+                                    "withholding_minor", "recruiter_total_minor", "freelancer_net_minor", "admin_fee_minor", "transaction_fee_minor")}
     return await db.fetchval("""insert into public.agreements(offer_id,offer_version,organization_id,freelancer_user_id,terms_sha256)
       values($1::uuid,$2,$3::uuid,$4::uuid,$5) returning id::text""", offer["id"], version["version_number"], offer["organization_id"],
       offer["freelancer_user_id"], terms_sha256(version["terms"], fees))
@@ -699,7 +717,7 @@ async def _terminal(db, actor: Actor, offer_id: UUID, target: str, allowed_role:
         if offer["effective_status"] not in allowed:
             raise HTTPException(409, "Offer cannot change state now")
         await db.execute("update public.offers set status=$2,decided_at=now(),updated_at=now() where id=$1::uuid", offer["id"], target)
-        # Reservation release is provider-confirmed and belongs to the Phase 08 adapter; no local state claims a release.
+        await db.fetchval("select public.transition_offer_reservations($1::uuid,'release')", offer["id"])
         await _event(db, offer["id"], offer["current_version"], actor, target, payload.reason)
         other = offer["created_by"] if role == "freelancer" else offer["freelancer_user_id"]
         if offer["status"] != "draft":
@@ -772,7 +790,7 @@ async def get_agreement(agreement_id: UUID, actor: Actor = Depends(require_actor
     version = await db.fetchrow("select * from public.offer_versions where offer_id=$1::uuid and version_number=$2", row["offer_id"], row["offer_version"])
     out["terms"] = _loads(version["terms"], {})
     out["fees"] = {k: version[k] for k in ("freelancer_gross_minor", "platform_fee_minor", "platform_fee_payer", "processing_fee_minor",
-                                            "withholding_minor", "recruiter_total_minor", "freelancer_net_minor")}
+                                            "withholding_minor", "recruiter_total_minor", "freelancer_net_minor", "admin_fee_minor", "transaction_fee_minor")}
     out["fees"]["currency"] = version["currency"].strip()
     out["viewer_role"] = "freelancer" if row["freelancer_user_id"] == actor.user_id else "recruiter"
     return out
@@ -811,14 +829,19 @@ async def confirm_agreement(agreement_id: UUID, idempotency_key: str | None = He
         version = await db.fetchrow("select * from public.offer_versions where offer_id=$1::uuid and version_number=$2", current["offer_id"], current["offer_version"])
         terms = _loads(version["terms"], {})
         fees = {k: version[k] for k in ("freelancer_gross_minor", "platform_fee_minor", "platform_fee_payer", "processing_fee_minor",
-                                         "withholding_minor", "recruiter_total_minor", "freelancer_net_minor")}
+                                         "withholding_minor", "recruiter_total_minor", "freelancer_net_minor", "admin_fee_minor", "transaction_fee_minor")}
         fees["currency"] = version["currency"].strip()
         fees["commission_policy_version"] = version["commission_policy_version"]
         code = "WO-" + datetime.now(timezone.utc).strftime("%Y%m%d") + "-" + secrets.token_hex(4).upper()
-        # Funding is confirmed only by provider capture/commit (Phase 08); Phase 07 Work Orders start funding_pending.
+        # Phase 08: commit the ledger-backed reservation (reserved -> committed). The Work Order is funding_confirmed only when
+        # provider-settled funds covering the full recruiter total are committed; otherwise it stays funding_pending.
+        await db.fetchval("select public.transition_offer_reservations($1::uuid,'commit')", offer["id"])
+        committed = int(await db.fetchval("""select coalesce(sum(amount_minor),0) from public.fund_reservations where offer_id=$1::uuid
+          and status='committed' and provider='egvox_ledger'""", offer["id"]))
+        wo_status = "funding_confirmed" if committed >= int(version["recruiter_total_minor"]) else "funding_pending"
         work_order_id = await db.fetchval("""insert into public.work_orders(code,agreement_id,offer_id,organization_id,project_id,freelancer_user_id,status,currency)
-          values($1,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6::uuid,'funding_pending',$7) returning id::text""", code, agreement_id, offer["id"],
-          offer["organization_id"], offer["project_id"], offer["freelancer_user_id"], fees["currency"])
+          values($1,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6::uuid,$7,$8) returning id::text""", code, agreement_id, offer["id"],
+          offer["organization_id"], offer["project_id"], offer["freelancer_user_id"], wo_status, fees["currency"])
         await db.execute("""insert into public.work_order_term_versions(work_order_id,version_number,terms,fee_snapshot,source,created_by)
           values($1::uuid,1,$2::jsonb,$3::jsonb,'accepted_offer',$4::uuid)""", work_order_id, json.dumps(terms), json.dumps(fees), actor.user_id)
         for index, milestone in enumerate(terms.get("milestones", []), start=1):
@@ -831,7 +854,7 @@ async def confirm_agreement(agreement_id: UUID, idempotency_key: str | None = He
         await _audit(db, "contract.agreement_signed", "agreement", str(agreement_id), {"work_order_id": work_order_id})
         await _audit(db, "contract.work_order_created", "work_order", work_order_id, {"code": code})
         for recipient in {str(offer["created_by"]), str(offer["freelancer_user_id"])} - {actor.user_id}:
-            await _notify(db, recipient, "contract.work_order_created", "Work Order created", f"Work Order {code} was created. Funding is pending provider confirmation.",
+            await _notify(db, recipient, "contract.work_order_created", "Work Order created", f"Work Order {code} was created ({wo_status.replace('_', ' ')}).",
                           "work_order", work_order_id, actor.user_id)
     response = {"id": str(agreement_id), "status": "agreement_signed" if work_order_id else "signature_pending", "work_order_id": work_order_id}
     await _remember(db, actor, "agreement.confirm", str(agreement_id), key, {}, response)
@@ -882,7 +905,8 @@ async def get_work_order(work_order_id: UUID, actor: Actor = Depends(require_act
                "terms_versions": [{**dict(t), "terms": _loads(t["terms"], {}), "fee_snapshot": _loads(t["fee_snapshot"], {})} for t in terms],
                "milestones": [{**dict(m), "currency": m["currency"].strip()} for m in milestones],
                "change_requests": [{**dict(c), "proposed_terms": _loads(c["proposed_terms"], {})} for c in changes],
-               "funding_notice": "Funding is confirmed only after provider capture (Phase 08). Work must not start on unfunded milestones."})
+               "funding_notice": ("Funded from provider-settled Recruitment Balance committed to this Work Order." if wo["status"] == "funding_confirmed"
+                                  else "Funding is not confirmed. Work must not start on unfunded milestones.")})
     return wo
 
 
@@ -942,17 +966,21 @@ async def decide_change(change_id: UUID, payload: ChangeDecisionInput, request: 
     if target == "accepted":
         if change["base_terms_version"] != wo["current_terms_version"]:
             raise HTTPException(409, "Work Order terms changed since this request; propose a new Change Request")
-        if change["increases_commitment"]:
-            check = await gateway.check_available(wo["organization_id"], wo["currency"], 1)
-            if check.status != "sufficient":
-                return _fail(409, "This change increases the recruiter commitment and needs a provider-confirmed incremental reservation. "
-                             "No payment provider is configured (Phase 08); the Work Order is unchanged.",
-                             {"reasons": ["funds_" + check.status]}, request)
         base = await db.fetchrow("select terms,fee_snapshot from public.work_order_term_versions where work_order_id=$1::uuid and version_number=$2",
                                  change["work_order_id"], wo["current_terms_version"])
         terms = {**_loads(base["terms"], {}), **_loads(change["proposed_terms"], {})}
         if "milestones" in _loads(change["proposed_terms"], {}):
             terms["freelancer_gross_minor"] = sum(int(m["amount_minor"]) for m in terms["milestones"])
+        if change["increases_commitment"]:
+            delta = int(terms["freelancer_gross_minor"]) - int(_loads(base["terms"], {}).get("freelancer_gross_minor", 0))
+            result = await gateway.reserve(wo["organization_id"], wo["currency"], delta, key, reference_id=wo["offer_id"]) if delta > 0 else None
+            if result is None or result.status not in ("reserved", "authorized") or not result.provider_reference:
+                return _fail(409, "This change increases the recruiter commitment and needs settled Recruitment Balance for the increase; "
+                             "the Work Order is unchanged.", {"reasons": ["funds_" + (result.failure_reason if result else "invalid_delta")]}, request)
+            await db.execute("""insert into public.fund_reservations(organization_id,offer_id,offer_version,currency,amount_minor,status,provider,provider_reference,
+                idempotency_key_hash,created_by) values($1::uuid,$2::uuid,(select current_version from public.offers where id=$2::uuid),$3,$4,'reserved',$5,$6,$7,$8::uuid)""",
+              wo["organization_id"], wo["offer_id"], wo["currency"], delta, result.provider, result.provider_reference, _hash(f"cr:{change_id}:{key}"), actor.user_id)
+            await db.fetchval("select public.transition_offer_reservations($1::uuid,'commit')", wo["offer_id"])
         number = int(wo["current_terms_version"]) + 1
         await db.execute("""insert into public.work_order_term_versions(work_order_id,version_number,terms,fee_snapshot,source,change_request_id,created_by)
           values($1::uuid,$2,$3::jsonb,$4::jsonb,'change_request',$5::uuid,$6::uuid)""", change["work_order_id"], number, json.dumps(terms),

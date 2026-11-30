@@ -11,7 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
-FundsStatus = Literal["provider_not_configured", "insufficient", "sufficient"]
+from fastapi import Depends
+
+from shared.security import db_connection
+
+FundsStatus = Literal["provider_not_configured", "insufficient", "sufficient", "billing_profile_missing", "currency_region_mismatch"]
 
 
 @dataclass(frozen=True)
@@ -33,7 +37,7 @@ class FundingGateway(Protocol):
 
     async def check_available(self, organization_id: str, currency: str, amount_minor: int) -> FundsCheck: ...
 
-    async def reserve(self, organization_id: str, currency: str, amount_minor: int, idempotency_key: str) -> ReservationResult: ...
+    async def reserve(self, organization_id: str, currency: str, amount_minor: int, idempotency_key: str, reference_id: str | None = None) -> ReservationResult: ...
 
 
 class UnconfiguredFundingGateway:
@@ -47,15 +51,56 @@ class UnconfiguredFundingGateway:
     async def check_available(self, organization_id: str, currency: str, amount_minor: int) -> FundsCheck:
         return FundsCheck("provider_not_configured", self.reason)
 
-    async def reserve(self, organization_id: str, currency: str, amount_minor: int, idempotency_key: str) -> ReservationResult:
+    async def reserve(self, organization_id: str, currency: str, amount_minor: int, idempotency_key: str, reference_id: str | None = None) -> ReservationResult:
         return ReservationResult("failed", "none", None, self.reason)
 
 
-def get_funding_gateway() -> FundingGateway:
-    """FastAPI dependency. Phase 07 has no provider adapters; any configured name still fails closed."""
-    from shared.config import settings
+class LedgerFundingGateway:
+    """Phase 08 production gateway: funds = provider-settled Recruitment Balance in the organization's regional ledger.
 
-    provider = (settings.payment_provider or "none").strip().lower()
-    if provider == "none":
-        return UnconfiguredFundingGateway()
-    return UnconfiguredFundingGateway("provider_adapter_not_implemented")
+    Fail-closed: no billing profile, a currency that is not the region currency, or an unconfigured regional provider all
+    refuse. Reservations are ledger holds (available -> reserved) referenced by the ledger transaction id.
+    """
+
+    name = "egvox_ledger"
+
+    def __init__(self, db):
+        self.db = db
+
+    async def _region(self, organization_id: str) -> str | None:
+        return await self.db.fetchval("select region from public.billing_profiles where organization_id=$1::uuid", organization_id)
+
+    async def check_available(self, organization_id: str, currency: str, amount_minor: int) -> FundsCheck:
+        from domains.payments import ledger
+        from domains.payments.providers import provider_configured
+        from domains.payments.regions import REGIONS
+
+        region = await self._region(organization_id)
+        if region is None:
+            return FundsCheck("billing_profile_missing", "Fund the organization's Recruitment Balance first")
+        if REGIONS[region].currency != currency:
+            return FundsCheck("currency_region_mismatch", f"{region} region settles in {REGIONS[region].currency}")
+        if not provider_configured(region):
+            return FundsCheck("provider_not_configured", f"{REGIONS[region].provider} is not configured")
+        available = (await ledger.balances(self.db, region, "organization", organization_id)).get("recruiter_available", 0)
+        return FundsCheck("sufficient" if available >= amount_minor else "insufficient")
+
+    async def reserve(self, organization_id: str, currency: str, amount_minor: int, idempotency_key: str, reference_id: str | None = None) -> ReservationResult:
+        from domains.payments import ledger
+
+        check = await self.check_available(organization_id, currency, amount_minor)
+        if check.status != "sufficient":
+            return ReservationResult("failed", "egvox_ledger", None, check.status)
+        region = await self._region(organization_id)
+        try:
+            tx = await ledger.post(self.db, region, currency, "reservation", "offer", reference_id or organization_id, f"reserve:{idempotency_key}",
+                                   "Offer funds reservation", ledger.reservation(organization_id, amount_minor))
+        except Exception:  # concurrent offers must not overspend: the posting function refuses negative balances
+            return ReservationResult("failed", "egvox_ledger", None, "insufficient")
+        return ReservationResult("reserved", "egvox_ledger", tx)
+
+
+
+def get_funding_gateway(db=Depends(db_connection)) -> FundingGateway:
+    """FastAPI dependency (Phase 08): ledger-backed, region-aware, fail-closed. Shares the request's DB transaction."""
+    return LedgerFundingGateway(db)

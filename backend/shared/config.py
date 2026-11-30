@@ -23,6 +23,14 @@ class Settings(BaseSettings):
     smtp_timeout_seconds: int = 10
     # Phase 07 fail-closed funding: only 'none' exists until a Phase 08 provider adapter is implemented.
     payment_provider: str = "none"
+    # Phase 08 regional providers (ADR-0003). Server-side secrets only; missing values disable that region (fail-closed).
+    stripe_secret_key: str | None = None
+    stripe_webhook_secret: str | None = None
+    stripe_api_base: str = "https://api.stripe.com"
+    midtrans_server_key: str | None = None
+    midtrans_is_production: bool = False
+    midtrans_iris_creator_key: str | None = None
+    webhook_max_body_bytes: int = 1_000_000
     lifecycle_worker_enabled: bool = True
     lifecycle_worker_poll_seconds: int = 3
     lifecycle_worker_lease_seconds: int = 600
