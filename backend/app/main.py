@@ -14,6 +14,7 @@ from domains.content.api.router import router as content_router
 from domains.freelancer.api.router import router as freelancer_router
 from domains.vendor.api.router import router as vendor_router
 from domains.discovery.api.router import router as discovery_router
+from domains.contracts.api.router import router as contracts_router
 
 logger = logging.getLogger("egvox.api")
 
@@ -109,3 +110,4 @@ app.include_router(content_router, prefix="/api/v1")
 app.include_router(freelancer_router, prefix="/api/v1")
 app.include_router(vendor_router, prefix="/api/v1")
 app.include_router(discovery_router, prefix="/api/v1")
+app.include_router(contracts_router, prefix="/api/v1")
