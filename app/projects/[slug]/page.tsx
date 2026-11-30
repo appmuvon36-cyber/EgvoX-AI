@@ -1,5 +1,2 @@
-import { notFound } from 'next/navigation';
-
-export default function UnpublishedPublicListingPage(): never {
-  notFound();
-}
+import { ProjectDetailView } from '@/apps/web/marketplace/ProjectDetailView';
+export default async function ProjectDetailPage({params}:{params:Promise<{slug:string}>}){const {slug}=await params;return <ProjectDetailView slug={slug}/>;}
