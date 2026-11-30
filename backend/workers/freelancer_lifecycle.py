@@ -350,7 +350,7 @@ async def claim_job(conn: asyncpg.Connection, worker_id: UUID) -> asyncpg.Record
       )
       update public.portfolio_lifecycle_jobs j
       set status='running',attempt_count=j.attempt_count+1,lease_owner=$1,
-          lease_expires_at=now()+($2::text||' seconds')::interval,updated_at=now()
+          lease_expires_at=now()+($2::int*interval '1 second'),updated_at=now()
       from candidate c where j.id=c.id
       returning j.*
     """, worker_id, LEASE_SECONDS)
@@ -686,7 +686,7 @@ async def fail_job(conn: asyncpg.Connection, job: asyncpg.Record, error: Excepti
     delay = retry_delay_seconds(job["attempt_count"])
     await conn.execute("""
       update public.portfolio_lifecycle_jobs set status=$2,lease_owner=null,lease_expires_at=null,
-        available_at=case when $2='retry' then now()+($3::text||' seconds')::interval else available_at end,
+        available_at=case when $2='retry' then now()+($3::int*interval '1 second') else available_at end,
         last_error=$4,updated_at=now() where id=$1::uuid
     """, job["id"], "dead_letter" if terminal else "retry", delay, message)
     await record_event(conn, job, "job.dead_letter" if terminal else "job.retry_scheduled", {

@@ -14,4 +14,4 @@ RUN pip install . && useradd --system --uid 10001 --home /app egvox && mkdir -p 
 USER egvox
 ENV TMPDIR=/tmp/egvox
 EXPOSE 8000
-CMD ["sh", "-c", "exec uvicorn app.main:app --host :: --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*' --no-server-header"]
+CMD ["python", "-m", "app.serve"]
