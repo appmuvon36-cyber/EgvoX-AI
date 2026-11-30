@@ -137,6 +137,8 @@ jobs:
         run: supabase test db supabase/tests/phase05_vendor_project_catalog.test.sql
       - name: Run Phase 06 Discovery, Matching and Screening pgTAP tests
         run: supabase test db supabase/tests/phase06_discovery_matching.test.sql
+      - name: Run Phase 07 Negotiation, Work Order and Contract pgTAP tests
+        run: supabase test db supabase/tests/phase07_negotiation_work_orders.test.sql
       - name: Install FFmpeg for isolated media pipeline validation
         run: |
           sudo apt-get update

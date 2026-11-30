@@ -68,8 +68,8 @@ select ok(exists(select 1 from public.role_permissions where role_id='super_admi
 select ok(exists(select 1 from public.role_permissions where role_id='freelancer_contributor' and permission_id='project.application.apply'),'Freelancer contributor can apply to published projects');
 
 select ok(not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
-  where n.nspname='public' and c.relname in ('private_offers','counteroffers','work_orders','fund_reservations','capture_sessions')),
-'Phase 07+ offer, contract, funding and capture domains are not introduced (draft recruitment_requests are a Phase 06 deliverable)');
+  where n.nspname='public' and c.relname in ('ledger_entries','payment_intents','payouts','capture_sessions','upload_sessions')),
+'Phase 08+ payment, ledger, capture and media domains are not introduced (recruitment/offer/Work Order tables belong to Phases 06-07)');
 
 select * from finish();
 rollback;

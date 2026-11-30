@@ -18,8 +18,8 @@ select ok(not exists(select 1 from information_schema.columns where table_schema
   and table_name in ('project_shortlist_entries','screening_invitations','recruitment_requests','recruitment_request_candidates','discovery_ranking_policies')
   and column_name ~ '(price|rate|fee|budget|cost|currency|amount|commission)'),'Phase 06 tables contain no commercial columns');
 select ok(not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public'
-  and c.relname in ('private_offers','offers','offer_versions','counteroffers','fund_reservations','work_orders','agreements','ledger_entries')),
-  'Phase 07+ offer, funding, agreement and Work Order domains are not introduced');
+  and c.relname in ('ledger_entries','payment_intents','payouts','invoices','upload_sessions','capture_sessions')),
+  'Phase 08+ payment, ledger, media and capture domains are not introduced');
 select ok(exists(select 1 from public.discovery_ranking_policies where version=1 and excluded_signals @> array['price','rate','budget','fee']),
   'Ranking policy v1 explicitly excludes price signals');
 select throws_ok($$update public.discovery_ranking_policies set description='mutated policy description' where version=1$$,'55000',null,
@@ -183,7 +183,7 @@ select ok(coalesce((select ok from p06_results where name='shortlist_own'),false
 select ok(coalesce((select ok from p06_results where name='qa_conflict_signal'),false),'A contributor shortlisted on the project is visible to the QA conflict check');
 select ok(coalesce((select ok from p06_results where name='foreign_listing'),false),'A shortlist entry cannot reference another freelancer''s listing');
 select ok(coalesce((select ok from p06_results where name='binding_screening'),false),'A screening invitation can never be binding');
-select ok(coalesce((select ok from p06_results where name='request_open_rejected'),false),'Phase 06 recruitment requests cannot leave draft (open/offer states belong to Phase 07)');
+select ok(coalesce((select ok from p06_results where name='request_open_rejected'),false),'Recruitment requests can only be created as draft; opening is a separate audited Phase 07 transition');
 select ok(coalesce((select ok from p06_results where name='request_draft'),false),'An authorized Vendor can create a draft recruitment request');
 select ok(coalesce((select ok from p06_results where name='audit_out_of_phase'),false),'The discovery audit writer rejects actions outside Phase 06');
 select ok(coalesce((select ok from p06_results where name='other_vendor_signals'),false),'Another Vendor cannot run discovery signals on a project it does not own');
