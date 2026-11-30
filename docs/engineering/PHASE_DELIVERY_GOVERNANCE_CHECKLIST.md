@@ -322,3 +322,30 @@ Evidence status remains separated: implementation, disposable local Supabase, CI
 Known implementation limits: portfolio previews are still-image only; legal rights evidence is a reference plus Data Rights Manifest rather than a separate document vault; consent expiry is enforced on read without a scheduled worker; storage purge retries are moderator initiated. Full recruitment engine remains deferred.
 
 Next phase: Phase 05 — Dataset Vendor Portal & Project Catalog. Do not begin before Phase 04 CI evidence is recorded.
+
+
+## Phase 04 / Phase 05 reconciliation — 2026-11-30
+
+This supersedes the unchecked Phase 04 item "Record final passing CI run against the final main commit" above and adds the missing Phase 05 closure entry.
+
+- [x] Phase 04 exact-commit CI is recorded in `docs/engineering/PHASE_04_AUDIT.md` (implementation SHA `032c161924ba568088dafecbe8ce34595cf335e9`, run 46286234060, success).
+- [x] Phase 05 exact-commit CI is recorded in `docs/engineering/PHASE_05_AUDIT.md` (SHA `24752b0e80709b73ed97adb45aed98bd02953879`, run 46292775388, success).
+- [x] Phase 05 — Dataset Vendor Portal & Project Catalog: **ENGINEERING COMPLETE** on that evidence. Hosted migration/deployment remain release-pending (Phase 04 before Phase 05).
+- [x] Post-closure defect found during Phase 06: Vendor invitations always failed at runtime because invitee role assignments are not readable under RLS. Fixed in Phase 06 (see `docs/engineering/PHASE_06_AUDIT.md` §4).
+
+
+## Phase 06 execution record — Discovery, Matching & Screening (2026-11-30)
+
+- [x] Re-read Master PRD v1.3 (identical to the uploaded final file), AGENTS.md, CONTRIBUTING.md, ADR-0001 and Phase 00–05 evidence; listed in-scope deliverables, exclusions and dependencies in `docs/engineering/PHASE_06_AUDIT.md`.
+- [x] Price-free public search filters; price/rate/fee/budget/sort parameters rejected with 422.
+- [x] Deterministic matching engine with hard eligibility, equipment/spec compatibility, availability/capacity, verified skills/qualification, documented immutable ranking policy v1 and bounded fairness exposure.
+- [x] QA/self-dealing conflict checks and freelancer conflict declarations.
+- [x] Shortlist with match snapshots, non-binding screening invitations, screening outcomes.
+- [x] Exit: Vendor creates a recruitment request (draft/canceled only; Phase 07 owns the rest of the lifecycle).
+- [x] Ordered idempotent migration, RLS, grants, guarded SECURITY DEFINER functions and 39-assertion pgTAP suite wired into CI.
+- [x] FastAPI domain, 30 backend tests, Web PWA screens in the existing visual language, typed contracts, documentation.
+- [x] Local checks: Ruff, compileall, pytest 132, migration validation, all 8 pgTAP suites, 33/33 API end-to-end checks, ESLint, tsc, Next.js build, responsive screenshots (PostgreSQL 16 shim; Supabase images unavailable locally).
+- [x] Main-only direct commit; no branch PR, staging, deployment, hosted mutation, real-user test or transaction.
+- [ ] Exact-commit CI on `main` (authoritative Supabase + security scanners) — recorded in the Phase 06 audit after the run.
+
+Phase 06 status: **IN PROGRESS until exact-commit CI passes.** Next phase: Phase 07 — Negotiation, Work Order & Contract Engine (not started).

@@ -1,0 +1,11 @@
+# Phase 06 Security Controls
+
+- **Authorization**: every endpoint resolves the actor from a verified Supabase JWT and checks organization-scoped permissions through Phase 02 `require_permission`/`has_permission` (active organization required). Project, shortlist entry and recruitment request ownership is checked per request (BOLA/IDOR). Cross-Vendor access was verified to fail in pgTAP and API end-to-end checks.
+- **No price exposure or price ranking**: no commercial columns or DTO fields; write DTOs forbid unknown fields and commercial text; public search rejects price/rate/fee/budget/sort parameters; ranking policies cannot contain price signals (database check plus `RankingPolicy` validation).
+- **Conflict of interest**: Vendor members and project creators cannot be discovered, shortlisted or invited for their own Vendor; declared conflicts exclude; QA cannot review a project they contribute to, and vice versa.
+- **SECURITY DEFINER justification**: `discovery_candidate_signals` (minimal derived signals, permission-checked, `egvox_api` only, input bounded), `write_discovery_audit_event` (allowlisted, target-validated) and the `sync_shortlist_from_screening` trigger function (not callable). All pin `search_path` and revoke execute from `public`, `anon`, `authenticated`.
+- **Screening integrity**: non-binding enforced by constraint; terms immutable; only the invitee can respond; expired invitations cannot be answered; answers cannot carry prices.
+- **Privacy**: freelancers cannot read Vendor scores or notes; discovery responses expose only public catalog fields plus scores; excluded candidates are returned as reason counts, never identities.
+- **Abuse controls**: durable per-actor rate limits on discovery, shortlist, screening, responses, conflict and request writes; public search keeps its HMAC IP rate limit.
+- **Audit**: discovery runs (with policy version and counts), shortlist additions/decisions, screening invitations/responses, conflict declarations/withdrawals and request creation/cancellation are written to `audit_events`.
+- **Residual**: hosted Supabase advisor findings from Phase 02 remain tracked separately; Trivy/Semgrep/Gitleaks results come from CI.
