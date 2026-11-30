@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from shared.security import (
@@ -169,18 +169,68 @@ class PublicFreelancerResponse(BaseModel):
     profile: PublicFreelancer
     services: list[PublicProfileServiceDTO]
 
+# Phase 06 discovery filters. Every filter is a capability/eligibility attribute; price, rate, fee, budget and
+# cost are never filterable or sortable, and requests that try are rejected rather than silently ignored.
+PUBLIC_SEARCH_PARAMS=frozenset({"role","category","q","limit","offset","country","availability","min_weekly_capacity",
+ "verified","max_sla_hours","resolution","fps","format","device","mounting","tool","activity_domain","skill"})
+_COMMERCIAL_PARAM=("price","rate","fee","budget","cost","commission","compensation","currency","pay","sort")
+
+def _technical_filter(keys: tuple[str,...], placeholder: str) -> str:
+    clauses=[]
+    for key in keys:
+        clauses.append(f"""exists(select 1 from jsonb_array_elements_text(case jsonb_typeof(l.technical_details->'{key}')
+          when 'array' then l.technical_details->'{key}' when 'string' then jsonb_build_array(l.technical_details->'{key}')
+          when 'number' then jsonb_build_array(l.technical_details->'{key}') else '[]'::jsonb end) v where lower(v)=lower({placeholder}))""")
+    return "("+" or ".join(clauses)+")"
+
+def public_search_guard(params) -> None:
+    for key in params.keys():
+        lowered=key.lower()
+        if lowered not in PUBLIC_SEARCH_PARAMS or any(token in lowered for token in _COMMERCIAL_PARAM):
+            raise HTTPException(422,"Unsupported catalog filter. Price, rate, fee and budget are never searchable, filterable or sortable")
+    for value in params.values():
+        if _contains_commercial_text(value):
+            raise HTTPException(422,"Commercial terms are not searchable or filterable in the public catalog")
+
 @router.get("/public/services",response_model=PublicCatalogResponse)
-async def public_services(role:Role|None=Query(default=None),category:str|None=Query(default=None,max_length=80),q:str|None=Query(default=None,max_length=120),limit:int=Query(default=24,ge=1,le=100),offset:int=Query(default=0,ge=0,le=10000),_rate=Depends(public_rate_limit("freelancer.public_catalog",120,60)),db=Depends(public_db_connection)):
-    if (category and _contains_commercial_text(category)) or (q and _contains_commercial_text(q)): raise HTTPException(422,"Commercial terms are not searchable or filterable in the public catalog")
+async def public_services(request:Request,role:Role|None=Query(default=None),category:str|None=Query(default=None,max_length=80),q:str|None=Query(default=None,max_length=120),
+    country:str|None=Query(default=None,pattern=r"^[A-Za-z]{2}$"),availability:Literal["available","limited"]|None=Query(default=None),
+    min_weekly_capacity:int|None=Query(default=None,ge=1,le=100000),verified:bool|None=Query(default=None),
+    max_sla_hours:int|None=Query(default=None,ge=1,le=720),resolution:str|None=Query(default=None,max_length=40),
+    fps:str|None=Query(default=None,max_length=10,pattern=r"^[0-9]{1,3}$"),format:str|None=Query(default=None,max_length=40),
+    device:str|None=Query(default=None,max_length=80),mounting:str|None=Query(default=None,max_length=40),
+    tool:str|None=Query(default=None,max_length=80),activity_domain:str|None=Query(default=None,max_length=100),
+    skill:str|None=Query(default=None,max_length=120),
+    limit:int=Query(default=24,ge=1,le=100),offset:int=Query(default=0,ge=0,le=10000),_rate=Depends(public_rate_limit("freelancer.public_catalog",120,60)),db=Depends(public_db_connection)):
+    public_search_guard(request.query_params)
+    args:list=[role,category,q]
+    where=["l.status='published'","p.profile_status='approved'","($1::text is null or l.role_id=$1)",
+      "($2::text is null or $2=any(l.capability_tags))",
+      "($3::text is null or l.title ilike '%'||$3||'%' or l.summary ilike '%'||$3||'%' or $3=any(l.capability_tags))"]
+    def add(value, clause_template):
+        args.append(value)
+        where.append(clause_template.replace("$X","$"+str(len(args))))
+    if country: add(country.upper(),"(p.country_code=$X or p.coverage ? $X)")
+    if availability: add(availability,"l.availability_status=$X")
+    if min_weekly_capacity: add(min_weekly_capacity,"(case l.capacity_period when 'day' then l.capacity_units*7.0 when 'month' then l.capacity_units/4.345 else l.capacity_units::numeric end)>=$X")
+    if verified is True: where.append("pr.qualification_status='verified'")
+    if max_sla_hours: add(max_sla_hours,"l.sla_response_hours<=$X")
+    if resolution: add(resolution,_technical_filter(("resolutions",),"$X"))
+    if fps: add(fps,_technical_filter(("fps",),"$X"))
+    if format: add(format,_technical_filter(("formats",),"$X"))
+    if mounting: add(mounting,_technical_filter(("mounting",),"$X"))
+    if device: add(device,"("+_technical_filter(("devices","camera"),"$X")+" or exists(select 1 from unnest(l.equipment_tools) t where lower(t)=lower($X)))")
+    if tool: add(tool,"("+_technical_filter(("tools",),"$X")+" or exists(select 1 from unnest(l.equipment_tools) t where lower(t)=lower($X)))")
+    if activity_domain: add(activity_domain,"("+_technical_filter(("activity_domains","domain_knowledge","specializations"),"$X")+" or exists(select 1 from unnest(l.capability_tags) t where lower(t)=lower($X)))")
+    if skill: add(skill,"exists(select 1 from public.service_listing_skills ls join public.freelancer_skills s on s.id=ls.skill_id where ls.listing_id=l.id and s.verification_status='verified' and (lower(s.skill_code)=lower($X) or lower(s.display_name)=lower($X)))")
+    args.extend([limit,offset])
     rows=await db.fetch("""select l.id::text,l.slug,l.role_id,l.title,l.summary,l.description,l.capability_tags,l.equipment_tools,
     l.qualifications,l.technical_details,l.capacity_units,l.capacity_period,l.availability_status,l.sla_response_hours,
     l.service_scope,l.exclusions,l.published_at,p.public_handle,p.headline,p.biography,p.experience_years,p.country_code,p.city,p.coverage,pr.qualification_status
     from public.service_listings l join public.freelancer_profiles p on p.user_id=l.freelancer_user_id
     join public.freelancer_profile_roles pr on pr.user_id=p.user_id and pr.role_id=l.role_id
-    where l.status='published' and p.profile_status='approved' and ($1::text is null or l.role_id=$1)
-    and ($2::text is null or $2=any(l.capability_tags))
-    and ($3::text is null or l.title ilike '%'||$3||'%' or l.summary ilike '%'||$3||'%' or $3=any(l.capability_tags))
-    order by l.published_at desc,l.id limit $4 offset $5""",role,category,q,limit,offset)
+    where """+" and ".join(where)+f"""
+    order by l.published_at desc,l.id limit ${len(args)-1} offset ${len(args)}""",*args)
     items=[]
     for row in rows:
         item=dict(row)

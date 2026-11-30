@@ -13,6 +13,7 @@ from domains.organizations.api.router import router as organizations_router
 from domains.content.api.router import router as content_router
 from domains.freelancer.api.router import router as freelancer_router
 from domains.vendor.api.router import router as vendor_router
+from domains.discovery.api.router import router as discovery_router
 
 logger = logging.getLogger("egvox.api")
 
@@ -73,7 +74,12 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_cr
 
 @app.exception_handler(HTTPException)
 async def http_error(request: Request, exc: HTTPException):
-    message = exc.detail if isinstance(exc.detail, str) else "Request rejected"
+    if isinstance(exc.detail, str):
+        message = exc.detail
+    elif isinstance(exc.detail, dict) and isinstance(exc.detail.get("message"), str):
+        message = exc.detail["message"]
+    else:
+        message = "Request rejected"
     return JSONResponse(status_code=exc.status_code, content={"error": {
         "code": "HTTP_ERROR", "message": message,
         "details": exc.detail if isinstance(exc.detail, dict) else {}},
@@ -102,3 +108,4 @@ app.include_router(organizations_router, prefix="/api/v1")
 app.include_router(content_router, prefix="/api/v1")
 app.include_router(freelancer_router, prefix="/api/v1")
 app.include_router(vendor_router, prefix="/api/v1")
+app.include_router(discovery_router, prefix="/api/v1")
