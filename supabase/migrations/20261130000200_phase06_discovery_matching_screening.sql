@@ -282,7 +282,9 @@ grant execute on function public.discovery_candidate_signals(uuid,uuid[]) to egv
 -- 8b. Screening integrity: a freelancer may only answer/decline a pending invitation; immutable invitation terms.
 -- The AFTER trigger is SECURITY DEFINER so a freelancer's response can advance the Vendor-owned shortlist entry
 -- without granting freelancers any write access to shortlist rows. Trigger functions are not directly callable.
-create or replace function public.guard_screening_invitation_update() returns trigger language plpgsql
+-- SECURITY DEFINER because plpgsql resolves auth.uid() by name at run time and egvox_api has no USAGE on the
+-- Supabase-managed auth schema. The function only validates and cannot be called outside the trigger.
+create or replace function public.guard_screening_invitation_update() returns trigger language plpgsql security definer
 set search_path=pg_catalog,public,auth as $$
 begin
   if new.shortlist_entry_id<>old.shortlist_entry_id or new.project_id<>old.project_id
@@ -308,6 +310,7 @@ begin
   end if;
   return new;
 end; $$;
+revoke all on function public.guard_screening_invitation_update() from public,anon,authenticated;
 drop trigger if exists screening_invitations_guard on public.screening_invitations;
 create trigger screening_invitations_guard before update on public.screening_invitations
  for each row execute function public.guard_screening_invitation_update();

@@ -38,7 +38,9 @@ select ok(not has_table_privilege('egvox_api','public.recruitment_request_candid
 select ok(not has_function_privilege('authenticated','public.discovery_candidate_signals(uuid,uuid[])','EXECUTE')
   and not has_function_privilege('anon','public.discovery_candidate_signals(uuid,uuid[])','EXECUTE')
   and has_function_privilege('egvox_api','public.discovery_candidate_signals(uuid,uuid[])','EXECUTE'),'Candidate signals RPC is executable only by the API role');
-select ok(not has_function_privilege('authenticated','public.write_discovery_audit_event(text,text,uuid,jsonb)','EXECUTE'),'Discovery audit writer is not browser executable');
+select ok(not has_function_privilege('authenticated','public.write_discovery_audit_event(text,text,uuid,jsonb)','EXECUTE')
+  and not has_function_privilege('authenticated','public.guard_screening_invitation_update()','EXECUTE')
+  and not has_function_privilege('authenticated','public.sync_shortlist_from_screening()','EXECUTE'),'Discovery audit writer and screening trigger functions are not browser executable');
 select ok(exists(select 1 from public.role_permissions where role_id='vendor_project_manager' and permission_id='vendor.discovery.read')
   and exists(select 1 from public.role_permissions where role_id='freelancer_qa_specialist' and permission_id='freelancer.conflict.manage')
   and not exists(select 1 from public.role_permissions where role_id like 'enterprise%' and permission_id like 'vendor.%'),
