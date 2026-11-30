@@ -359,5 +359,7 @@ Phase 06 status: **ENGINEERING COMPLETE** (2026-11-30). Hosted release pending. 
 - [x] Expo SDK 58 app foundation (`apps/mobile`) with CI typecheck and offline bundle.
 - [x] Local checks: pytest 142, migration validation, 9 pgTAP suites, end-to-end 33/33 + 32/32, ESLint/tsc/Next build, mobile tsc + bundle.
 - [x] Final commit `0e4260d` CI run 46417892122 passed all jobs.
-- [ ] Final-head CI for the Expo/docs batch — recorded in `PHASE_07_AUDIT.md`.
+- [x] Final-head CI: `e54e46f` run 46420532849 passed all six jobs (after fixing a mobile `npm ci` peer resolution failure in run 46419790498).
+
+Phase 07 status: **ENGINEERING COMPLETE (fail-closed)**. Next phase: Phase 08 — Payment & Financial Ledger (not started).
 - [ ] Binding offers in production — blocked by Phase 08 provider adapter and PRD §32 decisions (by design).

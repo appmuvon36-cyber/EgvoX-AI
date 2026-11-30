@@ -75,5 +75,12 @@ Intermediate commit `6749c57` CI run failed (TypeScript/test) because staged del
 5. Enterprise persona has no backend until Phase 14; it shows honest phase notices.
 6. Hosted Supabase still lacks Phase 03–07 migrations; release order 04 → 05 → 06 → 07 under separate authorization.
 
-## 8. Status
-Phase 07 implementation complete with local evidence; status recorded after exact-commit CI below.
+## 8. Exact-commit CI evidence
+| Run | Commit | Result |
+|---|---|---|
+| 46417892122 | `0e4260d` (Phase 07 backend + web + remediation) | success, all jobs incl. Phase 07 pgTAP on local Supabase |
+| 46419790498 | `32bb5c4` (Expo + docs) | failed only `Expo mobile typecheck` at `npm ci`: optional `react-dom` peer resolved to 19.3.1 vs SDK `react@19.3.0`; Trivy, Semgrep, Gitleaks, backend/Supabase and web jobs passed |
+| [46420532849](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46420532849) | `e54e46f` (react-dom pinned to 19.3.0) | **success, all six jobs**: web lint/typecheck/build, Expo typecheck + offline Android bundle, Trivy (incl. mobile lockfile), Semgrep, Gitleaks, FastAPI tests + all 10 migrations + 9 pgTAP suites on disposable local Supabase |
+
+## 9. Status
+**Phase 07 — ENGINEERING COMPLETE (fail-closed)** on 2026-11-30: every Phase 07 deliverable is implemented and the exit rule holds — only a verified, authorized and provider-funded recruiter can send a binding offer (in production none can until Phase 08), and an accepted, mutually confirmed agreement creates an immutable Work Order. Phase 00–06 remediation and the ADR-0002 Expo foundation are complete with the disclosed gaps in §7. Hosted migration and deployment remain release-pending. Phase 08 has not started.
