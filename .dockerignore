@@ -1,0 +1,13 @@
+.git
+node_modules
+.next
+backend
+supabase
+docs
+apps/mobile
+**/__pycache__
+.env*
+!.env.example
+*.log
+coverage
+tsconfig.tsbuildinfo

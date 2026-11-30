@@ -120,7 +120,7 @@ async def unhandled(request: Request, exc: Exception):
 
 @app.get("/health", include_in_schema=False)
 async def health():
-    return {"status": "ok", "service": "egvox-identity-api"}
+    return {"status": "ok", "service": "egvox-api"}
 
 app.include_router(identity_router, prefix="/api/v1")
 app.include_router(organizations_router, prefix="/api/v1")
