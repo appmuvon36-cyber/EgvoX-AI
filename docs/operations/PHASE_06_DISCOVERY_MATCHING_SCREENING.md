@@ -5,7 +5,7 @@ No new environment variables, services, workers or Storage buckets. Uses the exi
 
 ## Status
 - Implemented: yes. Locally verified: yes (see `docs/engineering/PHASE_06_AUDIT.md` §6; PostgreSQL 16 + pgTAP shim because Supabase images could not be pulled).
-- CI verified: recorded in the audit after the exact-commit run.
+- CI verified: yes — commit `49ae28e`, run [46412640555](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46412640555), success.
 - Hosted verified: no. Release pending: yes.
 
 ## Release sequencing (separate authorization required)

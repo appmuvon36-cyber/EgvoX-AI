@@ -346,6 +346,6 @@ This supersedes the unchecked Phase 04 item "Record final passing CI run against
 - [x] FastAPI domain, 30 backend tests, Web PWA screens in the existing visual language, typed contracts, documentation.
 - [x] Local checks: Ruff, compileall, pytest 132, migration validation, all 8 pgTAP suites, 33/33 API end-to-end checks, ESLint, tsc, Next.js build, responsive screenshots (PostgreSQL 16 shim; Supabase images unavailable locally).
 - [x] Main-only direct commit; no branch PR, staging, deployment, hosted mutation, real-user test or transaction.
-- [ ] Exact-commit CI on `main` (authoritative Supabase + security scanners) — recorded in the Phase 06 audit after the run.
+- [x] Exact-commit CI: run #886 failed (Phase 06 pgTAP, auth schema usage); fixed in `49ae28e`; run #887 (46412640555) passed all five jobs including Phase 06 pgTAP 39/39.
 
-Phase 06 status: **IN PROGRESS until exact-commit CI passes.** Next phase: Phase 07 — Negotiation, Work Order & Contract Engine (not started).
+Phase 06 status: **ENGINEERING COMPLETE** (2026-11-30). Hosted release pending. Next phase: Phase 07 — Negotiation, Work Order & Contract Engine (not started).

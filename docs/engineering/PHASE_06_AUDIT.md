@@ -67,5 +67,15 @@ Not run: Trivy, Semgrep and Gitleaks (CI-only container scanners); hosted Supaba
 6. Hosted Supabase still lacks the Phase 03–05 migrations. Release order: Phase 04 → Phase 05 → Phase 06, each under separate authorization.
 7. Platform recruitment oversight UI is a Phase 17 deliverable.
 
-## 8. Status
-Implementation and local evidence complete. Phase status: **IN PROGRESS until exact-commit CI passes**; the CI run and resulting status are appended below.
+## 8. Exact-commit CI evidence
+| Run | Commit | Result |
+|---|---|---|
+| [#886 / 46411945628](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46411945628) | `38554eb` | **Failed**: Phase 06 pgTAP, `permission denied for schema auth`. The guard trigger was invoker plpgsql and resolved `auth.uid()` at run time as `egvox_api`, which has no USAGE on the Supabase-managed `auth` schema on real Supabase (the Phase 02 grant is ineffective there; the local shim hid this). Lint/build, Trivy, Semgrep and Gitleaks passed. |
+| [#887 / 46412640555](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/46412640555) | `49ae28e` | **Success**, all five jobs: frontend lint/typecheck/build; Trivy, Semgrep, Gitleaks; disposable local Supabase with all 9 migrations, pgTAP Phase 02 (29/10/4), Phase 03 (42), Phase 04 (31/25), Phase 05 (25), Phase 06 (39); Ruff, compileall, pytest and static migration validation. |
+
+Fix commit `49ae28e` makes `guard_screening_invitation_update()` SECURITY DEFINER, revokes direct execute and adds pgTAP coverage. The migration was never applied to a hosted environment, so it was corrected in place.
+
+Phase 06 commits on `main`: `74658d0` (schema), `c7a567d` (matching/API), `e6b84e0` (Phase 05 invite fix), `7adb153` (Web PWA), `38554eb` (docs), `49ae28e` (CI fix).
+
+## 9. Status
+**Phase 06 — ENGINEERING COMPLETE** (2026-11-30). All in-scope deliverables and the exit criterion are implemented: a Vendor discovers eligible talent with no price comparison and can create a (draft) recruitment request. Exact-commit CI is green. Hosted migration and deployment remain release-pending under separate authorization (Phase 04 → 05 → 06). Known gaps are listed in §7. Phase 07 has not started.
