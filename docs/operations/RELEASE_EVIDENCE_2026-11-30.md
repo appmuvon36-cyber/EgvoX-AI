@@ -29,7 +29,7 @@ changed and the CLI history stays consistent with the repository.
 | 20261130000300 | phase07_negotiation_work_orders | applied |
 | 20261130000400 | phase08_regional_payments_ledger | applied |
 | 20261130000500 | phase09_private_media_storage | applied |
-| 20261130000600 | browser_role_access_hardening | pending CI on the real Supabase image |
+| 20261130000600 | browser_role_access_hardening | applied after CI passed on the real Supabase image (`153c5b8`) |
 
 ## Post-checks (hosted, read-only queries)
 - 12 recorded migrations; md5 of each recorded statement equals the repository file.
@@ -39,3 +39,11 @@ changed and the CLI history stays consistent with the repository.
 - Payment regions seeded (international/Stripe/USD, indonesia/Midtrans/IDR); no commission policy seeded (business decision).
 - Security advisor after Phase 03–09: findings on Phase 01 grants (browser-role table access, rate-limit table default grants,
   four definer helpers callable via RPC) → fixed by `20261130000600`.
+
+## Post-checks after 20261130000600
+- 13 recorded migrations; md5 of `20261130000600` equals the repository file.
+- 0 privileges for anon/authenticated on public tables/views; 0 public SECURITY DEFINER functions executable by browser roles;
+  `egvox_api` keeps `has_permission`; 0 tables without RLS.
+- Security advisor: only an INFO notice remains (`identity_rate_limits` has RLS without policies) — intended, the table is
+  reachable only through the backend's SECURITY DEFINER rate-limit function.
+- Not done (deployment phase): API database login role, Auth SMTP/Site URL/redirect allowlist, application deployment.

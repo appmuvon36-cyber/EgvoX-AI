@@ -33,6 +33,7 @@ Out of scope (later phases): QA accept/rework/reject decisions and reason codes 
 | Server config read from build-time-inlined `NEXT_PUBLIC_*` | Medium | Runtime `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `EGVOX_API_URL`. |
 | Client-side Firebase "Google Workspace" plugin: second identity provider, Gmail/Drive scopes in the browser, Firebase config committed with a gitleaks exception | High | Removed (panel, config, packages, gitleaks exception, Gemini dependency and AI Studio metadata). The Firebase web API key remains in git history: restrict or rotate it in Google Cloud. |
 | Hosted Supabase had only Phase 01–02 migrations, so Phase 03–08 features could not work against the hosted database | Critical | Phase 03–09 migrations applied (see §5). |
+| Phase 01 granted browser roles SELECT on identity tables, default full privileges on `identity_rate_limits` and RPC access to four definer helpers (found by the hosted security advisor) | High | Migration `20261130000600` + cross-phase pgTAP invariant; default privileges changed to prevent regressions. |
 
 ## 4. Automated checks (local, 2026-11-30)
 | Check | Result |
@@ -43,10 +44,11 @@ Out of scope (later phases): QA accept/rework/reject decisions and reason codes 
 | Isolated e2e (mocked storage + fake clamd, real ffprobe on a synthetic clip; includes the Phase 08 flow) | 52/52 passed |
 | Incremental SHA-256 (browser implementation) vs Node `crypto` across block boundaries | passed |
 | Web `tsc`, ESLint (0 errors), `next build`; Expo `tsc` | passed |
-| CI on the real Supabase image | first run failed one Phase 09 assertion (definer function executable by browser roles via Supabase default privileges) → fixed in `8797863`; results recorded in §6 |
+| CI on the real Supabase image | first run failed one Phase 09 assertion (definer function executable by browser roles via Supabase default privileges) → fixed in `8797863`; `91e0bec` and `153c5b8` passed all 6 jobs |
+| pgTAP incl. cross-phase browser-access invariant (with Supabase default privileges emulated) | 12 suites, 282 assertions passed |
 
 ## 5. Hosted Supabase migration (project `chbnaxhkklwudynedhki`)
-Recorded in `docs/operations/RELEASE_EVIDENCE_2026-11-30.md`.
+Phase 03–09 migrations and the browser-role hardening migration `20261130000600` were applied to the hosted project (it held no business data). Each file ran atomically with its history row; recorded md5 equals the repository file; security advisor clean apart from one intended INFO notice. Details: `docs/operations/RELEASE_EVIDENCE_2026-11-30.md`.
 
 ## 6. Known gaps
 - Railway deployment deferred by the owner (Free plan resource limit; see `docs/operations/DEPLOYMENT_RAILWAY.md`).
