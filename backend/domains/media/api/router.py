@@ -41,6 +41,7 @@ class UploadSessionInput(BaseModel):
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     title: str | None = Field(default=None, min_length=1, max_length=200)
     media_file_id: UUID | None = None  # replacement creates a new version that re-enters QA
+    capture_session_id: UUID | None = None  # submission tracking: link the new file to a capture session
 
 
 class DownloadInput(BaseModel):
@@ -129,6 +130,10 @@ async def create_upload_session(work_order_id: UUID, payload: UploadSessionInput
         raise HTTPException(404, "Work Order not found")
     if wo["status"] not in FUNDED:
         raise HTTPException(409, "Uploads open only after the Work Order funding is confirmed")
+    # Master PRD Scenario C step 9-10: the contributor acknowledges the exact bound capture specification before upload.
+    from domains.capture.api.router import acknowledged_binding
+    if not await acknowledged_binding(db, work_order_id, actor.user_id):
+        raise HTTPException(409, "Acknowledge the Work Order's current capture specification before uploading")
     if payload.size_bytes > settings.media_max_upload_bytes:
         raise HTTPException(413, f"File exceeds the {settings.media_max_upload_bytes} byte upload limit")
     ext = EXTENSIONS[payload.mime_type]
@@ -146,6 +151,10 @@ async def create_upload_session(work_order_id: UUID, payload: UploadSessionInput
                               payload.media_file_id, work_order_id, actor.user_id)
         if not f:
             raise HTTPException(404, "Media file not found on this Work Order")
+    if payload.capture_session_id and not await db.fetchval("""select exists(select 1 from public.capture_sessions where id=$1::uuid
+        and work_order_id=$2::uuid and contributor_user_id=$3::uuid and status in ('planned','in_progress','completed'))""",
+        payload.capture_session_id, work_order_id, actor.user_id):
+        raise HTTPException(422, "Capture session not found on this Work Order")
     open_sessions = await db.fetchval("""select count(*) from public.media_upload_sessions where uploader_user_id=$1::uuid
       and status in ('created','uploading') and expires_at>now()""", actor.user_id)
     if open_sessions >= 10:
@@ -154,9 +163,10 @@ async def create_upload_session(work_order_id: UUID, payload: UploadSessionInput
     object_key = f"wo/{work_order_id}/{actor.user_id}/{session_id}.{ext}"
     expires = datetime.now(timezone.utc) + timedelta(seconds=max(600, min(settings.media_upload_session_ttl_seconds, 7200)))
     await db.execute("""insert into public.media_upload_sessions(id,work_order_id,uploader_user_id,media_file_id,original_filename,declared_mime,
-        declared_size_bytes,declared_sha256,object_key,idempotency_key_hash,expires_at)
-      values($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7,$8,$9,$10,$11)""", session_id, work_order_id, actor.user_id, payload.media_file_id,
-                     safe_filename(payload.filename), payload.mime_type, payload.size_bytes, payload.sha256, object_key, key_hash, expires)
+        declared_size_bytes,declared_sha256,object_key,idempotency_key_hash,expires_at,capture_session_id)
+      values($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7,$8,$9,$10,$11,$12::uuid)""", session_id, work_order_id, actor.user_id, payload.media_file_id,
+                     safe_filename(payload.filename), payload.mime_type, payload.size_bytes, payload.sha256, object_key, key_hash, expires,
+                     payload.capture_session_id)
     try:
         token = await storage.create_signed_upload(object_key)
     except StorageError as exc:
@@ -208,6 +218,9 @@ async def complete_upload(session_id: UUID, actor: Actor = Depends(require_actor
                      session_id, media_file_id)
     await db.execute("""insert into public.media_processing_jobs(job_type,version_id,idempotency_key) values('validate',$1::uuid,$2)
       on conflict(idempotency_key) do nothing""", version_id, f"validate:{version_id}:1")
+    if s["capture_session_id"] and not await db.fetchval("select exists(select 1 from public.capture_session_media where media_file_id=$1::uuid)", media_file_id):
+        await db.execute("insert into public.capture_session_media(session_id,media_file_id,linked_by) values($1::uuid,$2::uuid,$3::uuid)",
+                         s["capture_session_id"], media_file_id, actor.user_id)
     await _event(db, actor.user_id, "upload_completed", version_id=version_id, session_id=str(session_id))
     return {"session_id": str(session_id), "status": "registered",
             "version": {"id": version_id, "media_file_id": str(media_file_id), "version": version, "status": "quarantined"},

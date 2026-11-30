@@ -41,7 +41,7 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
 
   mobile-expo:
-    name: Expo mobile typecheck (Phase 02-08 scope, ADR-0002/ADR-0003)
+    name: Expo mobile typecheck (Phase 02-10 scope, ADR-0002/ADR-0003)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -172,6 +172,8 @@ jobs:
         run: supabase test db supabase/tests/phase08_regional_payments_ledger.test.sql
       - name: Run Phase 09 private media storage pgTAP tests
         run: supabase test db supabase/tests/phase09_private_media_storage.test.sql
+      - name: Run Phase 10 capture specification and collection pgTAP tests
+        run: supabase test db supabase/tests/phase10_capture_specification.test.sql
       - name: Run cross-phase browser access security pgTAP tests
         run: supabase test db supabase/tests/security_browser_access.test.sql
       - name: Install FFmpeg for isolated media pipeline validation
