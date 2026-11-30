@@ -24,3 +24,6 @@
 ## Consequences
 - IDR amounts are stored in ISO minor units (1/100 rupiah) and must be whole rupiah for Midtrans.
 - Live keys, webhook registration, merchant onboarding and Stripe Connect/Midtrans Iris activation are release/operational prerequisites (AGENTS.md §14) and are not verified here. No live or sandbox transaction is performed by engineering checks; provider calls are tested with mocked transports.
+
+## Expo scope extension (recorded revision)
+The owner instructed that Phase 08 be integrated across the whole EgvoX web and app ecosystem. ADR-0002 limited the Expo pull-forward to Phases 02–07; this revision extends it to the Phase 08 surfaces only: Vendor Recruitment Balance (`/billing`: balance, hosted top-up opened in the system browser, top-up history, invoices), freelancer Earnings & Payouts (`/earnings`: Stripe Connect onboarding link, Midtrans Iris beneficiary, payout eligibility) and the freelancer-borne fee rows in offer detail. Both use the same FastAPI contracts as the Web PWA; no payment logic runs on the device. Refund requests and admin finance remain Web-only. Remaining Phase 18 items (push, store builds/signing, offline sync, media upload) are unchanged.

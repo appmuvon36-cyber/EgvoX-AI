@@ -34,10 +34,21 @@ export const Notice: React.FC<{ error?: string; notice?: string }> = ({ error, n
 export const Loading: React.FC = () => <View style={{ padding: space[6] }}><ActivityIndicator color={colors.brand} /></View>;
 export const Empty: React.FC<{ text: string }> = ({ text }) => <View style={[s.card, { borderStyle: 'dashed' }]}><Text style={s.body}>{text}</Text></View>;
 
+// API minor units: USD cents and IDR sen (x100). IDR is always whole rupiah, so it is shown and entered without decimals.
 export function formatMinor(amount: number | null | undefined, currency: string): string {
   if (amount === null || amount === undefined) return '—';
-  const digits = 2; // ISO-4217 minor units for the supported currencies (IDR, USD)
-  return `${currency} ${(amount / 10 ** digits).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: digits })}`;
+  const whole = currency === 'IDR';
+  return `${currency} ${(amount / 100).toLocaleString(whole ? 'id-ID' : 'en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 })}`;
+}
+
+/** Major-unit string to integer minor units, or null when invalid (IDR: whole rupiah only). */
+export function toMinor(value: string, currency: string): number | null {
+  const cleaned = value.trim().replace(/[ ,_]/g, '');
+  if (!/^\d+(\.\d+)?$/.test(cleaned)) return null;
+  const [whole, fraction = ''] = cleaned.split('.');
+  if (fraction.length > (currency === 'IDR' ? 0 : 2)) return null;
+  const minor = Number(whole) * 100 + Number((fraction + '00').slice(0, 2));
+  return Number.isSafeInteger(minor) ? minor : null;
 }
 
 const s = StyleSheet.create({

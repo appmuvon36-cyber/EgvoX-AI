@@ -41,7 +41,7 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
 
   mobile-expo:
-    name: Expo mobile typecheck (Phase 02-07 scope, ADR-0002)
+    name: Expo mobile typecheck (Phase 02-08 scope, ADR-0002/ADR-0003)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

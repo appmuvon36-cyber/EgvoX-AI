@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { useApi } from '../../src/api';
 import { Body, Button, Card, Field, H2, Loading, Notice, Pill, Screen, formatMinor } from '../../src/ui';
 
-type Version = { version_number: number; author_role: string; terms: Record<string, any>; currency: string; freelancer_gross_minor: number; platform_fee_minor: number; platform_fee_payer: string; processing_fee_minor: number; withholding_minor: number; recruiter_total_minor: number; freelancer_net_minor: number };
+type Version = { version_number: number; author_role: string; terms: Record<string, any>; currency: string; freelancer_gross_minor: number; platform_fee_minor: number; platform_fee_payer: string; admin_fee_minor?: number | null; transaction_fee_minor?: number | null; processing_fee_minor: number; withholding_minor: number; recruiter_total_minor: number; freelancer_net_minor: number };
 type Offer = { id: string; status: string; current_version: number; currency: string; project_title: string; vendor_name: string; viewer_role: 'recruiter' | 'freelancer'; latest_version?: Version;
   clarifications: { id: string; asked_role: string; topic: string; question: string; answer: string | null }[]; agreement: { id: string } | null; eligibility_checks?: { result: string; reasons: string[] }[] };
 
@@ -26,7 +26,7 @@ export default function OfferDetail() {
     {recruiter && o.eligibility_checks?.[0]?.result === 'failed' ? <Notice error={'Last send blocked (fail-closed): ' + o.eligibility_checks[0].reasons.join(', ')} /> : null}
     <Card><H2>Terms · v{v?.version_number} ({v?.author_role})</H2><Body>{String(t.scope || '')}</Body><Body muted>{String(t.volume)} {String(t.units)} · {String(t.price_basis)} · deadline {t.deadline ? new Date(String(t.deadline)).toLocaleDateString() : '—'} · revisions {String(t.revision_limit)}</Body>
       {(t.milestones || []).map((m: { title: string; amount_minor: number }, i: number) => <View key={i}>{row(m.title, m.amount_minor)}</View>)}</Card>
-    {v ? <Card><H2>Fee disclosure</H2>{row('Freelancer gross', v.freelancer_gross_minor)}{row(`Platform fee (${v.platform_fee_payer})`, v.platform_fee_minor)}{row('Processing fee', v.processing_fee_minor)}{row('Tax / withholding', v.withholding_minor)}{row('Recruiter total', v.recruiter_total_minor)}{row('Freelancer net', v.freelancer_net_minor)}</Card> : null}
+    {v ? <Card><H2>Fee disclosure</H2>{row('Gross (paid by recruiter)', v.freelancer_gross_minor)}{v.platform_fee_payer === 'freelancer' ? <>{row('EgvoX service fee', v.platform_fee_minor)}{row('Admin fee', v.admin_fee_minor ?? 0)}{row('Transaction fee', v.transaction_fee_minor ?? 0)}</> : <>{row(`Platform fee (${v.platform_fee_payer})`, v.platform_fee_minor)}{row('Processing fee', v.processing_fee_minor)}</>}{row('Tax / withholding', v.withholding_minor)}{row('Recruiter total', v.recruiter_total_minor)}{row('Freelancer net', v.freelancer_net_minor)}{v.platform_fee_payer === 'freelancer' ? <Body muted>All fees are borne by the freelancer and deducted from the gross amount.</Body> : null}</Card> : null}
     <Card><H2>Actions</H2>
       {recruiter && o.status === 'draft' ? <Button label="Send binding offer" onPress={() => void act('/send', {}, true, 'Offer sent.')} /> : null}
       {recruiter && o.status === 'countered' ? <Button label="Accept counteroffer" onPress={() => void act('/accept', {}, true, 'Counteroffer accepted.')} /> : null}
