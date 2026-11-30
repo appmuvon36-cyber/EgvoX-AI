@@ -1,6 +1,6 @@
 # EgvoX Web PWA (Next.js standalone). Server configuration (Supabase public key, API origin, allowed origins) is read
 # at runtime; only the public canonical site URL is used at build time for metadata.
-FROM oven/bun:1.2 AS deps
+FROM oven/bun:1.4.4 AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
