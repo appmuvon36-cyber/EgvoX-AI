@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import { EgvoXLogo } from '@/packages/design-system';
 import { useAppState } from '@/lib/hooks/useAppState';
-import { AdminHomeView, ADMIN_MODULE_PHASE, CommissionPolicyAdminView } from './AdminRealModules';
+import { AdminHomeView, ADMIN_MODULE_PHASE, FinanceAdminView } from './AdminRealModules';
 import { PhaseUnavailable } from '@/apps/web/workspace/recruitment-ui';
 import { BreakGlassAccessModal } from './SuperAdminModals';
 import { ContentManagementView } from './ContentManagementView';
@@ -468,7 +468,7 @@ export const SuperAdminPortal: React.FC<{
           ) : activeModule === 'content' ? (
             <ContentManagementView />
           ) : activeModule === 'finance' ? (
-            <CommissionPolicyAdminView />
+            <FinanceAdminView />
           ) : activeModule === 'dashboard' ? (
             <AdminHomeView locale={locale} onNavigate={(m) => setActiveModule(m as AdminModuleId)} />
           ) : (

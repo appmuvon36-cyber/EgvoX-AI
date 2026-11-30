@@ -409,19 +409,34 @@ def _offer_out(offer: dict, version: dict | None = None) -> dict:
 
 # ---------------------------------------------------------------------------------------------- funding & policy
 @router.get("/vendor/organizations/{organization_id}/recruitment-funding")
-async def recruitment_funding(organization_id: UUID, actor: Actor = Depends(require_actor), db=Depends(db_connection),
-                              gateway: FundingGateway = Depends(get_funding_gateway)):
+async def recruitment_funding(organization_id: UUID, actor: Actor = Depends(require_actor), db=Depends(db_connection)):
+    """Funding readiness for binding offers in the organization's server-bound payment region (ADR-0003)."""
+    from domains.payments import ledger
+    from domains.payments.providers import provider_configured
+
     await require_permission(db, actor, "vendor.offer.manage", str(organization_id))
-    check = await gateway.check_available(str(organization_id), "IDR", 1)
-    return {"provider": gateway.name, "provider_configured": check.status != "provider_not_configured",
-            "status": check.status, "balance": None, "notice": FAIL_CLOSED_NOTICE if check.status == "provider_not_configured" else None}
+    profile_region = await db.fetchval("select region from public.billing_profiles where organization_id=$1::uuid", organization_id)
+    country = await db.fetchval("select country_code from public.organizations where id=$1::uuid", organization_id)
+    region = profile_region or region_for_country(country or "")
+    cfg = REGIONS[region]
+    available = (await ledger.balances(db, region, "organization", str(organization_id))).get("recruiter_available", 0) if profile_region else 0
+    configured = provider_configured(region)
+    return {"region": region, "provider": cfg.provider, "currency": cfg.currency, "provider_configured": configured,
+            "billing_profile": bool(profile_region), "available_minor": available,
+            "notice": None if configured and available > 0 else ("Fund the Recruitment Balance through " + cfg.provider.title() + " before sending binding offers."
+                      if configured else cfg.provider.title() + " is not configured for this region yet; binding offers stay blocked.")}
 
 
 @router.get("/commission-policies/current")
 async def current_commission_policy(currency: str = Query(pattern=r"^[A-Z]{3}$"), actor: Actor = Depends(require_actor), db=Depends(db_connection)):
-    row = await db.fetchrow("""select version,currency,platform_fee_bps,platform_fee_payer,processing_fee_bps,withholding_bps,description,created_at
+    row = await db.fetchrow("""select version,currency,region,fee_model,platform_fee_bps as service_fee_bps,platform_fee_payer as fee_payer,
+      admin_fee_bps,admin_fee_fixed_minor,transaction_fee_bps,transaction_fee_fixed_minor,withholding_bps,description,created_at
       from public.commission_policies where currency=$1 order by version desc limit 1""", currency)
-    return {"policy": dict(row) if row else None}
+    if not row:
+        return {"policy": None}
+    policy = {**dict(row), "currency": row["currency"].strip()}
+    # Only the freelancer-borne schedule (ADR-0003) can price new offers; older versions are shown as superseded.
+    return {"policy": policy, "usable": row["fee_model"] == "freelancer_borne_v2"}
 
 
 @router.post("/admin/commission-policies", status_code=201)

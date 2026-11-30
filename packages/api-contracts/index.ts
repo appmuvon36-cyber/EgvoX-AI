@@ -369,3 +369,27 @@ export interface ShortlistEntryDTO { id:string; freelancer_user_id:string; listi
 export interface FreelancerScreeningInvitationDTO { id:string; project_id:string; questions:string[]; invitation_note:string; non_binding:true; disclaimer:string; answers:Record<string,string>; status:'pending'|'responded'|'declined'|'expired'|'revoked'; expires_at:string; responded_at:string|null; project_title:string; project_slug:string; vendor_name:string; }
 export interface ConflictDeclarationDTO { id:string; subject_type:'organization'|'project'; relationship:'employment'|'ownership'|'family'|'prior_contribution'|'financial_interest'|'other'; description:string; status:'active'|'withdrawn'; created_at:string; withdrawn_at:string|null; vendor_name:string|null; project_title:string|null; project_slug:string|null; }
 export interface RecruitmentRequestSummaryDTO { id:string; project_id:string; project_version:number; role_id:FreelancerRoleId; title:string; status:'draft'|'canceled'; created_at:string; project_title:string; candidate_count:number; }
+
+// Phase 07/08 — Offer fee disclosure (freelancer-borne model, ADR-0003). Amounts are integer minor units; IDR minor units
+// are sen and always whole rupiah. The recruiter pays the gross amount; every fee is deducted from it.
+export type PaymentRegion = 'international'|'indonesia';
+export type PaymentProvider = 'stripe'|'midtrans';
+export type PaymentCurrency = 'USD'|'IDR';
+export interface OfferFeeVersionDTO { currency:PaymentCurrency; freelancer_gross_minor:number; platform_fee_minor:number; platform_fee_payer:'freelancer'|'recruiter'; admin_fee_minor:number|null; transaction_fee_minor:number|null; processing_fee_minor:number; withholding_minor:number; recruiter_total_minor:number; freelancer_net_minor:number; }
+export interface CommissionPolicyPublishRequestDTO { currency:PaymentCurrency; service_fee_bps:number; admin_fee_bps:number; admin_fee_fixed_minor:number; transaction_fee_bps:number; transaction_fee_fixed_minor:number; withholding_bps:number; description:string; }
+export interface RecruitmentFundingDTO { region:PaymentRegion; provider:PaymentProvider; currency:PaymentCurrency; provider_configured:boolean; billing_profile:boolean; available_minor:number; notice:string|null; }
+
+// Phase 08 — Regional payments (International = Stripe/USD/en, Indonesia = Midtrans/IDR/id) and the double-entry ledger.
+export interface PaymentRegionDTO { region:PaymentRegion; provider:PaymentProvider; currency:PaymentCurrency; locale:'en'|'id'; min_topup_minor:number; max_topup_minor:number; provider_configured:boolean; }
+export interface BillingProfileDTO { organization_id:string; region:PaymentRegion; country_code:string; created_at:string|null; provisional?:boolean; provider:PaymentProvider; currency:PaymentCurrency; provider_configured:boolean; notice:string; }
+export interface RecruitmentBalanceDTO { region:PaymentRegion; currency:PaymentCurrency; available_minor:number; reserved_minor:number; committed_minor:number; refund_pending_minor:number; pending_topups_minor:number; pending_note:string; notice:string; }
+export type PaymentOrderStatus = 'created'|'pending_provider'|'settled'|'failed'|'expired'|'canceled'|'partially_refunded'|'refunded';
+export interface TopupCreateRequestDTO { amount_minor:number; }
+export interface TopupCreateResponseDTO { id:string; status:'pending_provider'; provider:PaymentProvider; provider_order_id:string; checkout_url:string|null; notice:string; }
+export interface PaymentOrderDTO { id:string; provider_order_id:string; currency:PaymentCurrency; amount_minor:number; status:PaymentOrderStatus; failure_reason:string|null; created_at:string; settled_at:string|null; }
+export interface InvoiceDTO { id:string; number:string; kind:string; currency:PaymentCurrency; subtotal_minor:number; tax_minor:number; total_minor:number; lines:Array<Record<string,unknown>>; issued_at:string; payment_order_id:string|null; }
+export interface RefundRequestDTO { payment_order_id:string; amount_minor:number; reason:string; }
+export interface RefundDTO { id:string; payment_order_id:string; currency:PaymentCurrency; amount_minor:number; status:'requested'|'pending_provider'|'succeeded'|'failed'; reason:string; failure_reason:string|null; created_at:string; updated_at:string; }
+export interface PayoutAccountDTO { id:string; region:PaymentRegion; provider:PaymentProvider; status:string; display_hint:string; created_at:string; updated_at:string; }
+export interface MidtransBeneficiaryRequestDTO { account_name:string; bank_code:string; account_number:string; }
+export interface PayoutEligibilityDTO { region:PaymentRegion; currency:PaymentCurrency; payable_minor:number; payout_pending_minor:number; reason:string|null; }

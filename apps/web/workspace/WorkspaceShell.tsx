@@ -20,6 +20,7 @@ import { FreelancerProjectInvitationsView } from './FreelancerProjectInvitations
 import { ProjectCatalogView } from '../marketplace/ProjectCatalogView';
 import { FreelancerApplicationsView, FreelancerRecruitmentInboxView, VendorRecruitmentView, WorkOrdersListView } from './RecruitmentViews';
 import { card, PhaseUnavailable } from './recruitment-ui';
+import { FreelancerEarningsView, VendorBillingView } from './PaymentsViews';
 
 type WorkspaceTab = 'overview' | 'browse' | 'services' | 'proposals' | 'offers' | 'tracking' | 'uploads' | 'annotation' | 'delivery'
   | 'earnings' | 'billing' | 'team' | 'profile' | 'settings' | 'plugins' | 'reports';
@@ -177,7 +178,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'uploads': return phase(isId ? 'Upload Privat' : 'Private Uploads', 'Phase 09 — Private Media Submission & Storage');
         case 'annotation': return phase(isId ? 'Tugas Anotasi' : 'Annotation Jobs', 'Phase 12 — Annotation Workspace');
         case 'delivery': return phase(isId ? 'Pengiriman Dataset' : 'Deliveries', 'Phase 13 — Dataset Packaging & Delivery');
-        case 'earnings': return phase(isId ? 'Pendapatan & Payout' : 'Earnings & Payouts', 'Phase 08 — Payment & Financial Ledger');
+        case 'earnings': return <FreelancerEarningsView />;
         case 'profile': case 'settings': case 'team': return accountPanel;
         case 'plugins': return <GoogleWorkspacePluginPanel />;
         default: break;
@@ -191,7 +192,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'uploads': return phase(isId ? 'Produksi & Monitoring' : 'Production & Monitoring', 'Phase 10 — Capture Specification & Collection Operations');
         case 'annotation': return phase(isId ? 'Anotasi (Opsional)' : 'Annotation (Optional)', 'Phase 12 — Annotation Workspace');
         case 'delivery': return phase(isId ? 'Pengiriman & Manifest' : 'Deliveries & Manifest', 'Phase 13 — Dataset Packaging & Delivery');
-        case 'billing': return phase(isId ? 'Billing, Saldo Rekrutmen & Transaksi' : 'Billing, Recruitment Balance & Transactions', 'Phase 08 — Payment & Financial Ledger');
+        case 'billing': return <VendorBillingView />;
         case 'team': case 'settings': case 'profile': return accountPanel;
         case 'plugins': return <GoogleWorkspacePluginPanel />;
         default: break;
@@ -202,7 +203,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'offers': return phase(isId ? 'Proposal & Penawaran' : 'Proposal & Quotes', 'Phase 14 — Enterprise Partnership & CRM');
         case 'tracking': case 'uploads': return phase(isId ? 'Proyek Resmi & Produksi' : 'Official Projects & Production', 'Phase 15/16 — Official Project & Enterprise Dataset Production');
         case 'annotation': case 'delivery': return phase(isId ? 'QA & Pengiriman Dataset' : 'QA & Dataset Deliveries', 'Phase 16 — Enterprise Dataset Production');
-        case 'billing': return phase(isId ? 'Faktur & Penagihan' : 'Invoices & Billing', 'Phase 08/16 — Payments and Invoice Reconciliation');
+        case 'billing': return phase(isId ? 'Faktur & Penagihan' : 'Invoices & Billing', 'Phase 16 — Enterprise invoicing via Official Projects');
         case 'reports': return phase(isId ? 'Laporan & Analitik' : 'Reports & Analytics', 'Phase 17 — Control Plane Reports');
         case 'team': case 'settings': case 'profile': return accountPanel;
         case 'plugins': return <GoogleWorkspacePluginPanel />;

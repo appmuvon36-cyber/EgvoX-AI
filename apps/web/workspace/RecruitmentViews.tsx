@@ -9,6 +9,7 @@ import { card, FeeVersion, FeeWaterfall, formatMinor, idempotencyKey, input, Loa
 type Org = { id: string; kind: 'vendor' | 'enterprise'; legal_name: string };
 type RequestSummary = { id: string; project_id: string; project_version: number; role_id: string; title: string; status: string; created_at: string; project_title: string; candidate_count: number };
 type RequestDetail = RequestSummary & { scope_summary: string; candidates: { freelancer_user_id: string; listing_id: string; public_handle: string; headline: string; listing_title: string; match_score: number }[] };
+type Funding = { region: 'international' | 'indonesia'; provider: string; currency: string; provider_configured: boolean; billing_profile: boolean; available_minor: number; notice: string | null };
 type Version = FeeVersion & { version_number: number; author_role: 'recruiter' | 'freelancer'; action: string; terms: Record<string, any>; changed_fields: string[]; reason: string; created_at: string };
 type Offer = { id: string; request_id: string; status: string; current_version: number; currency: string; project_title: string; vendor_name: string; expires_at: string | null; sent_at: string | null; latest_version?: Version };
 type OfferDetail = Offer & { viewer_role: 'recruiter' | 'freelancer'; clarifications: { id: string; asked_role: string; topic: string; question: string; answer: string | null; status: string }[]; agreement: { id: string; status: string } | null; eligibility_checks?: { result: string; reasons: string[]; funds_status: string; created_at: string }[]; reserved_minor?: number };
@@ -49,9 +50,10 @@ function buildTerms(d: TermsDraft): { terms?: Record<string, unknown>; error?: s
     consent_duties: d.consent, cancellation_terms: d.cancellation, dispute_terms: d.dispute } };
 }
 
-export const OfferTermsForm: React.FC<{ submitLabel: string; withReason?: boolean; onSubmit: (terms: Record<string, unknown>, reason: string) => Promise<void> }> = ({ submitLabel, withReason, onSubmit }) => {
+export const OfferTermsForm: React.FC<{ submitLabel: string; withReason?: boolean; currency?: string; onSubmit: (terms: Record<string, unknown>, reason: string) => Promise<void> }> = ({ submitLabel, withReason, currency, onSubmit }) => {
   const { id } = useLocale();
-  const [d, setD] = useState<TermsDraft>(emptyTerms); const [reason, setReason] = useState(''); const [error, setError] = useState('');
+  // The offer currency is fixed by the vendor's payment region (ADR-0003): USD = International/Stripe, IDR = Indonesia/Midtrans.
+  const [d, setD] = useState<TermsDraft>({ ...emptyTerms, currency: currency || emptyTerms.currency }); const [reason, setReason] = useState(''); const [error, setError] = useState('');
   const field = (key: keyof TermsDraft, label: string, props: Record<string, unknown> = {}) => <label className="text-xs font-semibold">{label}<input value={d[key]} onChange={(e) => setD({ ...d, [key]: e.target.value })} className={input} {...props} /></label>;
   const area = (key: keyof TermsDraft, label: string) => <label className="text-xs font-semibold md:col-span-2">{label}<textarea value={d[key]} onChange={(e) => setD({ ...d, [key]: e.target.value })} className={input + ' min-h-16'} /></label>;
   return <form className="mt-3 grid gap-3 md:grid-cols-2" onSubmit={async (e) => { e.preventDefault(); setError(''); const built = buildTerms(d); if (built.error || !built.terms) { setError(built.error || 'Invalid terms'); return; } try { await onSubmit(built.terms, reason); } catch (err) { setError(errorText(err, 'Offer could not be saved')); } }}>
@@ -59,7 +61,7 @@ export const OfferTermsForm: React.FC<{ submitLabel: string; withReason?: boolea
     {area('deliverables', id ? 'Deliverable (satu per baris)' : 'Deliverables (one per line)')}
     {field('volume', id ? 'Volume' : 'Volume', { type: 'number', min: 1, required: true })}{field('units', id ? 'Unit' : 'Units', { required: true })}
     <label className="text-xs font-semibold">{id ? 'Dasar harga' : 'Price basis'}<select value={d.price_basis} onChange={(e) => setD({ ...d, price_basis: e.target.value })} className={input}>{['fixed', 'hourly', 'accepted_video_hour', 'session', 'task', 'frame', 'clip', 'annotation_unit', 'qa_unit', 'project', 'milestone'].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
-    <label className="text-xs font-semibold">{id ? 'Mata uang' : 'Currency'}<select value={d.currency} onChange={(e) => setD({ ...d, currency: e.target.value })} className={input}><option>IDR</option><option>USD</option></select></label>
+    <label className="text-xs font-semibold">{id ? 'Mata uang' : 'Currency'}<select value={d.currency} disabled={Boolean(currency)} onChange={(e) => setD({ ...d, currency: e.target.value })} className={input}>{(currency ? [currency] : ['IDR', 'USD']).map((c) => <option key={c}>{c}</option>)}</select></label>
     {field('gross', id ? 'Bruto freelancer (unit mayor)' : 'Freelancer gross (major units)', { inputMode: 'decimal', required: true })}
     {field('deadline', 'Deadline', { type: 'datetime-local', required: true })}
     {area('milestones', id ? 'Milestone: "Judul | YYYY-MM-DD | jumlah" per baris (total = bruto)' : 'Milestones: "Title | YYYY-MM-DD | amount" per line (sum = gross)')}
@@ -78,7 +80,7 @@ export const OfferTermsForm: React.FC<{ submitLabel: string; withReason?: boolea
 export const VendorRecruitmentView: React.FC = () => {
   const { locale, id } = useLocale();
   const [org, setOrg] = useState<Org | null>(null); const [requests, setRequests] = useState<RequestSummary[]>([]); const [offers, setOffers] = useState<Offer[]>([]);
-  const [funding, setFunding] = useState<{ provider_configured: boolean; notice: string | null } | null>(null);
+  const [funding, setFunding] = useState<Funding | null>(null);
   const [selected, setSelected] = useState<RequestDetail | null>(null); const [offerFor, setOfferFor] = useState('');
   const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const [openForm, setOpenForm] = useState({ acceptance: '', license: '', territory: '', duration: '', permitted_use: '', consent: '', security: '', cancellation: '' });
@@ -87,7 +89,7 @@ export const VendorRecruitmentView: React.FC = () => {
     const [r, o, f] = await Promise.all([
       egvoxApi<{ items: RequestSummary[] }>('/recruitment/requests?organization_id=' + orgId),
       egvoxApi<{ items: Offer[] }>('/recruitment/offers?organization_id=' + orgId),
-      egvoxApi<{ provider_configured: boolean; notice: string | null }>('/vendor/organizations/' + orgId + '/recruitment-funding'),
+      egvoxApi<Funding>('/vendor/organizations/' + orgId + '/recruitment-funding'),
     ]);
     return { requests: r.items || [], offers: o.items || [], funding: f };
   }, []);
@@ -103,7 +105,11 @@ export const VendorRecruitmentView: React.FC = () => {
   return <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
     <header><p className="text-xs font-semibold uppercase tracking-wide text-[#027F86]">EgvoX · Vendor Workspace</p><h1 className="mt-1 text-2xl font-bold">{id ? 'Rekrutmen & Penawaran Privat' : 'Recruitment & Private Offers'}</h1><p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">{org.legal_name}</p></header>
     <Notice error={error} notice={notice} />
-    {funding && !funding.provider_configured && <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"><strong>{id ? 'Pendanaan belum tersedia.' : 'Funding is not available yet.'}</strong> {id ? 'Penawaran binding membutuhkan dana settled yang dikonfirmasi payment provider (Phase 08). Draft dapat disiapkan, tetapi tidak dapat dikirim.' : funding.notice}</div>}
+    {funding && <div className={'rounded-xl border p-3 text-sm ' + (funding.provider_configured ? 'border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)]' : 'border-amber-300 bg-amber-50 text-amber-900')}>
+      <p><strong>{funding.region === 'indonesia' ? 'Indonesia · Midtrans · IDR' : 'International · Stripe · USD'}</strong> · {id ? 'Saldo tersedia (settled)' : 'Available settled balance'}: <strong className="tabular-nums">{formatMinor(funding.available_minor, funding.currency, locale)}</strong></p>
+      <p className="mt-1 text-xs">{!funding.provider_configured ? (id ? 'Payment provider untuk wilayah ini belum dikonfigurasi. Draft dapat disiapkan, tetapi penawaran binding tidak dapat dikirim (fail-closed).' : funding.notice)
+        : (id ? 'Penawaran hanya dapat dikirim bila saldo settled mencukupi total komitmen; dana direservasi saat dikirim dan dilepas bila penawaran ditolak, ditarik atau kedaluwarsa.' : funding.notice)}</p>
+      <Link href="/billing" className="mt-2 inline-block text-xs font-semibold text-[#027F86]">{id ? 'Top-up Saldo Rekrutmen →' : 'Top up Recruitment Balance →'}</Link></div>}
     <section className={card}><h2 className="font-bold">{id ? 'Recruitment Request' : 'Recruitment Requests'}</h2>
       <div className="mt-3 divide-y divide-[var(--egvox-border-default)]">{requests.map((r) => <button key={r.id} type="button" onClick={() => void select(r.id)} className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left text-sm"><span><span className="font-semibold">{r.title}</span><span className="block text-xs text-[var(--egvox-text-muted)]">{r.project_title} · v{r.project_version} · {r.candidate_count} {id ? 'kandidat' : 'candidates'}</span></span><StatusPill value={r.status} /></button>)}</div>
       {!requests.length && <p className="mt-3 text-sm text-[var(--egvox-text-secondary)]">{id ? 'Belum ada request. Buat dari shortlist di ' : 'No requests yet. Create one from the shortlist in '}<Link href="/vendor/discovery" className="font-semibold text-[#027F86]">Discovery</Link>.</p>}
@@ -115,7 +121,7 @@ export const VendorRecruitmentView: React.FC = () => {
         {([['acceptance', id ? 'Kriteria penerimaan (per baris)' : 'Acceptance criteria (per line)'], ['license', id ? 'Lisensi' : 'License'], ['territory', id ? 'Wilayah' : 'Territory'], ['duration', id ? 'Durasi' : 'Duration'], ['permitted_use', id ? 'Penggunaan diizinkan' : 'Permitted use'], ['consent', id ? 'Tanggung jawab consent' : 'Consent responsibilities'], ['security', id ? 'Keamanan data' : 'Data security'], ['cancellation', id ? 'Pembatalan' : 'Cancellation']] as const).map(([k, label]) => <label key={k} className="text-xs font-semibold">{label}<input required value={openForm[k]} onChange={(e) => setOpenForm({ ...openForm, [k]: e.target.value })} className={input} /></label>)}
         <div className="md:col-span-2"><button className={primaryBtn}>{id ? 'Buka request' : 'Open request'}</button></div></form>}
       {['open', 'offer_preparation', 'partially_filled'].includes(selected.status) && <div className="mt-4 divide-y divide-[var(--egvox-border-default)]">{selected.candidates.map((c) => <div key={c.freelancer_user_id} className="py-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong>{c.listing_title}</strong> · {c.public_handle} · {id ? 'skor' : 'score'} {c.match_score.toFixed(1)}</span><button type="button" onClick={() => setOfferFor(offerFor === c.freelancer_user_id ? '' : c.freelancer_user_id)} className={secondaryBtn}>{id ? 'Siapkan penawaran privat' : 'Prepare private offer'}</button></div>
-        {offerFor === c.freelancer_user_id && <OfferTermsForm submitLabel={id ? 'Simpan draft penawaran' : 'Save offer draft'} onSubmit={createOffer} />}</div>)}</div>}
+        {offerFor === c.freelancer_user_id && <OfferTermsForm submitLabel={id ? 'Simpan draft penawaran' : 'Save offer draft'} currency={funding?.currency} onSubmit={createOffer} />}</div>)}</div>}
     </section>}
     <section className={card}><h2 className="font-bold">{id ? 'Penawaran Privat' : 'Private Offers'}</h2>
       <div className="mt-3 divide-y divide-[var(--egvox-border-default)]">{offers.map((o) => <Link key={o.id} href={'/vendor/offers/' + o.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"><span><span className="font-semibold">{o.project_title}</span><span className="block text-xs text-[var(--egvox-text-muted)]">v{o.current_version} · {o.latest_version ? formatMinor(o.latest_version.recruiter_total_minor, o.currency, locale) : '—'}</span></span><StatusPill value={o.status} /></Link>)}</div>
@@ -168,7 +174,7 @@ export const OfferDetailView: React.FC<{ offerId: string }> = ({ offerId }) => {
           <p className="text-[11px] text-[var(--egvox-text-muted)]">{id ? 'Tidak ada chat. Gunakan counteroffer atau klarifikasi terstruktur.' : 'No chat. Use structured counteroffers or clarifications.'}</p>
         </div></aside>
     </div>
-    {mode === 'revise' && <section className={card}><h2 className="font-bold">{id ? 'Versi baru penawaran' : 'New offer version'}</h2><OfferTermsForm withReason submitLabel={id ? 'Simpan versi baru' : 'Save new version'} onSubmit={async (terms, reason) => { await egvoxApi('/recruitment/offers/' + offerId + '/revise', { method: 'POST', body: JSON.stringify({ terms, reason }) }); setMode(''); setNotice(id ? 'Versi baru disimpan sebagai draft.' : 'New version saved as draft.'); await reload(); }} /></section>}
+    {mode === 'revise' && <section className={card}><h2 className="font-bold">{id ? 'Versi baru penawaran' : 'New offer version'}</h2><OfferTermsForm withReason currency={offer.currency} submitLabel={id ? 'Simpan versi baru' : 'Save new version'} onSubmit={async (terms, reason) => { await egvoxApi('/recruitment/offers/' + offerId + '/revise', { method: 'POST', body: JSON.stringify({ terms, reason }) }); setMode(''); setNotice(id ? 'Versi baru disimpan sebagai draft.' : 'New version saved as draft.'); await reload(); }} /></section>}
     {mode === 'counter' && <section className={card}><h2 className="font-bold">Counteroffer</h2><form onSubmit={submitCounter} className="mt-3 grid gap-3 md:grid-cols-2">
       <label className="text-xs font-semibold">{id ? 'Bruto baru (opsional)' : 'New gross (optional)'}<input value={counter.gross} onChange={(e) => setCounter({ ...counter, gross: e.target.value })} className={input} /></label>
       <label className="text-xs font-semibold">{id ? 'Deadline baru (opsional)' : 'New deadline (optional)'}<input type="datetime-local" value={counter.deadline} onChange={(e) => setCounter({ ...counter, deadline: e.target.value })} className={input} /></label>
