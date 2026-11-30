@@ -36,7 +36,6 @@ def test_phase02_browser_pages_do_not_access_supabase_or_local_auth_flags():
     paths = [
         "apps/web/marketplace/AuthViews.tsx",
         "apps/web/marketplace/IdentityOnboardingViews.tsx",
-        "apps/web/marketplace/ProfileViews.tsx",
         "app/account/organizations/page.tsx",
         "app/account/profile/page.tsx",
         "app/account/security/page.tsx",

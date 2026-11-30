@@ -31,22 +31,15 @@ import {
 } from 'lucide-react';
 import { EgvoXLogo } from '@/packages/design-system';
 import { useAppState } from '@/lib/hooks/useAppState';
-import { SuperAdminDashboardView } from './SuperAdminDashboardView';
+import { AdminHomeView, ADMIN_MODULE_PHASE, CommissionPolicyAdminView } from './AdminRealModules';
+import { PhaseUnavailable } from '@/apps/web/workspace/recruitment-ui';
 import { BreakGlassAccessModal } from './SuperAdminModals';
 import { ContentManagementView } from './ContentManagementView';
 import { FreelancerModerationView } from './FreelancerModerationView';
 import { VendorProjectModerationView } from './VendorProjectModerationView';
 import { egvoxAuth, egvoxApi } from '@/lib/egvox-api';
-import {
-  AdminModulePart1Id,
-  SuperAdminModulesPart1,
-} from './SuperAdminModulesPart1';
-import {
-  AdminModulePart2Id,
-  SuperAdminModulesPart2,
-} from './SuperAdminModulesPart2';
-
-export type AdminModuleId = 'dashboard' | 'content' | 'freelancer_network' | 'vendor_projects' | AdminModulePart1Id | AdminModulePart2Id;
+export type AdminModuleId = 'dashboard' | 'content' | 'freelancer_network' | 'vendor_projects' | 'verification' | 'moderation' | 'projects'
+  | 'orders' | 'ops_monitor' | 'media_qa' | 'annotation_oversight' | 'enterprise' | 'finance' | 'rights' | 'disputes' | 'analytics' | 'audit' | 'config';
 
 const ADMIN_NAV_ITEMS: {
   id: AdminModuleId;
@@ -74,15 +67,7 @@ const ADMIN_NAV_ITEMS: {
   { id: 'config', labelId: 'Konfigurasi Sistem', labelEn: 'System Configuration', icon: Settings },
 ];
 
-const PART1_IDS: AdminModulePart1Id[] = [
-  'verification',
-  'moderation',
-  'projects',
-  'orders',
-  'ops_monitor',
-  'media_qa',
-  'annotation_oversight',
-];
+
 
 export const SuperAdminPortal: React.FC<{
   forceLoginScreen?: boolean;
@@ -482,22 +467,14 @@ export const SuperAdminPortal: React.FC<{
             <FreelancerModerationView />
           ) : activeModule === 'content' ? (
             <ContentManagementView />
+          ) : activeModule === 'finance' ? (
+            <CommissionPolicyAdminView />
           ) : activeModule === 'dashboard' ? (
-            <SuperAdminDashboardView
-              onNavigateModule={(m) => setActiveModule(m as AdminModuleId)}
-              onOpenBreakGlass={() => setBreakGlassOpen(true)}
-            />
-          ) : PART1_IDS.includes(activeModule as AdminModulePart1Id) ? (
-            <SuperAdminModulesPart1
-              moduleId={activeModule as AdminModulePart1Id}
-              searchQuery={searchQuery}
-            />
+            <AdminHomeView locale={locale} onNavigate={(m) => setActiveModule(m as AdminModuleId)} />
           ) : (
-            <SuperAdminModulesPart2
-              moduleId={activeModule as AdminModulePart2Id}
-              searchQuery={searchQuery}
-              onOpenBreakGlass={() => setBreakGlassOpen(true)}
-            />
+            <PhaseUnavailable locale={locale} title={(ADMIN_NAV_ITEMS.find((m) => m.id === activeModule)?.[locale === 'id' ? 'labelId' : 'labelEn']) || ''}
+              phase={ADMIN_MODULE_PHASE[activeModule] || 'Phase 17 — Super Admin & Data Operations Control Plane'}
+              description={locale === 'id' ? 'Modul ini belum terhubung ke FastAPI. Tidak ada data contoh yang ditampilkan; gunakan modul moderasi yang aktif untuk keputusan nyata.' : 'This module is not connected to FastAPI yet. No sample data is shown; use the active moderation modules for real decisions.'} />
           )}
         </main>
       </div>

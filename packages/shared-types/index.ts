@@ -24,8 +24,6 @@ export interface CategoryInfo {
   slug: ActivityCategorySlug;
   nameId: string;
   nameEn: string;
-  projectCount: number;
-  serviceCount: number;
   descriptionId: string;
   descriptionEn: string;
   requiresComplianceGate?: boolean;
@@ -304,6 +302,8 @@ export interface RecruiterWalletBalance {
   pendingTopUpIDR: number;
   minPolicyIDR: number;
   vendorKybVerified: boolean;
+  /** False until a payment provider adapter (Phase 08) confirms balances; UI must not display amounts. */
+  providerConfigured: boolean;
 }
 
 export interface TopUpRecord {

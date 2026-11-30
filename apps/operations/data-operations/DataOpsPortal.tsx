@@ -32,10 +32,18 @@ import {
 import { EgvoXLogo } from '@/packages/design-system';
 import { OpsStaffRole } from '@/packages/shared-types';
 import { useAppState } from '@/lib/hooks/useAppState';
-import { AnnotationWorkspaceView } from '@/apps/web/workspace/AnnotationWorkspaceView';
-import { DataOpsDashboardView } from './DataOpsDashboardView';
+import { PhaseUnavailable } from '@/apps/web/workspace/recruitment-ui';
 import { OpsHelpSopModal } from './DataOpsModals';
-import { DataOpsPipelineModules, OpsModuleId } from './DataOpsPipelineModules';
+export type OpsModuleId = 'dashboard' | 'projects' | 'capture' | 'uploads' | 'quarantine' | 'technical' | 'review' | 'annotation' | 'qa' | 'packaging' | 'sla' | 'audit' | 'settings';
+
+const OPS_MODULE_PHASE: Record<string, string> = {
+  dashboard: 'Phase 17 — Data Operations Control Plane', projects: 'Phase 15 — Official Project & Workforce Operations', capture: 'Phase 10 — Capture Specification & Collection Operations',
+  uploads: 'Phase 09 — Private Media Submission & Storage', quarantine: 'Phase 09 — Private Media Submission & Storage', technical: 'Phase 11 — Data QA & Acceptance',
+  review: 'Phase 11 — Data QA & Acceptance', annotation: 'Phase 12 — Annotation Workspace', qa: 'Phase 11 — Data QA & Acceptance', packaging: 'Phase 13 — Dataset Packaging & Delivery',
+  sla: 'Phase 20 — Observability & Reliability', audit: 'Phase 17 — Audit & Reports', settings: 'Phase 17 — Control Plane Configuration',
+};
+const OPS_MODULES_LABEL: Record<string, string> = { dashboard: 'Data Operations', projects: 'Work Orders & Projects', capture: 'Capture & Collection', uploads: 'Media & Upload', quarantine: 'Quarantine Queue',
+  technical: 'Technical Validation', review: 'Content & Consent Review', annotation: 'Annotation Workspace', qa: 'Quality Assurance', packaging: 'Packaging & Delivery', sla: 'Monitoring & SLA', audit: 'Audit & Activity', settings: 'Ops Settings' };
 import { egvoxAuth, egvoxApi } from '@/lib/egvox-api';
 
 const OPS_NAV_ITEMS: {
@@ -46,14 +54,14 @@ const OPS_NAV_ITEMS: {
   badge?: string;
 }[] = [
   { id: 'dashboard', labelId: 'Dashboard', labelEn: 'Dashboard', icon: LayoutDashboard },
-  { id: 'projects', labelId: 'Work Order & Proyek', labelEn: 'Work Orders & Projects', icon: FolderKanban, badge: '24' },
+  { id: 'projects', labelId: 'Work Order & Proyek', labelEn: 'Work Orders & Projects', icon: FolderKanban },
   { id: 'capture', labelId: 'Capture & Collection', labelEn: 'Capture & Collection', icon: Camera },
   { id: 'uploads', labelId: 'Media & Upload', labelEn: 'Media & Upload', icon: UploadCloud },
-  { id: 'quarantine', labelId: 'Quarantine', labelEn: 'Quarantine Queue', icon: ShieldAlert, badge: '8' },
+  { id: 'quarantine', labelId: 'Quarantine', labelEn: 'Quarantine Queue', icon: ShieldAlert },
   { id: 'technical', labelId: 'Validasi Teknis', labelEn: 'Technical Validation', icon: CheckCircle2 },
-  { id: 'review', labelId: 'Review & Consent', labelEn: 'Content & Consent Review', icon: FileCheck2, badge: '17' },
-  { id: 'annotation', labelId: 'Annotation Workspace', labelEn: 'Annotation Workspace', icon: Tag, badge: '56' },
-  { id: 'qa', labelId: 'Quality Assurance', labelEn: 'Quality Assurance', icon: ClipboardCheck, badge: '12' },
+  { id: 'review', labelId: 'Review & Consent', labelEn: 'Content & Consent Review', icon: FileCheck2 },
+  { id: 'annotation', labelId: 'Annotation Workspace', labelEn: 'Annotation Workspace', icon: Tag },
+  { id: 'qa', labelId: 'Quality Assurance', labelEn: 'Quality Assurance', icon: ClipboardCheck },
   { id: 'packaging', labelId: 'Packaging & Delivery', labelEn: 'Packaging & Delivery', icon: PackageCheck },
   { id: 'sla', labelId: 'Monitoring & SLA', labelEn: 'Monitoring & SLA', icon: BarChart3 },
   { id: 'audit', labelId: 'Audit & Aktivitas', labelEn: 'Audit & Activity', icon: Activity },
@@ -419,111 +427,9 @@ export const DataOpsPortal: React.FC<{
 
         {/* WORKSPACE BODY */}
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
-          {activeModule === 'dashboard' ? (
-            <DataOpsDashboardView
-              onNavigateModule={(mod) => setActiveModule(mod as OpsModuleId)}
-            />
-          ) : activeModule === 'annotation' ? (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h1 className="text-xl font-bold">
-                    {isId
-                      ? '5. Operasi Anotasi & Studio (Schema v1.2)'
-                      : '5. Annotation Operations & Studio (Schema v1.2)'}
-                  </h1>
-                  <p className="text-xs text-[var(--egvox-text-secondary)]">
-                    {isId
-                      ? 'Pilih tugas dari Tugas Saya / Antrian untuk meninjau, mengedit bounding box & segmen temporal, serta validasi schema.'
-                      : 'Select a task from My Tasks / Queue to inspect, edit bounding boxes & temporal segments, and validate schema.'}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-1 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setAnnotationQueueTab('mine')}
-                      className={`rounded-lg px-3 py-1 font-semibold tabular-nums ${
-                        annotationQueueTab === 'mine' ? 'bg-[#027F86] text-white' : ''
-                      }`}
-                    >
-                      {isId ? 'Tugas Saya (12)' : 'My Tasks (12)'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAnnotationQueueTab('queue')}
-                      className={`rounded-lg px-3 py-1 font-semibold tabular-nums ${
-                        annotationQueueTab === 'queue' ? 'bg-[#027F86] text-white' : ''
-                      }`}
-                    >
-                      {isId ? 'Antrian (56)' : 'Queue (56)'}
-                    </button>
-                  </div>
-                  <select
-                    value={selectedAnnotationId}
-                    onChange={(e) => setSelectedAnnotationId(e.target.value)}
-                    className="rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] px-3 py-2 text-xs font-bold"
-                  >
-                    {opsAnnotationProjects.map((ap) => (
-                      <option key={ap.id} value={ap.id}>
-                        {ap.code} — {isId ? ap.titleId : ap.titleEn}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Tugas Anotasi Queue Cards (Ref Image 1 Mobile & Desktop Strip) */}
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {opsAnnotationProjects
-                  .filter((ap) =>
-                    annotationQueueTab === 'mine'
-                      ? ap.status === 'in_progress' || ap.status === 'review' || ap.id === selectedAnnotationId
-                      : true
-                  )
-                  .map((ap) => {
-                    const active = ap.id === selectedAnnotationId;
-                    return (
-                      <button
-                        key={ap.id}
-                        type="button"
-                        onClick={() => setSelectedAnnotationId(ap.id)}
-                        className={`rounded-2xl border p-3 text-left flex items-center gap-3 transition-colors ${
-                          active
-                            ? 'border-[#027F86] bg-[#027F86]/8'
-                            : 'border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] hover:border-[#027F86]/40'
-                        }`}
-                      >
-                        <img
-                          src={ap.previewImage}
-                          alt={isId ? ap.titleId : ap.titleEn}
-                          referrerPolicy="no-referrer"
-                          className="h-12 w-16 rounded-lg object-cover shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[11px] font-mono font-bold text-[#027F86]">{ap.code}</p>
-                          <p className="text-xs font-bold truncate">{isId ? ap.titleId : ap.titleEn}</p>
-                          <p className="text-[10px] text-[var(--egvox-text-muted)] tabular-nums">
-                            {ap.completedTasks}/{ap.taskCount} · {ap.progressPercent}%
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
-              </div>
-
-              <AnnotationWorkspaceView
-                project={selectedAnnotationProject}
-                isOpsMode
-                onCompleteSubmit={() => setActiveModule('qa')}
-              />
-            </div>
-          ) : (
-            <DataOpsPipelineModules
-              moduleId={activeModule}
-              searchQuery={searchQuery}
-            />
-          )}
+          <PhaseUnavailable locale={locale} title={(OPS_MODULES_LABEL[activeModule] || activeModule)}
+            phase={OPS_MODULE_PHASE[activeModule] || 'Phase 17 — Super Admin & Data Operations Control Plane'}
+            description={locale === 'id' ? 'Pipeline Data Operations (upload privat, quarantine, validasi, review, anotasi, QA, packaging) dibangun pada Phase 09–13. Tidak ada data contoh yang ditampilkan.' : 'The Data Operations pipeline (private upload, quarantine, validation, review, annotation, QA, packaging) is built in Phases 09–13. No sample data is shown.'} />
         </main>
       </div>
 
