@@ -659,10 +659,13 @@ async def invite_freelancer(project_id: UUID,payload: InvitationInput,_rate=Depe
     p=await _project(db,actor,project_id,"vendor.project.invite")
     if p["status"] not in {"published","active"}: raise HTTPException(409,"Only published projects can invite freelancers")
     if (p["application_closes_at"] and p["application_closes_at"]<=datetime.now(timezone.utc)) or (p["deadline"] and p["deadline"]<=datetime.now(timezone.utc)): raise HTTPException(409,"Project deadline or application period has closed")
+    # Another user's role assignments are not readable under RLS; the Phase 06 signals function returns only the
+    # invitee's active persona roles and conflict codes after checking the inviter's project permission.
     eligible=await db.fetchval("""select exists(select 1 from public.freelancer_profiles fp join public.service_listings sl on sl.freelancer_user_id=fp.user_id
-      join public.user_role_assignments ura on ura.user_id=fp.user_id and ura.role_id=sl.role_id and ura.organization_id is null and ura.status='active'
-      where fp.user_id=$1::uuid and fp.profile_status='approved' and sl.status='published')""",payload.freelancer_user_id)
-    if not eligible: raise HTTPException(422,"Freelancer must have an approved profile and published capability listing")
+      cross join lateral public.discovery_candidate_signals($2::uuid,array[$1::uuid]) sig
+      where fp.user_id=$1::uuid and fp.profile_status='approved' and sl.status='published'
+        and sl.role_id=any(sig.persona_roles) and cardinality(sig.conflict_reasons)=0)""",payload.freelancer_user_id,project_id)
+    if not eligible: raise HTTPException(422,"Freelancer must have an approved profile, an active persona with a published capability listing and no conflict with this Vendor")
     row=await db.fetchrow("""insert into public.project_invitations(project_id,freelancer_user_id,invited_by,invitation_note,expires_at)
       values($1::uuid,$2::uuid,$3::uuid,$4,now()+make_interval(days => $5))
       on conflict(project_id,freelancer_user_id) do nothing returning id::text,status,expires_at""",project_id,payload.freelancer_user_id,actor.user_id,payload.invitation_note,payload.expires_in_days)
