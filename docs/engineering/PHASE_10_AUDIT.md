@@ -35,7 +35,10 @@ QA validation against the bound version and accept/rework/reject decisions are P
 | Isolated e2e Phase 08–10 (mocked providers/storage, fake clamd, real ffprobe) | 87/87 passed |
 | Web tsc / ESLint (0 errors) / next build; Expo tsc | passed |
 | CI `1086dfc` (backend + migration on the real Supabase image) | 6/6 jobs passed |
+| CI `fc9b657` (runtime fixes) | 6/6 jobs passed |
+| Hosted migration `20261130000700` (2026-11-30) | applied; md5 parity, RLS on all tables, 0 browser grants, advisor unchanged (see `RELEASE_EVIDENCE_2026-11-30.md`) |
 
 ## 5. Gaps
+- No production smoke test or real-user flow was run (AGENTS.md §9); hosted verification is limited to read-only schema checks.
 - Mobile capture-session planning and native upload remain Web-only until Phase 18.
 - Change Requests do not yet carry a structured "capture specification" change type; any accepted Change Request on the Work Order authorizes one re-binding.

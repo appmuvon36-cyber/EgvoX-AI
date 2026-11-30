@@ -30,6 +30,7 @@ changed and the CLI history stays consistent with the repository.
 | 20261130000400 | phase08_regional_payments_ledger | applied |
 | 20261130000500 | phase09_private_media_storage | applied |
 | 20261130000600 | browser_role_access_hardening | applied after CI passed on the real Supabase image (`153c5b8`) |
+| 20261130000700 | phase10_capture_specification_collection | applied after CI passed (`1086dfc`, `fc9b657`); owner approved the execution prompt |
 
 ## Post-checks (hosted, read-only queries)
 - 12 recorded migrations; md5 of each recorded statement equals the repository file.
@@ -47,3 +48,13 @@ changed and the CLI history stays consistent with the repository.
 - Security advisor: only an INFO notice remains (`identity_rate_limits` has RLS without policies) — intended, the table is
   reachable only through the backend's SECURITY DEFINER rate-limit function.
 - Not done (deployment phase): API database login role, Auth SMTP/Site URL/redirect allowlist, application deployment.
+
+## Post-checks after 20261130000700
+- 14 recorded migrations; md5 of the recorded `20261130000700` statement = `62e21b1973641f314ca56a31c7b312bf` = repository file.
+- 10 Phase 10 tables (`capture_*`, `work_order_capture_bindings`), all with RLS; 0 public tables without RLS overall.
+- 0 privileges for anon/authenticated on public tables; 0 SECURITY DEFINER functions executable by browser roles
+  (`capture_work_order_party`, `capture_spec_visible` are granted to `egvox_api` only).
+- `media_upload_sessions.capture_session_id` present; 15 capture role-permission rows; 9 level-1 taxonomy nodes (approved
+  PRD §5.1 taxonomy labels, not business records). No specifications, templates, sessions or other business rows were seeded.
+- Security advisor: unchanged — only the intended INFO notice on `identity_rate_limits`.
+- Railway at the time of the check: `egvox-api` and `egvox-web` SUCCESS on `fc9b657`, `egvox-clamav` SUCCESS.
