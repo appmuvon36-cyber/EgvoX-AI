@@ -20,6 +20,7 @@ import { ProjectCatalogView } from '../marketplace/ProjectCatalogView';
 import { FreelancerApplicationsView, FreelancerRecruitmentInboxView, VendorRecruitmentView, WorkOrdersListView } from './RecruitmentViews';
 import { card, PhaseUnavailable } from './recruitment-ui';
 import { FreelancerEarningsView, VendorBillingView } from './PaymentsViews';
+import { FreelancerUploadsView } from './MediaViews';
 
 type WorkspaceTab = 'overview' | 'browse' | 'services' | 'proposals' | 'offers' | 'tracking' | 'uploads' | 'annotation' | 'delivery'
   | 'earnings' | 'billing' | 'team' | 'profile' | 'settings' | 'plugins' | 'reports';
@@ -180,7 +181,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'proposals': return <><FreelancerApplicationsView /><FreelancerProjectInvitationsView /></>;
         case 'offers': return <><FreelancerRecruitmentInboxView /><FreelancerScreeningView /></>;
         case 'tracking': return <WorkOrdersListView persona="freelancer" />;
-        case 'uploads': return phase(isId ? 'Upload Privat' : 'Private Uploads', 'Phase 09 — Private Media Submission & Storage');
+        case 'uploads': return <FreelancerUploadsView />;
         case 'annotation': return phase(isId ? 'Tugas Anotasi' : 'Annotation Jobs', 'Phase 12 — Annotation Workspace');
         case 'delivery': return phase(isId ? 'Pengiriman Dataset' : 'Deliveries', 'Phase 13 — Dataset Packaging & Delivery');
         case 'earnings': return <FreelancerEarningsView />;

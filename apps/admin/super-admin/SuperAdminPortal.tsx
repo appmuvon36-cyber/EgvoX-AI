@@ -32,6 +32,7 @@ import {
 import { EgvoXLogo } from '@/packages/design-system';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { AdminHomeView, ADMIN_MODULE_PHASE, FinanceAdminView } from './AdminRealModules';
+import { AdminMediaQueueView } from '@/apps/web/workspace/MediaViews';
 import { PhaseUnavailable } from '@/apps/web/workspace/recruitment-ui';
 import { BreakGlassAccessModal } from './SuperAdminModals';
 import { ContentManagementView } from './ContentManagementView';
@@ -467,6 +468,8 @@ export const SuperAdminPortal: React.FC<{
             <FreelancerModerationView />
           ) : activeModule === 'content' ? (
             <ContentManagementView />
+          ) : activeModule === 'media_qa' ? (
+            <AdminMediaQueueView />
           ) : activeModule === 'finance' ? (
             <FinanceAdminView />
           ) : activeModule === 'dashboard' ? (
