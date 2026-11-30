@@ -48,4 +48,6 @@ Baseline: `main` after Phase 07; Phase 08 commits `1964789`…`d52f691` and this
 | Expo: `tsc --noEmit`, `expo export --platform android` | passed |
 | CI for `3ab3ce5` (backend) | all 6 jobs succeeded |
 
-CI for the web/mobile/docs commits is recorded in the final report. Trivy was not run locally (download blocked); it runs in CI.
+| CI for `e476cdb` (web, Expo, docs; includes `5567e88`, `d52f691`) | all 6 jobs succeeded: lint/typecheck/build, FastAPI tests + isolated Supabase migration checks, Expo typecheck, Semgrep, Gitleaks, Trivy |
+
+Engineering status: Phase 08 deliverables are implemented and verified by automated checks. Production activation is **not** authorized; see §4 release prerequisites. Trivy was not run locally (download blocked); it runs in CI.
