@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { localePath } from '@/lib/locale-path';
 import { fetchPublishedContentList } from '@/lib/server-public-content';
 
 export const dynamic = 'force-dynamic';
@@ -12,12 +13,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [];
   for (const path of staticRoutes) {
     const languages = {
-      'id-ID': base + path + '?locale=id',
-      'en-US': base + path + '?locale=en',
+      'id-ID': base + localePath(path, 'id'),
+      'en-US': base + path,
     };
-    for (const locale of ['id', 'en'] as const) {
+    for (const locale of ['en', 'id'] as const) {
       entries.push({
-        url: base + path + '?locale=' + locale,
+        url: base + localePath(path, locale),
         alternates: { languages },
         changeFrequency: path === '/' ? 'weekly' : 'monthly',
         priority: path === '/' ? 1 : 0.6,
@@ -39,12 +40,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const [slug, updatedAt] of resources) {
     const resourcePath = '/resources/' + encodeURIComponent(slug);
     const languages = {
-      'id-ID': base + resourcePath + '?locale=id',
-      'en-US': base + resourcePath + '?locale=en',
+      'id-ID': base + localePath(resourcePath, 'id'),
+      'en-US': base + resourcePath,
     };
-    for (const locale of ['id', 'en'] as const) {
+    for (const locale of ['en', 'id'] as const) {
       entries.push({
-        url: base + resourcePath + '?locale=' + locale,
+        url: base + localePath(resourcePath, locale),
         lastModified: updatedAt,
         alternates: { languages },
         changeFrequency: 'monthly',

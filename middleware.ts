@@ -22,9 +22,43 @@ function clearSession(response: NextResponse) {
   });
 }
 
+const LOCALE_COOKIE = 'egvox_locale';
+const PROTECTED = ['/workspace', '/admin', '/ops', '/account', '/onboarding', '/billing', '/earnings'];
+
+// ADR-0003: English at the root, Bahasa Indonesia under /id. /id/* is rewritten to the same page with ?locale=id so
+// server metadata and client state agree; an Indonesian cookie keeps unprefixed page links in Indonesian.
+function localeResponse(request: NextRequest, isId: boolean, path: string) {
+  if (!isId) return NextResponse.next();
+  const target = request.nextUrl.clone();
+  target.pathname = path;
+  target.searchParams.set('locale', 'id');
+  const response = NextResponse.rewrite(target);
+  response.cookies.set(LOCALE_COOKIE, 'id', { sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 365 });
+  return response;
+}
+
 export async function middleware(request: NextRequest) {
-  const path = request.nextUrl.pathname;
-  const login = '/login?next=' + encodeURIComponent(path + request.nextUrl.search);
+  const rawPath = request.nextUrl.pathname;
+  const isId = rawPath === '/id' || rawPath.startsWith('/id/');
+  const path = isId ? (rawPath.slice(3) || '/') : rawPath;
+  const legacy = request.nextUrl.searchParams.get('locale');
+  if (!isId && (legacy === 'id' || (!legacy && request.cookies.get(LOCALE_COOKIE)?.value === 'id' && request.method === 'GET'))) {
+    const target = request.nextUrl.clone();
+    target.pathname = path === '/' ? '/id' : '/id' + path;
+    target.searchParams.delete('locale');
+    return NextResponse.redirect(target);
+  }
+  if (!isId && legacy === 'en') {
+    const target = request.nextUrl.clone();
+    target.searchParams.delete('locale');
+    const response = NextResponse.redirect(target);
+    response.cookies.set(LOCALE_COOKIE, 'en', { sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 365 });
+    return response;
+  }
+  if (!PROTECTED.some((prefix) => path === prefix || path.startsWith(prefix + '/'))) return localeResponse(request, isId, path);
+  const prefix = isId ? '/id' : '';
+  const search = new URLSearchParams(request.nextUrl.search); search.delete('locale');
+  const login = prefix + '/login?next=' + encodeURIComponent(prefix + path + (search.size ? '?' + search.toString() : ''));
   const api = process.env.EGVOX_API_URL?.replace(/\/$/, '');
   const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -40,7 +74,7 @@ export async function middleware(request: NextRequest) {
   });
 
   let response = await callApi('me');
-  let nextResponse = NextResponse.next();
+  const nextResponse = localeResponse(request, isId, path);
   if (response.status === 401 && refresh) {
     const renewed = await fetch(supabase + '/auth/v1/token?grant_type=refresh_token', {
       method: 'POST',
@@ -69,12 +103,12 @@ export async function middleware(request: NextRequest) {
     const roles = await rolesResponse.json();
     const roleIds = (roles.items || []).map((role: {id:string}) => role.id);
     if (!roleIds.some((id:string) => MEMBER_ROLES.has(id))) {
-      return redirect(request, '/onboarding/freelancer', nextResponse);
+      return redirect(request, prefix + '/onboarding/freelancer', nextResponse);
     }
     const hasFreelancer = roleIds.some((id:string) => ['freelancer_contributor','freelancer_annotator','freelancer_qa_specialist'].includes(id));
     const hasOrganization = roleIds.some((id:string) => ['vendor_owner','vendor_admin','vendor_project_manager','enterprise_owner','enterprise_member'].includes(id));
     if (hasOrganization && !hasFreelancer && !identity.profile?.active_organization_id) {
-      return redirect(request, '/account/organizations', nextResponse);
+      return redirect(request, prefix + '/account/organizations', nextResponse);
     }
   }
 
@@ -84,14 +118,15 @@ export async function middleware(request: NextRequest) {
     const roles = await rolesResponse.json();
     const session = await sessionResponse.json();
     const roleIds = (roles.items || []).map((role: {id:string}) => role.id);
-    if (path.startsWith('/admin') && !roleIds.includes('super_admin')) return redirect(request, '/workspace', nextResponse);
-    if (path.startsWith('/ops') && !roleIds.some((id:string) => OPS_ROLES.has(id))) return redirect(request, '/workspace', nextResponse);
-    if (session.aal !== 'aal2' || session.recent_mfa !== true) return redirect(request, '/account/security', nextResponse);
+    if (path.startsWith('/admin') && !roleIds.includes('super_admin')) return redirect(request, prefix + '/workspace', nextResponse);
+    if (path.startsWith('/ops') && !roleIds.some((id:string) => OPS_ROLES.has(id))) return redirect(request, prefix + '/workspace', nextResponse);
+    if (session.aal !== 'aal2' || session.recent_mfa !== true) return redirect(request, prefix + '/account/security', nextResponse);
   }
 
   return nextResponse;
 }
 
 export const config = {
-  matcher: ['/workspace/:path*', '/admin/:path*', '/ops/:path*', '/account/:path*', '/onboarding/:path*'],
+  // All page routes (locale handling); API, Next internals and static files are excluded.
+  matcher: ['/((?!api/|_next/|favicon\\.ico|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|sw\\.js|.*\\.[a-zA-Z0-9]+$).*)'],
 };

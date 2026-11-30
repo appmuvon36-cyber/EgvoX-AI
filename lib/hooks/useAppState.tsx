@@ -293,7 +293,7 @@ interface AppStateContextValue {
 
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
-let memoryLocale: Locale = 'id';
+let memoryLocale: Locale = 'en';
 let memoryTheme: 'light' | 'dark' = 'light';
 
 function subscribeClientPrefs(callback: () => void) {
@@ -306,21 +306,9 @@ function subscribeClientPrefs(callback: () => void) {
 }
 
 function getLocaleClient(): Locale {
-  try {
-    const requested = new URLSearchParams(window.location.search).get('locale');
-    if (requested === 'id' || requested === 'en') {
-      memoryLocale = requested;
-      window.localStorage.setItem('egvox_locale', requested);
-      return requested;
-    }
-    const saved = window.localStorage.getItem('egvox_locale');
-    if (saved === 'id' || saved === 'en') {
-      memoryLocale = saved;
-      return saved;
-    }
-  } catch {
-    // ignore storage errors
-  }
+  // ADR-0003: the URL is the source of truth — /id/* is Bahasa Indonesia, everything else is English.
+  const path = window.location.pathname;
+  memoryLocale = path === '/id' || path.startsWith('/id/') ? 'id' : 'en';
   return memoryLocale;
 }
 
@@ -337,7 +325,7 @@ function getThemeClient(): 'light' | 'dark' {
   return memoryTheme;
 }
 
-const getLocaleServer = (): Locale => 'id';
+const getLocaleServer = (): Locale => 'en';
 const getThemeServer = (): 'light' | 'dark' => 'light';
 
 export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -434,12 +422,12 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const setLocale = (nextLocale: Locale) => {
     memoryLocale = nextLocale;
-    try {
-      window.localStorage.setItem('egvox_locale', nextLocale);
-    } catch {
-      // ignore storage errors
-    }
-    window.dispatchEvent(new Event('egvox-prefs'));
+    document.cookie = `egvox_locale=${nextLocale}; path=/; max-age=31536000; samesite=lax`;
+    const { pathname, search, hash } = window.location;
+    const bare = pathname === '/id' ? '/' : pathname.startsWith('/id/') ? pathname.slice(3) : pathname;
+    const target = nextLocale === 'id' ? (bare === '/' ? '/id' : '/id' + bare) : bare;
+    if (target !== pathname) window.location.assign(target + search + hash);
+    else window.dispatchEvent(new Event('egvox-prefs'));
   };
 
   const showToast = (msg: string) => {

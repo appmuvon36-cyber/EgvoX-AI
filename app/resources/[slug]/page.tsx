@@ -1,3 +1,4 @@
+import { localePath } from '@/lib/locale-path';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { fetchPublishedContent } from '@/lib/server-public-content';
@@ -9,7 +10,7 @@ type ResourceProps = {
 
 export async function generateMetadata({ params, searchParams }: ResourceProps): Promise<Metadata> {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
-  const locale = query.locale === 'en' ? 'en' : 'id';
+  const locale = query.locale === 'id' ? 'id' : 'en';
   const content = await fetchPublishedContent('resource', slug, locale);
   if (!content) return { title: 'Resource | EgvoX', robots: { index: false, follow: false } };
   const title = content.seo_title || content.title;
@@ -18,16 +19,16 @@ export async function generateMetadata({ params, searchParams }: ResourceProps):
     title,
     description,
     alternates: {
-      canonical: '/resources/' + slug + '?locale=' + locale,
-      languages: { 'id-ID': '/resources/' + slug + '?locale=id', 'en-US': '/resources/' + slug + '?locale=en' },
+      canonical: localePath('/resources/' + slug, locale),
+      languages: { 'id-ID': localePath('/resources/' + slug, 'id'), 'en-US': '/resources/' + slug },
     },
-    openGraph: { title, description, type: 'article', url: '/resources/' + slug + '?locale=' + locale, images: content.featured_image_url ? [content.featured_image_url] : undefined },
+    openGraph: { title, description, type: 'article', url: localePath('/resources/' + slug, locale), images: content.featured_image_url ? [content.featured_image_url] : undefined },
   };
 }
 
 export default async function PublicResourcePage({ params, searchParams }: ResourceProps) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
-  const locale = query.locale === 'en' ? 'en' : 'id';
+  const locale = query.locale === 'id' ? 'id' : 'en';
   const content = await fetchPublishedContent('resource', slug, locale);
   if (!content) notFound();
   return (

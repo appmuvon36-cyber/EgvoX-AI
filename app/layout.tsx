@@ -1,3 +1,4 @@
+import { localePath } from '@/lib/locale-path';
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AppStateProvider } from '@/lib/hooks/useAppState';
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://egvox.ai'),
   alternates: {
     canonical: '/',
-    languages: { 'id-ID': '/?locale=id', 'en-US': '/?locale=en' },
+    languages: { 'id-ID': localePath('/', 'id'), 'en-US': '/' },
   },
   robots: { index: true, follow: true },
   title: 'EgvoX — The Human Experience Data Network & Marketplace',
@@ -76,7 +77,7 @@ const DEV_SW_PURGE_SCRIPT = `
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
-      lang="id"
+      lang="en"
       suppressHydrationWarning
     >
       <head>
