@@ -259,7 +259,7 @@ async def create_enterprise_inquiry(payload: EnterpriseInquiryCreate,request: Re
         payload.domain_category.strip(),payload.estimated_volume.strip(),payload.delivery_format,payload.target_deadline,
         payload.requirement_summary.strip(),payload.locale,payload.source)
     await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id,metadata)
-        values(null,'inquiry.submitted','enterprise_inquiry',$1::uuid,jsonb_build_object('source',$2,'locale',$3))""",
+        values(null,'inquiry.submitted','enterprise_inquiry',$1::uuid,jsonb_build_object('source',$2::text,'locale',$3::text))""",
         row["id"],payload.source,payload.locale)
     return dict(row)
 
@@ -290,7 +290,7 @@ async def upload_content_media(file: UploadFile = File(...),
         raise HTTPException(502,"CMS media storage is unavailable") from exc
     await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,metadata)
         values($1::uuid,'content.media_uploaded','public_content',
-          jsonb_build_object('object_path',$2,'mime_type',$3,'size_bytes',$4))""",
+          jsonb_build_object('object_path',$2::text,'mime_type',$3::text,'size_bytes',$4::bigint))""",
         actor.user_id,object_path,mime_type,len(sanitized))
     public_url=f"{base}/storage/v1/object/public/egvox-public-content/{object_path}"
     return {"url":public_url,"mime_type":mime_type,"size_bytes":len(sanitized)}
@@ -322,7 +322,7 @@ async def admin_content_create(payload: ContentCreate,_rate=Depends(rate_limit("
     except asyncpg.UniqueViolationError as exc:
         raise HTTPException(409,"A content item with this type, slug and locale already exists") from exc
     await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id,metadata)
-        values($1::uuid,'content.created','public_content',$2::uuid,jsonb_build_object('content_type',$3,'slug',$4,'locale',$5))""",
+        values($1::uuid,'content.created','public_content',$2::uuid,jsonb_build_object('content_type',$3::text,'slug',$4::text,'locale',$5::text))""",
         actor.user_id,row["id"],payload.content_type,payload.slug,payload.locale)
     return _content_row(row)
 
@@ -405,6 +405,6 @@ async def admin_update_enterprise_inquiry(inquiry_id: UUID,payload: InquiryStatu
         where id=$1::uuid returning id::text,status,updated_at""",inquiry_id,payload.status)
     await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id,metadata)
         values($1::uuid,'inquiry.status_updated','enterprise_inquiry',$2::uuid,
-          jsonb_build_object('from',$3,'to',$4))""",
+          jsonb_build_object('from',$3::text,'to',$4::text))""",
         actor.user_id,inquiry_id,previous,payload.status)
     return dict(row)

@@ -216,7 +216,7 @@ async def invite(oid: UUID, p: InviteInput, _rate=Depends(rate_limit("organizati
     await db.execute("select public.write_audit_event('organization.invitation_created','invitation',$1::uuid,'{}'::jsonb)",row["id"])
     delivery = await _send_invitation_email(db, dict(row), oid, raw)
     await db.execute(
-        "select public.write_audit_event('organization.invitation_delivery_'||$2,'invitation',$1::uuid,jsonb_build_object('attempts',$3,'error_code',$4))",
+        "select public.write_audit_event('organization.invitation_delivery_'||$2,'invitation',$1::uuid,jsonb_build_object('attempts',$3::int,'error_code',$4::text))",
         row["id"], delivery["status"], delivery["attempts"], delivery["error_code"],
     )
     return {"invitation": dict(row), "delivery": delivery}
@@ -279,7 +279,7 @@ async def resend(oid:UUID,iid:UUID,_rate=Depends(rate_limit("organization.invita
     if not row: raise HTTPException(404,"Invitation not found")
     delivery=await _send_invitation_email(db,dict(row),oid,raw)
     await db.execute(
-        "select public.write_audit_event('organization.invitation_delivery_'||$2,'invitation',$1::uuid,jsonb_build_object('attempts',$3,'error_code',$4))",
+        "select public.write_audit_event('organization.invitation_delivery_'||$2,'invitation',$1::uuid,jsonb_build_object('attempts',$3::int,'error_code',$4::text))",
         iid,delivery["status"],delivery["attempts"],delivery["error_code"],
     )
     return {"invitation":{"id":row["id"],"email":row["email"],"role_id":row["role_id"],"expires_at":row["expires_at"]},"delivery":delivery}
