@@ -30,6 +30,7 @@ type WorkspaceTab = 'overview' | 'browse' | 'services' | 'proposals' | 'offers' 
 type Persona = 'freelancer' | 'vendor' | 'enterprise';
 const TABS: WorkspaceTab[] = ['overview', 'browse', 'services', 'proposals', 'offers', 'tracking', 'uploads', 'annotation', 'delivery', 'earnings', 'billing', 'team', 'profile', 'settings', 'plugins', 'reports'];
 const FREELANCER_ROLES = ['freelancer_contributor', 'freelancer_annotator', 'freelancer_qa_specialist'];
+const ROLE_LABEL_ID: Record<string, string> = { freelancer_contributor: 'Kontributor Video', freelancer_annotator: 'Anotator Data', freelancer_qa_specialist: 'Spesialis QA' };
 const ROLE_LABEL: Record<string, string> = { freelancer_contributor: 'Video Contributor', freelancer_annotator: 'Data Annotator', freelancer_qa_specialist: 'QA Specialist' };
 
 type Me = { id: string; display_name: string | null; email?: string };
@@ -69,13 +70,13 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         setMe(meResp); setRoles(ids); setOrgs(orgResp.items || []); setPersonas(available);
         setPersona(available.includes(initialRole as Persona) ? initialRole as Persona : available[0] || 'freelancer');
       } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : 'Unable to load workspace');
+        if (active) setError(e instanceof Error ? e.message : (isId?'Tidak dapat memuat workspace':'Unable to load workspace'));
       } finally {
         if (active) setLoading(false);
       }
     })();
     return () => { active = false; };
-  }, [initialRole]);
+  }, [isId, initialRole]);
 
   const vendorOrg = orgs.find((o) => o.kind === 'vendor');
   const enterpriseOrg = orgs.find((o) => o.kind === 'enterprise');
@@ -186,7 +187,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'tracking': return <WorkOrdersListView persona="freelancer" />;
         case 'uploads': return <><FreelancerCollectionView /><FreelancerQaView /><FreelancerUploadsView /></>;
         case 'annotation': return <FreelancerAnnotationView />;
-        case 'delivery': return phase(isId ? 'Pengiriman Dataset' : 'Deliveries', 'Phase 13 — Dataset Packaging & Delivery');
+        case 'delivery': return phase(isId ? 'Pengiriman Dataset' : 'Deliveries', (isId?'Fase 13 — Pengemasan & Pengiriman Dataset':'Phase 13 — Dataset Packaging & Delivery'));
         case 'earnings': return <FreelancerEarningsView />;
         case 'profile': case 'settings': case 'team': return accountPanel;
         case 'plugins': return integrationsPanel;
@@ -200,7 +201,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'tracking': return <WorkOrdersListView persona="vendor" />;
         case 'uploads': return <><VendorCollectionDashboard /><VendorQaQueueView /><VendorCaptureSpecsView /></>;
         case 'annotation': return <VendorAnnotationView />;
-        case 'delivery': return phase(isId ? 'Pengiriman & Manifest' : 'Deliveries & Manifest', 'Phase 13 — Dataset Packaging & Delivery');
+        case 'delivery': return phase(isId ? 'Pengiriman & Manifest' : 'Deliveries & Manifest', (isId?'Fase 13 — Pengemasan & Pengiriman Dataset':'Phase 13 — Dataset Packaging & Delivery'));
         case 'billing': return <VendorBillingView />;
         case 'team': case 'settings': case 'profile': return accountPanel;
         case 'plugins': return integrationsPanel;
@@ -209,11 +210,11 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
     } else {
       switch (activeTab) {
         case 'proposals': return <section className={card}><h2 className="font-bold">{isId ? 'Permintaan Kemitraan Enterprise' : 'Enterprise Partnership Request'}</h2><p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">{isId ? 'Enterprise tidak merekrut freelancer langsung. Ajukan kebutuhan dataset; tim EgvoX menindaklanjuti melalui Official Project.' : 'Enterprises do not recruit freelancers directly. Submit your dataset requirement; EgvoX follows up through an Official Project.'}</p><Link href="/enterprise/partnership" className="mt-3 inline-block rounded-xl bg-[#FC840E] px-4 py-2 text-sm font-semibold text-white">{isId ? 'Ajukan permintaan' : 'Submit request'}</Link></section>;
-        case 'offers': return phase(isId ? 'Proposal & Penawaran' : 'Proposal & Quotes', 'Phase 14 — Enterprise Partnership & CRM');
-        case 'tracking': case 'uploads': return phase(isId ? 'Proyek Resmi & Produksi' : 'Official Projects & Production', 'Phase 15/16 — Official Project & Enterprise Dataset Production');
-        case 'annotation': case 'delivery': return phase(isId ? 'QA & Pengiriman Dataset' : 'QA & Dataset Deliveries', 'Phase 16 — Enterprise Dataset Production');
-        case 'billing': return phase(isId ? 'Faktur & Penagihan' : 'Invoices & Billing', 'Phase 16 — Enterprise invoicing via Official Projects');
-        case 'reports': return phase(isId ? 'Laporan & Analitik' : 'Reports & Analytics', 'Phase 17 — Control Plane Reports');
+        case 'offers': return phase(isId ? 'Proposal & Penawaran' : 'Proposal & Quotes', (isId?'Fase 14 — Kemitraan Enterprise & CRM':'Phase 14 — Enterprise Partnership & CRM'));
+        case 'tracking': case 'uploads': return phase(isId ? 'Proyek Resmi & Produksi' : 'Official Projects & Production', (isId?'Fase 15/16 — Proyek Resmi & Produksi Dataset Enterprise':'Phase 15/16 — Official Project & Enterprise Dataset Production'));
+        case 'annotation': case 'delivery': return phase(isId ? 'QA & Pengiriman Dataset' : 'QA & Dataset Deliveries', (isId?'Fase 16 — Produksi Dataset Enterprise':'Phase 16 — Enterprise Dataset Production'));
+        case 'billing': return phase(isId ? 'Faktur & Penagihan' : 'Invoices & Billing', (isId?'Fase 16 — Penagihan enterprise melalui Proyek Resmi':'Phase 16 — Enterprise invoicing via Official Projects'));
+        case 'reports': return phase(isId ? 'Laporan & Analitik' : 'Reports & Analytics', (isId?'Fase 17 — Laporan Control Plane':'Phase 17 — Control Plane Reports'));
         case 'team': case 'settings': case 'profile': return accountPanel;
         case 'plugins': return integrationsPanel;
         default: break;
@@ -223,8 +224,8 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
     return <div className="space-y-5">
       <section className={card}><p className="text-xs font-semibold uppercase tracking-wide text-[#027F86]">{isId ? 'Selamat datang' : 'Welcome'}</p>
         <h1 className="mt-1 text-xl font-bold">{me?.display_name || (isId ? 'Pengguna EgvoX' : 'EgvoX user')}</h1>
-        <p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">{persona === 'vendor' ? vendorOrg?.legal_name : persona === 'enterprise' ? enterpriseOrg?.legal_name : roles.filter((r) => ROLE_LABEL[r]).map((r) => ROLE_LABEL[r]).join(' · ')}</p></section>
-      {persona === 'enterprise' ? phase(isId ? 'Dasbor Enterprise' : 'Enterprise Dashboard', 'Phase 14–16 — Enterprise Partnership, Official Projects and Production') :
+        <p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">{persona === 'vendor' ? vendorOrg?.legal_name : persona === 'enterprise' ? enterpriseOrg?.legal_name : roles.filter((r) => ROLE_LABEL[r]).map((r) => (isId ? ROLE_LABEL_ID : ROLE_LABEL)[r]).join(' · ')}</p></section>
+      {persona === 'enterprise' ? phase(isId ? 'Dasbor Enterprise' : 'Enterprise Dashboard', (isId?'Fase 14–16 — Kemitraan Enterprise, Proyek Resmi dan Produksi':'Phase 14–16 — Enterprise Partnership, Official Projects and Production')) :
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{stats.map((s) => <Link key={s.label} href={s.href || '#'} className="rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-4 hover:bg-[var(--egvox-bg-subtle)]"><p className="text-xs text-[var(--egvox-text-muted)]">{s.label}</p><p className="mt-2 text-2xl font-bold tabular-nums">{s.value ?? '—'}</p></Link>)}
           {!stats.length && <div className="h-24 animate-pulse rounded-2xl bg-[var(--egvox-bg-subtle)] sm:col-span-2 lg:col-span-5" />}</section>}
       {persona === 'vendor' && <section className={card}><h2 className="font-bold">{isId ? 'Alur rekrutmen' : 'Recruitment flow'}</h2><div className="mt-3 flex flex-wrap gap-2 text-xs">{[['/vendor/portal', isId ? '1. Project & KYB' : '1. Project & KYB'], ['/vendor/discovery', isId ? '2. Discovery & shortlist' : '2. Discovery & shortlist'], ['/vendor/recruitment', isId ? '3. Request & penawaran privat' : '3. Request & private offers'], ['/work-orders?as=vendor', '4. Work Orders']].map(([href, label]) => <Link key={href} href={href} className="rounded-lg border px-3 py-2 font-semibold">{label}</Link>)}</div></section>}
@@ -249,17 +250,17 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
       <aside className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 border-r border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex items-center justify-between px-4 py-4 border-b border-[var(--egvox-border-default)]">
           <Link href="/" className="inline-flex items-center gap-2"><EgvoXLogo width={116} /></Link>
-          <button type="button" onClick={() => setMobileMenuOpen(false)} className="lg:hidden rounded-lg p-1.5 hover:bg-[var(--egvox-bg-subtle)]" aria-label="Close menu"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={() => setMobileMenuOpen(false)} className="lg:hidden rounded-lg p-1.5 hover:bg-[var(--egvox-bg-subtle)]" aria-label={isId?'Tutup menu':'Close menu'}><X className="h-4 w-4" /></button>
         </div>
         <div className="p-3 border-b border-[var(--egvox-border-default)]">
           <label className="block text-[10px] font-semibold uppercase tracking-wider text-[var(--egvox-text-muted)] mb-1.5" htmlFor="persona-select">{isId ? 'Peran Workspace' : 'Workspace Persona'}</label>
           <select id="persona-select" value={persona} onChange={(e) => { setPersona(e.target.value as Persona); setActiveTab('overview'); setStats([]); }} disabled={personas.length < 2}
             className="w-full rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] px-3 py-2 text-xs font-bold text-[var(--egvox-text-primary)]">
-            {personas.includes('freelancer') && <option value="freelancer">Freelancer (Contributor / Annotator / QA)</option>}
+            {personas.includes('freelancer') && <option value="freelancer">{isId?'Freelancer (Kontributor / Anotator / QA)':'Freelancer (Contributor / Annotator / QA)'}</option>}
             {personas.includes('vendor') && <option value="vendor">{isId ? 'Dataset Vendor (Penyedia Data)' : 'Dataset Vendor (Data Provider)'}</option>}
             {personas.includes('enterprise') && <option value="enterprise">{isId ? 'Enterprise Buyer (Terkelola)' : 'Enterprise Buyer (Managed)'}</option>}
           </select>
-          {persona === 'freelancer' && <div className="mt-2 flex flex-wrap gap-1">{roles.filter((r) => ROLE_LABEL[r]).map((r) => <span key={r} className="rounded-lg bg-[#027F86]/10 px-2 py-1 text-[10px] font-semibold text-[#027F86] dark:text-[#04B8B4]">{ROLE_LABEL[r]}</span>)}</div>}
+          {persona === 'freelancer' && <div className="mt-2 flex flex-wrap gap-1">{roles.filter((r) => ROLE_LABEL[r]).map((r) => <span key={r} className="rounded-lg bg-[#027F86]/10 px-2 py-1 text-[10px] font-semibold text-[#027F86] dark:text-[#04B8B4]">{(isId ? ROLE_LABEL_ID : ROLE_LABEL)[r]}</span>)}</div>}
         </div>
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
           {sidebarItems.map((item) => { const Icon = item.icon; const isActive = activeTab === item.id; return (
@@ -285,19 +286,19 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         <header className="sticky top-0 z-30 border-b border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)]/95 backdrop-blur px-4 sm:px-6 py-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <button type="button" onClick={() => setMobileMenuOpen(true)} className="lg:hidden rounded-xl border border-[var(--egvox-border-default)] p-2 hover:bg-[var(--egvox-bg-subtle)]" aria-label="Open menu"><Menu className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setMobileMenuOpen(true)} className="lg:hidden rounded-xl border border-[var(--egvox-border-default)] p-2 hover:bg-[var(--egvox-bg-subtle)]" aria-label={isId?'Buka menu':'Open menu'}><Menu className="h-4 w-4" /></button>
               <p className="truncate text-sm font-bold">{sidebarItems.find((s) => s.id === activeTab)?.label}</p>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {persona === 'vendor' && <Link href="/vendor/portal" className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-[#027F86] px-3 py-2 text-xs font-semibold text-white hover:bg-[#039998]"><FolderPlus className="h-3.5 w-3.5" /><span>{isId ? 'Buat Project' : 'Create Project'}</span></Link>}
               {persona === 'enterprise' && <Link href="/enterprise/partnership" className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-[#FC840E] px-3 py-2 text-xs font-semibold text-white hover:opacity-90"><Building2 className="h-3.5 w-3.5" /><span>{isId ? 'Ajukan Permintaan' : 'Submit Request'}</span></Link>}
               <button type="button" onClick={() => setLocale(locale === 'id' ? 'en' : 'id')} className="rounded-xl border border-[var(--egvox-border-default)] px-2.5 py-2 text-xs font-bold hover:bg-[var(--egvox-bg-subtle)]">{locale.toUpperCase()}</button>
-              <button type="button" onClick={toggleTheme} className="rounded-xl border border-[var(--egvox-border-default)] p-2 hover:bg-[var(--egvox-bg-subtle)]" aria-label="Toggle Theme">{theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}</button>
-              <Link href="/notifications" className="relative rounded-xl border border-[var(--egvox-border-default)] p-2 hover:bg-[var(--egvox-bg-subtle)]" aria-label="Notifications"><Bell className="h-4 w-4" />{unread > 0 && <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#C43D3D] text-[10px] font-bold text-white tabular-nums">{unread}</span>}</Link>
+              <button type="button" onClick={toggleTheme} className="rounded-xl border border-[var(--egvox-border-default)] p-2 hover:bg-[var(--egvox-bg-subtle)]" aria-label={isId?'Ganti tema':'Toggle Theme'}>{theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}</button>
+              <Link href="/notifications" className="relative rounded-xl border border-[var(--egvox-border-default)] p-2 hover:bg-[var(--egvox-bg-subtle)]" aria-label={isId?'Notifikasi':'Notifications'}><Bell className="h-4 w-4" />{unread > 0 && <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#C43D3D] text-[10px] font-bold text-white tabular-nums">{unread}</span>}</Link>
             </div>
           </div>
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--egvox-text-secondary)]">
-            <span className="inline-flex items-center gap-2 font-medium"><span className="font-bold text-[#027F86] dark:text-[#04B8B4]">app.egvox.ai</span><span>·</span><span>{persona === 'freelancer' ? 'Freelancer Workspace' : persona === 'vendor' ? 'Dataset Vendor Workspace' : 'Enterprise Managed Workspace'}</span></span>
+            <span className="inline-flex items-center gap-2 font-medium"><span className="font-bold text-[#027F86] dark:text-[#04B8B4]">app.egvox.ai</span><span>·</span><span>{persona === 'freelancer' ? (isId ? 'Workspace Freelancer' : 'Freelancer Workspace') : persona === 'vendor' ? (isId ? 'Workspace Vendor Dataset' : 'Dataset Vendor Workspace') : (isId ? 'Workspace Enterprise Terkelola' : 'Enterprise Managed Workspace')}</span></span>
             <span className="inline-flex items-center gap-1.5 text-[#16835D] font-medium"><Lock className="h-3.5 w-3.5" />{isId ? 'Raw Video Bersifat Privat · Portofolio Hanya Preview Berizin' : 'Raw Video Strictly Private · Consented Previews Only'}</span>
           </div>
         </header>

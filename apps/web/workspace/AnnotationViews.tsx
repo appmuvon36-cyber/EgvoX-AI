@@ -64,8 +64,8 @@ export const AnnotationWorkspace: React.FC<{ taskId: string }> = ({ taskId }) =>
   const load = useCallback(() => egvoxApi<TaskDetail>('/annotation/tasks/' + taskId), [taskId]);
   useEffect(() => { let active = true; void load().then((x) => { if (!active) return; setT(x); setLabel(x.schema.labels[0]?.key || '');
     setData(x.can_edit ? (x.draft?.data || x.submissions[0]?.data || {}) : (x.submissions[0]?.data || x.draft?.data || {})); setSavedAt(x.draft?.saved_at || '');
-    if (x.viewer_role !== 'viewer' && !['finalized', 'rejected', 'canceled'].includes(x.status)) void post<{ url: string }>('/annotation/tasks/' + taskId + '/media-url', {}).then((m) => { if (active) setSrc(m.url); }).catch((e) => { if (active) setError(errorText(e, 'Media unavailable')); });
-  }).catch((e) => { if (active) setError(errorText(e, 'Unable to load task')); }); return () => { active = false; }; }, [load, taskId]);
+    if (x.viewer_role !== 'viewer' && !['finalized', (id?'ditolak':'rejected'), 'canceled'].includes(x.status)) void post<{ url: string }>('/annotation/tasks/' + taskId + '/media-url', {}).then((m) => { if (active) setSrc(m.url); }).catch((e) => { if (active) setError(errorText(e, (id?'Media tidak tersedia':'Media unavailable'))); });
+  }).catch((e) => { if (active) setError(errorText(e, (id?'Tidak dapat memuat tugas':'Unable to load task'))); }); return () => { active = false; }; }, [id, load, taskId]);
 
   const fps = t?.media?.frame_rate || 30; const frameMs = 1000 / fps;
   const range = t ? { start: t.start_ms, end: t.end_ms } : { start: 0, end: 1 };
@@ -82,7 +82,7 @@ export const AnnotationWorkspace: React.FC<{ taskId: string }> = ({ taskId }) =>
     try { const r = await egvoxApi<{ saved_at: string; validation: string[] }>('/annotation/tasks/' + taskId + '/draft', { method: 'PUT', body: JSON.stringify({ data }) });
       setSavedAt(r.saved_at); setHints(r.validation); setDirty(false); if (!quiet) setNotice(id ? 'Draft tersimpan.' : 'Draft saved.');
       if (t.status !== 'in_progress') setT({ ...t, status: 'in_progress' });
-    } catch (e) { setError(errorText(e, 'Save failed')); }
+    } catch (e) { setError(errorText(e, (id?'Gagal menyimpan':'Save failed'))); }
   }, [t, taskId, data, id]);
   useEffect(() => { if (!dirty || !t?.can_edit) return; const h = window.setTimeout(() => void save(true), 2500); return () => window.clearTimeout(h); }, [dirty, data, save, t?.can_edit]);
 
@@ -135,9 +135,9 @@ export const AnnotationWorkspace: React.FC<{ taskId: string }> = ({ taskId }) =>
   };
   const latest = t.submissions[0];
   const submit = async () => { setError(''); setNotice(''); try { if (dirty) await save(true); const r = await post<{ version: number }>('/annotation/tasks/' + taskId + '/submit', {}, true); setNotice((id ? 'Versi ' : 'Version ') + r.version + (id ? ' dikirim untuk review.' : ' submitted for review.')); const x = await load(); setT(x); }
-    catch (e) { setError(errorText(e, 'Submission failed')); } };
+    catch (e) { setError(errorText(e, (id?'Pengajuan gagal':'Submission failed'))); } };
   const sendReview = async () => { setError(''); if (!latest) return; try { await post('/annotation/tasks/' + taskId + '/reviews', { submission_id: latest.id, decision: review.decision, reason_codes: review.decision === 'accepted' ? [] : review.codes, notes: review.notes }, true); setNotice(id ? 'Review dicatat.' : 'Review recorded.'); setT(await load()); }
-    catch (e) { setError(errorText(e, 'Review failed')); } };
+    catch (e) { setError(errorText(e, (id?'Review gagal':'Review failed'))); } };
 
   return <main className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6">
     <header className="flex flex-wrap items-center justify-between gap-2"><div><h1 className="text-xl font-bold">{t.project_title}</h1>
@@ -152,7 +152,7 @@ export const AnnotationWorkspace: React.FC<{ taskId: string }> = ({ taskId }) =>
           {src ? <video ref={video} src={src} className="absolute inset-0 h-full w-full" preload="auto" playsInline
             onLoadedMetadata={() => seek(t.start_ms)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
             onTimeUpdate={(e) => { const ms = e.currentTarget.currentTime * 1000; if (ms >= range.end) { e.currentTarget.pause(); e.currentTarget.currentTime = range.end / 1000; } setNow(Math.min(ms, range.end)); }} />
-            : <div className="absolute inset-0 flex items-center justify-center text-xs text-white/70">{t.viewer_role === 'viewer' || ['finalized', 'rejected'].includes(t.status) ? (id ? 'Media hanya untuk annotator/reviewer pada tugas terbuka.' : 'Media is available to the annotator/reviewer of open tasks only.') : (id ? 'Memuat media…' : 'Loading media…')}</div>}
+            : <div className="absolute inset-0 flex items-center justify-center text-xs text-white/70">{t.viewer_role === 'viewer' || ['finalized', (id?'ditolak':'rejected')].includes(t.status) ? (id ? 'Media hanya untuk annotator/reviewer pada tugas terbuka.' : 'Media is available to the annotator/reviewer of open tasks only.') : (id ? 'Memuat media…' : 'Loading media…')}</div>}
           {geometry === 'bbox' && <div ref={overlay} className="absolute inset-0" style={{ cursor: t.can_edit && !playing ? 'crosshair' : 'default' }}
             onMouseDown={(e) => { if (!t.can_edit || playing) return; drag.current = point(e); setDraftBox({ ...drag.current, w: 0, h: 0 }); }}
             onMouseMove={(e) => { if (!drag.current) return; const p = point(e); setDraftBox({ x: Math.min(p.x, drag.current.x), y: Math.min(p.y, drag.current.y), w: Math.abs(p.x - drag.current.x), h: Math.abs(p.y - drag.current.y) }); }}
@@ -216,7 +216,7 @@ export const AnnotationWorkspace: React.FC<{ taskId: string }> = ({ taskId }) =>
           <button type="button" className={primaryBtn} onClick={() => void submit()}>{id ? 'Kirim untuk review' : 'Submit for review'}</button></div>}
         {t.can_review && latest && <section className={card + ' space-y-2'}><h2 className="text-sm font-semibold">{id ? 'Review' : 'Review'} v{latest.version}</h2>
           <select value={review.decision} onChange={(e) => setReview({ ...review, decision: e.target.value, codes: [] })} className={input}>
-            <option value="accepted">accepted</option><option value="revision_requested" disabled={t.revision_count >= t.revision_limit}>revision requested{t.revision_count >= t.revision_limit ? (id ? ' (batas revisi)' : ' (revision limit)') : ''}</option><option value="rejected">rejected</option></select>
+            <option value="accepted">{id?'diterima':'accepted'}</option><option value="revision_requested" disabled={t.revision_count >= t.revision_limit}>{id?'revisi diminta':'revision requested'}{t.revision_count >= t.revision_limit ? (id ? ' (batas revisi)' : ' (revision limit)') : ''}</option><option value="rejected">{id?'ditolak':'rejected'}</option></select>
           {review.decision !== 'accepted' && <div className="text-xs">{reason_codes.filter((c) => c.decisions.includes(review.decision)).map((c) => <label key={c.code} className="flex items-center gap-2"><input type="checkbox" checked={review.codes.includes(c.code)}
             onChange={(e) => setReview({ ...review, codes: e.target.checked ? [...review.codes, c.code] : review.codes.filter((x) => x !== c.code) })} />{id ? c.label_id : c.label_en}</label>)}</div>}
           {review.decision !== 'accepted' && <textarea value={review.notes} minLength={10} maxLength={4000} onChange={(e) => setReview({ ...review, notes: e.target.value })} placeholder={id ? 'Catatan bukti (min. 10 karakter)' : 'Evidence notes (min. 10 characters)'} className={input + ' min-h-16'} />}
@@ -233,7 +233,7 @@ type TaskRow = { id: string; status: string; start_ms: number; end_ms: number; d
 export const FreelancerAnnotationView: React.FC = () => {
   const { locale } = useAppState(); const id = locale === 'id';
   const [items, setItems] = useState<TaskRow[] | null>(null); const [error, setError] = useState('');
-  useEffect(() => { let active = true; void egvoxApi<{ items: TaskRow[] }>('/freelancer/annotation-tasks').then((r) => { if (active) setItems(r.items || []); }).catch((e) => { if (active) setError(errorText(e, 'Unable to load tasks')); }); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; void egvoxApi<{ items: TaskRow[] }>('/freelancer/annotation-tasks').then((r) => { if (active) setItems(r.items || []); }).catch((e) => { if (active) setError(errorText(e, (id?'Tidak dapat memuat tugas':'Unable to load tasks'))); }); return () => { active = false; }; }, [id]);
   return <section className={card}><h2 className="font-bold">{id ? 'Tugas anotasi' : 'Annotation tasks'}</h2>
     <p className="mt-1 text-xs text-[var(--egvox-text-muted)]">{id ? 'Tugas dari Work Order annotator yang sudah didanai. Pekerjaan anotasi dioptimalkan untuk desktop/tablet.' : 'Tasks from funded annotator Work Orders. Annotation work is optimized for desktop/tablet.'}</p>
     <Notice error={error} />{items === null ? (!error && <LoadingBlock />) : <div className="mt-2 divide-y divide-[var(--egvox-border-default)]">{items.map((t) => <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
@@ -262,14 +262,14 @@ const SchemaBuilder: React.FC<{ projectId: string; types: ServiceType[]; onDone:
   return <form className="grid gap-2 rounded-xl border border-[var(--egvox-border-default)] p-3" onSubmit={async (e) => { e.preventDefault(); setError('');
     try { await post('/vendor/projects/' + projectId + '/annotation-schemas', { name: form.name, service_type: form.service_type, definition: { labels: labels.filter((l) => l.key),
       attributes: attrs.filter((a) => a.key).map((a) => ({ key: a.key, type: a.type, options: a.type === 'enum' ? a.options.split(',').map((x) => x.trim()).filter(Boolean) : [], required: a.required })),
-      allow_tracks: form.allow_tracks, min_items: form.min_items } }); onDone(); } catch (err) { setError(errorText(err, 'Unable to publish schema')); } }}>
+      allow_tracks: form.allow_tracks, min_items: form.min_items } }); onDone(); } catch (err) { setError(errorText(err, (id?'Tidak dapat menerbitkan skema':'Unable to publish schema'))); } }}>
     <h3 className="text-sm font-semibold">{id ? 'Pembuat skema anotasi' : 'Annotation schema builder'}</h3><Notice error={error} />
     <div className="grid gap-2 md:grid-cols-3"><input required minLength={3} placeholder={id ? 'Nama skema' : 'Schema name'} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={input} />
       <select required value={form.service_type} onChange={(e) => setForm({ ...form, service_type: e.target.value })} className={input}><option value="">{id ? 'Jenis layanan' : 'Service type'}</option>{active.map((t) => <option key={t.code} value={t.code}>{id ? t.label_id : t.label_en}</option>)}</select>
       <label className="flex items-center gap-2 text-xs">{id ? 'Minimal item' : 'Minimum items'}<input type="number" min={1} max={5000} value={form.min_items} onChange={(e) => setForm({ ...form, min_items: Number(e.target.value) || 1 })} className={input + ' mt-0 w-20'} /></label></div>
     {geometry === 'bbox' && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={form.allow_tracks} onChange={(e) => setForm({ ...form, allow_tracks: e.target.checked })} />{id ? 'Identitas track objek (pelacakan)' : 'Object track identities (tracking)'}</label>}
     {geometry !== 'caption' && <fieldset className="text-xs"><legend className="font-semibold">{id ? 'Label' : 'Labels'}</legend>{labels.map((l, i) => <div key={i} className="mt-1 grid gap-1 md:grid-cols-3">
-      <input placeholder="key (snake_case)" pattern="[a-z0-9_]{1,60}" value={l.key} onChange={(e) => setLabels(labels.map((x, j) => j === i ? { ...x, key: e.target.value } : x))} className={input + ' mt-0'} />
+      <input placeholder={id?'kunci (snake_case)':'key (snake_case)'} pattern="[a-z0-9_]{1,60}" value={l.key} onChange={(e) => setLabels(labels.map((x, j) => j === i ? { ...x, key: e.target.value } : x))} className={input + ' mt-0'} />
       <input placeholder={id ? 'Nama (EN)' : 'Name (EN)'} value={l.name_en} onChange={(e) => setLabels(labels.map((x, j) => j === i ? { ...x, name_en: e.target.value } : x))} className={input + ' mt-0'} />
       <input placeholder={id ? 'Nama (ID)' : 'Name (ID)'} value={l.name_id} onChange={(e) => setLabels(labels.map((x, j) => j === i ? { ...x, name_id: e.target.value } : x))} className={input + ' mt-0'} /></div>)}
       <button type="button" className={secondaryBtn + ' mt-1'} onClick={() => setLabels([...labels, { key: '', name_en: '', name_id: '' }])}>{id ? '+ Label' : '+ Label'}</button></fieldset>}
@@ -293,11 +293,11 @@ export const VendorAnnotationView: React.FC = () => {
   const loadRows = useCallback(async (orgId: string) => { const r = await egvoxApi<{ items: ProjRow[]; projects: { id: string; title: string }[] }>('/vendor/organizations/' + orgId + '/annotation-projects');
     const q = await egvoxApi<{ items: { id: string; project_title: string; media_title: string | null; status: string; overdue: boolean }[] }>('/annotation/review-queue?scope=mine'); return { r, q: q.items || [] }; }, []);
   useEffect(() => { let active = true; void (async () => { try { const v = await activeVendorOrg(); if (!active) return; if (!v) { setRows([]); return; } setOrg(v); const d = await loadRows(v.id);
-    if (active) { setRows(d.r.items || []); setProjects(d.r.projects || []); setListing(d.r.projects?.[0]?.id || ''); setQueue(d.q); } } catch (e) { if (active) setError(errorText(e, 'Unable to load annotation')); } })(); return () => { active = false; }; }, [loadRows]);
+    if (active) { setRows(d.r.items || []); setProjects(d.r.projects || []); setListing(d.r.projects?.[0]?.id || ''); setQueue(d.q); } } catch (e) { if (active) setError(errorText(e, (id?'Tidak dapat memuat anotasi':'Unable to load annotation'))); } })(); return () => { active = false; }; }, [id, loadRows]);
   const loadSchemas = useCallback(async (pid: string) => (await egvoxApi<{ items: { id: string; name: string; service_type: string; current_version: number }[] }>('/vendor/projects/' + pid + '/annotation-schemas')).items || [], []);
   useEffect(() => { if (!listing) return; let active = true; void loadSchemas(listing).then((s) => { if (active) setSchemas(s); }).catch(() => undefined); return () => { active = false; }; }, [listing, loadSchemas]);
   const loadDetail = useCallback(async (pid: string) => setDetail(await egvoxApi<ProjDetail>('/annotation/projects/' + pid)), []);
-  const act = async (fn: () => Promise<unknown>, ok: string) => { setError(''); setNotice(''); try { await fn(); setNotice(ok); if (org) { const d = await loadRows(org.id); setRows(d.r.items || []); setQueue(d.q); } if (open) await loadDetail(open); } catch (e) { setError(errorText(e, 'Action failed')); } };
+  const act = async (fn: () => Promise<unknown>, ok: string) => { setError(''); setNotice(''); try { await fn(); setNotice(ok); if (org) { const d = await loadRows(org.id); setRows(d.r.items || []); setQueue(d.q); } if (open) await loadDetail(open); } catch (e) { setError(errorText(e, (id?'Aksi gagal':'Action failed'))); } };
   if (rows === null && !error) return <LoadingBlock />;
   const tasksReady = detail?.tasks.filter((t) => t.status === 'ready') || [];
   return <div className="space-y-5">
@@ -320,7 +320,7 @@ export const VendorAnnotationView: React.FC = () => {
     <section className={card}><h3 className="text-sm font-semibold">{id ? 'Proyek anotasi' : 'Annotation projects'}</h3>
       <div className="mt-2 divide-y divide-[var(--egvox-border-default)]">{(rows || []).map((p) => <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
         <span><span className="font-semibold">{p.title}</span><span className="block text-xs text-[var(--egvox-text-muted)]">{p.project_title} · {p.service_type} · {p.tasks} {id ? 'tugas' : 'tasks'} · {p.finalized} {id ? 'selesai' : 'finalized'} · {p.in_review} {id ? 'dalam review' : 'in review'}</span></span>
-        <span className="flex items-center gap-2"><StatusPill value={p.status} /><button type="button" className={secondaryBtn} onClick={() => { const next = open === p.id ? '' : p.id; setOpen(next); setDetail(null); setSel([]); setMedia([]); if (next) void loadDetail(next).catch((e) => setError(errorText(e, 'Unable to load project'))); }}>{id ? 'Kelola' : 'Manage'}</button></span></div>)}
+        <span className="flex items-center gap-2"><StatusPill value={p.status} /><button type="button" className={secondaryBtn} onClick={() => { const next = open === p.id ? '' : p.id; setOpen(next); setDetail(null); setSel([]); setMedia([]); if (next) void loadDetail(next).catch((e) => setError(errorText(e, (id?'Tidak dapat memuat project':'Unable to load project')))); }}>{id ? 'Kelola' : 'Manage'}</button></span></div>)}
         {!rows?.length && <p className="py-3 text-sm text-[var(--egvox-text-muted)]">{id ? 'Belum ada proyek anotasi.' : 'No annotation projects yet.'}</p>}</div></section>
     {open && (detail ? <section className={card + ' space-y-4'}>
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">{detail.title} · {detail.schema_name} v{detail.schema.version}</h3>
@@ -361,8 +361,8 @@ export const AdminAnnotationView: React.FC = () => {
   const [queue, setQueue] = useState<{ id: string; project_title: string; media_title: string | null; status: string; reviewer_type: string | null; overdue: boolean }[]>([]); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const fetchAll = useCallback(async () => { const [t, o, q] = await Promise.all([egvoxApi<{ items: ServiceType[] }>('/annotation/service-types'), egvoxApi<Record<string, number>>('/admin/annotation/overview'),
     egvoxApi<{ items: { id: string; project_title: string; media_title: string | null; status: string; reviewer_type: string | null; overdue: boolean }[] }>('/annotation/review-queue?scope=platform')]); return { t: t.items || [], o, q: q.items || [] }; }, []);
-  useEffect(() => { let active = true; void fetchAll().then((d) => { if (active) { setTypes(d.t); setOverview(d.o); setQueue(d.q); } }).catch((e) => { if (active) setError(errorText(e, 'Unable to load annotation operations')); }); return () => { active = false; }; }, [fetchAll]);
-  const act = async (fn: () => Promise<unknown>, ok: string) => { setError(''); setNotice(''); try { await fn(); setNotice(ok); const d = await fetchAll(); setTypes(d.t); setOverview(d.o); setQueue(d.q); } catch (e) { setError(errorText(e, 'Action failed')); } };
+  useEffect(() => { let active = true; void fetchAll().then((d) => { if (active) { setTypes(d.t); setOverview(d.o); setQueue(d.q); } }).catch((e) => { if (active) setError(errorText(e, (id?'Tidak dapat memuat operasi anotasi':'Unable to load annotation operations'))); }); return () => { active = false; }; }, [id, fetchAll]);
+  const act = async (fn: () => Promise<unknown>, ok: string) => { setError(''); setNotice(''); try { await fn(); setNotice(ok); const d = await fetchAll(); setTypes(d.t); setOverview(d.o); setQueue(d.q); } catch (e) { setError(errorText(e, (id?'Aksi gagal':'Action failed'))); } };
   return <div className="space-y-5">
     <section className={card}><h1 className="text-xl font-bold">{id ? 'Operasi anotasi' : 'Annotation operations'}</h1>
       {overview && <div className="mt-3 grid gap-3 sm:grid-cols-4">{Object.entries(overview).map(([k, v]) => <div key={k} className="rounded-xl border border-[var(--egvox-border-default)] p-3"><p className="text-[11px] text-[var(--egvox-text-muted)]">{k.replaceAll('_', ' ')}</p><p className="text-lg font-bold tabular-nums">{v}</p></div>)}</div>}</section>

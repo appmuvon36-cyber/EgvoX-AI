@@ -103,20 +103,20 @@ export const VendorDiscoveryView: React.FC = () => {
         if (listing) setRole(listing.role_id as FreelancerRoleId);
         if (first) await loadProjectData(first, vendor.id);
       } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : 'Unable to load discovery workspace');
+        if (active) setError(e instanceof Error ? e.message : (id?'Tidak dapat memuat workspace discovery':'Unable to load discovery workspace'));
       } finally {
         if (active) setLoading(false);
       }
     })();
     return () => { active = false; };
-  }, [loadProjectData]);
+  }, [id, loadProjectData]);
 
   const runDiscovery = async () => {
     if (!projectId) return;
     setSearching(true); setError(''); setNotice('');
     try {
       setResult(await egvoxApi<DiscoveryResultDTO>('/vendor/projects/' + projectId + '/discovery?role=' + role + '&limit=50'));
-    } catch (e) { fail(e, 'Discovery failed'); } finally { setSearching(false); }
+    } catch (e) { fail(e, (id?'Discovery gagal':'Discovery failed')); } finally { setSearching(false); }
   };
 
   const refresh = async () => { if (projectId && orgId) await loadProjectData(projectId, orgId); };
@@ -132,7 +132,7 @@ export const VendorDiscoveryView: React.FC = () => {
       setNotice(id ? 'Kandidat ditambahkan ke shortlist. Shortlist bukan penawaran.' : 'Candidate added to shortlist. A shortlist is not an offer.');
       setResult((r) => r ? { ...r, items: r.items.map((c) => c.listing_id === listingId ? { ...c, shortlisted: true } : c) } : r);
       await refresh();
-    } catch (e) { fail(e, 'Shortlist failed'); }
+    } catch (e) { fail(e, (id?'Shortlist gagal':'Shortlist failed')); }
   };
 
   const inviteScreening = async (entryId: string) => {
@@ -143,7 +143,7 @@ export const VendorDiscoveryView: React.FC = () => {
       setQuestions((q) => ({ ...q, [entryId]: '' }));
       setNotice(id ? 'Undangan screening non-binding dikirim.' : 'Non-binding screening invitation sent.');
       await refresh();
-    } catch (e) { fail(e, 'Screening invitation failed'); }
+    } catch (e) { fail(e, (id?'Undangan screening gagal':'Screening invitation failed')); }
   };
 
   const decide = async (entryId: string, decision: 'qualify' | 'not_qualify' | 'remove') => {
@@ -153,7 +153,7 @@ export const VendorDiscoveryView: React.FC = () => {
       await egvoxApi('/vendor/shortlist/' + entryId + '/decision', { method: 'POST', body: JSON.stringify({ decision, reason: reason || null }) });
       setSelected((s) => s.filter((x) => x !== entryId));
       await refresh();
-    } catch (e) { fail(e, 'Decision failed'); }
+    } catch (e) { fail(e, (id?'Keputusan gagal':'Decision failed')); }
   };
 
   const createRequest = async (e: React.FormEvent) => {
@@ -167,7 +167,7 @@ export const VendorDiscoveryView: React.FC = () => {
       setSelected([]); setRequestTitle(''); setRequestScope(''); setRequestQuantity('');
       setNotice(id ? 'Draft recruitment request dibuat. Penawaran privat dan pengecekan dana tersedia di Phase 07.' : 'Draft recruitment request created. Private offers and funds checks arrive in Phase 07.');
       await refresh();
-    } catch (err) { fail(err, 'Recruitment request failed'); }
+    } catch (err) { fail(err, (id?'Request rekrutmen gagal':'Recruitment request failed')); }
   };
 
   const cancelRequest = async (requestId: string) => {
@@ -176,7 +176,7 @@ export const VendorDiscoveryView: React.FC = () => {
     try {
       await egvoxApi('/recruitment/requests/' + requestId + '/cancel', { method: 'POST', body: JSON.stringify({ reason }) });
       await refresh();
-    } catch (e) { fail(e, 'Cancel failed'); }
+    } catch (e) { fail(e, (id?'Pembatalan gagal':'Cancel failed')); }
   };
 
   const recruitable = shortlist.filter((s) => s.role_id === role && ['shortlisted', 'screening_responded', 'qualified'].includes(s.status));
@@ -186,7 +186,7 @@ export const VendorDiscoveryView: React.FC = () => {
 
   return <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
     <header className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-xs font-semibold uppercase tracking-wide text-[#027F86]">EgvoX · Vendor Workspace</p><h1 className="mt-1 text-2xl font-bold">{id ? 'Discovery, Matching & Shortlist' : 'Discovery, Matching & Shortlist'}</h1><p className="mt-1 max-w-3xl text-sm text-[var(--egvox-text-secondary)]">{id ? 'Temukan talenta yang memenuhi syarat untuk project yang dipublikasikan. Ranking deterministik tanpa harga; harga hanya muncul di penawaran privat (fase berikutnya).' : 'Find eligible talent for your published project. Deterministic ranking without price; commercial terms appear only in private offers (later phase).'}</p></div>
+      <div><p className="text-xs font-semibold uppercase tracking-wide text-[#027F86]">{id?'EgvoX · Workspace Vendor':'EgvoX · Vendor Workspace'}</p><h1 className="mt-1 text-2xl font-bold">{id ? 'Discovery, Matching & Shortlist' : 'Discovery, Matching & Shortlist'}</h1><p className="mt-1 max-w-3xl text-sm text-[var(--egvox-text-secondary)]">{id ? 'Temukan talenta yang memenuhi syarat untuk project yang dipublikasikan. Ranking deterministik tanpa harga; harga hanya muncul di penawaran privat (fase berikutnya).' : 'Find eligible talent for your published project. Deterministic ranking without price; commercial terms appear only in private offers (later phase).'}</p></div>
       <Link href="/vendor/portal" className="text-xs font-semibold text-[#027F86]">← Vendor Portal</Link>
     </header>
     {error && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
@@ -194,7 +194,7 @@ export const VendorDiscoveryView: React.FC = () => {
     {!projects.length ? <section className={card}><p className="text-sm text-[var(--egvox-text-secondary)]">{id ? 'Belum ada project yang dipublikasikan. Discovery tersedia setelah project disetujui dan dipublikasikan.' : 'No published projects yet. Discovery becomes available after a project is approved and published.'}</p></section> : <>
       <section className={card}>
         <div className="grid gap-3 md:grid-cols-[2fr_1fr_auto] md:items-end">
-          <label className="text-xs font-semibold">{id ? 'Project dipublikasikan' : 'Published project'}<select value={projectId} onChange={async (e) => { setProjectId(e.target.value); setResult(null); setSelected([]); try { await loadProjectData(e.target.value, orgId); } catch (err) { fail(err, 'Unable to load project'); } }} className={input}>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
+          <label className="text-xs font-semibold">{id ? 'Project dipublikasikan' : 'Published project'}<select value={projectId} onChange={async (e) => { setProjectId(e.target.value); setResult(null); setSelected([]); try { await loadProjectData(e.target.value, orgId); } catch (err) { fail(err, (id?'Tidak dapat memuat project':'Unable to load project')); } }} className={input}>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
           <label className="text-xs font-semibold">{id ? 'Peran' : 'Role'}<select value={role} onChange={(e) => { setRole(e.target.value as FreelancerRoleId); setResult(null); setSelected([]); }} className={input}>{ROLES.map(([value, labelId, labelEn]) => <option key={value} value={value}>{id ? labelId : labelEn}</option>)}</select></label>
           <button type="button" onClick={() => void runDiscovery()} disabled={searching} className="rounded-xl bg-[#027F86] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{searching ? (id ? 'Mencari…' : 'Searching…') : (id ? 'Cari kandidat' : 'Find candidates')}</button>
         </div>
