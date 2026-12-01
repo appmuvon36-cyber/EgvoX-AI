@@ -34,6 +34,7 @@ according to the Work Order and license. Enterprise delivery through Official Pr
 | ruff (F) | passed |
 | Web tsc / ESLint (0 errors) / next build; Expo tsc | passed |
 | Authenticated page render (local, both locales) | see `I18N_AUDIT_2026-12-01.md` |
+| CI on `50371b7` (backend + 16 pgTAP suites on the Supabase image), `9ed52a9`, `c1396dd`, `3538922` | success |
 | Migration file md5 | `4df9806aa56050ea5a35895ac72150cb` |
 
 ## 5. Gaps
