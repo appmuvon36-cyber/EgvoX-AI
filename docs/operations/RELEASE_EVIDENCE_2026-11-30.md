@@ -82,3 +82,14 @@ changed and the CLI history stays consistent with the repository.
 - Railway: `egvox-api` and `egvox-web` re-pinned to `3de167b`; both deployments SUCCESS; API `/health` 200 after startup and
   the web service serving public content requests. Remaining production configuration stays deferred to the final phase.
 - No production smoke test or real transaction was run (AGENTS.md §9).
+
+## Post-checks after 20261202000100 (2026-12-01, Phase 13)
+- Owner release authorization given in session on 2026-12-01 ("Ya, lanjutkan implementasi … Rilis Phase 13").
+- Payload rehearsed on a local copy at state 20261201000100: applied, recorded md5 matched, re-run refused by the guard.
+- 17 recorded migrations; md5 of the recorded `20261202000100` statement = `4df9806aa56050ea5a35895ac72150cb` = repository file.
+- 7 Phase 13 tables, all with RLS; 0 public tables without RLS; 0 browser-role table privileges; 0 SECURITY DEFINER functions
+  executable by browser roles; 12 delivery role-permission rows; no business rows seeded (0 packages, 0 declarations).
+- Security advisor: unchanged — only the intended INFO notice on `identity_rate_limits`.
+- Railway: `egvox-api` and `egvox-web` re-pinned to `02d8bb6`; both deployments SUCCESS; API `/health` 200 after startup and
+  the web service serving public content requests. This release also ships the localization follow-up (`c1396dd`).
+- No production smoke test or real transaction was run (AGENTS.md §9).

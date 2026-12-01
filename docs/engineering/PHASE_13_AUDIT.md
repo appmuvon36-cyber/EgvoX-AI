@@ -38,7 +38,7 @@ according to the Work Order and license. Enterprise delivery through Official Pr
 | Migration file md5 | `4df9806aa56050ea5a35895ac72150cb` |
 
 ## 5. Gaps
-- Hosted migration `20261202000100` is **not applied** and Railway stays pinned to `3de167b`; both need explicit owner release authorization.
+- Hosted migration `20261202000100` applied and services re-pinned to `02d8bb6` on 2026-12-01 under owner authorization (see `docs/operations/RELEASE_EVIDENCE_2026-11-30.md`).
 - Evidence documents are not uploaded to EgvoX storage; only their fingerprints are recorded and reviewers request the documents outside the platform. A private evidence store with retention rules can follow when required.
 - Retention/deletion policies and data-subject requests (§18.3 `retention_policies`, `data_subject_requests`) are not implemented in this phase.
 - Enterprise delivery and enterprise acceptance (Official Projects) are Phase 16.
