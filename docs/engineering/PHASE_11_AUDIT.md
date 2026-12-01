@@ -36,6 +36,8 @@ items 22 and 24. Baseline: `main` after Phase 10 (`95a9b84`).
 | Isolated e2e Phase 08–11 (mocked providers/storage, fake clamd, real ffprobe/ffmpeg) | 143/143 passed (56 new) |
 | ruff (F) | passed |
 | Web tsc / ESLint (0 errors) / next build; Expo tsc | passed |
+| CI `d4b9c64` (backend, migrations + 14 pgTAP suites on the real Supabase image) and `db42e30` (web/Expo) | 6/6 jobs passed each |
+| Hosted payload (atomic DO-block wrapper) on a local copy at 000700 | applied; recorded md5 `4fc9f1be458d79d31e63d63080242b92` = repository file |
 
 ## 5. Gaps
 - Not applied to hosted Supabase and not deployed: requires the owner's release authorization (AGENTS.md §5, §10).
