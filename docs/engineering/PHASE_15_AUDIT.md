@@ -39,6 +39,6 @@ supply under platform management.
 | Migration md5 | `63dd4924023b0e40fa9ab1d3da97d3bb` |
 
 ## 5. Gaps and deferred items
-- Hosted migration `20261204000100` is **not applied**; it needs explicit owner release authorization.
+- Hosted migration `20261204000100` applied and services re-pinned to `0c024ce` on 2026-12-01 under owner authorization (see `docs/operations/RELEASE_EVIDENCE_2026-11-30.md`).
 - Binding, funded engagements for allocated freelancers, collection/annotation/QA execution under the Official Project, enterprise progress portal, milestone acceptance and invoice reconciliation are Phase 16.
 - Assigning a different project manager than the generating PM is not exposed in the UI (the API records the generating PM).

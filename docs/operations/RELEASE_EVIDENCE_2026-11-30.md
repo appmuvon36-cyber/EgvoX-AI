@@ -107,3 +107,14 @@ changed and the CLI history stays consistent with the repository.
 - Railway: `egvox-api` and `egvox-web` re-pinned to `ea251e6`; both deployments SUCCESS; API `/health` 200 and public content
   served. `egvox-clamav` (image `clamav/clamav:stable`) unchanged and SUCCESS.
 - No production smoke test or real transaction was run (AGENTS.md §9).
+
+## Post-checks after 20261204000100 (2026-12-01, Phase 15)
+- Owner release authorization given in session on 2026-12-01 ("otorisasi migrasikan full ke supabase dan deploy full ke railway").
+- Payload rehearsed on a local copy at state 20261203000100: applied, recorded md5 matched, re-run refused.
+- 20 recorded migrations; recorded md5 `20261204000100` = `63dd4924023b0e40fa9ab1d3da97d3bb` = repository file.
+- 5 Phase 15 tables, all with RLS; 0 public tables without RLS; 0 browser-role table privileges; 0 SECURITY DEFINER functions
+  executable by browser roles; no business rows seeded (0 Official Projects).
+- Security advisor: unchanged — only the intended INFO notice on `identity_rate_limits`.
+- Railway: `egvox-api` and `egvox-web` re-pinned to `0c024ce`; both deployments SUCCESS; API `/health` 200. `egvox-clamav`
+  (image `clamav/clamav:stable`) unchanged and SUCCESS.
+- No production smoke test or real transaction was run (AGENTS.md §9).
