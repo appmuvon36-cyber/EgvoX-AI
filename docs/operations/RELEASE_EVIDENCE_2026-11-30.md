@@ -71,3 +71,14 @@ changed and the CLI history stays consistent with the repository.
   exceptions in logs after startup). Remaining production configuration (SMTP, payment provider
   keys, rate-limit secret, Auth Site URL/redirects) is deferred by the owner to the final deployment phase (AGENTS.md §14).
 - No production smoke test or real transaction was run (AGENTS.md §9).
+
+## Post-checks after 20261201000100 (2026-12-01, Phase 12)
+- Owner release authorization given in session on 2026-12-01 ("Saya otorisasi, terapkan migrasi Phase 12 dan deploy").
+- Payload rehearsed first on a local copy at state 000800: applied, recorded md5 matched, re-run refused by the guard.
+- 16 recorded migrations; md5 of the recorded `20261201000100` statement = `280bdc7d6d4ddf3382a3bcb4a98f45a9` = repository file.
+- 12 Phase 12 tables (`annotation_*`), all with RLS; 0 browser-role table privileges; 0 `annotation_*` functions executable by
+  browser roles. 9 active annotation service types (approved taxonomy); no business rows seeded.
+- Security advisor: unchanged — only the intended INFO notice on `identity_rate_limits`.
+- Railway: `egvox-api` and `egvox-web` re-pinned to `3de167b`; both deployments SUCCESS; API `/health` 200 after startup and
+  the web service serving public content requests. Remaining production configuration stays deferred to the final phase.
+- No production smoke test or real transaction was run (AGENTS.md §9).

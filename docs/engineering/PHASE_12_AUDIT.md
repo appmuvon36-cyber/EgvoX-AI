@@ -40,7 +40,7 @@ order optional annotation and receive accepted annotation output.
 | Migration file md5 | `280bdc7d6d4ddf3382a3bcb4a98f45a9` |
 
 ## 5. Gaps
-- Hosted migration `20261201000100` is **not applied** and Railway is still pinned to `e504a48`; both require explicit owner release authorization.
+- Hosted migration `20261201000100` applied and services re-pinned to `3de167b` on 2026-12-01 under owner authorization (see `docs/operations/RELEASE_EVIDENCE_2026-11-30.md`).
 - Keypoint/pose and review-only service types stay inactive (no workspace tool yet).
 - No browser screenshot review of the annotation workspace was taken; it reuses existing PWA tokens/components.
 - Dataset manifest, rights manifest, delivery grants and buyer acceptance are Phase 13.
