@@ -23,6 +23,7 @@ import { FreelancerEarningsView, VendorBillingView } from './PaymentsViews';
 import { FreelancerUploadsView } from './MediaViews';
 import { FreelancerCollectionView, VendorCaptureSpecsView, VendorCollectionDashboard } from './CaptureViews';
 import { FreelancerQaView, VendorQaQueueView } from './QaViews';
+import { FreelancerAnnotationView, VendorAnnotationView } from './AnnotationViews';
 
 type WorkspaceTab = 'overview' | 'browse' | 'services' | 'proposals' | 'offers' | 'tracking' | 'uploads' | 'annotation' | 'delivery'
   | 'earnings' | 'billing' | 'team' | 'profile' | 'settings' | 'plugins' | 'reports';
@@ -184,7 +185,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'offers': return <><FreelancerRecruitmentInboxView /><FreelancerScreeningView /></>;
         case 'tracking': return <WorkOrdersListView persona="freelancer" />;
         case 'uploads': return <><FreelancerCollectionView /><FreelancerQaView /><FreelancerUploadsView /></>;
-        case 'annotation': return phase(isId ? 'Tugas Anotasi' : 'Annotation Jobs', 'Phase 12 — Annotation Workspace');
+        case 'annotation': return <FreelancerAnnotationView />;
         case 'delivery': return phase(isId ? 'Pengiriman Dataset' : 'Deliveries', 'Phase 13 — Dataset Packaging & Delivery');
         case 'earnings': return <FreelancerEarningsView />;
         case 'profile': case 'settings': case 'team': return accountPanel;
@@ -198,7 +199,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'offers': return <VendorRecruitmentView />;
         case 'tracking': return <WorkOrdersListView persona="vendor" />;
         case 'uploads': return <><VendorCollectionDashboard /><VendorQaQueueView /><VendorCaptureSpecsView /></>;
-        case 'annotation': return phase(isId ? 'Anotasi (Opsional)' : 'Annotation (Optional)', 'Phase 12 — Annotation Workspace');
+        case 'annotation': return <VendorAnnotationView />;
         case 'delivery': return phase(isId ? 'Pengiriman & Manifest' : 'Deliveries & Manifest', 'Phase 13 — Dataset Packaging & Delivery');
         case 'billing': return <VendorBillingView />;
         case 'team': case 'settings': case 'profile': return accountPanel;

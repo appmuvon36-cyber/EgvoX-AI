@@ -24,7 +24,7 @@ function clearSession(response: NextResponse) {
 }
 
 const LOCALE_COOKIE = 'egvox_locale';
-const PROTECTED = ['/workspace', '/admin', '/ops', '/account', '/onboarding', '/billing', '/earnings'];
+const PROTECTED = ['/workspace', '/admin', '/ops', '/account', '/onboarding', '/billing', '/earnings', '/annotation'];
 
 // ADR-0003: English at the root, Bahasa Indonesia under /id. /id/* is rewritten to the same page with ?locale=id so
 // server metadata and client state agree; an Indonesian cookie keeps unprefixed page links in Indonesian.
