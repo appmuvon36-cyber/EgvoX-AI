@@ -25,8 +25,9 @@ import { FreelancerCollectionView, VendorCaptureSpecsView, VendorCollectionDashb
 import { FreelancerQaView, VendorQaQueueView } from './QaViews';
 import { FreelancerAnnotationView, VendorAnnotationView } from './AnnotationViews';
 import { FreelancerRightsView, VendorDeliveryView } from './DeliveryViews';
-import { EnterpriseRequestsView } from './EnterpriseViews';
+import { activeEnterpriseOrg, EnterpriseRequestsView } from './EnterpriseViews';
 import { EnterpriseProjectsView, FreelancerAllocationsView } from './OfficialViews';
+import { EnterpriseInvoicesView } from './ProductionViews';
 
 type WorkspaceTab = 'overview' | 'browse' | 'services' | 'proposals' | 'offers' | 'tracking' | 'uploads' | 'annotation' | 'delivery'
   | 'earnings' | 'billing' | 'team' | 'profile' | 'settings' | 'plugins' | 'reports';
@@ -215,9 +216,8 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'proposals': return <EnterpriseRequestsView />;
         case 'offers': return <EnterpriseRequestsView />;
         case 'tracking': return <EnterpriseProjectsView />;
-        case 'uploads': return phase(isId ? 'Produksi & Progress' : 'Production & Progress', (isId?'Fase 16 — Produksi Dataset Enterprise':'Phase 16 — Enterprise Dataset Production'));
-        case 'annotation': case 'delivery': return phase(isId ? 'QA & Pengiriman Dataset' : 'QA & Dataset Deliveries', (isId?'Fase 16 — Produksi Dataset Enterprise':'Phase 16 — Enterprise Dataset Production'));
-        case 'billing': return phase(isId ? 'Faktur & Penagihan' : 'Invoices & Billing', (isId?'Fase 16 — Penagihan enterprise melalui Proyek Resmi':'Phase 16 — Enterprise invoicing via Official Projects'));
+        case 'uploads': case 'annotation': case 'delivery': return <EnterpriseProjectsView />;
+        case 'billing': return <EnterpriseInvoicesView orgLoader={activeEnterpriseOrg} />;
         case 'reports': return phase(isId ? 'Laporan & Analitik' : 'Reports & Analytics', (isId?'Fase 17 — Laporan Control Plane':'Phase 17 — Control Plane Reports'));
         case 'team': case 'settings': case 'profile': return accountPanel;
         case 'plugins': return integrationsPanel;

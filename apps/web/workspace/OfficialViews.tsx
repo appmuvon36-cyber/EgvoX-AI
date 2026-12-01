@@ -2,11 +2,12 @@
 // Phase 15 — Official Project & Workforce Operations (Master PRD §11.3–11.4). Every value comes from FastAPI: Official
 // Projects generated from signed enterprise contracts, internal cost plans, work packages, milestone gates, restricted
 // capacity invitations to eligible marketplace freelancers and the PM dashboard. Invitations are non-binding capacity
-// confirmations; funded engagements follow in Phase 16. Enterprises see aggregates only, never freelancer identities.
+// confirmations; funded engagements are Phase 16 production offers (ProductionViews). Enterprises see aggregates only, never freelancer identities.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { egvoxApi } from '@/lib/egvox-api';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { activeEnterpriseOrg } from './EnterpriseViews';
+import { EnterpriseProductionPanel, FinanceReconciliationOverview, ProductionPanel } from './ProductionViews';
 import { card, formatMinor, input, LoadingBlock, minorExponent, Notice, primaryBtn, secondaryBtn, statusLabel, StatusPill, toMinor } from './recruitment-ui';
 
 type WorkPackage = { id: string; code: string; title: string; scope: string; role_id: string; target_quantity: number; quantity_unit: string; required_capacity: number;
@@ -76,7 +77,7 @@ const ProjectDetail: React.FC<{ projectId: string; onChanged: () => void }> = ({
           {w.status === 'in_progress' && <button type="button" disabled={busy} className={secondaryBtn} onClick={() => void act(() => post(`/official/work-packages/${w.id}/status`, { status: 'completed' }), t('Work package completed.', 'Work package selesai.'))}>{t('Complete', 'Selesaikan')}</button>}
           {['draft', 'open', 'in_progress'].includes(w.status) && <button type="button" className={secondaryBtn} onClick={() => void loadEligible(w.id)}>{openWp === w.id ? t('Hide supply', 'Sembunyikan supply') : t('Find eligible freelancers', 'Cari freelancer yang memenuhi syarat')}</button>}</div>}
         {openWp === w.id && <div className="mt-2 space-y-1 rounded-lg bg-[var(--egvox-bg-subtle)] p-2">
-          <p className="text-[11px] text-[var(--egvox-text-muted)]">{t('Restricted invitation (not a public listing). Invitations are non-binding capacity confirmations; funded engagements follow in Phase 16.', 'Undangan terbatas (bukan listing publik). Undangan adalah konfirmasi kapasitas tidak mengikat; keterlibatan berbayar menyusul di Fase 16.')}</p>
+          <p className="text-[11px] text-[var(--egvox-text-muted)]">{t('Restricted invitation (not a public listing). Invitations are non-binding capacity confirmations; the operating organization then sends a funded, binding offer.', 'Undangan terbatas (bukan listing publik). Undangan adalah konfirmasi kapasitas tidak mengikat; organisasi operasional kemudian mengirim penawaran mengikat yang sudah didanai.')}</p>
           {!eligible.length && <p>{t('No eligible freelancers for this role and location.', 'Tidak ada freelancer yang memenuhi syarat untuk peran dan lokasi ini.')}</p>}
           {eligible.map((e) => <div key={e.freelancer_user_id} className="flex flex-wrap items-center justify-between gap-2">
             <span><span className="font-semibold">@{e.public_handle}</span> · {e.country_code} {e.city} · {e.listing_title} · {e.capacity_units}/{id ? PERIOD_ID[e.capacity_period] : e.capacity_period} · <StatusPill value={e.availability_status} /></span>
@@ -112,6 +113,7 @@ const ProjectDetail: React.FC<{ projectId: string; onChanged: () => void }> = ({
       {p.status === 'active' && <button type="button" disabled={busy || reason.trim().length < 5} className={secondaryBtn} onClick={() => void act(() => post(`/official/projects/${p.id}/status`, { status: 'paused', reason }), t('Project paused.', 'Project dijeda.'))}>{t('Pause', 'Jeda')}</button>}
       {p.status === 'active' && <button type="button" disabled={busy} className={secondaryBtn} onClick={() => void act(() => post(`/official/projects/${p.id}/status`, { status: 'completed' }), t('Project completed.', 'Project selesai.'))}>{t('Complete', 'Selesaikan')}</button>}
       <button type="button" disabled={busy || reason.trim().length < 5} className={secondaryBtn + ' text-[#C43D3D]'} onClick={() => void act(() => post(`/official/projects/${p.id}/status`, { status: 'canceled', reason }), t('Project canceled.', 'Project dibatalkan.'))}>{t('Cancel project', 'Batalkan project')}</button></div>}
+    <ProductionPanel projectId={p.id} milestones={p.milestones} />
     {p.events && p.events.length > 0 && <details><summary className="cursor-pointer font-semibold">{t('Operations log', 'Log operasi')}</summary><ul className="mt-1">{p.events.map((e, i) => <li key={i}>{new Date(e.created_at).toLocaleString(locale)} · {e.action}</li>)}</ul></details>}
   </div>;
 };
@@ -143,6 +145,7 @@ export const OfficialProjectsConsole: React.FC = () => {
     {dash.capacity_gaps.length > 0 && <section className={card}><h2 className="font-bold">{t('Capacity gaps', 'Kekurangan kapasitas')}</h2>
       <div className="mt-2 space-y-2 text-xs">{dash.capacity_gaps.map((g) => <div key={g.id} className="grid items-center gap-2 sm:grid-cols-[1fr_200px]"><span>{g.project_code} · {g.code} · {g.title}{g.due_date ? ` · ${t('due', 'tenggat')} ${g.due_date}` : ''}</span>
         <span className="flex items-center gap-2"><Bar value={g.confirmed_capacity} max={g.required_capacity} /><span className="tabular-nums">{g.confirmed_capacity}/{g.required_capacity}</span></span></div>)}</div></section>}
+    <FinanceReconciliationOverview />
     <section className={card}><h2 className="font-bold">{t('Official Projects', 'Official Project')}</h2>
       {!rows.length && <p className="mt-3 rounded-xl border border-dashed p-5 text-center text-sm text-[var(--egvox-text-muted)]">{t('No Official Projects yet.', 'Belum ada Official Project.')}</p>}
       <div className="mt-3 space-y-2">{rows.map((r) => <div key={r.id}><button type="button" onClick={() => setOpen(open === r.id ? '' : r.id)} className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--egvox-border-default)] p-3 text-left text-sm hover:bg-[var(--egvox-bg-subtle)]">
@@ -180,8 +183,8 @@ export const FreelancerAllocationsView: React.FC = () => {
 export const EnterpriseProjectsView: React.FC = () => {
   const { t, locale } = useT();
   const [rows, setRows] = useState<{ id: string; code: string; title: string; status: string; currency: string; budget_minor: number; start_date: string | null; end_date: string | null; milestones: number; milestones_ready: number; required_capacity: number; confirmed_capacity: number }[] | null>(null);
-  const [open, setOpen] = useState(''); const [detail, setDetail] = useState<Project | null>(null); const [error, setError] = useState('');
-  useEffect(() => { let active = true; void (async () => { try { const o = await activeEnterpriseOrg(); if (!active) return; if (!o) { setRows([]); return; } const r = await egvoxApi<{ items: NonNullable<typeof rows> }>(`/enterprise/organizations/${o.id}/projects`); if (active) setRows(r.items); }
+  const [orgId, setOrgId] = useState(''); const [open, setOpen] = useState(''); const [detail, setDetail] = useState<Project | null>(null); const [error, setError] = useState('');
+  useEffect(() => { let active = true; void (async () => { try { const o = await activeEnterpriseOrg(); if (!active) return; if (!o) { setRows([]); return; } setOrgId(o.id); const r = await egvoxApi<{ items: NonNullable<typeof rows> }>(`/enterprise/organizations/${o.id}/projects`); if (active) setRows(r.items); }
     catch (e) { if (active) { setError(errorText(e, t('Unable to load Official Projects', 'Tidak dapat memuat Official Project'))); setRows([]); } } })(); return () => { active = false; }; }, [t]);
   const toggle = async (pid: string) => { if (open === pid) { setOpen(''); return; } setOpen(pid); setDetail(null); try { setDetail(await egvoxApi<Project>('/official/projects/' + pid)); } catch (e) { setError(errorText(e, t('Unable to load project', 'Tidak dapat memuat project'))); } };
   if (!rows) return <LoadingBlock />;
@@ -196,5 +199,5 @@ export const EnterpriseProjectsView: React.FC = () => {
       {open === r.id && (detail ? <div className="mt-2 space-y-2 rounded-xl border border-[var(--egvox-border-default)] p-3 text-xs">
         <p className="font-semibold">{t('Milestones', 'Milestone')}</p>{detail.milestones.map((m) => <p key={m.sequence}>{m.sequence}. {m.title} · {formatMinor(m.amount_minor, detail.currency, locale)} · {statusLabel(m.status, locale)}</p>)}
         <p className="font-semibold">{t('Work packages', 'Work package')}</p>{detail.work_packages.map((w) => <p key={w.code}>{w.code} · {w.title} · {w.confirmed_capacity}/{w.required_capacity} · {statusLabel(w.status, locale)}</p>)}
-        <p className="text-[var(--egvox-text-muted)]">{t('Milestone review and acceptance open in Phase 16 (enterprise production).', 'Peninjauan dan penerimaan milestone dibuka di Fase 16 (produksi enterprise).')}</p></div> : <LoadingBlock />)}</div>)}</div></section>;
+        {orgId && <EnterpriseProductionPanel projectId={detail.id} projectCode={detail.code} orgId={orgId} />}</div> : <LoadingBlock />)}</div>)}</div></section>;
 };

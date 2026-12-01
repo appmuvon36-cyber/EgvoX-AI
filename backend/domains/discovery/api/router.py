@@ -204,7 +204,8 @@ async def _active_policy(db) -> RankingPolicy:
 async def _project_for_discovery(db, actor: Actor, project_id: UUID, permission: str) -> dict:
     row = await db.fetchrow("""select p.id::text,p.organization_id::text,p.title,p.status,p.published_version,p.activity_category,
       p.activity_subcategory,p.target_quantity,p.quantity_unit,p.target_duration_days,p.geography,p.capture_specification,
-      p.device_requirements,p.deadline,p.application_closes_at,o.verification_status,o.catalog_publishing_enabled,o.verification_expires_at
+      p.device_requirements,p.deadline,p.application_closes_at,o.verification_status,o.catalog_publishing_enabled,o.verification_expires_at,
+      p.official_project_id::text official_project_id
       from public.project_listings p join public.organizations o on o.id=p.organization_id where p.id=$1::uuid""", project_id)
     if not row:
         raise HTTPException(404, "Project not found")
@@ -271,6 +272,10 @@ async def _evaluate_one(db, project: dict, listing_id: UUID, policy: RankingPoli
     return candidate, evaluate(project, candidate, signals.get(candidate["freelancer_user_id"], {}), policy, datetime.now(timezone.utc))
 
 
+async def _official_listings(db, project_id) -> list:
+    return list(await db.fetchval("select public.official_allocated_listing_ids($1::uuid)", project_id) or [])
+
+
 async def _notify(db, recipient: str, event_type: str, title: str, body: str, resource_type: str, resource_id: str, actor_id: str):
     await db.execute("""insert into public.notifications(recipient_user_id,event_type,title,body,resource_type,resource_id,actor_user_id)
       values($1::uuid,$2,$3,$4,$5,$6::uuid,$7::uuid)""", recipient, event_type, title, body, resource_type, resource_id, actor_id)
@@ -290,6 +295,10 @@ async def discover_candidates(project_id: UUID, role: Role = Query(...), limit: 
     policy = await _active_policy(db)
     rows = await db.fetch(_CANDIDATE_SQL + " and l.role_id=$1 order by l.id limit 500", role)
     candidates = [_candidate(r) for r in rows]
+    if project.get("official_project_id"):
+        # Phase 16: production listings of an Official Project recruit only freelancers who accepted its allocation.
+        allowed = {str(x) for x in await _official_listings(db, project_id)}
+        candidates = [c for c in candidates if str(c["listing_id"]) in allowed]
     signals = await _signals(db, project["id"], sorted({c["freelancer_user_id"] for c in candidates}))
     eligible, excluded = rank(project, candidates, signals, policy, datetime.now(timezone.utc))
     shortlisted = {r["freelancer_user_id"] for r in await db.fetch(
@@ -328,6 +337,8 @@ async def add_to_shortlist(project_id: UUID, payload: ShortlistInput, _rate=Depe
     candidate, result = await _evaluate_one(db, project, payload.listing_id, policy)
     if not result.eligible:
         raise HTTPException(422, {"message": "Candidate does not meet mandatory eligibility", "reasons": result.reasons})
+    if project.get("official_project_id") and str(payload.listing_id) not in {str(x) for x in await _official_listings(db, project_id)}:
+        raise HTTPException(403, "Only freelancers who accepted an allocation on this Official Project can be recruited for its production")
     async with db.transaction():
         application_id = None
         if payload.application_id:

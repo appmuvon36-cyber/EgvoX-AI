@@ -8,6 +8,7 @@ reserved/authorized reservations that lack one.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -91,6 +92,17 @@ class LedgerFundingGateway:
         check = await self.check_available(organization_id, currency, amount_minor)
         if check.status != "sufficient":
             return ReservationResult("failed", "egvox_ledger", None, check.status)
+        if await self.db.fetchval("select public.is_official_operating_org($1::uuid)", organization_id):
+            # Phase 16: an operating organization's balance is Official Project production funding; each offer draws only on
+            # its own project's unreserved funding and only while that project is active (the database enforces the same).
+            raw = await self.db.fetchval("select public.official_offer_funding($1::uuid)", reference_id)
+            official = json.loads(raw) if isinstance(raw, str) else raw
+            if not official:
+                return ReservationResult("failed", "egvox_ledger", None, "not_official_production_offer")
+            if official["status"] != "active":
+                return ReservationResult("failed", "egvox_ledger", None, "official_project_not_active")
+            if int(official["headroom_minor"]) < amount_minor:
+                return ReservationResult("failed", "egvox_ledger", None, "official_funding_insufficient")
         region = await self._region(organization_id)
         try:
             tx = await ledger.post(self.db, region, currency, "reservation", "offer", reference_id or organization_id, f"reserve:{idempotency_key}",

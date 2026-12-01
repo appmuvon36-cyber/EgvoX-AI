@@ -4,6 +4,7 @@
 // media with verified rights, immutable manifests, time-boxed download grants and package acceptance. No fixture data.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { egvoxApi } from '@/lib/egvox-api';
+import { EnterpriseDeliverySubmit } from './ProductionViews';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { activeVendorOrg } from './RecruitmentViews';
 import { card, idempotencyKey, input, LoadingBlock, Notice, primaryBtn, secondaryBtn, StatusPill } from './recruitment-ui';
@@ -165,6 +166,7 @@ const PackageDetailView: React.FC<{ packageId: string; orgId: string; onChanged:
       <span className="font-mono text-[10px] text-[var(--egvox-text-muted)]">{m.sha256.slice(0, 10)}…</span></span>)}</div></div>}
     {d.status === 'validated' && d.can_manage && <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} className={primaryBtn} onClick={() => void act(() => post(`/delivery/packages/${d.id}/deliver`, {}), t('Package delivered to the organization for acceptance.', 'Paket dikirim ke organisasi untuk diterima.'))}>{t('Deliver package', 'Kirim paket')}</button>
       <button type="button" disabled={busy} className={secondaryBtn} onClick={() => void act(() => post(`/delivery/packages/${d.id}/cancel`, { reason: 'Canceled by organization' }), t('Package canceled.', 'Paket dibatalkan.'))}>{t('Cancel', 'Batalkan')}</button></div>}
+    {d.can_manage && d.status === 'delivered' && <EnterpriseDeliverySubmit packageId={d.id} orgId={orgId} onDone={() => { void load(); onChanged(); }} />}
     {d.can_manage && ['delivered', 'accepted', 'changes_requested'].includes(d.status) && <div className="rounded-lg bg-[var(--egvox-bg-subtle)] p-3 text-xs">
       <p className="font-semibold">{t('Download grants', 'Grant unduhan')}</p>
       <div className="mt-2 flex flex-wrap items-end gap-2"><label className="font-semibold">{t('Member', 'Anggota')}<select value={grant.user} onChange={(e) => setGrant({ ...grant, user: e.target.value })} className={input}><option value="">{t('Select member', 'Pilih anggota')}</option>

@@ -139,7 +139,7 @@ select ok(coalesce((select ok from p07_results where name='freelancer_no_draft_v
 select ok(coalesce((select ok from p07_results where name='freelancer_no_reservations'),false),'A freelancer cannot read recruiter reservations');
 select ok(coalesce((select ok from p07_results where name='other_vendor_isolated'),false),'Another Vendor cannot read offers, versions or reservations');
 select ok((select count(*)=0 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public'
-  and c.relname in ('enterprise_production_batches','enterprise_invoices','enterprise_acceptances')),'Phase 16+ enterprise production, invoicing and acceptance domains are not introduced');
+  and c.relname in ('data_subject_requests','retention_policies','platform_control_cases')),'Phase 17+ control-plane domains (data subject requests, retention, control cases) are not introduced');
 
 select * from finish();
 rollback;

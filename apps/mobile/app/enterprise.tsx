@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking } from 'react-native';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useApi } from '../src/api';
 import { useI18n } from '../src/i18n';
 import { Body, Button, Card, Empty, H2, Loading, Notice, Pill, Screen } from '../src/ui';
@@ -29,6 +29,7 @@ export default function EnterpriseRequests() {
       {r.proposal_status ? <Body>{t('Proposal', 'Proposal')}: {r.proposal_status}</Body> : null}
       {r.contract_status ? <Body>{t('Contract', 'Kontrak')}: {r.contract_status}</Body> : null}
       <Button variant="secondary" label={t('Review on the web', 'Tinjau di web')} onPress={() => void Linking.openURL(webUrl('/workspace?tab=proposals'))} /></Card>)}
+    {org ? <Button variant="secondary" label={t('Official Project production', 'Produksi Official Project')} onPress={() => router.push('/production')} /> : null}
     {org ? <Button label={t('New request on the web', 'Permintaan baru di web')} onPress={() => void Linking.openURL(webUrl('/workspace?tab=proposals'))} /> : null}
   </Screen>;
 }

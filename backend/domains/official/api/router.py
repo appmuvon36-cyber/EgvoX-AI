@@ -4,8 +4,8 @@ A platform project manager generates an Official Project from a dual-signed ente
 frozen at the contract's confirmed requirement version, the budget equals the contract total, milestone gates follow the
 contract payment schedule, and the PM maintains an internal cost plan, work packages and a data operations lead. Workforce
 comes from the marketplace through restricted capacity invitations to eligible freelancers (never a public listing).
-Invitations are non-binding capacity confirmations; binding, funded engagements are created with enterprise production
-funding in Phase 16 (AGENTS.md §2). Enterprises see status, milestones and capacity aggregates — never freelancer identities.
+Invitations are non-binding capacity confirmations; binding, funded engagements are Phase 16 production offers of the
+operating organization (domains/production), funded only from settled enterprise invoice payments (AGENTS.md §2). Enterprises see status, milestones and capacity aggregates — never freelancer identities.
 """
 from __future__ import annotations
 

@@ -154,7 +154,7 @@ async def _has(db, permission: str, org_id: str | None = None) -> bool:
 
 
 async def _package(db, package_id, lock: bool = False) -> dict:
-    p = await db.fetchrow(f"""select p.*,l.title project_title from public.dataset_packages p join public.project_listings l on l.id=p.project_id
+    p = await db.fetchrow(f"""select p.*,l.title project_title from public.dataset_packages p left join public.project_listings l on l.id=p.project_id
       where p.id=$1::uuid {'for update of p' if lock else ''}""", package_id)
     if not p:
         raise HTTPException(404, "Dataset package not found")
@@ -365,9 +365,10 @@ async def get_package(package_id: UUID, actor: Actor = Depends(require_actor), d
     p = await _package(db, package_id)
     manage = await _has(db, "vendor.delivery.manage", p["organization_id"])
     accept = await _has(db, "vendor.delivery.accept", p["organization_id"])
-    files = [_row(f) for f in await db.fetch("""select f.id,f.media_version_id,f.file_name,f.sha256,f.size_bytes,f.mime_type,f.duration_ms,f.width,f.height,
-      f.annotation_task_count,w.code work_order_code,d.status rights_status from public.dataset_package_files f join public.work_orders w on w.id=f.work_order_id
-      join public.media_rights_declarations d on d.id=f.rights_declaration_id where f.package_id=$1::uuid order by f.file_name""", package_id)]
+    if not await db.fetchval("select public.dataset_package_visible($1::uuid)", package_id):
+        raise HTTPException(404, "Dataset package not found")
+    # Phase 16: one definer-backed inventory for producers and enterprise recipients (Work Order codes stay internal).
+    files = _loads(await db.fetchval("select public.dataset_package_files_view($1::uuid)", package_id), []) or []
     manifests = [_row(m) for m in await db.fetch("select kind,sha256,created_at from public.dataset_manifests where package_id=$1::uuid order by kind", package_id)]
     acceptance = await db.fetchrow("select decision,criteria_results,notes,decided_by::text,created_at from public.package_acceptances where package_id=$1::uuid", package_id)
     grants = [_row(g) for g in await db.fetch("""select g.id,g.grantee_user_id,pr.display_name grantee_name,g.expires_at,g.max_downloads,g.downloads_used,g.status,g.created_at
@@ -603,9 +604,7 @@ async def my_grants(actor: Actor = Depends(require_actor), db=Depends(db_connect
 async def download_url(package_id: UUID, file_id: UUID, _rate=Depends(rate_limit("delivery.download", 600, 3600)),
                        actor: Actor = Depends(require_actor), db=Depends(db_connection)):
     p = await _package(db, package_id)
-    f = await db.fetchrow("""select f.id,f.media_version_id::text,f.file_name,d.status rights_status,v.object_key,v.status media_status from public.dataset_package_files f
-      join public.media_rights_declarations d on d.id=f.rights_declaration_id join public.media_file_versions v on v.id=f.media_version_id
-      where f.id=$1::uuid and f.package_id=$2::uuid""", file_id, package_id)
+    f = _loads(await db.fetchval("select public.dataset_package_file_access($1::uuid,$2::uuid)", package_id, file_id), None)
     if not f:
         raise HTTPException(404, "Package file not found")
     g = await db.fetchrow("""select id from public.delivery_grants where package_id=$1::uuid and grantee_user_id=$2::uuid and status='active'

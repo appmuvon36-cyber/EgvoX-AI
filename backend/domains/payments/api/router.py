@@ -134,6 +134,8 @@ def _region_routes(region: RegionName) -> APIRouter:
         key = _key(idempotency_key)
         profile = await _org_profile(db, actor, organization_id, "vendor.billing.manage", create=True)
         _require_region(profile, region)
+        if await db.fetchval("select public.is_official_operating_org($1::uuid)", organization_id):
+            raise HTTPException(403, "The operating organization is funded only from settled enterprise invoice payments")
         problem = validate_amount(region, payload.amount_minor)
         if problem:
             raise HTTPException(422, problem)
@@ -198,6 +200,8 @@ def _region_routes(region: RegionName) -> APIRouter:
         key = _key(idempotency_key)
         profile = await _org_profile(db, actor, organization_id, "vendor.billing.manage")
         _require_region(profile, region)
+        if await db.fetchval("select public.is_official_operating_org($1::uuid)", organization_id):
+            raise HTTPException(403, "Operating organization funds belong to Official Projects; release unused funding instead of refunding")
         if region == "indonesia" and payload.amount_minor % 100:
             raise HTTPException(422, "IDR amounts must be whole rupiah")
         existing = await db.fetchrow("select id::text,status from public.refunds where idempotency_key_hash=$1", _hash(f"{organization_id}:{key}"))
@@ -365,7 +369,7 @@ async def _record_event(db, provider: str, event_id: str, event_type: str, raw: 
 
 
 async def settle_order(db, provider_order_id: str, provider: str, amount_minor: int, currency: str, payment_ref: str | None) -> str:
-    order = await db.fetchrow("""select id::text,organization_id::text,region,currency,amount_minor,status,provider from public.payment_orders
+    order = await db.fetchrow("""select id::text,organization_id::text,region,currency,amount_minor,status,provider,purpose from public.payment_orders
       where provider_order_id=$1 for update""", provider_order_id)
     if not order or order["provider"] != provider:
         return "unknown_order"
@@ -375,6 +379,10 @@ async def settle_order(db, provider_order_id: str, provider: str, amount_minor: 
         await db.execute("update public.payment_orders set status='failed',failure_reason='amount_or_currency_mismatch',updated_at=now() where id=$1::uuid", order["id"])
         return "amount_mismatch"
     await db.execute("update public.payment_orders set status='settled',settled_at=now(),provider_payment_ref=$2,updated_at=now() where id=$1::uuid", order["id"], payment_ref)
+    if order["purpose"] == "enterprise_invoice":
+        # Phase 16: the enterprise invoice is the billing document; settlement credits enterprise prepaid funds and marks it paid.
+        result = await db.fetchval("select public.settle_enterprise_invoice($1::uuid)", order["id"])
+        return "invoice_" + result
     await ledger.post(db, order["region"], currency.upper(), "topup_settled", "payment_order", order["id"], f"topup:{order['id']}:settled",
                       f"{provider} settlement {provider_order_id}", ledger.topup_settled(order["organization_id"], amount_minor))
     number = await db.fetchval("select public.next_invoice_number($1)", order["region"])
@@ -499,10 +507,12 @@ async def payments_overview(region: RegionName, actor: Actor = Depends(require_a
 async def reconcile(db, region: str) -> dict[str, Any]:
     issues: list[dict[str, Any]] = []
     unposted = await db.fetch("""select o.id::text,o.provider_order_id from public.payment_orders o where o.region=$1 and o.status in ('settled','partially_refunded','refunded')
-      and not exists(select 1 from public.ledger_transactions t where t.reference_type='payment_order' and t.reference_id=o.id and t.kind='topup_settled')""", region)
+      and not exists(select 1 from public.ledger_transactions t where t.reference_type='payment_order' and t.reference_id=o.id
+        and t.kind in ('topup_settled','enterprise_invoice_settled'))""", region)
     issues += [{"type": "settled_order_without_ledger", "order": r["provider_order_id"]} for r in unposted]
     uninvoiced = await db.fetch("""select o.provider_order_id from public.payment_orders o where o.region=$1 and o.status in ('settled','partially_refunded','refunded')
-      and not exists(select 1 from public.invoices i where i.payment_order_id=o.id)""", region)
+      and not exists(select 1 from public.invoices i where i.payment_order_id=o.id)
+      and not exists(select 1 from public.enterprise_invoices e where e.payment_order_id=o.id and e.status='paid')""", region)
     issues += [{"type": "settled_order_without_invoice", "order": r["provider_order_id"]} for r in uninvoiced]
     stale = await db.fetch("""select id::text from public.refunds where region=$1 and status in ('requested','pending_provider') and created_at<now()-interval '3 days'""", region)
     issues += [{"type": "refund_pending_over_3_days", "refund": r["id"]} for r in stale]

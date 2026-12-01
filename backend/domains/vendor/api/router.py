@@ -83,6 +83,8 @@ class ProjectInput(BaseModel):
     deadline: datetime | None = None
     application_closes_at: datetime | None = None
     budget_disclosure: dict[str, Any] | None = None
+    # Phase 16: a restricted production listing of an Official Project operated by this organization (never public).
+    official_project_id: UUID | None = None
 
     @model_validator(mode="after")
     def validate_spec(self):
@@ -330,7 +332,7 @@ async def patch_vendor_profile(organization_id: UUID,payload: VendorProfilePatch
            case when v.authorized_representative_user_id is not null then 10 else 0 end)::int
           from public.organizations o left join public.vendor_profiles v on v.organization_id=o.id where o.id=$1::uuid""",organization_id)
         await db.execute("update public.vendor_profiles set profile_completion=$2,updated_at=now() where organization_id=$1::uuid",organization_id,completion)
-        await db.execute("select public.write_vendor_audit_event('vendor.profile_updated','organization',$1::uuid,jsonb_build_object('verification_reset',$2))",organization_id,sensitive_change)
+        await db.execute("select public.write_vendor_audit_event('vendor.profile_updated','organization',$1::uuid,jsonb_build_object('verification_reset',$2::boolean))",organization_id,sensitive_change)
     return await get_vendor_profile(organization_id,actor,db)
 
 @router.get("/vendor/organizations/{organization_id}/verification/history")
@@ -452,7 +454,7 @@ async def vendor_dashboard(organization_id: UUID,actor: Actor=Depends(require_ac
 async def vendor_projects(organization_id: UUID,limit: int=Query(default=50,ge=1,le=100),offset: int=Query(default=0,ge=0,le=10000),actor: Actor=Depends(require_actor),db=Depends(db_connection)):
     await _vendor_org(db,actor,organization_id,"vendor.project.read")
     rows=await db.fetch("""select id::text,slug,title,summary,activity_category,target_quantity,quantity_unit,status,
-      current_version,published_version,application_closes_at,deadline,updated_at from public.project_listings
+      current_version,published_version,application_closes_at,deadline,updated_at,official_project_id::text from public.project_listings
       where organization_id=$1::uuid order by updated_at desc limit $2 offset $3""",organization_id,limit,offset)
     return {"items":[dict(r) for r in rows],"limit":limit,"offset":offset}
 
@@ -466,17 +468,23 @@ async def vendor_project_detail(project_id: UUID,actor: Actor=Depends(require_ac
 async def create_vendor_project(organization_id: UUID,payload: ProjectInput,_rate=Depends(rate_limit("vendor.project_write",30,3600)),actor: Actor=Depends(require_actor),db=Depends(db_connection)):
     await _vendor_org(db,actor,organization_id,"vendor.project.write")
     data=payload.model_dump()
-    async with db.transaction():
+    if data["official_project_id"] is not None:
+        operated=await db.fetchval("select public.is_official_operating_org($1::uuid)",organization_id)
+        if not operated: raise HTTPException(403,"Only the platform operating organization creates Official Project production listings")
+    try:
+      async with db.transaction():
         row=await db.fetchrow("""insert into public.project_listings(organization_id,created_by,slug,title,summary,description,activity_category,activity_subcategory,
           collection_requirements,target_quantity,quantity_unit,target_duration_days,geography,location_constraints,capture_specification,
-          privacy_consent_requirements,annotation_qa_requirements,milestones,acceptance_criteria,device_requirements,deadline,application_closes_at,budget_disclosure)
-          values($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17::jsonb,$18::jsonb,$19::jsonb,$20::jsonb,$21::timestamptz,$22::timestamptz,$23::jsonb)
-          returning id::text,slug,status,current_version""",organization_id,actor.user_id,data["slug"],data["title"],data["summary"],data["description"],data["activity_category"],data["activity_subcategory"],
+          privacy_consent_requirements,annotation_qa_requirements,milestones,acceptance_criteria,device_requirements,deadline,application_closes_at,budget_disclosure,official_project_id)
+          values($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17::jsonb,$18::jsonb,$19::jsonb,$20::jsonb,$21::timestamptz,$22::timestamptz,$23::jsonb,$24::uuid)
+          returning id::text,slug,status,current_version,official_project_id::text""",organization_id,actor.user_id,data["slug"],data["title"],data["summary"],data["description"],data["activity_category"],data["activity_subcategory"],
           json.dumps(data["collection_requirements"]),data["target_quantity"],data["quantity_unit"],data["target_duration_days"],json.dumps(data["geography"]),json.dumps(data["location_constraints"]),
           json.dumps(data["capture_specification"]),json.dumps(data["privacy_consent_requirements"]),json.dumps(data["annotation_qa_requirements"]),json.dumps(data["milestones"]),
-          json.dumps(data["acceptance_criteria"]),json.dumps(data["device_requirements"]),data["deadline"],data["application_closes_at"],json.dumps(data["budget_disclosure"]) if data["budget_disclosure"] is not None else None)
+          json.dumps(data["acceptance_criteria"]),json.dumps(data["device_requirements"]),data["deadline"],data["application_closes_at"],json.dumps(data["budget_disclosure"]) if data["budget_disclosure"] is not None else None,data["official_project_id"])
         await db.execute("insert into public.project_listing_versions(project_id,version_number,snapshot,created_by) values($1::uuid,1,$2::jsonb,$3::uuid)",row["id"],json.dumps(_snapshot(data),default=str),actor.user_id)
         await db.execute("select public.write_vendor_audit_event('vendor.project_created','project',$1::uuid,jsonb_build_object('organization_id',$2::uuid,'version',1))",row["id"],organization_id)
+    except (asyncpg.RaiseError,asyncpg.CheckViolationError) as exc:
+        raise HTTPException(409,str(getattr(exc,"message","") or exc).split("\n")[0]) from exc
     return dict(row)
 
 @router.patch("/vendor/projects/{project_id}")
@@ -499,7 +507,7 @@ async def update_vendor_project(project_id: UUID,payload: ProjectPatch,_rate=Dep
     async with db.transaction():
         await db.execute("update public.project_listings set "+",".join(sets)+" where id=$1::uuid",*args)
         await db.execute("insert into public.project_listing_versions(project_id,version_number,snapshot,created_by) values($1::uuid,$2,$3::jsonb,$4::uuid)",project_id,next_version,json.dumps(_snapshot(merged),default=str),actor.user_id)
-        await db.execute("select public.write_vendor_audit_event('vendor.project_version_created','project',$1::uuid,jsonb_build_object('version',$2))",project_id,next_version)
+        await db.execute("select public.write_vendor_audit_event('vendor.project_version_created','project',$1::uuid,jsonb_build_object('version',$2::int))",project_id,next_version)
     return {"id":str(project_id),"status":"draft","version":next_version}
 
 @router.get("/vendor/projects/{project_id}/invitations")
@@ -535,7 +543,7 @@ async def submit_project(project_id: UUID,_rate=Depends(rate_limit("vendor.proje
         raise HTTPException(403,"Valid approved vendor KYB is required before project publication")
     await db.execute("update public.project_listings set status='submitted',review_reason=null,updated_at=now() where id=$1::uuid",project_id)
     await db.execute("insert into public.project_moderation_events(project_id,version_number,actor_user_id,action) values($1::uuid,$2,$3::uuid,'submitted')",project_id,p["current_version"],actor.user_id)
-    await db.execute("select public.write_vendor_audit_event('vendor.project_submitted','project',$1::uuid,jsonb_build_object('version',$2))",project_id,p["current_version"])
+    await db.execute("select public.write_vendor_audit_event('vendor.project_submitted','project',$1::uuid,jsonb_build_object('version',$2::int))",project_id,p["current_version"])
     return {"id":str(project_id),"status":"submitted","version":p["current_version"]}
 
 @router.post("/vendor/projects/{project_id}/archive")
@@ -546,6 +554,17 @@ async def archive_project(project_id: UUID,_rate=Depends(rate_limit("vendor.proj
         await db.execute("select public.write_vendor_audit_event('vendor.project_archived','project',$1::uuid,'{}'::jsonb)",project_id)
     return {"id":str(project_id),"status":"archived"}
 
+_PUBLIC_JSON=("collection_requirements","geography","location_constraints","capture_specification","privacy_consent_requirements",
+  "annotation_qa_requirements","acceptance_criteria","device_requirements")
+
+def _public_project(row) -> dict[str, Any]:
+    """jsonb columns arrive as text from asyncpg (no codec); decode them for the typed public DTO."""
+    out=dict(row)
+    for key in _PUBLIC_JSON:
+        if isinstance(out.get(key),str):
+            out[key]=json.loads(out[key])
+    return out
+
 @router.get("/public/projects",response_model=PublicProjectListDTO)
 async def public_projects(q: str|None=Query(default=None,max_length=120),category: str|None=Query(default=None,max_length=100),limit: int=Query(default=24,ge=1,le=100),offset: int=Query(default=0,ge=0,le=10000),_rate=Depends(public_rate_limit("project.public_catalog",120,60)),db=Depends(public_db_connection)):
     rows=await db.fetch("""select p.id::text,p.slug,p.title,p.summary,p.description,p.activity_category,p.activity_subcategory,p.collection_requirements,
@@ -555,11 +574,11 @@ async def public_projects(q: str|None=Query(default=None,max_length=120),categor
       (p.deadline is not null and p.deadline<=now()) as expired,
       (coalesce(p.deadline>now(),true) and coalesce(p.application_closes_at>now(),true)) as applications_open
       from public.project_listings p join public.organizations o on o.id=p.organization_id where p.status in ('published','active') and p.published_version is not null
-      and o.kind='vendor' and o.verification_status='approved' and o.catalog_publishing_enabled=true
+      and p.official_project_id is null and o.kind='vendor' and o.verification_status='approved' and o.catalog_publishing_enabled=true
       and (o.verification_expires_at is null or o.verification_expires_at>now())
       and ($1::text is null or p.activity_category=$1) and ($2::text is null or p.title ilike '%'||$2||'%' or p.summary ilike '%'||$2||'%')
       order by p.published_at desc,p.id limit $3 offset $4""",category,q,limit,offset)
-    return {"items":[dict(r) for r in rows],"limit":limit,"offset":offset}
+    return {"items":[_public_project(r) for r in rows],"limit":limit,"offset":offset}
 
 @router.get("/public/projects/{slug}",response_model=PublicProjectDTO)
 async def public_project_detail(slug: str,_rate=Depends(public_rate_limit("project.public_detail",120,60)),db=Depends(public_db_connection)):
@@ -570,11 +589,11 @@ async def public_project_detail(slug: str,_rate=Depends(public_rate_limit("proje
       (p.deadline is not null and p.deadline<=now()) as expired,
       (coalesce(p.deadline>now(),true) and coalesce(p.application_closes_at>now(),true)) as applications_open
       from public.project_listings p join public.organizations o on o.id=p.organization_id where p.slug=$1
-      and p.status in ('published','active') and p.published_version is not null and o.kind='vendor'
+      and p.official_project_id is null and p.status in ('published','active') and p.published_version is not null and o.kind='vendor'
       and o.verification_status='approved' and o.catalog_publishing_enabled=true
       and (o.verification_expires_at is null or o.verification_expires_at>now())""",slug)
     if not row: raise HTTPException(404,"Project not found")
-    return dict(row)
+    return _public_project(row)
 
 @router.get("/admin/projects/moderation")
 async def project_moderation_queue(limit: int=Query(default=50,ge=1,le=200),actor: Actor=Depends(require_actor),db=Depends(db_connection)):
@@ -608,7 +627,7 @@ async def decide_project(project_id: UUID,payload: ModerationDecision,_rate=Depe
         action={"start_review":"start_review","approve":"approved","publish":"published","reject":"rejected","request_revision":"request_revision","suspend":"suspended","unpublish":"unpublished","archive":"archived"}[payload.decision]
         await db.execute("""insert into public.project_moderation_events(project_id,version_number,actor_user_id,action,reason,internal_notes)
           values($1::uuid,$2,$3::uuid,$4,$5,$6)""",project_id,p["current_version"],actor.user_id,action,payload.reason,payload.internal_notes)
-        await db.execute("select public.write_vendor_audit_event('project.moderation_'||$2,'project',$1::uuid,jsonb_build_object('status',$3,'version',$4,'reason',$5))",project_id,payload.decision,target,p["current_version"],payload.reason)
+        await db.execute("select public.write_vendor_audit_event('project.moderation_'||$2,'project',$1::uuid,jsonb_build_object('status',$3::text,'version',$4::int,'reason',$5::text))",project_id,payload.decision,target,p["current_version"],payload.reason)
         owner=await db.fetchval("select created_by::text from public.organizations where id=$1::uuid",p["organization_id"])
         await _notify(db,owner,"project.moderation",f"Project {target}",payload.reason or f"Your project is now {target}.","project",project_id,actor.user_id)
     return {"id":str(project_id),"status":target,"version":p["current_version"]}
@@ -622,8 +641,8 @@ async def express_interest(project_id: UUID,payload: ApplicationInput,_rate=Depe
       where fp.user_id=$1::uuid and fp.profile_status='approved')""",actor.user_id)
     if not eligible: raise HTTPException(403,"An approved freelancer profile and published capability listing are required")
     async with db.transaction():
-        p=await db.fetchrow("select id::text,organization_id::text,title,application_closes_at,deadline,status from public.project_listings where id=$1::uuid for update",project_id)
-        if not p or p["status"] not in {"published","active"}: raise HTTPException(404,"Project is not accepting applications")
+        p=await db.fetchrow("select id::text,organization_id::text,title,application_closes_at,deadline,status,official_project_id from public.project_listings where id=$1::uuid for update",project_id)
+        if not p or p["status"] not in {"published","active"} or p["official_project_id"] is not None: raise HTTPException(404,"Project is not accepting applications")
         if (p["application_closes_at"] and p["application_closes_at"]<=datetime.now(timezone.utc)) or (p["deadline"] and p["deadline"]<=datetime.now(timezone.utc)): raise HTTPException(409,"Project deadline or application period has closed")
         row=await db.fetchrow("""insert into public.project_applications(project_id,freelancer_user_id,capability_summary,availability,location,equipment,experience_summary,screening_answers)
           values($1::uuid,$2::uuid,$3,$4::jsonb,$5::jsonb,$6::jsonb,$7,$8::jsonb)
@@ -652,7 +671,7 @@ async def update_application(application_id: UUID,payload: ApplicationDecision,_
     if not _application_transition(row["status"],payload.status): raise HTTPException(409,"Application transition is not allowed")
     await db.execute("update public.project_applications set status=$2,vendor_reason=$3,updated_at=now() where id=$1::uuid",application_id,payload.status,payload.reason)
     await _notify(db,row["freelancer_user_id"],"project.application_status","Application status updated",payload.reason or f"Your application is now {payload.status}.","project_application",application_id,actor.user_id)
-    await db.execute("select public.write_vendor_audit_event('project.application_status_changed','project_application',$1::uuid,jsonb_build_object('status',$2,'reason',$3))",application_id,payload.status,payload.reason)
+    await db.execute("select public.write_vendor_audit_event('project.application_status_changed','project_application',$1::uuid,jsonb_build_object('status',$2::text,'reason',$3::text))",application_id,payload.status,payload.reason)
     return {"id":str(application_id),"status":payload.status}
 
 @router.post("/vendor/projects/{project_id}/invitations",status_code=201)
@@ -692,7 +711,7 @@ async def respond_invitation(invitation_id: UUID,payload: InvitationResponseInpu
     target="accepted" if payload.decision=="accept" else "declined"
     await db.execute("update public.project_invitations set status=$2,responded_at=now() where id=$1::uuid",invitation_id,target)
     await _notify(db,row["invited_by"],"project.invitation_response","Project invitation response",f"Freelancer {target} the invitation.","project_invitation",invitation_id,actor.user_id)
-    await db.execute("select public.write_vendor_audit_event('project.invitation_responded','project_invitation',$1::uuid,jsonb_build_object('status',$2))",invitation_id,target)
+    await db.execute("select public.write_vendor_audit_event('project.invitation_responded','project_invitation',$1::uuid,jsonb_build_object('status',$2::text))",invitation_id,target)
     return {"id":str(invitation_id),"status":target}
 
 @router.get("/notifications")

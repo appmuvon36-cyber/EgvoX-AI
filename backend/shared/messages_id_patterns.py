@@ -68,5 +68,13 @@ _RAW: list[tuple[str, str]] = [
     (r"(\S+): add billing and procurement details before the contract is sent for signature\.", r"\1: tambahkan detail penagihan dan procurement sebelum kontrak dikirim untuk ditandatangani."),
     (r"(\S+) is ready for signature\.", r"\1 siap ditandatangani."),
     (r"Proposed outcome: (\S+)\. Accept or appeal once\.", r"Usulan hasil: \1. Terima atau ajukan banding satu kali."),
+    (r"No operating organization is designated for (\S+) yet; a Super Admin designates it first\.", r"Belum ada organisasi operasional yang ditetapkan untuk \1; Super Admin menetapkannya terlebih dahulu."),
+    (r"This organization bills in the (\S+) region but the invoice settles in (\S+); contact EgvoX finance\.", r"Organisasi ini ditagih di region \1 tetapi invoice diselesaikan dalam \2; hubungi tim finance EgvoX."),
+    (r"This organization's billing region is (\S+); the invoice settles in (\S+)\. Contact EgvoX finance\.", r"Region penagihan organisasi ini adalah \1; invoice diselesaikan dalam \2. Hubungi tim finance EgvoX."),
+    (r"assign the active operating organization designated for (\S+)", r"tetapkan organisasi operasional aktif yang ditunjuk untuk \1"),
+    (r"the operating organization needs a billing profile in the (\S+) settlement region", r"organisasi operasional memerlukan profil penagihan di region settlement \1"),
+    (r"invalid (invoice|delivery) transition (\S+) -> (\S+)", r"transisi \1 tidak valid \2 -> \3"),
+    (r"(\S+) milestone (\d+): (.+) is ready for payment\.", r"\1 milestone \2: \3 siap dibayar."),
+    (r"(\S+): (.+) v(\d+) — review within (\d+) day\(s\)\.", r"\1: \2 v\3 — review dalam \4 hari."),
 ]
 PATTERNS_ID: list[tuple[re.Pattern[str], str]] = [(re.compile("^" + rx + "$", re.S), tpl) for rx, tpl in _RAW]

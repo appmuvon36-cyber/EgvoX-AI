@@ -38,6 +38,7 @@ import { DisputesAdminView, PlatformQaView } from '@/apps/web/workspace/QaViews'
 import { AdminAnnotationView } from '@/apps/web/workspace/AnnotationViews';
 import { RightsReviewView } from '@/apps/web/workspace/DeliveryViews';
 import { CrmPipelineView } from '@/apps/web/workspace/EnterpriseViews';
+import { FinanceReconciliationOverview, OperatingOrganizationsAdmin } from '@/apps/web/workspace/ProductionViews';
 import { PhaseUnavailable } from '@/apps/web/workspace/recruitment-ui';
 import { BreakGlassAccessModal } from './SuperAdminModals';
 import { ContentManagementView } from './ContentManagementView';
@@ -480,13 +481,13 @@ export const SuperAdminPortal: React.FC<{
           ) : activeModule === 'annotation_oversight' ? (
             <AdminAnnotationView />
           ) : activeModule === 'enterprise' ? (
-            <CrmPipelineView />
+            <div className="space-y-4"><OperatingOrganizationsAdmin /><CrmPipelineView /></div>
           ) : activeModule === 'rights' ? (
             <RightsReviewView />
           ) : activeModule === 'disputes' ? (
             <DisputesAdminView />
           ) : activeModule === 'finance' ? (
-            <FinanceAdminView />
+            <div className="space-y-4"><FinanceAdminView /><FinanceReconciliationOverview /></div>
           ) : activeModule === 'dashboard' ? (
             <AdminHomeView locale={locale} onNavigate={(m) => setActiveModule(m as AdminModuleId)} />
           ) : (
