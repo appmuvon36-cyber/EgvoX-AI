@@ -174,6 +174,8 @@ jobs:
         run: supabase test db supabase/tests/phase09_private_media_storage.test.sql
       - name: Run Phase 10 capture specification and collection pgTAP tests
         run: supabase test db supabase/tests/phase10_capture_specification.test.sql
+      - name: Run Phase 11 data QA and acceptance pgTAP tests
+        run: supabase test db supabase/tests/phase11_data_qa_acceptance.test.sql
       - name: Run cross-phase browser access security pgTAP tests
         run: supabase test db supabase/tests/security_browser_access.test.sql
       - name: Install FFmpeg for isolated media pipeline validation

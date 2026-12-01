@@ -68,8 +68,8 @@ select ok(exists(select 1 from public.role_permissions where role_id='super_admi
 select ok(exists(select 1 from public.role_permissions where role_id='freelancer_contributor' and permission_id='project.application.apply'),'Freelancer contributor can apply to published projects');
 
 select ok(not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
-  where n.nspname='public' and c.relname in ('qa_reviews','qa_decisions','annotation_projects','annotation_tasks','dataset_manifests')),
-'Phase 11+ QA, annotation and delivery domains are not introduced (recruitment, contracts and payments belong to Phases 06-08)');
+  where n.nspname='public' and c.relname in ('annotation_projects','annotation_tasks','dataset_manifests')),
+'Phase 12+ annotation and delivery domains are not introduced (recruitment, contracts and payments belong to Phases 06-08)');
 
 select * from finish();
 rollback;

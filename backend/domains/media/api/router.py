@@ -292,7 +292,14 @@ async def download_url(version_id: UUID, payload: DownloadInput, _rate=Depends(r
     elif payload.purpose == "qa_review":
         if len(reason) < 5:
             raise HTTPException(422, "A review reason is required")
-        allowed = bool(await db.fetchval("select public.has_permission('media.review')"))
+        # Platform media reviewers, the reviewer actively assigned to a QA batch containing this version (Phase 11), or the
+        # dispute reviewer assigned to an open dispute about it.
+        allowed = bool(await db.fetchval("""select public.has_permission('media.review')
+          or exists(select 1 from public.qa_review_items i join public.qa_assignments a on a.review_id=i.review_id
+            where i.version_id=$1::uuid and a.reviewer_user_id=$2::uuid and a.status in ('assigned','reviewing'))
+          or exists(select 1 from public.dispute_items x join public.qa_review_items i on i.id=x.item_id join public.disputes d on d.id=x.dispute_id
+            where i.version_id=$1::uuid and d.assigned_to=$2::uuid and d.status not in ('resolved','withdrawn') and public.has_permission('dispute.manage'))""",
+          version_id, actor.user_id))
     else:
         grant = await db.fetchval("""select exists(select 1 from public.media_access_grants where version_id=$1::uuid and grantee_user_id=$2::uuid
           and purpose=$3 and revoked_at is null and expires_at>now())""", version_id, actor.user_id, payload.purpose)

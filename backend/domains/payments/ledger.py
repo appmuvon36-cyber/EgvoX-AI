@@ -56,6 +56,30 @@ def milestone_acceptance(org_id: str, freelancer_id: str, fees: dict[str, int]) 
     return [_e("organization", org_id, "recruiter_committed", "debit", gross)] + [_e(o, i, a, "credit", amt) for o, i, a, amt in parts if amt > 0]
 
 
+def _acceptance_parts(freelancer_id: str, r: dict[str, int]) -> list[tuple[str, str | None, str, int]]:
+    return [("freelancer", freelancer_id, "freelancer_payable", r["net_minor"]),
+            ("platform", None, "platform_service_fee", r["platform_fee_minor"]),
+            ("platform", None, "platform_admin_fee", r["admin_fee_minor"]),
+            ("platform", None, "platform_transaction_fee", r["transaction_fee_minor"] + r["processing_fee_minor"]),
+            ("platform", None, "tax_withholding_payable", r["withholding_minor"])]
+
+
+def acceptance_release(org_id: str, freelancer_id: str, r: dict[str, int]) -> list[dict[str, Any]]:
+    """Phase 11: accepted units move committed recruiter funds into freelancer payable (net) and fee/withholding accounts."""
+    parts = _acceptance_parts(freelancer_id, r)
+    if sum(p[3] for p in parts) != r["recruiter_minor"]:
+        raise ValueError("acceptance split does not equal the committed recruiter amount")
+    return [_e("organization", org_id, "recruiter_committed", "debit", r["recruiter_minor"])] + [_e(o, i, a, "credit", amt) for o, i, a, amt in parts if amt > 0]
+
+
+def acceptance_reversal(org_id: str, freelancer_id: str, r: dict[str, int]) -> list[dict[str, Any]]:
+    """Compensating entries for a dispute that overturns an acceptance (never edits earlier postings)."""
+    parts = _acceptance_parts(freelancer_id, r)
+    if sum(p[3] for p in parts) != r["recruiter_minor"]:
+        raise ValueError("reversal split does not equal the committed recruiter amount")
+    return [_e(o, i, a, "debit", amt) for o, i, a, amt in parts if amt > 0] + [_e("organization", org_id, "recruiter_committed", "credit", r["recruiter_minor"])]
+
+
 def is_balanced(entries: list[dict[str, Any]]) -> bool:
     debit = sum(e["amount_minor"] for e in entries if e["direction"] == "debit")
     credit = sum(e["amount_minor"] for e in entries if e["direction"] == "credit")

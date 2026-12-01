@@ -289,7 +289,7 @@ def _region_routes(region: RegionName) -> APIRouter:
         b = await ledger.balances(db, region, "freelancer", actor.user_id)
         payable = b.get("freelancer_payable", 0)
         return {"region": region, "currency": cfg.currency, "payable_minor": payable, "payout_pending_minor": b.get("payout_pending", 0),
-                "reason": None if payable else "Payout eligibility comes from accepted milestones (Data QA & Acceptance, Phase 11). No accepted work is payable yet."}
+                "reason": None if payable else "Payout eligibility comes from QA-accepted units released to your payable balance. No accepted work is payable yet."}
 
     @r.post("/payouts", status_code=201)
     async def request_payout(payload: PayoutInput, idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
