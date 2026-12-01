@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
+  Briefcase,
   BarChart3,
   Bell,
   Camera,
@@ -39,7 +40,8 @@ import { AdminCaptureView } from '@/apps/web/workspace/CaptureViews';
 import { PlatformQaView } from '@/apps/web/workspace/QaViews';
 import { AdminAnnotationView } from '@/apps/web/workspace/AnnotationViews';
 import { RightsReviewView } from '@/apps/web/workspace/DeliveryViews';
-export type OpsModuleId = 'dashboard' | 'projects' | 'capture' | 'uploads' | 'quarantine' | 'technical' | 'review' | 'annotation' | 'qa' | 'packaging' | 'sla' | 'audit' | 'settings';
+import { CrmPipelineView } from '@/apps/web/workspace/EnterpriseViews';
+export type OpsModuleId = 'dashboard' | 'crm' | 'projects' | 'capture' | 'uploads' | 'quarantine' | 'technical' | 'review' | 'annotation' | 'qa' | 'packaging' | 'sla' | 'audit' | 'settings';
 
 const OPS_MODULE_PHASE: Record<string, string> = {
   dashboard: 'Phase 17 — Data Operations Control Plane', projects: 'Phase 15 — Official Project & Workforce Operations', capture: 'Phase 10 — Capture Specification & Collection Operations',
@@ -47,7 +49,7 @@ const OPS_MODULE_PHASE: Record<string, string> = {
   review: 'Phase 11 — Data QA & Acceptance', annotation: 'Phase 12 — Annotation Workspace', qa: 'Phase 11 — Data QA & Acceptance', packaging: 'Phase 13 — Dataset Packaging & Delivery',
   sla: 'Phase 20 — Observability & Reliability', audit: 'Phase 17 — Audit & Reports', settings: 'Phase 17 — Control Plane Configuration',
 };
-const OPS_MODULES_LABEL: Record<string, string> = { dashboard: 'Data Operations', projects: 'Work Orders & Projects', capture: 'Capture & Collection', uploads: 'Media & Upload', quarantine: 'Quarantine Queue',
+const OPS_MODULES_LABEL: Record<string, string> = { dashboard: 'Data Operations', crm: 'Enterprise Partnership & CRM', projects: 'Work Orders & Projects', capture: 'Capture & Collection', uploads: 'Media & Upload', quarantine: 'Quarantine Queue',
   technical: 'Technical Validation', review: 'Content & Consent Review', annotation: 'Annotation Workspace', qa: 'Quality Assurance', packaging: 'Packaging & Delivery', sla: 'Monitoring & SLA', audit: 'Audit & Activity', settings: 'Ops Settings' };
 import { egvoxAuth, egvoxApi } from '@/lib/egvox-api';
 
@@ -68,6 +70,7 @@ const OPS_NAV_ITEMS: {
   { id: 'annotation', labelId: 'Annotation Workspace', labelEn: 'Annotation Workspace', icon: Tag },
   { id: 'qa', labelId: 'Quality Assurance', labelEn: 'Quality Assurance', icon: ClipboardCheck },
   { id: 'packaging', labelId: 'Packaging & Delivery', labelEn: 'Packaging & Delivery', icon: PackageCheck },
+  { id: 'crm', labelId: 'Kemitraan Enterprise & CRM', labelEn: 'Enterprise Partnership & CRM', icon: Briefcase },
   { id: 'sla', labelId: 'Monitoring & SLA', labelEn: 'Monitoring & SLA', icon: BarChart3 },
   { id: 'audit', labelId: 'Audit & Aktivitas', labelEn: 'Audit & Activity', icon: Activity },
   { id: 'settings', labelId: 'Pengaturan Operasional', labelEn: 'Ops Settings', icon: Settings },
@@ -432,7 +435,7 @@ export const DataOpsPortal: React.FC<{
 
         {/* WORKSPACE BODY */}
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
-          {activeModule === 'uploads' || activeModule === 'quarantine' ? <AdminMediaQueueView /> : activeModule === 'capture' ? <AdminCaptureView /> : activeModule === 'qa' ? <PlatformQaView /> : activeModule === 'annotation' ? <AdminAnnotationView /> : activeModule === 'packaging' || activeModule === 'review' ? <RightsReviewView /> : <PhaseUnavailable locale={locale} title={(OPS_MODULES_LABEL[activeModule] || activeModule)}
+          {activeModule === 'uploads' || activeModule === 'quarantine' ? <AdminMediaQueueView /> : activeModule === 'capture' ? <AdminCaptureView /> : activeModule === 'qa' ? <PlatformQaView /> : activeModule === 'annotation' ? <AdminAnnotationView /> : activeModule === 'packaging' || activeModule === 'review' ? <RightsReviewView /> : activeModule === 'crm' ? <CrmPipelineView /> : <PhaseUnavailable locale={locale} title={(OPS_MODULES_LABEL[activeModule] || activeModule)}
             phase={OPS_MODULE_PHASE[activeModule] || 'Phase 17 — Super Admin & Data Operations Control Plane'}
             description={locale === 'id' ? 'Pipeline Data Operations (upload privat, quarantine, validasi, review, anotasi, QA, packaging) dibangun pada Phase 09–13. Tidak ada data contoh yang ditampilkan.' : 'The Data Operations pipeline (private upload, quarantine, validation, review, annotation, QA, packaging) is built in Phases 09–13. No sample data is shown.'} />}
         </main>

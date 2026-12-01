@@ -12,7 +12,7 @@ export const ADMIN_MODULE_PHASE: Record<string, string> = {
   moderation: 'Use “Freelancer Moderation” and “Vendor Project Moderation” for live queues · unified view: Phase 17',
   projects: 'Phase 17 — Project oversight', orders: 'Phase 17 — Recruitment & Work Order oversight',
   annotation_oversight: 'Phase 12 — Annotation',
-  enterprise: 'Phase 14 — Enterprise Partnership & CRM (inquiries: “Content & Inquiries”)', rights: 'Phase 13 — Rights review & dataset delivery',
+  enterprise: 'Phase 14 — Enterprise Partnership & CRM', rights: 'Phase 13 — Rights review & dataset delivery',
   disputes: 'Phase 11/17 — Disputes', analytics: 'Phase 17/24 — Reports & Analytics', audit: 'Phase 17 — Audit log viewer', config: 'Phase 17 — System configuration',
 };
 
@@ -27,6 +27,7 @@ export const AdminHomeView: React.FC<{ locale: string; onNavigate: (module: stri
     ['finance', id ? 'Kebijakan Fee, Pembayaran Regional & Ledger' : 'Fee Policy, Regional Payments & Ledger', 'Phase 07–08'],
     ['annotation_oversight', id ? 'Pengawasan Anotasi' : 'Annotation Oversight', 'Phase 12'],
     ['rights', id ? 'Review Hak & Pengiriman Dataset' : 'Rights Review & Dataset Delivery', 'Phase 13'],
+    ['enterprise', id ? 'Kemitraan Enterprise & CRM' : 'Enterprise Partnership & CRM', 'Phase 14'],
   ];
   return <div className="space-y-5"><section className={card}><h1 className="text-xl font-bold">Super Admin Control Plane</h1>
     <p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">{id ? 'Modul di bawah terhubung ke FastAPI dan data nyata. KPI platform agregat dibangun di Phase 17; tidak ada angka contoh yang ditampilkan.' : 'The modules below are connected to FastAPI and real data. Aggregate platform KPIs are built in Phase 17; no sample figures are shown.'}</p></section>

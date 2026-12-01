@@ -22,6 +22,7 @@ const ID: Record<string, string> = {
   settled: 'settle', shortlisted: 'masuk shortlist', signature_pending: 'menunggu tanda tangan', submitted: 'dikirim', succeeded: 'berhasil',
   sufficient: 'mencukupi', superseded: 'digantikan', suspended: 'ditangguhkan', takedown: 'diturunkan', technical_validation: 'validasi teknis',
   unavailable: 'tidak tersedia', under_review: 'sedang direview', unverified: 'belum terverifikasi', uploaded: 'terunggah', uploading: 'mengunggah',
+  lead_submitted: 'lead masuk', qualification: 'kualifikasi', discovery: 'discovery', requirements_defined: 'requirement ditetapkan', proposal_draft: 'draf proposal', proposal_sent: 'proposal terkirim', negotiation: 'negosiasi', contract_pending: 'menunggu kontrak', contract_signed: 'kontrak ditandatangani', disqualified: 'didiskualifikasi', pending_signature: 'menunggu tanda tangan', signed: 'ditandatangani',
   validated: 'tervalidasi', verified: 'terverifikasi', viewed: 'dilihat', withdrawn: 'ditarik', reviewer_assigned: 'reviewer ditugaskan', not_applicable: 'tidak berlaku',
   required: 'wajib', optional: 'opsional', upheld: 'dipertahankan', overturned: 'dibatalkan', partially_overturned: 'dibatalkan sebagian',
   pass: 'lolos', fail: 'gagal', warning: 'peringatan', release: 'rilis', reversal: 'pembalikan', none: 'tidak ada', acknowledged: 'diakui',

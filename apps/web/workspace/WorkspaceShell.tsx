@@ -25,6 +25,7 @@ import { FreelancerCollectionView, VendorCaptureSpecsView, VendorCollectionDashb
 import { FreelancerQaView, VendorQaQueueView } from './QaViews';
 import { FreelancerAnnotationView, VendorAnnotationView } from './AnnotationViews';
 import { FreelancerRightsView, VendorDeliveryView } from './DeliveryViews';
+import { EnterpriseRequestsView } from './EnterpriseViews';
 
 type WorkspaceTab = 'overview' | 'browse' | 'services' | 'proposals' | 'offers' | 'tracking' | 'uploads' | 'annotation' | 'delivery'
   | 'earnings' | 'billing' | 'team' | 'profile' | 'settings' | 'plugins' | 'reports';
@@ -210,8 +211,8 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
       }
     } else {
       switch (activeTab) {
-        case 'proposals': return <section className={card}><h2 className="font-bold">{isId ? 'Permintaan Kemitraan Enterprise' : 'Enterprise Partnership Request'}</h2><p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">{isId ? 'Enterprise tidak merekrut freelancer langsung. Ajukan kebutuhan dataset; tim EgvoX menindaklanjuti melalui Official Project.' : 'Enterprises do not recruit freelancers directly. Submit your dataset requirement; EgvoX follows up through an Official Project.'}</p><Link href="/enterprise/partnership" className="mt-3 inline-block rounded-xl bg-[#FC840E] px-4 py-2 text-sm font-semibold text-white">{isId ? 'Ajukan permintaan' : 'Submit request'}</Link></section>;
-        case 'offers': return phase(isId ? 'Proposal & Penawaran' : 'Proposal & Quotes', (isId?'Fase 14 — Kemitraan Enterprise & CRM':'Phase 14 — Enterprise Partnership & CRM'));
+        case 'proposals': return <EnterpriseRequestsView />;
+        case 'offers': return <EnterpriseRequestsView />;
         case 'tracking': case 'uploads': return phase(isId ? 'Proyek Resmi & Produksi' : 'Official Projects & Production', (isId?'Fase 15/16 — Proyek Resmi & Produksi Dataset Enterprise':'Phase 15/16 — Official Project & Enterprise Dataset Production'));
         case 'annotation': case 'delivery': return phase(isId ? 'QA & Pengiriman Dataset' : 'QA & Dataset Deliveries', (isId?'Fase 16 — Produksi Dataset Enterprise':'Phase 16 — Enterprise Dataset Production'));
         case 'billing': return phase(isId ? 'Faktur & Penagihan' : 'Invoices & Billing', (isId?'Fase 16 — Penagihan enterprise melalui Proyek Resmi':'Phase 16 — Enterprise invoicing via Official Projects'));
@@ -226,7 +227,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
       <section className={card}><p className="text-xs font-semibold uppercase tracking-wide text-[#027F86]">{isId ? 'Selamat datang' : 'Welcome'}</p>
         <h1 className="mt-1 text-xl font-bold">{me?.display_name || (isId ? 'Pengguna EgvoX' : 'EgvoX user')}</h1>
         <p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">{persona === 'vendor' ? vendorOrg?.legal_name : persona === 'enterprise' ? enterpriseOrg?.legal_name : roles.filter((r) => ROLE_LABEL[r]).map((r) => (isId ? ROLE_LABEL_ID : ROLE_LABEL)[r]).join(' · ')}</p></section>
-      {persona === 'enterprise' ? phase(isId ? 'Dasbor Enterprise' : 'Enterprise Dashboard', (isId?'Fase 14–16 — Kemitraan Enterprise, Proyek Resmi dan Produksi':'Phase 14–16 — Enterprise Partnership, Official Projects and Production')) :
+      {persona === 'enterprise' ? <><EnterpriseRequestsView />{phase(isId ? 'Dasbor Produksi Enterprise' : 'Enterprise Production Dashboard', (isId?'Fase 15–16 — Proyek Resmi dan Produksi':'Phase 15–16 — Official Projects and Production'))}</> :
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{stats.map((s) => <Link key={s.label} href={s.href || '#'} className="rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-4 hover:bg-[var(--egvox-bg-subtle)]"><p className="text-xs text-[var(--egvox-text-muted)]">{s.label}</p><p className="mt-2 text-2xl font-bold tabular-nums">{s.value ?? '—'}</p></Link>)}
           {!stats.length && <div className="h-24 animate-pulse rounded-2xl bg-[var(--egvox-bg-subtle)] sm:col-span-2 lg:col-span-5" />}</section>}
       {persona === 'vendor' && <section className={card}><h2 className="font-bold">{isId ? 'Alur rekrutmen' : 'Recruitment flow'}</h2><div className="mt-3 flex flex-wrap gap-2 text-xs">{[['/vendor/portal', isId ? '1. Project & KYB' : '1. Project & KYB'], ['/vendor/discovery', isId ? '2. Discovery & shortlist' : '2. Discovery & shortlist'], ['/vendor/recruitment', isId ? '3. Request & penawaran privat' : '3. Request & private offers'], ['/work-orders?as=vendor', '4. Work Orders']].map(([href, label]) => <Link key={href} href={href} className="rounded-lg border px-3 py-2 font-semibold">{label}</Link>)}</div></section>}
