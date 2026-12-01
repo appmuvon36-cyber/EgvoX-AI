@@ -7,8 +7,8 @@ left untouched (one empty service, never deployed).
 
 | Service | Source | Status |
 |---|---|---|
-| `egvox-web` | repo root `Dockerfile`, pinned commit `fc9b657` | SUCCESS; public domain `egvox-web-production.up.railway.app` |
-| `egvox-api` | `/backend`, `backend/Dockerfile`, pinned commit `fc9b657` (SUCCESS); IPv6 egress for the direct Supabase connection | `DATABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set by the owner; connects as `egvox_app` |
+| `egvox-web` | repo root `Dockerfile`, pinned commit `e504a48` | SUCCESS; public domain `egvox-web-production.up.railway.app` |
+| `egvox-api` | `/backend`, `backend/Dockerfile`, pinned commit `e504a48` (SUCCESS); IPv6 egress for the direct Supabase connection | `DATABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set by the owner; connects as `egvox_app` |
 | `egvox-clamav` | `clamav/clamav:stable`, private network TCP 3310 | running within the plan's 1 GB limit with `CLAMAV_NO_FRESHCLAMD=true` (signature refresh disabled to avoid double loading). Signatures are those bundled in the image; redeploy the service regularly to refresh them, or raise the memory limit and re-enable freshclam. |
 
 Sources are pinned to reviewed commits (`commitSha`), so pushes to `main` never deploy automatically (AGENTS.md §10).

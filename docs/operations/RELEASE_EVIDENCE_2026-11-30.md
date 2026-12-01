@@ -31,6 +31,7 @@ changed and the CLI history stays consistent with the repository.
 | 20261130000500 | phase09_private_media_storage | applied |
 | 20261130000600 | browser_role_access_hardening | applied after CI passed on the real Supabase image (`153c5b8`) |
 | 20261130000700 | phase10_capture_specification_collection | applied after CI passed (`1086dfc`, `fc9b657`); owner approved the execution prompt |
+| 20261130000800 | phase11_data_qa_acceptance | applied 2026-12-01 on the owner's explicit release authorization, after CI passed (`d4b9c64`, `db42e30`) |
 
 ## Post-checks (hosted, read-only queries)
 - 12 recorded migrations; md5 of each recorded statement equals the repository file.
@@ -58,3 +59,15 @@ changed and the CLI history stays consistent with the repository.
   PRD §5.1 taxonomy labels, not business records). No specifications, templates, sessions or other business rows were seeded.
 - Security advisor: unchanged — only the intended INFO notice on `identity_rate_limits`.
 - Railway at the time of the check: `egvox-api` and `egvox-web` SUCCESS on `fc9b657`, `egvox-clamav` SUCCESS.
+
+## Post-checks after 20261130000800 (2026-12-01)
+- 15 recorded migrations; md5 of the recorded `20261130000800` statement = `4fc9f1be458d79d31e63d63080242b92` = repository file.
+- 10 Phase 11 tables, all with RLS; 0 public tables without RLS; 0 browser-role table privileges; 0 SECURITY DEFINER
+  functions executable by browser roles.
+- `assert_ledger_balanced` is now SECURITY DEFINER (fixes the Phase 08 balance check under caller RLS).
+- 20 approved QA reason codes and 12 QA role-permission rows; no business rows seeded.
+- Security advisor: unchanged — only the intended INFO notice on `identity_rate_limits`.
+- Railway: `egvox-api` and `egvox-web` re-pinned to `e504a48`; both deployments SUCCESS (API health check 200 over IPv4, no worker
+  exceptions in logs after startup). Remaining production configuration (SMTP, payment provider
+  keys, rate-limit secret, Auth Site URL/redirects) is deferred by the owner to the final deployment phase (AGENTS.md §14).
+- No production smoke test or real transaction was run (AGENTS.md §9).

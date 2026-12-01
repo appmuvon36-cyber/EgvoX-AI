@@ -40,7 +40,7 @@ items 22 and 24. Baseline: `main` after Phase 10 (`95a9b84`).
 | Hosted payload (atomic DO-block wrapper) on a local copy at 000700 | applied; recorded md5 `4fc9f1be458d79d31e63d63080242b92` = repository file |
 
 ## 5. Gaps
-- Not applied to hosted Supabase and not deployed: requires the owner's release authorization (AGENTS.md §5, §10).
+- Hosted migration applied and services re-pinned on 2026-12-01 under the owner's release authorization (see `RELEASE_EVIDENCE_2026-11-30.md`); other production configuration is deferred to the final deployment phase.
 - No browser screenshot review of the new sections was taken; they reuse the existing PWA tokens and components.
 - Review delay has no automatic acceptance; it is escalated through a review-delay dispute (contract does not define auto-acceptance).
 - Reversals that exceed the remaining freelancer payable (already paid out) are recorded but need a manual finance adjustment.
