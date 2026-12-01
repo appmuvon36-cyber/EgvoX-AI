@@ -45,3 +45,6 @@ configuration). Baseline: `a04b207`.
 - Supabase Auth identities of erased accounts are not deleted (profiles are de-identified and disabled); removing the auth identity needs an owner decision on fraud/financial retention and the Auth admin integration.
 - Restriction, objection and correction requests are processed as documented manual actions (no automated processing switch).
 - Hosted migration and deployment need separate owner authorization. Next in Phase 17: finance (credit notes, dual-control bank transfer), oversight, audit viewer, reports.
+
+## 6. CI evidence
+- `e35440b` (includes `89401bc`, `ff031c8`): EgvoX CI **success** — backend pytest, static migration validation, 21 pgTAP suites on the Supabase image (incl. Phase 17), web build, Expo typecheck, security scans.
