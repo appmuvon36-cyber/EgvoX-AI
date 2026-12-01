@@ -399,9 +399,14 @@ async def _close_order(db, provider_order_id: str, status: str, reason: str) -> 
 
 
 async def _refund_result(db, refund_id: str, succeeded: bool, provider_ref: str | None, reason: str = "") -> str:
-    refund = await db.fetchrow("select id::text,organization_id::text,payment_order_id::text,region,currency,amount_minor,status from public.refunds where id=$1::uuid for update", refund_id)
+    refund = await db.fetchrow("""select id::text,organization_id::text,payment_order_id::text,region,currency,amount_minor,status,credit_note_id::text
+      from public.refunds where id=$1::uuid for update""", refund_id)
     if not refund or refund["status"] in {"succeeded", "failed"}:
         return "ignored"
+    if refund["credit_note_id"]:
+        # Phase 17: refunds of paid enterprise invoices settle the credit note (enterprise refund-pending -> provider clearing,
+        # or a compensating reversal back to enterprise prepaid funds on failure).
+        return str(await db.fetchval("select public.enterprise_credit_note_refund_result($1::uuid,$2,$3,$4)", refund_id, succeeded, provider_ref, reason or None))
     currency = refund["currency"].strip()
     if succeeded:
         await db.execute("update public.refunds set status='succeeded',provider_refund_ref=coalesce($2,provider_refund_ref),updated_at=now() where id=$1::uuid", refund_id, provider_ref)
@@ -525,7 +530,20 @@ async def reconcile(db, region: str) -> dict[str, Any]:
     expected = settled - refunded - paid
     if clearing != expected:
         issues.append({"type": "provider_clearing_mismatch", "ledger_minor": clearing, "expected_minor": expected})
-    return {"settled_minor": settled, "refunded_minor": refunded, "paid_out_minor": paid, "provider_clearing_minor": clearing, "issues": issues}
+    dupes = await db.fetch("""select o.provider_order_id from public.payment_orders o join public.enterprise_invoices i on i.id=o.enterprise_invoice_id
+      where o.region=$1 and o.status in ('settled','partially_refunded','refunded') and i.status='paid' and i.payment_order_id is distinct from o.id""", region)
+    issues += [{"type": "duplicate_invoice_payment", "order": r["provider_order_id"]} for r in dupes]
+    # Phase 17: offline bank transfers (approved settlements in, confirmed bank refunds out) against the bank clearing account.
+    bank_in = int(await db.fetchval("select coalesce(sum(amount_minor),0) from public.enterprise_bank_settlements where region=$1 and status='approved'", region))
+    bank_out = int(await db.fetchval("""select coalesce(sum(amount_minor),0) from public.enterprise_credit_notes where region=$1 and refund_method='bank_transfer'
+      and status='refunded'""", region))
+    bank = int(await db.fetchval("select coalesce(sum(balance_minor),0) from public.ledger_account_balances where region=$1 and account_type='bank_clearing'", region))
+    if bank != bank_in - bank_out:
+        issues.append({"type": "bank_clearing_mismatch", "ledger_minor": bank, "expected_minor": bank_in - bank_out})
+    pending_bank = await db.fetch("""select id::text from public.enterprise_bank_settlements where region=$1 and status='recorded' and recorded_at<now()-interval '3 days'""", region)
+    issues += [{"type": "bank_settlement_awaiting_approval_over_3_days", "settlement": r["id"]} for r in pending_bank]
+    return {"settled_minor": settled, "refunded_minor": refunded, "paid_out_minor": paid, "provider_clearing_minor": clearing,
+            "bank_settled_minor": bank_in, "bank_refunded_minor": bank_out, "bank_clearing_minor": bank, "issues": issues}
 
 
 @router.post("/admin/payments/reconciliation", status_code=201)

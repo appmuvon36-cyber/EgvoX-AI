@@ -80,5 +80,8 @@ _RAW: list[tuple[str, str]] = [
     (r"invalid request transition (\S+) -> (\S+)", r"transisi permintaan tidak valid \1 -> \2"),
     (r"erasure is blocked: (.+)", r"penghapusan diblokir: \1"),
     (r"(DSR-\S+) is now (\S+)\.", r"\1 sekarang berstatus \2."),
+    ('(CN-\\S+) credits (\\d+) (\\S+) minor units against (\\S+); the refund is in progress\\.', '\\1 mengkreditkan \\2 unit minor \\3 atas \\4; refund sedang diproses.'),
+    ('(CN-\\S+): the bank transfer refund against (\\S+) was confirmed\\.', '\\1: refund transfer bank atas \\2 telah dikonfirmasi.'),
+    ('(EI-\\S+) was paid by bank transfer \\((\\d+) (\\S+) minor units\\)\\.', '\\1 telah dibayar melalui transfer bank (\\2 unit minor \\3).'),
 ]
 PATTERNS_ID: list[tuple[re.Pattern[str], str]] = [(re.compile("^" + rx + "$", re.S), tpl) for rx, tpl in _RAW]
