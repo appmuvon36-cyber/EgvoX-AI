@@ -9,10 +9,11 @@ from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from shared.security import Actor, db_connection, public_db_connection, public_rate_limit, rate_limit, require_actor, require_permission
+from shared.i18n import localize_notification, request_locale
 from domains.organizations.api.router import VerificationInput, submit_verification
 
 router = APIRouter(tags=["vendor portal and project catalog"])
@@ -695,10 +696,12 @@ async def respond_invitation(invitation_id: UUID,payload: InvitationResponseInpu
     return {"id":str(invitation_id),"status":target}
 
 @router.get("/notifications")
-async def list_notifications(limit: int=Query(default=50,ge=1,le=100),actor: Actor=Depends(require_actor),db=Depends(db_connection)):
+async def list_notifications(request: Request,limit: int=Query(default=50,ge=1,le=100),actor: Actor=Depends(require_actor),db=Depends(db_connection)):
     rows=await db.fetch("""select id::text,event_type,title,body,resource_type,resource_id::text,read_at,created_at
       from public.notifications where recipient_user_id=$1::uuid order by created_at desc limit $2""",actor.user_id,limit)
-    return {"items":[dict(r) for r in rows]}
+    # Stored notification text stays English (audit); Indonesian clients receive the translated system copy.
+    locale=request_locale(request)
+    return {"items":[localize_notification(dict(r),locale) for r in rows]}
 
 @router.post("/notifications/{notification_id}/read")
 async def mark_notification_read(notification_id: UUID,actor: Actor=Depends(require_actor),db=Depends(db_connection)):

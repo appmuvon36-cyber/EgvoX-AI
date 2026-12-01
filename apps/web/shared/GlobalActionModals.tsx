@@ -28,6 +28,6 @@ export const GlobalActionModals: React.FC = () => {
     {!error && items === null && <div className="h-20 animate-pulse rounded-xl bg-[var(--egvox-bg-subtle)]" />}
     {items && items.length === 0 && <p className="text-sm text-[var(--egvox-text-secondary)]">{id ? 'Belum ada notifikasi.' : 'No notifications yet.'}</p>}
     <ul className="space-y-2">{(items || []).map((n) => <li key={n.id} className="rounded-lg border border-[var(--egvox-border-default)] p-3 text-sm"><p className="font-semibold">{n.title}</p><p className="text-xs text-[var(--egvox-text-secondary)]">{n.body}</p></li>)}</ul>
-    <Link href="/notifications" onClick={() => setNotificationsModalOpen(false)} className="mt-4 inline-block text-sm font-semibold text-[#027F86]">{id ? 'Buka Notification Center' : 'Open Notification Center'} →</Link>
+    <Link href="/notifications" onClick={() => setNotificationsModalOpen(false)} className="mt-4 inline-block text-sm font-semibold text-[#027F86]">{id ? 'Buka Pusat Notifikasi' : 'Open Notification Center'} →</Link>
   </Modal>;
 };

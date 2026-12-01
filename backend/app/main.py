@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from shared.config import settings
-from shared.i18n import localize, request_locale
+from shared.i18n import localize_payload, request_locale
 from domains.identity.api.router import router as identity_router
 from domains.organizations.api.router import router as organizations_router
 from domains.content.api.router import router as content_router
@@ -82,15 +82,14 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="EgvoX API", version="1.0.0",
     openapi_url="/api/v1/openapi.json", docs_url="/api/v1/docs", redoc_url=None, lifespan=lifespan)
 
-async def _localized_error(response):
-    """PRD §13.2: return known error messages in Bahasa Indonesia for Indonesian clients (codes stay unchanged)."""
+async def _localized_response(response):
+    """PRD §13.2: return known error messages and system notices in Bahasa Indonesia for Indonesian clients (codes stay
+    unchanged; business data and file downloads are never rewritten)."""
     body = b"".join([chunk async for chunk in response.body_iterator])
     try:
         payload = json.loads(body)
-        error = payload.get("error") if isinstance(payload, dict) else None
-        if isinstance(error, dict) and isinstance(error.get("message"), str):
-            error["message"] = localize(error["message"], "id")
-            body = json.dumps(payload).encode()
+        if isinstance(payload, dict):
+            body = json.dumps(localize_payload(payload, "id"), default=str).encode()
     except ValueError:
         pass
     headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
@@ -103,8 +102,9 @@ async def request_context(request: Request, call_next):
     request_id = candidate if candidate and len(candidate) <= 128 and all(c.isalnum() or c in "._:-" for c in candidate) else str(uuid4())
     request.state.request_id = request_id
     response = await call_next(request)
-    if response.status_code >= 400 and request_locale(request) == "id" and response.headers.get("content-type", "").startswith("application/json"):
-        response = await _localized_error(response)
+    if (request_locale(request) == "id" and response.headers.get("content-type", "").startswith("application/json")
+            and "content-disposition" not in response.headers and int(response.headers.get("content-length") or 0) <= 2_000_000):
+        response = await _localized_response(response)
     response.headers["X-Request-ID"] = request_id
     logger.info("request_complete", extra={"request_id": request_id, "method": request.method,
         "path": request.url.path, "status_code": response.status_code})

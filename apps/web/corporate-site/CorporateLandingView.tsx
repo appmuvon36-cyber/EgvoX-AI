@@ -602,13 +602,13 @@ export const CorporateLandingView: React.FC = () => {
                     ? [
                         { title: 'Rencana Akses Project & Listing Jasa', desc: 'Freelancer Service Catalog dirancang untuk menampilkan layanan perekaman dan anotasi setelah fase katalog tersedia.' },
                         { title: 'Rencana Work Order & Milestone', desc: 'Workflow Work Order nantinya akan mengikat acceptance criteria, versi spesifikasi, dan proses negosiasi.' },
-                        { title: 'Private Raw Video Upload · Planned', desc: 'Pengiriman media privat merupakan fase tersendiri dan belum dibuka sebagai workflow produksi.' },
+                        { title: 'Upload Video Mentah Privat', desc: 'Kontributor mengunggah video mentah hanya untuk Work Order yang berwenang melalui upload privat yang dapat dilanjutkan dan karantina.' },
                         { title: 'Rencana Pelacakan QA & Reputasi', desc: 'Pelacakan QA dan histori performa akan tersedia setelah workflow QA diluncurkan.' },
                       ]
                     : [
                         { title: 'Planned Project Access & Service Listings', desc: 'The Freelancer Catalog is planned to list capture and annotation capabilities after its catalog phase is delivered.' },
                         { title: 'Planned Work Orders & Milestones', desc: 'The planned Work Order workflow will lock acceptance criteria, specification versions and negotiation records.' },
-                        { title: 'Private Raw Video Uploads · Planned', desc: 'Private media submission is a later workflow and is not yet available as a production capability.' },
+                        { title: 'Private Raw Video Uploads', desc: 'Contributors upload raw video only for an authorized Work Order through resumable private upload and quarantine.' },
                         { title: 'Planned QA Tracking & Reputation', desc: 'QA tracking and performance history will be available after the QA workflow is delivered.' },
                       ]
                   ).map((item) => (
@@ -1541,13 +1541,13 @@ export const CorporateLandingView: React.FC = () => {
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {(locale === 'id'
               ? [
-                  { title: 'Private Raw Video Handling · Planned', desc: 'Pengiriman media privat dan karantina merupakan workflow fase lanjutan yang belum tersedia.' },
+                  { title: 'Penanganan Video Mentah Privat', desc: 'Video mentah hanya diunggah untuk Work Order yang berwenang ke penyimpanan privat dan melewati karantina (checksum, format, pemindaian malware) sebelum direview.' },
                   { title: 'Data Rights & Consent', desc: 'Mencatat izin kontributor, pihak ketiga, lokasi kerja, retensi, dan batasan lisensi.' },
                   { title: 'Acceptance Criteria Objektif', desc: 'Penolakan wajib disertai kode alasan dan bukti; mendukung partial acceptance.' },
                   { title: 'Audit & RBAC Isolasi', desc: 'Setiap perubahan peran, kontrak, lisensi, dan unduhan media tercatat di audit log.' },
                 ]
               : [
-                  { title: 'Private Raw Video Handling · Planned', desc: 'Private media submission and quarantine are later-phase workflows and are not available yet.' },
+                  { title: 'Private Raw Video Handling', desc: 'Raw video is uploaded only for an authorized Work Order into private storage and passes quarantine (checksum, format, malware scan) before review.' },
                   { title: 'Data Rights & Consent', desc: 'Tracks contributor, bystander, and workplace site consent alongside retention bounds.' },
                   { title: 'Objective Acceptance Criteria', desc: 'Rejections require structured QA reason codes and support partial batch approvals.' },
                   { title: 'Audit & RBAC Isolation', desc: 'Every role change, contract snapshot, and media download event is logged.' },

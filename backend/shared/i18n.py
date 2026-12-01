@@ -1,14 +1,21 @@
-"""Localized API error messages (Master PRD §13.1–13.2: English and Bahasa Indonesia).
+"""Localized API messages (Master PRD §13.1–13.2: English and Bahasa Indonesia).
 
-Error messages are authored in English. When the request asks for Indonesian (``Accept-Language: id``, sent by the
-Web BFF for /id pages and by the Expo app), known messages are returned in Bahasa Indonesia; unknown messages fall back
-to English unchanged (translation fallback). Error codes and details are never translated.
+Messages are authored in English. When the request asks for Indonesian (``Accept-Language: id``, sent by the Web BFF for
+/id pages and by the Expo app), known messages are returned in Bahasa Indonesia: exact catalogue entries first, then
+templates for messages with dynamic values, then a "head: detail" prefix match. Unknown messages fall back to English
+unchanged. Error codes, details, stored business data and hashed artifacts are never translated.
 """
 from __future__ import annotations
+
+from typing import Any
 
 from starlette.requests import Request
 
 from shared.messages_id import MESSAGES_ID
+from shared.messages_id_patterns import PATTERNS_ID
+
+# Top-level response fields that carry system copy (never business data such as titles or descriptions).
+NOTICE_FIELDS = ("notice", "message", "pending_note", "funding_notice")
 
 
 def request_locale(request: Request) -> str:
@@ -23,8 +30,33 @@ def localize(message: str, locale: str) -> str:
     exact = MESSAGES_ID.get(message)
     if exact:
         return exact
+    for rx, template in PATTERNS_ID:
+        m = rx.match(message)
+        if m:
+            return m.expand(template)
     # Messages that carry a dynamic suffix after a colon keep the suffix (e.g. a field name) untranslated.
     head, sep, tail = message.partition(": ")
     if sep and head in MESSAGES_ID:
         return f"{MESSAGES_ID[head]}: {tail}"
     return message
+
+
+def localize_payload(payload: Any, locale: str) -> Any:
+    """Translate the error message and top-level notice fields of a JSON response body."""
+    if locale != "id" or not isinstance(payload, dict):
+        return payload
+    error = payload.get("error")
+    if isinstance(error, dict) and isinstance(error.get("message"), str):
+        error["message"] = localize(error["message"], locale)
+    for key in NOTICE_FIELDS:
+        if isinstance(payload.get(key), str):
+            payload[key] = localize(payload[key], locale)
+    return payload
+
+
+def localize_notification(item: dict[str, Any], locale: str) -> dict[str, Any]:
+    if locale == "id":
+        for key in ("title", "body"):
+            if isinstance(item.get(key), str):
+                item[key] = localize(item[key], locale)
+    return item

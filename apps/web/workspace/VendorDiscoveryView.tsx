@@ -165,7 +165,7 @@ export const VendorDiscoveryView: React.FC = () => {
           quantity: requestQuantity ? Number(requestQuantity) : null, shortlist_entry_ids: selected }),
       });
       setSelected([]); setRequestTitle(''); setRequestScope(''); setRequestQuantity('');
-      setNotice(id ? 'Draft recruitment request dibuat. Penawaran privat dan pengecekan dana tersedia di Phase 07.' : 'Draft recruitment request created. Private offers and funds checks arrive in Phase 07.');
+      setNotice(id ? 'Permintaan rekrutmen dibuat. Siapkan penawaran privat di menu Rekrutmen; penawaran hanya terkirim bila saldo settled mencukupi.' : 'Recruitment request created. Prepare private offers under Recruitment; an offer is sent only when settled balance covers it.');
       await refresh();
     } catch (err) { fail(err, (id?'Request rekrutmen gagal':'Recruitment request failed')); }
   };

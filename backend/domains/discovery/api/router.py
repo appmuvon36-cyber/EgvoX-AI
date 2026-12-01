@@ -27,8 +27,8 @@ SCREENING_DISCLAIMER = (
     "This is a non-binding screening invitation. It is not a job offer, does not guarantee work or payment, "
     "and does not create an agreement or Work Order. Do not include prices or rates in your answers."
 )
-DRAFT_NOTICE = ("Draft recruitment request. Private offers, recruiter funds checks, reservations, agreements and "
-                "Work Orders are delivered in Phase 07 and are not available yet.")
+DRAFT_NOTICE = ("Recruitment request. Private offers are prepared from this request; an offer is sent only when the "
+                "organization's provider-settled Recruitment Balance covers it, and the amount is then reserved.")
 SHORTLIST_ACTIVE = ("shortlisted", "screening_invited", "screening_responded", "screening_declined", "qualified")
 REQUEST_CANDIDATE_STATES = {"shortlisted", "screening_responded", "qualified"}
 _DECISIONS: dict[tuple[str, str], str] = {
