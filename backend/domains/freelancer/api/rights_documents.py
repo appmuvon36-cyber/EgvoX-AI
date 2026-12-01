@@ -86,7 +86,8 @@ async def own_evidence_documents(
     await require_permission(db, actor, "freelancer.portfolio.manage")
     rows = await db.fetch("""
       select id::text,evidence_type,document_version,original_filename,mime_type,size_bytes,
-        checksum_sha256,document_status,reviewer_reason,expires_at,retention_until,legal_hold,
+        checksum_sha256,document_status,reviewer_reason,expires_at,retention_until,legal_hold,scan_result,
+        (scan_result='clean' and purged_at is null and document_status not in ('revoked','expired','rejected')) usable_as_rights_evidence,
         created_at,(document_status='approved' and revoked_at is null and purged_at is null
           and (expires_at is null or expires_at>now())) is_eligible
       from public.rights_evidence_documents
@@ -110,6 +111,18 @@ async def upload_evidence_document(
     mime = file.content_type or ""
     if not _valid_document(data, mime):
         raise HTTPException(415, "Only validated PDF, JPEG or PNG evidence is accepted")
+    # Phase 17: malware scan before the document is stored; infected files are refused, an unavailable scanner leaves the
+    # document unusable as rights evidence until a rescan passes.
+    from domains.media.storage import ScanUnavailable, clamd_scan, scanner_configured
+    scan_result = "unavailable"
+    if scanner_configured():
+        try:
+            result = await clamd_scan([data])
+            if not result.clean:
+                raise HTTPException(422, "Malware was detected; the evidence document was not stored")
+            scan_result = "clean"
+        except ScanUnavailable:
+            scan_result = "unavailable"
     document_id = uuid4()
     async with db.transaction():
         await db.execute(
@@ -127,10 +140,10 @@ async def upload_evidence_document(
             await db.execute("""
               insert into public.rights_evidence_documents
                 (id,freelancer_user_id,evidence_type,document_version,storage_path,original_filename,
-                 mime_type,size_bytes,checksum_sha256,uploaded_by)
-              values($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$2::uuid)
+                 mime_type,size_bytes,checksum_sha256,uploaded_by,scan_result,scanned_at)
+              values($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$2::uuid,$10,case when $10='clean' then now() end)
             """, document_id, actor.user_id, evidence_type, version, path,
-                (file.filename or "evidence")[:240], mime, len(data), hashlib.sha256(data).hexdigest())
+                (file.filename or "evidence")[:240], mime, len(data), hashlib.sha256(data).hexdigest(), scan_result)
             await db.execute("""
               insert into public.portfolio_lifecycle_events
                 (resource_type,resource_id,event_type,details)
@@ -147,7 +160,7 @@ async def upload_evidence_document(
                 )
             raise
     return {"id": str(document_id), "evidence_type": evidence_type,
-        "document_version": version, "document_status": "pending",
+        "document_version": version, "document_status": "pending", "scan_result": scan_result,
         "checksum_sha256": hashlib.sha256(data).hexdigest(),
         "message": "Evidence stored privately and queued for moderator review"}
 

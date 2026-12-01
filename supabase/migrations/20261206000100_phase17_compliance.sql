@@ -596,6 +596,21 @@ end $$;
 revoke all on function public.compliance_overview() from public,anon,authenticated;
 grant execute on function public.compliance_overview() to egvox_api;
 
+-- Audit events written by compliance API actions (server role has no direct insert on audit_events).
+create or replace function public.write_compliance_audit_event(p_action text,p_target_type text,p_target_id uuid,p_metadata jsonb default '{}'::jsonb)
+returns void language plpgsql security definer set search_path=pg_catalog,public,auth as $$
+begin
+ if auth.uid() is null or not (public.has_permission('compliance.read',null) or public.has_permission('compliance.legal_hold.manage',null)) then
+   raise exception 'compliance authority required' using errcode='42501';
+ end if;
+ if p_action not in ('compliance.legal_hold.placed','compliance.legal_hold.released','compliance.dsr.export_generated') then
+   raise exception 'unsupported compliance audit action' using errcode='22023';
+ end if;
+ insert into public.audit_events(actor_user_id,action,target_type,target_id,metadata) values(auth.uid(),p_action,p_target_type,p_target_id,coalesce(p_metadata,'{}'::jsonb));
+end $$;
+revoke all on function public.write_compliance_audit_event(text,text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.write_compliance_audit_event(text,text,uuid,jsonb) to egvox_api;
+
 -- 7. Row level security -------------------------------------------------------------------------------------------------
 alter table public.retention_policies enable row level security;
 alter table public.retention_policy_versions enable row level security;

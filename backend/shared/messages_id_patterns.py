@@ -76,5 +76,9 @@ _RAW: list[tuple[str, str]] = [
     (r"invalid (invoice|delivery) transition (\S+) -> (\S+)", r"transisi \1 tidak valid \2 -> \3"),
     (r"(\S+) milestone (\d+): (.+) is ready for payment\.", r"\1 milestone \2: \3 siap dibayar."),
     (r"(\S+): (.+) v(\d+) — review within (\d+) day\(s\)\.", r"\1: \2 v\3 — review dalam \4 hari."),
+    (r"retention cannot be shorter than the statutory minimum of (\d+) days", r"retensi tidak boleh lebih pendek dari minimum wajib \1 hari"),
+    (r"invalid request transition (\S+) -> (\S+)", r"transisi permintaan tidak valid \1 -> \2"),
+    (r"erasure is blocked: (.+)", r"penghapusan diblokir: \1"),
+    (r"(DSR-\S+) is now (\S+)\.", r"\1 sekarang berstatus \2."),
 ]
 PATTERNS_ID: list[tuple[re.Pattern[str], str]] = [(re.compile("^" + rx + "$", re.S), tpl) for rx, tpl in _RAW]

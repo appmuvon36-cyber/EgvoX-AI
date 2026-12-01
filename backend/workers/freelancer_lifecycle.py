@@ -324,7 +324,7 @@ async def enqueue_due_jobs(conn: asyncpg.Connection) -> None:
         greatest(d.retention_until,now())
       from public.rights_evidence_documents d
       where d.document_status in ('revoked','expired') and d.legal_hold=false
-        and d.purged_at is null
+        and d.purged_at is null and not public.rights_evidence_protected(d.id)
       on conflict(idempotency_key) do nothing
     """)
 
@@ -533,6 +533,8 @@ async def purge_resource(conn: asyncpg.Connection, job: asyncpg.Record, storage:
             raise RuntimeError("Evidence retention or legal hold blocks document purge")
         if row["document_status"] not in {"revoked","expired"}:
             raise RuntimeError("Evidence document state does not permit purge")
+        if await conn.fetchval("select public.rights_evidence_protected($1::uuid)", rid):
+            raise RuntimeError("Evidence is under legal hold or supports an active rights declaration")
         active = await conn.fetchval("""
           select exists(select 1 from public.portfolio_assets
             where rights_evidence_document_id=$1::uuid and rights_status='active'

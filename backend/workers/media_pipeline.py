@@ -141,7 +141,8 @@ async def validate_version(pool, job, storage: MediaStorage) -> None:
                 except Reject as rej:
                     await _result(conn, v["id"], rej.check, "fail", {"reason": rej.reason, **rej.details})
                     await conn.execute("""update public.media_file_versions set status='rejected',status_reason=$2,
-                      retention_until=now()+($3::int*interval '1 day') where id=$1::uuid""", v["id"], rej.reason, settings.media_rejected_retention_days)
+                      retention_until=now()+(public.retention_days_for('rejected_media',$3::int)*interval '1 day') where id=$1::uuid""", v["id"], rej.reason,
+                      settings.media_rejected_retention_days)
                     await conn.execute("insert into public.media_access_events(version_id,action,details) values($1::uuid,'validated',$2::jsonb)",
                                        v["id"], json.dumps({"result": "rejected", "reason": rej.reason}))
                     return
@@ -191,6 +192,9 @@ async def purge(pool, job, storage: MediaStorage) -> None:
         return
     if v["status"] not in ("rejected", "rework_required", "expired") or not v["retention_until"] or v["retention_until"] > _now():
         return
+    async with pool.acquire() as conn:
+        if await conn.fetchval("select public.media_version_on_hold($1::uuid)", v["id"]):
+            return  # Phase 17: a legal hold suspends deletion; the job completes and is re-enqueued after release
     await storage.delete([v["object_key"]])
     async with pool.acquire() as conn:
         async with conn.transaction():
@@ -213,6 +217,7 @@ async def enqueue_due(conn) -> None:
     await conn.execute("""insert into public.media_processing_jobs(job_type,version_id,idempotency_key)
       select 'purge',id,'purge-version:'||id from public.media_file_versions
       where status in ('rejected','rework_required','expired') and retention_until < now() and deleted_at is null
+        and not public.media_version_on_hold(id)
       on conflict(idempotency_key) do nothing""")
 
 

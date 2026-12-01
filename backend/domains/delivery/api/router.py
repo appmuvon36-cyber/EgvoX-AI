@@ -9,6 +9,7 @@ Raw media is never public: each download is a short-lived signed URL issued per 
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import datetime, timezone
 from typing import Any, Literal
@@ -35,9 +36,10 @@ MANIFEST_KINDS = ("dataset", "inventory", "metadata", "annotation", "rights")
 
 # --------------------------------------------------------------------------------------------------- contracts
 class EvidenceRef(BaseModel):
+    """Phase 17: evidence references a stored, malware-scanned private document; its fingerprint is taken from storage."""
     model_config = ConfigDict(extra="forbid")
     type: Literal["participant_consent_form", "bystander_consent", "site_permission", "license_agreement", "employer_authorization", "other"]
-    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    document_id: UUID
     description: str = Field(default="", max_length=300)
 
 
@@ -205,6 +207,17 @@ async def declare_rights(payload: DeclarationInput, _rate=Depends(rate_limit("ri
         raise HTTPException(404, "Media not found")
     if mv["status"] not in ACCEPTED_MEDIA:
         raise HTTPException(409, "Rights are declared after QA acceptance")
+    evidence = []
+    for e in payload.evidence:
+        doc = await db.fetchrow("""select id::text,checksum_sha256,document_status,scan_result,purged_at from public.rights_evidence_documents
+          where id=$1::uuid and freelancer_user_id=$2::uuid""", e.document_id, actor.user_id)
+        if not doc:
+            raise HTTPException(422, "Evidence must be one of your stored private evidence documents")
+        if doc["purged_at"] or doc["document_status"] in ("revoked", "expired", "rejected"):
+            raise HTTPException(409, "This evidence document is no longer valid")
+        if doc["scan_result"] != "clean":
+            raise HTTPException(409, "This evidence document has not passed the malware scan yet")
+        evidence.append({"type": e.type, "document_id": doc["id"], "sha256": doc["checksum_sha256"], "description": e.description})
     try:
         async with db.transaction():
             did = await db.fetchval("""insert into public.media_rights_declarations(media_version_id,media_file_id,work_order_id,organization_id,contributor_user_id,
@@ -212,7 +225,7 @@ async def declare_rights(payload: DeclarationInput, _rate=Depends(rate_limit("ri
               values($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14) returning id::text""",
               payload.media_version_id, mv["media_file_id"], mv["work_order_id"], mv["organization_id"], actor.user_id, payload.ownership_basis,
               payload.contributor_grant, payload.participant_consent, payload.bystander_handling, payload.location_data, payload.site_permission,
-              payload.sensitive_environment, json.dumps([e.model_dump() for e in payload.evidence]), payload.statement.strip())
+              payload.sensitive_environment, json.dumps(evidence), payload.statement.strip())
     except (asyncpg.CheckViolationError, asyncpg.RaiseError, asyncpg.UniqueViolationError) as exc:
         raise _db_error(exc) from exc
     await _event(db, actor, "delivery.rights.declared", "rights_declaration", did, {"media_version_id": str(payload.media_version_id)})
@@ -271,6 +284,24 @@ async def get_declaration(declaration_id: UUID, actor: Actor = Depends(require_a
     out["context"] = ctx
     out["can_review"] = out["status"] == "declared" and out["contributor_user_id"] != actor.user_id and await _has(db, "rights.review")
     return out
+
+
+@router.get("/rights/declarations/{declaration_id}/evidence/{document_id}")
+async def declaration_evidence(declaration_id: UUID, document_id: UUID, actor: Actor = Depends(require_actor), db=Depends(db_connection)):
+    """Phase 17: the contributor or an independent rights reviewer opens a declaration's stored evidence document (audited)."""
+    from domains.freelancer.api.rights_documents import _storage_read
+    meta = _loads(await db.fetchval("select public.rights_declaration_evidence_path($1::uuid,$2::uuid)", declaration_id, document_id), None)
+    if not meta:
+        raise HTTPException(404, "Evidence document not found")
+    if meta["purged"]:
+        raise HTTPException(410, "Evidence object has been purged under retention policy")
+    data = await _storage_read(meta["storage_path"])
+    if hashlib.sha256(data).hexdigest() != meta["checksum_sha256"]:
+        raise HTTPException(409, "Stored evidence no longer matches its recorded fingerprint")
+    await _event(db, actor, "delivery.rights.evidence_accessed", "rights_declaration", str(declaration_id), {"document_id": str(document_id)})
+    filename = "".join(ch for ch in meta["original_filename"] if ch.isalnum() or ch in "._- ")[:180] or "evidence-document"
+    return Response(content=data, media_type=meta["mime_type"], headers={"Content-Disposition": f'inline; filename="{filename}"',
+        "Cache-Control": "private, no-store, max-age=0", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox"})
 
 
 @router.post("/rights/declarations/{declaration_id}/review")
