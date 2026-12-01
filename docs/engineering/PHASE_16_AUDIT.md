@@ -53,3 +53,6 @@ reconciliation`.
 - Hosted migration and deployment need a separate owner release authorization.
 - Offline bank-transfer settlement of invoices is not supported (only provider-confirmed settlement); tax lines are zero pending regional tax configuration (Phase 19).
 - Rights evidence storage, retention policy and data subject requests remain Phase 17 (control plane), as are refunds/credit notes on paid enterprise invoices.
+
+## 7. CI evidence
+- `e91f21a` (Phase 16, includes `cc54321` API fixes): EgvoX CI **success** — backend pytest, static migration validation, 20 pgTAP suites on the Supabase image (incl. Phase 16), web build, Expo typecheck, security scans.
