@@ -28,6 +28,7 @@ import { FreelancerRightsView, VendorDeliveryView } from './DeliveryViews';
 import { activeEnterpriseOrg, EnterpriseRequestsView } from './EnterpriseViews';
 import { EnterpriseProjectsView, FreelancerAllocationsView } from './OfficialViews';
 import { EnterpriseInvoicesView } from './ProductionViews';
+import { PrivacyCenter } from './ComplianceViews';
 
 type WorkspaceTab = 'overview' | 'browse' | 'services' | 'proposals' | 'offers' | 'tracking' | 'uploads' | 'annotation' | 'delivery'
   | 'earnings' | 'billing' | 'team' | 'profile' | 'settings' | 'plugins' | 'reports';
@@ -171,7 +172,8 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
   const accountPanel = <section className={card}><h2 className="font-bold">{isId ? 'Akun, Verifikasi & Keamanan' : 'Account, Verification & Security'}</h2>
     <div className="mt-3 grid gap-2 sm:grid-cols-2">{[['/account/profile', isId ? 'Profil & preferensi' : 'Profile & preferences'], ['/account/verification', isId ? 'Verifikasi identitas/KYB' : 'Identity / KYB verification'],
       ['/account/security', isId ? 'Keamanan & MFA' : 'Security & MFA'], ['/account/organizations', isId ? 'Organisasi & anggota tim' : 'Organizations & team members']].map(([href, label]) =>
-      <Link key={href} href={href} className="rounded-xl border border-[var(--egvox-border-default)] p-3 text-sm font-semibold hover:bg-[var(--egvox-bg-subtle)]">{label} →</Link>)}</div></section>;
+      <Link key={href} href={href} className="rounded-xl border border-[var(--egvox-border-default)] p-3 text-sm font-semibold hover:bg-[var(--egvox-bg-subtle)]">{label} →</Link>)}</div>
+    <div className="mt-4"><PrivacyCenter /></div></section>;
 
   // The former client-side Google Workspace plugin signed users in with a separate Firebase identity and requested
   // Gmail/Drive scopes in the browser, bypassing Supabase Auth and FastAPI (AGENTS.md §4–5); it was removed. A

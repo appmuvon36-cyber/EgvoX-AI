@@ -47,11 +47,6 @@ const OPTIONS: Record<string, [string, string, string][]> = {
 const EVIDENCE_TYPES: [string, string, string][] = [['participant_consent_form', 'Participant consent form', 'Formulir persetujuan partisipan'], ['bystander_consent', 'Bystander consent', 'Persetujuan orang sekitar'],
   ['site_permission', 'Site permission', 'Izin lokasi'], ['license_agreement', 'License agreement', 'Perjanjian lisensi'], ['employer_authorization', 'Employer authorization', 'Otorisasi pemberi kerja'], ['other', 'Other', 'Lainnya']];
 
-async function sha256File(file: File): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 async function downloadManifest(packageId: string, kind: string, format: 'json' | 'csv') {
   const res = await fetch(`/api/v1/delivery/packages/${packageId}/manifests/${kind}?format=${format}`, { credentials: 'same-origin' });
   if (!res.ok) { const p = await res.json().catch(() => ({})); throw new Error(p?.error?.message || 'Download failed'); }
@@ -64,13 +59,23 @@ const DeclarationForm: React.FC<{ item: RightsMedia; onDone: () => void }> = ({ 
   const { t, id } = useT();
   const [f, setF] = useState({ ownership_basis: 'created_by_contributor', participant_consent: 'no_identifiable_participants', bystander_handling: 'none_identifiable',
     location_data: 'none', site_permission: 'not_required', sensitive_environment: false, contributor_grant: false, statement: '' });
-  const [evidence, setEvidence] = useState<{ type: string; sha256: string; description: string }[]>([]); const [evType, setEvType] = useState('participant_consent_form');
+  const [evidence, setEvidence] = useState<{ type: string; document_id: string; description: string; label: string }[]>([]); const [evType, setEvType] = useState('participant_consent_form');
+  const [docs, setDocs] = useState<{ id: string; evidence_type: string; document_version: number; original_filename: string; scan_result: string; usable_as_rights_evidence: boolean }[]>([]);
+  const loadDocs = useCallback(async () => { try { setDocs((await egvoxApi<{ items: typeof docs }>('/freelancer/portfolio/rights-documents')).items || []); } catch { setDocs([]); } }, []);
+  useEffect(() => { let active = true; void (async () => { if (active) await loadDocs(); })(); return () => { active = false; }; }, [loadDocs]);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const sel = (key: keyof typeof OPTIONS, label: string) => <label className="text-xs font-semibold">{label}<select value={String(f[key as keyof typeof f])}
     onChange={(e) => setF({ ...f, [key]: e.target.value })} className={input}>{OPTIONS[key].map(([v, en, idn]) => <option key={v} value={v}>{id ? idn : en}</option>)}</select></label>;
-  const addEvidence = async (file: File | undefined) => { if (!file) return; try { const sha = await sha256File(file); setEvidence((ev) => [...ev, { type: evType, sha256: sha, description: file.name.slice(0, 120) }]); }
-    catch { setError(t('Unable to fingerprint the document in this browser', 'Tidak dapat membuat sidik dokumen di browser ini')); } };
-  const submit = async () => { setBusy(true); setError(''); try { await post('/freelancer/rights/declarations', { ...f, media_version_id: item.media_version_id, evidence }); onDone(); }
+  // Phase 17: evidence is stored privately and malware-scanned; the declaration references the stored document.
+  const addEvidence = async (file: File | undefined) => { if (!file) return; setError(''); try { const body = new FormData(); body.set('file', file);
+      const kind = evType === 'license_agreement' ? 'license' : evType === 'employer_authorization' || evType === 'site_permission' ? 'authorization' : evType === 'other' ? 'other' : 'consent';
+      const r = await egvoxApi<{ id: string; scan_result: string }>('/freelancer/portfolio/rights-documents?evidence_type=' + kind, { method: 'POST', body });
+      await loadDocs();
+      if (r.scan_result === 'clean') setEvidence((ev) => [...ev, { type: evType, document_id: r.id, description: file.name.slice(0, 120), label: file.name }]);
+      else setError(t('The document was stored but could not be malware-scanned yet; it can be attached after the scan passes.', 'Dokumen tersimpan tetapi belum dapat dipindai malware; dokumen dapat dilampirkan setelah lolos pemindaian.')); }
+    catch (e) { setError(errorText(e, t('Evidence upload failed', 'Upload bukti gagal'))); } };
+  const attach = (docId: string) => { const d = docs.find((x) => x.id === docId); if (d && !evidence.some((e) => e.document_id === docId)) setEvidence((ev) => [...ev, { type: evType, document_id: d.id, description: '', label: `${d.original_filename} v${d.document_version}` }]); };
+  const submit = async () => { setBusy(true); setError(''); try { await post('/freelancer/rights/declarations', { ...f, media_version_id: item.media_version_id, evidence: evidence.map(({ type, document_id, description }) => ({ type, document_id, description })) }); onDone(); }
     catch (e) { setError(errorText(e, t('Declaration failed', 'Deklarasi gagal'))); } finally { setBusy(false); } };
   return <div className="mt-3 rounded-xl border border-[var(--egvox-border-default)] p-3">
     <div className="grid gap-3 md:grid-cols-2">{sel('ownership_basis', t('Ownership', 'Kepemilikan'))}{sel('participant_consent', t('Participants', 'Partisipan'))}
@@ -79,12 +84,14 @@ const DeclarationForm: React.FC<{ item: RightsMedia; onDone: () => void }> = ({ 
         {t('Recorded in a sensitive environment (home, workplace, health)', 'Direkam di lingkungan sensitif (rumah, tempat kerja, kesehatan)')}</label></div>
     <div className="mt-3 rounded-lg bg-[var(--egvox-bg-subtle)] p-3 text-xs">
       <p className="font-semibold">{t('Evidence documents', 'Dokumen bukti')}</p>
-      <p className="mt-1 text-[var(--egvox-text-muted)]">{t('Only a SHA-256 fingerprint is computed in your browser and recorded; the document itself stays with you and is shown to the rights reviewer on request.',
-        'Hanya sidik SHA-256 yang dihitung di browser Anda dan dicatat; dokumennya tetap pada Anda dan diperlihatkan kepada reviewer hak bila diminta.')}</p>
+      <p className="mt-1 text-[var(--egvox-text-muted)]">{t('Documents are stored privately (PDF, JPEG or PNG up to 10 MiB), malware-scanned and shown only to you and an independent EgvoX rights reviewer. Storing a document does not prove rights; the reviewer decides.',
+        'Dokumen disimpan secara privat (PDF, JPEG atau PNG hingga 10 MiB), dipindai malware dan hanya ditampilkan kepada Anda serta reviewer hak EgvoX yang independen. Menyimpan dokumen bukan bukti hak; reviewer yang memutuskan.')}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2"><select value={evType} onChange={(e) => setEvType(e.target.value)} className="rounded-lg border bg-[var(--egvox-bg-canvas)] p-1.5">
         {EVIDENCE_TYPES.map(([v, en, idn]) => <option key={v} value={v}>{id ? idn : en}</option>)}</select>
-        <input type="file" onChange={(e) => void addEvidence(e.target.files?.[0])} className="text-xs" /></div>
-      {evidence.map((ev, i) => <p key={i} className="mt-1 font-mono text-[11px]">{ev.type} · {ev.sha256.slice(0, 16)}… <button type="button" className="text-[#C43D3D]" onClick={() => setEvidence(evidence.filter((_, j) => j !== i))}>{t('remove', 'hapus')}</button></p>)}
+        <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => void addEvidence(e.target.files?.[0])} className="text-xs" />
+        {docs.some((d) => d.usable_as_rights_evidence) && <select value="" onChange={(e) => attach(e.target.value)} className="rounded-lg border bg-[var(--egvox-bg-canvas)] p-1.5">
+          <option value="">{t('or attach a stored document', 'atau lampirkan dokumen tersimpan')}</option>{docs.filter((d) => d.usable_as_rights_evidence).map((d) => <option key={d.id} value={d.id}>{d.original_filename} v{d.document_version}</option>)}</select>}</div>
+      {evidence.map((ev, i) => <p key={i} className="mt-1 text-[11px]">{ev.type} · {ev.label} <button type="button" className="text-[#C43D3D]" onClick={() => setEvidence(evidence.filter((_, j) => j !== i))}>{t('remove', 'hapus')}</button></p>)}
     </div>
     <label className="mt-3 block text-xs font-semibold">{t('Statement', 'Pernyataan')}<textarea value={f.statement} onChange={(e) => setF({ ...f, statement: e.target.value })} rows={3} className={input}
       placeholder={t('Describe how the footage was recorded and how consent was obtained.', 'Jelaskan bagaimana rekaman dibuat dan bagaimana persetujuan diperoleh.')} /></label>
@@ -226,7 +233,7 @@ export const VendorDeliveryView: React.FC = () => {
 
 // ------------------------------------------------------------------------------------------- platform rights review
 type Declaration = { id: string; status: string; ownership_basis: string; participant_consent: string; bystander_handling: string; location_data: string; site_permission: string;
-  sensitive_environment: boolean; evidence: { type: string; sha256: string; description?: string }[]; statement: string; review_notes: string | null; can_review: boolean;
+  sensitive_environment: boolean; evidence: { type: string; sha256: string; description?: string; document_id?: string }[]; statement: string; review_notes: string | null; can_review: boolean;
   context: { work_order_code: string; organization_name: string; media_title: string; version: number; duration_ms: number | null; consent_duties: string;
     rights: License; qa_privacy: { decision: string; reason_codes: string[] }[] } };
 
@@ -259,7 +266,7 @@ export const RightsReviewView: React.FC = () => {
         <div key={k}><dt className="text-[var(--egvox-text-muted)]">{l}</dt><dd className="font-semibold">{label(k, String(open[k as keyof Declaration]))}</dd></div>)}
         <div><dt className="text-[var(--egvox-text-muted)]">{t('Sensitive environment', 'Lingkungan sensitif')}</dt><dd className="font-semibold">{open.sensitive_environment ? t('Yes', 'Ya') : t('No', 'Tidak')}</dd></div></dl>
       <p className="mt-3 text-xs"><span className="font-semibold">{t('Statement', 'Pernyataan')}:</span> {open.statement}</p>
-      <div className="mt-2 text-xs"><p className="font-semibold">{t('Evidence fingerprints', 'Sidik bukti')}</p>{open.evidence.length ? open.evidence.map((e, i) => <p key={i} className="font-mono">{e.type} · {e.sha256}</p>) : <p className="text-[var(--egvox-text-muted)]">—</p>}</div>
+      <div className="mt-2 text-xs"><p className="font-semibold">{t('Evidence fingerprints', 'Sidik bukti')}</p>{open.evidence.length ? open.evidence.map((e, i) => <p key={i} className="font-mono">{e.type} · {e.sha256.slice(0, 16)}… {e.document_id && <a className="ml-1 font-sans font-semibold text-[#027F86] underline" target="_blank" rel="noreferrer" href={`/api/v1/rights/declarations/${open.id}/evidence/${e.document_id}`}>{t('Open document', 'Buka dokumen')}</a>}</p>) : <p className="text-[var(--egvox-text-muted)]">—</p>}</div>
       <div className="mt-2 rounded-lg bg-[var(--egvox-bg-subtle)] p-2 text-xs"><p className="font-semibold">{t('Work Order rights terms', 'Ketentuan hak Work Order')} · {open.context.work_order_code}</p>
         <p>{open.context.rights?.license} · {open.context.rights?.territory} · {open.context.rights?.duration} · {open.context.rights?.permitted_use}</p>
         <p className="mt-1">{t('Consent duties', 'Kewajiban persetujuan')}: {String(open.context.consent_duties || '—')}</p>
