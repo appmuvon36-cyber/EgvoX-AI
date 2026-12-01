@@ -37,6 +37,7 @@ into an approved contract. Official Projects, workforce, enterprise production, 
 | Isolated e2e Phase 08–14 (fresh database, mocked providers) | 285/285 passed (53 new) |
 | Web tsc / ESLint (0 errors) / next build; Expo tsc | passed |
 | Logged-in render (local API + mock auth, both locales) | enterprise workspace and Data Ops CRM render real e2e data; remaining English on `/id` limited to loanwords |
+| CI on `edc224e` (backend + 18 pgTAP suites on the Supabase image, web, Expo, Semgrep, Gitleaks, Trivy) | success. `81e14a8`–`89c1f86` failed only the Trivy job on a newly published critical advisory for transitive `cross-spawn` 7.0.6 (CVE-2026-137199); fixed by overriding to `^7.1.0` (resolved 7.1.2). |
 | Migration md5 | fix `c260a746bd4a7ca237e184098a6c3f89`, Phase 14 `a5a61fa7b24c29db02d395e7fb4a75ea` |
 
 ## 5. Gaps and deferred items
