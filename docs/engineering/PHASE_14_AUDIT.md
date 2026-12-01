@@ -41,7 +41,7 @@ into an approved contract. Official Projects, workforce, enterprise production, 
 | Migration md5 | fix `c260a746bd4a7ca237e184098a6c3f89`, Phase 14 `a5a61fa7b24c29db02d395e7fb4a75ea` |
 
 ## 5. Gaps and deferred items
-- Hosted migrations `20261202000200` (production defect fix) and `20261203000100` are **not applied**; production still has the context-switch defect. Both need explicit owner release authorization.
+- Hosted migrations `20261202000200` (production defect fix) and `20261203000100` applied and services re-pinned to `ea251e6` on 2026-12-01 under owner authorization (see `docs/operations/RELEASE_EVIDENCE_2026-11-30.md`).
 - Linking a converted inquiry to an enterprise organization takes the organization ID; an organization search for sales belongs to the Phase 17 control plane.
 - Enterprise document uploads are recorded as fingerprints only.
 - Deferred by phase (AGENTS.md §1/§11): private storage for rights evidence documents, retention policies and data-subject requests (Phase 17 rights/compliance control plane; regional legal configuration Phase 19), and enterprise delivery/acceptance (Phase 16). Not started.

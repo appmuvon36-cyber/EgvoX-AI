@@ -93,3 +93,17 @@ changed and the CLI history stays consistent with the repository.
 - Railway: `egvox-api` and `egvox-web` re-pinned to `02d8bb6`; both deployments SUCCESS; API `/health` 200 after startup and
   the web service serving public content requests. This release also ships the localization follow-up (`c1396dd`).
 - No production smoke test or real transaction was run (AGENTS.md §9).
+
+## Post-checks after 20261202000200 and 20261203000100 (2026-12-01, defect fix + Phase 14)
+- Owner release authorization given in session on 2026-12-01 ("Saya otorisasi, terapkan kedua migrasi dan deploy full").
+- Both payloads rehearsed on a local copy at state 20261202000100: applied in order, recorded md5 matched, re-runs refused.
+- 19 recorded migrations; recorded md5 `20261202000200` = `c260a746bd4a7ca237e184098a6c3f89`, `20261203000100` = `a5a61fa7b24c29db02d395e7fb4a75ea`
+  (both equal the repository files).
+- Production defect fixed: `preferences_self` now uses the server-only `has_active_resource_assignment` helper, removing the
+  RLS recursion that made organization context switching fail with HTTP 500.
+- 6 Phase 14 tables, all with RLS; 0 public tables without RLS; 0 browser-role table privileges; 0 SECURITY DEFINER functions
+  executable by browser roles; no business rows seeded (0 enterprise requests).
+- Security advisor: unchanged — only the intended INFO notice on `identity_rate_limits`.
+- Railway: `egvox-api` and `egvox-web` re-pinned to `ea251e6`; both deployments SUCCESS; API `/health` 200 and public content
+  served. `egvox-clamav` (image `clamav/clamav:stable`) unchanged and SUCCESS.
+- No production smoke test or real transaction was run (AGENTS.md §9).
