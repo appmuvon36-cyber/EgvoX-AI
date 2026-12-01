@@ -19,6 +19,7 @@ export default function Account() {
       <Button variant="secondary" label={t('Annotation tasks', 'Tugas anotasi')} onPress={() => router.push('/annotation' as never)} />
       <Button variant="secondary" label={t('Rights & deliveries', 'Hak & pengiriman')} onPress={() => router.push('/delivery' as never)} />
       <Button variant="secondary" label={t('Enterprise requests', 'Permintaan enterprise')} onPress={() => router.push('/enterprise' as never)} />
+      <Button variant="secondary" label={t('Official Project invitations', 'Undangan Official Project')} onPress={() => router.push('/allocations' as never)} />
       <Button variant="secondary" label={t('Earnings & payouts', 'Pendapatan & payout')} onPress={() => router.push('/earnings' as never)} /></Card> : null}
     {vendor ? <Card><H2>Vendor</H2><Button variant="secondary" label={t('Recruitment Balance & billing', 'Recruitment Balance & penagihan')} onPress={() => router.push('/billing' as never)} /></Card> : null}
     <Card><H2>{t('Notifications', 'Notifikasi')}</H2><Button variant="secondary" label={t('Open notifications', 'Buka notifikasi')} onPress={() => router.push('/notifications' as never)} /></Card>

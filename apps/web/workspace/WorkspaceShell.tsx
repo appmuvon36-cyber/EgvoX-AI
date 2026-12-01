@@ -26,6 +26,7 @@ import { FreelancerQaView, VendorQaQueueView } from './QaViews';
 import { FreelancerAnnotationView, VendorAnnotationView } from './AnnotationViews';
 import { FreelancerRightsView, VendorDeliveryView } from './DeliveryViews';
 import { EnterpriseRequestsView } from './EnterpriseViews';
+import { EnterpriseProjectsView, FreelancerAllocationsView } from './OfficialViews';
 
 type WorkspaceTab = 'overview' | 'browse' | 'services' | 'proposals' | 'offers' | 'tracking' | 'uploads' | 'annotation' | 'delivery'
   | 'earnings' | 'billing' | 'team' | 'profile' | 'settings' | 'plugins' | 'reports';
@@ -185,7 +186,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'browse': return <ProjectCatalogView />;
         case 'services': return <FreelancerCapabilityManagementView />;
         case 'proposals': return <><FreelancerApplicationsView /><FreelancerProjectInvitationsView /></>;
-        case 'offers': return <><FreelancerRecruitmentInboxView /><FreelancerScreeningView /></>;
+        case 'offers': return <><FreelancerAllocationsView /><FreelancerRecruitmentInboxView /><FreelancerScreeningView /></>;
         case 'tracking': return <WorkOrdersListView persona="freelancer" />;
         case 'uploads': return <><FreelancerCollectionView /><FreelancerQaView /><FreelancerUploadsView /></>;
         case 'annotation': return <FreelancerAnnotationView />;
@@ -213,7 +214,8 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
       switch (activeTab) {
         case 'proposals': return <EnterpriseRequestsView />;
         case 'offers': return <EnterpriseRequestsView />;
-        case 'tracking': case 'uploads': return phase(isId ? 'Proyek Resmi & Produksi' : 'Official Projects & Production', (isId?'Fase 15/16 — Proyek Resmi & Produksi Dataset Enterprise':'Phase 15/16 — Official Project & Enterprise Dataset Production'));
+        case 'tracking': return <EnterpriseProjectsView />;
+        case 'uploads': return phase(isId ? 'Produksi & Progress' : 'Production & Progress', (isId?'Fase 16 — Produksi Dataset Enterprise':'Phase 16 — Enterprise Dataset Production'));
         case 'annotation': case 'delivery': return phase(isId ? 'QA & Pengiriman Dataset' : 'QA & Dataset Deliveries', (isId?'Fase 16 — Produksi Dataset Enterprise':'Phase 16 — Enterprise Dataset Production'));
         case 'billing': return phase(isId ? 'Faktur & Penagihan' : 'Invoices & Billing', (isId?'Fase 16 — Penagihan enterprise melalui Proyek Resmi':'Phase 16 — Enterprise invoicing via Official Projects'));
         case 'reports': return phase(isId ? 'Laporan & Analitik' : 'Reports & Analytics', (isId?'Fase 17 — Laporan Control Plane':'Phase 17 — Control Plane Reports'));

@@ -41,6 +41,7 @@ import { PlatformQaView } from '@/apps/web/workspace/QaViews';
 import { AdminAnnotationView } from '@/apps/web/workspace/AnnotationViews';
 import { RightsReviewView } from '@/apps/web/workspace/DeliveryViews';
 import { CrmPipelineView } from '@/apps/web/workspace/EnterpriseViews';
+import { OfficialProjectsConsole } from '@/apps/web/workspace/OfficialViews';
 export type OpsModuleId = 'dashboard' | 'crm' | 'projects' | 'capture' | 'uploads' | 'quarantine' | 'technical' | 'review' | 'annotation' | 'qa' | 'packaging' | 'sla' | 'audit' | 'settings';
 
 const OPS_MODULE_PHASE: Record<string, string> = {
@@ -435,7 +436,7 @@ export const DataOpsPortal: React.FC<{
 
         {/* WORKSPACE BODY */}
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
-          {activeModule === 'uploads' || activeModule === 'quarantine' ? <AdminMediaQueueView /> : activeModule === 'capture' ? <AdminCaptureView /> : activeModule === 'qa' ? <PlatformQaView /> : activeModule === 'annotation' ? <AdminAnnotationView /> : activeModule === 'packaging' || activeModule === 'review' ? <RightsReviewView /> : activeModule === 'crm' ? <CrmPipelineView /> : <PhaseUnavailable locale={locale} title={(OPS_MODULES_LABEL[activeModule] || activeModule)}
+          {activeModule === 'uploads' || activeModule === 'quarantine' ? <AdminMediaQueueView /> : activeModule === 'capture' ? <AdminCaptureView /> : activeModule === 'qa' ? <PlatformQaView /> : activeModule === 'annotation' ? <AdminAnnotationView /> : activeModule === 'packaging' || activeModule === 'review' ? <RightsReviewView /> : activeModule === 'crm' ? <CrmPipelineView /> : activeModule === 'projects' ? <OfficialProjectsConsole /> : <PhaseUnavailable locale={locale} title={(OPS_MODULES_LABEL[activeModule] || activeModule)}
             phase={OPS_MODULE_PHASE[activeModule] || 'Phase 17 — Super Admin & Data Operations Control Plane'}
             description={locale === 'id' ? 'Pipeline Data Operations (upload privat, quarantine, validasi, review, anotasi, QA, packaging) dibangun pada Phase 09–13. Tidak ada data contoh yang ditampilkan.' : 'The Data Operations pipeline (private upload, quarantine, validation, review, annotation, QA, packaging) is built in Phases 09–13. No sample data is shown.'} />}
         </main>
