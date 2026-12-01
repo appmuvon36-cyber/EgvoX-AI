@@ -75,3 +75,19 @@ def test_migration_keeps_production_invariants():
     assert "grant execute on function public.settle_enterprise_invoice(uuid) to egvox_payments;" in MIGRATION
     assert "milestone gates are accepted by the enterprise through an accepted delivery" in MIGRATION
     assert "e-money" not in MIGRATION.lower() or "not e-money" in MIGRATION.lower()
+
+
+def test_public_rate_limit_key_falls_back_to_a_derived_server_key(monkeypatch):
+    from types import SimpleNamespace
+
+    from shared import security
+    monkeypatch.setattr(security, "settings", SimpleNamespace(inquiry_rate_limit_secret=None, supabase_service_role_key="srv-secret",
+                                                              supabase_jwt_secret=None, database_url=None))
+    derived = security.public_rate_limit_key()
+    assert derived and derived != b"srv-secret" and len(derived) == 32  # domain-separated, never the raw secret
+    monkeypatch.setattr(security, "settings", SimpleNamespace(inquiry_rate_limit_secret="explicit", supabase_service_role_key="srv-secret",
+                                                              supabase_jwt_secret=None, database_url=None))
+    assert security.public_rate_limit_key() == b"explicit"
+    monkeypatch.setattr(security, "settings", SimpleNamespace(inquiry_rate_limit_secret=None, supabase_service_role_key=None,
+                                                              supabase_jwt_secret=None, database_url=None))
+    assert security.public_rate_limit_key() is None  # still fails closed without any server secret

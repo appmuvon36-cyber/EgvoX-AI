@@ -99,14 +99,26 @@ async def enforce_rate_limit(request: Request, actor: Actor, action: str, limit:
     if not allowed:
         raise HTTPException(429, "Rate limit exceeded", headers={"Retry-After": str(window_seconds)})
 
+def public_rate_limit_key() -> bytes | None:
+    """HMAC key for anonymous client buckets. INQUIRY_RATE_LIMIT_SECRET when set; otherwise a domain-separated key derived
+    from a server-only secret that every API deployment already has, so the public catalog never depends on an extra
+    variable. Still fails closed when no server secret exists at all. Client IPs are only stored as keyed hashes."""
+    if settings.inquiry_rate_limit_secret:
+        return settings.inquiry_rate_limit_secret.encode()
+    base = settings.supabase_service_role_key or settings.supabase_jwt_secret or settings.database_url
+    if not base:
+        return None
+    return hmac.new(base.encode(), b"egvox-public-api-rate-limit-v1", hashlib.sha256).digest()
+
 def public_rate_limit(action: str, limit: int, window_seconds: int):
     async def dependency(request: Request):
-        if not settings.inquiry_rate_limit_secret:
+        key=public_rate_limit_key()
+        if key is None:
             raise HTTPException(503,"Public API rate limiting is not configured")
         if not action or not action.replace("_","").replace("-","").replace(".","").isalnum() or not 1 <= limit <= 1000 or not 1 <= window_seconds <= 86400:
             raise HTTPException(500,"Invalid public rate limit policy")
         client_ip=request.client.host if request.client else "unknown"
-        digest=hmac.new(settings.inquiry_rate_limit_secret.encode(),f"egvox-public-api:{action}:{client_ip}".encode(),hashlib.sha256).hexdigest()
+        digest=hmac.new(key,f"egvox-public-api:{action}:{client_ip}".encode(),hashlib.sha256).hexdigest()
         pool=request.app.state.pool
         async with pool.acquire() as conn:
             async with conn.transaction():

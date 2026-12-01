@@ -30,6 +30,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   if (access && !isPublicRoute) headers.set('authorization', `Bearer ${access}`);
   if (publicInquiry) headers.set('origin', requestOrigin(request));
   headers.set('x-request-id', request.headers.get('x-request-id') || crypto.randomUUID());
+  // Anonymous public routes are rate limited per client: pass the visitor address set by the edge proxy, otherwise every
+  // visitor would share the BFF's own address and one bucket.
+  if (isPublicRoute) { const client = (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || request.headers.get('x-real-ip') || ''; if (client) headers.set('x-forwarded-for', client); }
   const idempotencyKey = request.headers.get('idempotency-key'); if (idempotencyKey) headers.set('idempotency-key', idempotencyKey);
   const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.arrayBuffer();
   try {
