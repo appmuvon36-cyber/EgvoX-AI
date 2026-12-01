@@ -118,3 +118,25 @@ changed and the CLI history stays consistent with the repository.
 - Railway: `egvox-api` and `egvox-web` re-pinned to `0c024ce`; both deployments SUCCESS; API `/health` 200. `egvox-clamav`
   (image `clamav/clamav:stable`) unchanged and SUCCESS.
 - No production smoke test or real transaction was run (AGENTS.md §9).
+
+## Post-checks after 20261205000100 (2026-12-01, Phase 16 + public API fix)
+- Owner release authorization given in session on 2026-12-01 ("Ya, saya otorisasi rilis Phase 16"; confirmed "Lanjut").
+- Payload rehearsed on a local copy at state 20261204000100: applied, recorded md5 matched.
+- The 84 KB payload was staged in five chunks in a private `egvox_release` schema (each chunk md5-verified against the
+  repository lines); the assembled payload md5 was checked inside the migration block before executing atomically. The
+  staging schema was dropped afterwards.
+- 21 recorded migrations; recorded md5 `20261205000100` = `8331989cb1e7924c52f6a59e015d7a80` = repository file.
+- 7 Phase 16 tables, all with RLS; 0 public tables without RLS; 0 browser-role privileges on Phase 16 tables; 0 SECURITY
+  DEFINER functions executable by browser roles; invoice settlement executable by `egvox_payments` only (not `egvox_api`).
+  No business rows seeded (no operating organization designated yet).
+- Security advisor: INFO notices only — `identity_rate_limits` (existing) and `enterprise_invoice_sequences` (new; deny-by-default,
+  written only by the definer numbering function), both intended.
+- Public API defect: production returned 503 "Public API rate limiting is not configured" for `/public/services` and
+  `/public/projects` (seen in API logs at 13:55 UTC) because `INQUIRY_RATE_LIMIT_SECRET` was unset. Fixed in `1d6f1a5`: derived
+  domain-separated key from an existing server-only secret (no new secret handled) and per-visitor buckets behind the web BFF.
+  Verified locally against all public endpoints without the variable (200).
+- Railway: `egvox-api` and `egvox-web` re-pinned to `1d6f1a5` (CI success); both deployments SUCCESS; API `/health` 200 and
+  public content served 200 after deploy. Direct production requests from this session are blocked by its network proxy, so the
+  post-deploy public catalog response must be confirmed by reloading the site. `egvox-clamav` unchanged.
+- Owner follow-up: Super Admin designates the EgvoX operating organization per currency (approved vendor with billing profile).
+- No production smoke test or real transaction was run (AGENTS.md §9).
