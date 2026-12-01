@@ -8,6 +8,7 @@ import { egvoxApi } from '@/lib/egvox-api';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { sha256File, tusUpload, type UploadContract } from '@/lib/media-upload';
 import { card, idempotencyKey, input, LoadingBlock, Notice, primaryBtn, secondaryBtn, StatusPill } from './recruitment-ui';
+import { statusLabel } from '@/packages/i18n/status-labels';
 
 type Version = { id: string; media_file_id: string; version: number; original_filename: string; size_bytes: number; sha256: string | null; mime_type: string | null;
   video_codec: string | null; duration_ms: number | null; width: number | null; height: number | null; status: string; status_reason: string | null; scan_result: string;
@@ -41,7 +42,7 @@ export const WorkOrderMediaSection: React.FC<{ workOrderId: string; workOrderSta
   const [phase, setPhase] = useState<'' | 'hashing' | 'uploading' | 'finalizing'>(''); const [progress, setProgress] = useState(0);
   const abort = useRef<AbortController | null>(null);
   const load = useCallback(async () => egvoxApi<Registry>('/work-orders/' + workOrderId + '/media'), [workOrderId]);
-  useEffect(() => { let active = true; void load().then((r) => { if (active) setData(r); }).catch((e) => { if (active) setError(errorText(e, 'Unable to load media')); }); return () => { active = false; }; }, [load]);
+  useEffect(() => { let active = true; void load().then((r) => { if (active) setData(r); }).catch((e) => { if (active) setError(errorText(e, (id?'Tidak dapat memuat media':'Unable to load media'))); }); return () => { active = false; }; }, [id, load]);
   const funded = ['funding_confirmed', 'active'].includes(workOrderStatus);
 
   const upload = async (e: React.FormEvent) => {
@@ -60,10 +61,10 @@ export const WorkOrderMediaSection: React.FC<{ workOrderId: string; workOrderSta
       await egvoxApi('/media/upload-sessions/' + session.id + '/complete', { method: 'POST', body: '{}' });
       setNotice(id ? 'File diterima dan masuk karantina untuk validasi teknis.' : 'File received and placed in quarantine for technical validation.');
       setFile(null); setReplaceFor(''); setData(await load());
-    } catch (err) { setError(errorText(err, 'Upload failed')); } finally { setPhase(''); abort.current = null; }
+    } catch (err) { setError(errorText(err, (id?'Unggah gagal':'Upload failed'))); } finally { setPhase(''); abort.current = null; }
   };
-  const cancelSession = async (sid: string) => { try { await egvoxApi('/media/upload-sessions/' + sid + '/cancel', { method: 'POST', body: '{}' }); setData(await load()); } catch (e) { setError(errorText(e, 'Cancel failed')); } };
-  const download = async (v: Version, purpose: string) => { setError(''); try { await openDownload(v.id, purpose); } catch (e) { setError(errorText(e, 'Download not permitted')); } };
+  const cancelSession = async (sid: string) => { try { await egvoxApi('/media/upload-sessions/' + sid + '/cancel', { method: 'POST', body: '{}' }); setData(await load()); } catch (e) { setError(errorText(e, (id?'Pembatalan gagal':'Cancel failed'))); } };
+  const download = async (v: Version, purpose: string) => { setError(''); try { await openDownload(v.id, purpose); } catch (e) { setError(errorText(e, (id?'Unduhan tidak diizinkan':'Download not permitted'))); } };
 
   if (!data) return <section className={card}><h2 className="font-bold">{id ? 'Media privat' : 'Private media'}</h2>{error ? <Notice error={error} /> : <LoadingBlock />}</section>;
   const freelancer = data.viewer_role === 'freelancer';
@@ -102,7 +103,7 @@ type WorkOrderRow = { id: string; code: string; status: string; project_title: s
 export const FreelancerUploadsView: React.FC = () => {
   const { locale } = useAppState(); const id = locale === 'id';
   const [items, setItems] = useState<WorkOrderRow[] | null>(null); const [error, setError] = useState('');
-  useEffect(() => { let active = true; void egvoxApi<{ items: WorkOrderRow[] }>('/work-orders').then((r) => { if (active) setItems(r.items || []); }).catch((e) => { if (active) setError(errorText(e, 'Unable to load Work Orders')); }); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; void egvoxApi<{ items: WorkOrderRow[] }>('/work-orders').then((r) => { if (active) setItems(r.items || []); }).catch((e) => { if (active) setError(errorText(e, (id?'Tidak dapat memuat Work Order':'Unable to load Work Orders'))); }); return () => { active = false; }; }, [id]);
   const funded = (items || []).filter((w) => ['funding_confirmed', 'active'].includes(w.status));
   return <section className={card}><h2 className="font-bold">{id ? 'Upload privat' : 'Private uploads'}</h2>
     <p className="mt-1 text-xs text-[var(--egvox-text-muted)]">{id ? 'Upload video hanya untuk Work Order yang sudah didanai.' : 'Upload video only for funded Work Orders.'}</p>
@@ -116,35 +117,36 @@ type QueueItem = Version & { work_order_id: string; work_order_code: string | nu
 type Queue = { items: QueueItem[]; counts: Record<string, number>; scanner_configured: boolean; storage_configured: boolean };
 type AccessLog = { events: { action: string; purpose: string | null; actor_user_id: string | null; created_at: string }[]; grants: { id: string; grantee_user_id: string; purpose: string; reason: string; expires_at: string; revoked_at: string | null }[] };
 export const AdminMediaQueueView: React.FC = () => {
+  const { locale } = useAppState(); const id = locale === 'id';
   const [status, setStatus] = useState<'human_review' | 'quarantined' | 'technical_validation' | 'rejected' | 'all'>('human_review');
   const [queue, setQueue] = useState<Queue | null>(null); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const [selected, setSelected] = useState<QueueItem | null>(null); const [log, setLog] = useState<AccessLog | null>(null);
   const [reason, setReason] = useState(''); const [grant, setGrant] = useState({ grantee_user_id: '', purpose: 'vendor_review', reason: '', expires_in_hours: '24' });
   const load = useCallback(async (s: string) => egvoxApi<Queue>('/admin/media/queue?status=' + s), []);
-  useEffect(() => { let active = true; void load(status).then((r) => { if (active) { setQueue(r); setError(''); } }).catch((e) => { if (active) setError(errorText(e, 'Unable to load queue')); }); return () => { active = false; }; }, [status, load]);
-  const select = async (item: QueueItem) => { setSelected(item); setLog(null); try { setLog(await egvoxApi<AccessLog>('/admin/media/versions/' + item.id + '/access-log')); } catch (e) { setError(errorText(e, 'Unable to load access log')); } };
-  const act = async (fn: () => Promise<unknown>, ok: string) => { setError(''); setNotice(''); try { await fn(); setNotice(ok); setQueue(await load(status)); if (selected) await select(selected); } catch (e) { setError(errorText(e, 'Action failed')); } };
+  useEffect(() => { let active = true; void load(status).then((r) => { if (active) { setQueue(r); setError(''); } }).catch((e) => { if (active) setError(errorText(e, (id?'Tidak dapat memuat antrean':'Unable to load queue'))); }); return () => { active = false; }; }, [id, status, load]);
+  const select = async (item: QueueItem) => { setSelected(item); setLog(null); try { setLog(await egvoxApi<AccessLog>('/admin/media/versions/' + item.id + '/access-log')); } catch (e) { setError(errorText(e, (id?'Tidak dapat memuat log akses':'Unable to load access log'))); } };
+  const act = async (fn: () => Promise<unknown>, ok: string) => { setError(''); setNotice(''); try { await fn(); setNotice(ok); setQueue(await load(status)); if (selected) await select(selected); } catch (e) { setError(errorText(e, (id?'Aksi gagal':'Action failed'))); } };
   return <div className="space-y-5">
-    <section className={card}><h1 className="text-xl font-bold">Private media — quarantine & QA queue</h1>
-      <p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">Technical validation results, audited QA access, access grants and retention. Accept/rework/reject decisions are recorded on review batches in Data QA & Acceptance.</p>
-      {queue && <p className="mt-2 text-xs">Storage configured: <strong>{String(queue.storage_configured)}</strong> · Malware scanner: <strong>{queue.scanner_configured ? 'active' : 'not configured (fail closed)'}</strong> · {Object.entries(queue.counts).map(([k, v]) => `${k.replaceAll('_', ' ')} ${v}`).join(' · ') || 'no media'}</p>}
-      <div className="mt-3 flex flex-wrap gap-2">{(['human_review', 'quarantined', 'technical_validation', 'rejected', 'all'] as const).map((s) => <button key={s} type="button" onClick={() => { if (s !== status) { setQueue(null); setSelected(null); setStatus(s); } }} className={status === s ? primaryBtn : secondaryBtn}>{s.replaceAll('_', ' ')}</button>)}</div></section>
+    <section className={card}><h1 className="text-xl font-bold">{id?'Media privat — karantina & antrean QA':'Private media — quarantine & QA queue'}</h1>
+      <p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">{id?'Hasil validasi teknis, akses QA teraudit, pemberian akses, dan retensi. Keputusan terima/rework/tolak dicatat pada batch review di Data QA & Acceptance.':'Technical validation results, audited QA access, access grants and retention. Accept/rework/reject decisions are recorded on review batches in Data QA & Acceptance.'}</p>
+      {queue && <p className="mt-2 text-xs">{id ? 'Penyimpanan terkonfigurasi' : 'Storage configured'}: <strong>{queue.storage_configured ? (id ? 'ya' : 'yes') : (id ? 'tidak' : 'no')}</strong> · {id ? 'Pemindai malware' : 'Malware scanner'}: <strong>{queue.scanner_configured ? (id ? 'aktif' : 'active') : (id ? 'belum dikonfigurasi (fail closed)' : 'not configured (fail closed)')}</strong> · {Object.entries(queue.counts).map(([k, v]) => `${statusLabel(k, locale)} ${v}`).join(' · ') || (id ? 'belum ada media' : 'no media')}</p>}
+      <div className="mt-3 flex flex-wrap gap-2">{(['human_review', 'quarantined', 'technical_validation', 'rejected', 'all'] as const).map((s) => <button key={s} type="button" onClick={() => { if (s !== status) { setQueue(null); setSelected(null); setStatus(s); } }} className={status === s ? primaryBtn : secondaryBtn}>{statusLabel(s, locale)}</button>)}</div></section>
     <Notice error={error} notice={notice} />
     {!queue ? <LoadingBlock /> : <section className={card}><div className="divide-y divide-[var(--egvox-border-default)]">{queue.items.map((i) =>
       <button key={i.id} type="button" onClick={() => void select(i)} className="flex w-full flex-wrap items-center justify-between gap-2 py-2 text-left text-sm"><span><span className="font-semibold">{i.work_order_code || i.work_order_id.slice(0, 8)}</span> · {i.original_filename} v{i.version}<span className="block text-xs text-[var(--egvox-text-muted)]">{formatBytes(i.size_bytes)} · scan {i.scan_result}{i.status_reason ? ' · ' + i.status_reason : ''}</span></span><StatusPill value={i.status} /></button>)}</div>
-      {!queue.items.length && <p className="text-sm text-[var(--egvox-text-muted)]">No media in this state.</p>}</section>}
+      {!queue.items.length && <p className="text-sm text-[var(--egvox-text-muted)]">{id?'Tidak ada media dalam status ini.':'No media in this state.'}</p>}</section>}
     {selected && <section className={card + ' space-y-4'}><h2 className="font-bold">{selected.original_filename} · v{selected.version}</h2>
-      <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><label className="text-xs font-semibold">QA access reason (logged)<input value={reason} onChange={(e) => setReason(e.target.value)} className={input} /></label>
-        <button type="button" disabled={reason.trim().length < 5} className={primaryBtn} onClick={() => void act(() => openDownload(selected.id, 'qa_review', reason), 'Temporary QA link opened and logged.')}>Open for QA review</button></div>
-      {selected.status === 'quarantined' && <button type="button" className={secondaryBtn} onClick={() => void act(() => egvoxApi('/admin/media/versions/' + selected.id + '/revalidate', { method: 'POST', body: '{}' }), 'Validation requeued.')}>Re-run technical validation</button>}
-      <form className="grid gap-3 md:grid-cols-4" onSubmit={(e) => { e.preventDefault(); void act(() => egvoxApi('/admin/media/versions/' + selected.id + '/grants', { method: 'POST', body: JSON.stringify({ ...grant, expires_in_hours: Number(grant.expires_in_hours) }) }), 'Access grant created.'); }}>
-        <label className="text-xs font-semibold md:col-span-2">Grantee user ID<input required pattern="[0-9a-f-]{36}" value={grant.grantee_user_id} onChange={(e) => setGrant({ ...grant, grantee_user_id: e.target.value })} className={input} /></label>
-        <label className="text-xs font-semibold">Purpose<select value={grant.purpose} onChange={(e) => setGrant({ ...grant, purpose: e.target.value })} className={input}>{['vendor_review', 'qa_review', 'delivery', 'break_glass'].map((p) => <option key={p}>{p}</option>)}</select></label>
-        <label className="text-xs font-semibold">Hours (≤720)<input type="number" min={1} max={720} value={grant.expires_in_hours} onChange={(e) => setGrant({ ...grant, expires_in_hours: e.target.value })} className={input} /></label>
-        <label className="text-xs font-semibold md:col-span-3">Reason<input required minLength={5} value={grant.reason} onChange={(e) => setGrant({ ...grant, reason: e.target.value })} className={input} /></label>
-        <div className="flex items-end"><button className={primaryBtn}>Grant access (MFA)</button></div></form>
-      {log ? <div className="grid gap-4 md:grid-cols-2"><div><h3 className="text-sm font-semibold">Grants</h3>{log.grants.map((g) => <div key={g.id} className="mt-1 flex items-center justify-between gap-2 text-xs"><span>{g.purpose} · {g.grantee_user_id.slice(0, 8)} · {g.revoked_at ? 'revoked' : 'until ' + new Date(g.expires_at).toLocaleString()}</span>{!g.revoked_at && <button type="button" className={secondaryBtn} onClick={() => void act(() => egvoxApi('/admin/media/grants/' + g.id + '/revoke', { method: 'POST', body: '{}' }), 'Grant revoked.')}>Revoke</button>}</div>)}{!log.grants.length && <p className="text-xs text-[var(--egvox-text-muted)]">No grants.</p>}</div>
-        <div><h3 className="text-sm font-semibold">Access log</h3>{log.events.map((ev, n) => <p key={n} className="text-xs">{new Date(ev.created_at).toLocaleString()} · {ev.action.replaceAll('_', ' ')}{ev.purpose ? ' · ' + ev.purpose : ''}</p>)}</div></div> : <LoadingBlock />}
+      <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><label className="text-xs font-semibold">{id?'Alasan akses QA (dicatat)':'QA access reason (logged)'}<input value={reason} onChange={(e) => setReason(e.target.value)} className={input} /></label>
+        <button type="button" disabled={reason.trim().length < 5} className={primaryBtn} onClick={() => void act(() => openDownload(selected.id, 'qa_review', reason), (id?'Tautan QA sementara dibuka dan dicatat.':'Temporary QA link opened and logged.'))}>{id?'Buka untuk review QA':'Open for QA review'}</button></div>
+      {selected.status === 'quarantined' && <button type="button" className={secondaryBtn} onClick={() => void act(() => egvoxApi('/admin/media/versions/' + selected.id + '/revalidate', { method: 'POST', body: '{}' }), (id?'Validasi dijadwalkan ulang.':'Validation requeued.'))}>{id?'Jalankan ulang validasi teknis':'Re-run technical validation'}</button>}
+      <form className="grid gap-3 md:grid-cols-4" onSubmit={(e) => { e.preventDefault(); void act(() => egvoxApi('/admin/media/versions/' + selected.id + '/grants', { method: 'POST', body: JSON.stringify({ ...grant, expires_in_hours: Number(grant.expires_in_hours) }) }), (id?'Akses diberikan.':'Access grant created.')); }}>
+        <label className="text-xs font-semibold md:col-span-2">{id?'ID pengguna penerima':'Grantee user ID'}<input required pattern="[0-9a-f-]{36}" value={grant.grantee_user_id} onChange={(e) => setGrant({ ...grant, grantee_user_id: e.target.value })} className={input} /></label>
+        <label className="text-xs font-semibold">{id?'Tujuan':'Purpose'}<select value={grant.purpose} onChange={(e) => setGrant({ ...grant, purpose: e.target.value })} className={input}>{['vendor_review', 'qa_review', 'delivery', 'break_glass'].map((p) => <option key={p}>{p}</option>)}</select></label>
+        <label className="text-xs font-semibold">{id?'Jam (≤720)':'Hours (≤720)'}<input type="number" min={1} max={720} value={grant.expires_in_hours} onChange={(e) => setGrant({ ...grant, expires_in_hours: e.target.value })} className={input} /></label>
+        <label className="text-xs font-semibold md:col-span-3">{id?'Alasan':'Reason'}<input required minLength={5} value={grant.reason} onChange={(e) => setGrant({ ...grant, reason: e.target.value })} className={input} /></label>
+        <div className="flex items-end"><button className={primaryBtn}>{id?'Berikan akses (MFA)':'Grant access (MFA)'}</button></div></form>
+      {log ? <div className="grid gap-4 md:grid-cols-2"><div><h3 className="text-sm font-semibold">{id?'Akses yang diberikan':'Grants'}</h3>{log.grants.map((g) => <div key={g.id} className="mt-1 flex items-center justify-between gap-2 text-xs"><span>{g.purpose} · {g.grantee_user_id.slice(0, 8)} · {g.revoked_at ? 'revoked' : 'until ' + new Date(g.expires_at).toLocaleString()}</span>{!g.revoked_at && <button type="button" className={secondaryBtn} onClick={() => void act(() => egvoxApi('/admin/media/grants/' + g.id + '/revoke', { method: 'POST', body: '{}' }), (id?'Akses dicabut.':'Grant revoked.'))}>{id?'Cabut':'Revoke'}</button>}</div>)}{!log.grants.length && <p className="text-xs text-[var(--egvox-text-muted)]">{id?'Belum ada akses.':'No grants.'}</p>}</div>
+        <div><h3 className="text-sm font-semibold">{id?'Log akses':'Access log'}</h3>{log.events.map((ev, n) => <p key={n} className="text-xs">{new Date(ev.created_at).toLocaleString()} · {statusLabel(ev.action, locale)}{ev.purpose ? ' · ' + ev.purpose : ''}</p>)}</div></div> : <LoadingBlock />}
     </section>}
   </div>;
 };

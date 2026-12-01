@@ -1,13 +1,15 @@
 from contextlib import asynccontextmanager
 import asyncio
+import json
 import logging
 import asyncpg
 from uuid import uuid4
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from shared.config import settings
+from shared.i18n import localize, request_locale
 from domains.identity.api.router import router as identity_router
 from domains.organizations.api.router import router as organizations_router
 from domains.content.api.router import router as content_router
@@ -79,12 +81,29 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="EgvoX API", version="1.0.0",
     openapi_url="/api/v1/openapi.json", docs_url="/api/v1/docs", redoc_url=None, lifespan=lifespan)
 
+async def _localized_error(response):
+    """PRD §13.2: return known error messages in Bahasa Indonesia for Indonesian clients (codes stay unchanged)."""
+    body = b"".join([chunk async for chunk in response.body_iterator])
+    try:
+        payload = json.loads(body)
+        error = payload.get("error") if isinstance(payload, dict) else None
+        if isinstance(error, dict) and isinstance(error.get("message"), str):
+            error["message"] = localize(error["message"], "id")
+            body = json.dumps(payload).encode()
+    except ValueError:
+        pass
+    headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
+    return Response(content=body, status_code=response.status_code, headers=headers, media_type="application/json")
+
+
 @app.middleware("http")
 async def request_context(request: Request, call_next):
     candidate = request.headers.get("x-request-id", "")
     request_id = candidate if candidate and len(candidate) <= 128 and all(c.isalnum() or c in "._:-" for c in candidate) else str(uuid4())
     request.state.request_id = request_id
     response = await call_next(request)
+    if response.status_code >= 400 and request_locale(request) == "id" and response.headers.get("content-type", "").startswith("application/json"):
+        response = await _localized_error(response)
     response.headers["X-Request-ID"] = request_id
     logger.info("request_complete", extra={"request_id": request_id, "method": request.method,
         "path": request.url.path, "status_code": response.status_code})
@@ -92,7 +111,7 @@ async def request_context(request: Request, call_next):
 
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key"])
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "Accept-Language"])
 
 @app.exception_handler(HTTPException)
 async def http_error(request: Request, exc: HTTPException):

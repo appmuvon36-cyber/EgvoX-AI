@@ -1,6 +1,8 @@
 'use client';
 // Shared Phase 07 UI helpers in the existing Web PWA visual language (tokens: --egvox-*, brand teal #027F86).
 import React from 'react';
+import { statusLabel } from '@/packages/i18n/status-labels';
+import { useAppState } from '@/lib/hooks/useAppState';
 
 export const card = 'rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-5';
 export const input = 'mt-1 w-full rounded-lg border bg-[var(--egvox-bg-canvas)] p-2 text-sm';
@@ -44,8 +46,11 @@ export const Notice: React.FC<{ error?: string; notice?: string }> = ({ error, n
 
 export const LoadingBlock: React.FC = () => <div className="h-40 animate-pulse rounded-2xl bg-[var(--egvox-bg-subtle)]" />;
 
-export const StatusPill: React.FC<{ value: string }> = ({ value }) =>
-  <span className="rounded-lg bg-[var(--egvox-bg-subtle)] px-2.5 py-1 text-[11px] font-semibold">{value.replaceAll('_', ' ')}</span>;
+export const StatusPill: React.FC<{ value: string }> = ({ value }) => {
+  const { locale } = useAppState();
+  return <span className="rounded-lg bg-[var(--egvox-bg-subtle)] px-2.5 py-1 text-[11px] font-semibold">{statusLabel(value, locale)}</span>;
+};
+export { statusLabel };
 
 export type FeeVersion = {
   currency: string; freelancer_gross_minor: number; platform_fee_minor: number; platform_fee_payer: string; admin_fee_minor?: number | null; transaction_fee_minor?: number | null;

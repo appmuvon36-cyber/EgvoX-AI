@@ -43,7 +43,7 @@ export const SpecFieldsTable: React.FC<{ fields: Field[]; values: Fields; locale
     <tbody>{shown.map((f) => { const v = values[f.key]; return <tr key={f.key} className="border-t border-[var(--egvox-border-default)] align-top">
       <td className="py-2 pr-2 font-semibold">{id ? f.label_id : f.label_en}</td>
       <td className="py-2 pr-2">{onChange ? <select value={v?.requirement || ''} onChange={(e) => e.target.value ? set(f.key, { requirement: e.target.value as FieldValue['requirement'] }) : onChange(Object.fromEntries(Object.entries(values).filter(([k]) => k !== f.key)))} className={input + ' mt-0'}>
-        <option value="">{id ? '(tidak dipakai)' : '(not used)'}</option><option value="required">required</option><option value="optional">optional</option><option value="not_applicable">not applicable</option></select> : <StatusPill value={v?.requirement || ''} />}</td>
+        <option value="">{id ? '(tidak dipakai)' : '(not used)'}</option><option value="required">{id ? 'wajib' : 'required'}</option><option value="optional">{id ? 'opsional' : 'optional'}</option><option value="not_applicable">{id ? 'tidak berlaku' : 'not applicable'}</option></select> : <StatusPill value={v?.requirement || ''} />}</td>
       <td className="py-2">{!onChange ? valueText(v?.value) : !v || v.requirement === 'not_applicable' ? <span className="text-[var(--egvox-text-muted)]">—</span>
         : f.kind === 'enum' ? <select value={String(v.value ?? '')} onChange={(e) => set(f.key, { value: e.target.value || null })} className={input + ' mt-0'}><option value="">—</option>{f.allowed.map((a) => <option key={a}>{a}</option>)}</select>
         : f.kind === 'enum_multi' ? <div className="flex flex-wrap gap-2">{f.allowed.map((a) => { const list = Array.isArray(v.value) ? v.value as string[] : []; return <label key={a} className="inline-flex items-center gap-1"><input type="checkbox" checked={list.includes(a)} onChange={(e) => set(f.key, { value: e.target.checked ? [...list, a] : list.filter((x) => x !== a) })} />{a}</label>; })}</div>
@@ -63,10 +63,10 @@ export const VendorCaptureSpecsView: React.FC = () => {
   useEffect(() => { let active = true; void (async () => { try { const v = await activeVendorOrg(); if (!active || !v) { setSpecs([]); return; } setOrg(v);
     const [p, t] = await Promise.all([egvoxApi<{ items: Project[] }>('/vendor/projects?organization_id=' + v.id), egvoxApi<{ items: Template[] }>('/capture/templates')]);
     if (!active) return; setProjects(p.items || []); setTemplates((t.items || []).filter((x) => x.status === 'active')); setProjectId((p.items || [])[0]?.id || ''); if (!(p.items || []).length) setSpecs([]);
-  } catch (e) { if (active) setError(errorText(e, 'Unable to load projects')); } })(); return () => { active = false; }; }, []);
+  } catch (e) { if (active) setError(errorText(e, (id?'Tidak dapat memuat proyek':'Unable to load projects'))); } })(); return () => { active = false; }; }, [id]);
   const load = useCallback(async (pid: string) => (await egvoxApi<{ items: Spec[] }>('/vendor/projects/' + pid + '/capture-specs')).items || [], []);
-  useEffect(() => { if (!projectId) return; let active = true; void load(projectId).then((r) => { if (active) setSpecs(r); }).catch((e) => { if (active) setError(errorText(e, 'Unable to load specifications')); }); return () => { active = false; }; }, [projectId, load]);
-  const act = async (fn: () => Promise<unknown>, ok: string) => { setError(''); setNotice(''); try { await fn(); setNotice(ok); const next = await load(projectId); setSpecs(next); if (editing) { const e = next.find((s) => s.id === editing.id) || null; setEditing(e); if (e) setDraft(e.draft_fields); } } catch (e) { setError(errorText(e, 'Action failed')); } };
+  useEffect(() => { if (!projectId) return; let active = true; void load(projectId).then((r) => { if (active) setSpecs(r); }).catch((e) => { if (active) setError(errorText(e, (id?'Tidak dapat memuat spesifikasi':'Unable to load specifications'))); }); return () => { active = false; }; }, [id, projectId, load]);
+  const act = async (fn: () => Promise<unknown>, ok: string) => { setError(''); setNotice(''); try { await fn(); setNotice(ok); const next = await load(projectId); setSpecs(next); if (editing) { const e = next.find((s) => s.id === editing.id) || null; setEditing(e); if (e) setDraft(e.draft_fields); } } catch (e) { setError(errorText(e, (id?'Aksi gagal':'Action failed'))); } };
   if (!org && specs === null && !error) return <LoadingBlock />;
   return <div className="space-y-5">
     <section className={card}><h2 className="font-bold">{id ? 'Spesifikasi capture' : 'Capture specifications'}</h2>
@@ -113,8 +113,8 @@ export const WorkOrderCaptureSection: React.FC<{ workOrderId: string }> = ({ wor
   const [bind, setBind] = useState({ spec: '', sop: '', change: '' }); const [sops, setSops] = useState<SopVersion[]>([]);
   const [session, setSession] = useState({ title: '', planned_start: '', location_country: '', location_city: '', camera_mounting: '' });
   const load = useCallback(async () => { const [cap, sub] = await Promise.all([egvoxApi<CaptureState>('/work-orders/' + workOrderId + '/capture'), egvoxApi<{ summary: Summary }>('/work-orders/' + workOrderId + '/submissions')]); return { cap, sub: sub.summary }; }, [workOrderId]);
-  useEffect(() => { let active = true; void load().then(({ cap, sub }) => { if (active) { setC(cap); setSummary(sub); } }).catch((e) => { if (active) setError(errorText(e, 'Unable to load capture data')); }); return () => { active = false; }; }, [load]);
-  const act = async (fn: () => Promise<unknown>, ok: string) => { setError(''); setNotice(''); try { await fn(); setNotice(ok); const r = await load(); setC(r.cap); setSummary(r.sub); } catch (e) { setError(errorText(e, 'Action failed')); } };
+  useEffect(() => { let active = true; void load().then(({ cap, sub }) => { if (active) { setC(cap); setSummary(sub); } }).catch((e) => { if (active) setError(errorText(e, (id?'Tidak dapat memuat data capture':'Unable to load capture data'))); }); return () => { active = false; }; }, [id, load]);
+  const act = async (fn: () => Promise<unknown>, ok: string) => { setError(''); setNotice(''); try { await fn(); setNotice(ok); const r = await load(); setC(r.cap); setSummary(r.sub); } catch (e) { setError(errorText(e, (id?'Aksi gagal':'Action failed'))); } };
   const pickSpec = (versionId: string) => { setBind({ ...bind, spec: versionId, sop: '' }); setSops(c?.available_spec_versions.find((x) => x.version_id === versionId)?.sop_versions || []); };
   if (!c) return <section className={card}><h2 className="font-bold">{id ? 'Spesifikasi capture' : 'Capture specification'}</h2>{error ? <Notice error={error} /> : <LoadingBlock />}</section>;
   const contributor = c.viewer_role === 'contributor'; const b = c.binding;
@@ -169,7 +169,7 @@ export const VendorCollectionDashboard: React.FC = () => {
   const { locale } = useAppState(); const id = locale === 'id';
   const [data, setData] = useState<{ work_orders: DashWO[]; totals: Summary; note: string } | null>(null); const [error, setError] = useState('');
   useEffect(() => { let active = true; void (async () => { try { const v = await activeVendorOrg(); if (!v) { if (active) setData({ work_orders: [], totals: { submitted_files: 0, by_status: {}, validated_duration_ms: 0 }, note: '' }); return; }
-    const r = await egvoxApi<{ work_orders: DashWO[]; totals: Summary; note: string }>('/vendor/organizations/' + v.id + '/collection-dashboard'); if (active) setData(r); } catch (e) { if (active) setError(errorText(e, 'Unable to load dashboard')); } })(); return () => { active = false; }; }, []);
+    const r = await egvoxApi<{ work_orders: DashWO[]; totals: Summary; note: string }>('/vendor/organizations/' + v.id + '/collection-dashboard'); if (active) setData(r); } catch (e) { if (active) setError(errorText(e, (id?'Tidak dapat memuat dasbor':'Unable to load dashboard'))); } })(); return () => { active = false; }; }, [id]);
   return <section className={card}><h2 className="font-bold">{id ? 'Dashboard koleksi' : 'Collection dashboard'}</h2><Notice error={error} />
     {!data ? (!error && <LoadingBlock />) : <><div className="mt-3 grid gap-3 sm:grid-cols-4">{[[id ? 'File disubmit' : 'Files submitted', String(data.totals.submitted_files)], [id ? 'Menunggu QA' : 'Awaiting QA', String(data.totals.by_status.human_review || 0)], [id ? 'Karantina' : 'Quarantined', String((data.totals.by_status.quarantined || 0) + (data.totals.by_status.technical_validation || 0))], [id ? 'Durasi tervalidasi' : 'Validated duration', duration(data.totals.validated_duration_ms)]].map(([l, v]) =>
       <div key={l} className="rounded-xl border border-[var(--egvox-border-default)] p-3"><p className="text-xs text-[var(--egvox-text-muted)]">{l}</p><p className="mt-1 text-lg font-bold tabular-nums">{v}</p></div>)}</div>
@@ -179,7 +179,7 @@ export const VendorCollectionDashboard: React.FC = () => {
 export const FreelancerCollectionView: React.FC = () => {
   const { locale } = useAppState(); const id = locale === 'id';
   const [items, setItems] = useState<DashWO[] | null>(null); const [error, setError] = useState('');
-  useEffect(() => { let active = true; void egvoxApi<{ work_orders: DashWO[] }>('/freelancer/collection-dashboard').then((r) => { if (active) setItems(r.work_orders || []); }).catch((e) => { if (active) setError(errorText(e, 'Unable to load collection status')); }); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; void egvoxApi<{ work_orders: DashWO[] }>('/freelancer/collection-dashboard').then((r) => { if (active) setItems(r.work_orders || []); }).catch((e) => { if (active) setError(errorText(e, (id?'Tidak dapat memuat status koleksi':'Unable to load collection status'))); }); return () => { active = false; }; }, [id]);
   return <section className={card}><h2 className="font-bold">{id ? 'Status koleksi saya' : 'My collection status'}</h2>
     <p className="mt-1 text-xs text-[var(--egvox-text-muted)]">{id ? 'Akui spesifikasi, rencanakan sesi capture, unggah video, dan pantau status review.' : 'Acknowledge the specification, plan capture sessions, upload video and track review status.'}</p>
     <Notice error={error} />{items === null ? (!error && <LoadingBlock />) : <DashRows items={items} locale={locale} contributor />}</section>;
@@ -187,46 +187,47 @@ export const FreelancerCollectionView: React.FC = () => {
 
 // ------------------------------------------------------------------------------------------- operations/admin
 export const AdminCaptureView: React.FC = () => {
+  const { locale } = useAppState(); const id = locale === 'id';
   const { fields, taxonomy: initialTax } = useCatalog();
   const [taxonomy, setTaxonomy] = useState<TaxNode[]>([]); const [templates, setTemplates] = useState<Template[]>([]); const [overview, setOverview] = useState<Record<string, number> | null>(null);
   const [node, setNode] = useState({ slug: '', parent_id: '', label_en: '', label_id: '', sensitive: false }); const [tpl, setTpl] = useState({ slug: '', name: '', description: '' }); const [tplFields, setTplFields] = useState<Fields>({});
   const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const fetchAll = useCallback(async () => { const [t, tp, o] = await Promise.all([egvoxApi<{ items: TaxNode[] }>('/capture/taxonomy'), egvoxApi<{ items: Template[] }>('/capture/templates'), egvoxApi<Record<string, number>>('/admin/capture/overview')]); return { t: t.items || [], tp: tp.items || [], o }; }, []);
   const apply = (d: Awaited<ReturnType<typeof fetchAll>>) => { setTaxonomy(d.t); setTemplates(d.tp); setOverview(d.o); };
-  useEffect(() => { let active = true; void fetchAll().then((d) => { if (active) { setTaxonomy(d.t); setTemplates(d.tp); setOverview(d.o); } }).catch((e) => { if (active) setError(errorText(e, 'Unable to load capture operations')); }); return () => { active = false; }; }, [fetchAll]);
-  const act = async (fn: () => Promise<unknown>, ok: string) => { setError(''); setNotice(''); try { await fn(); setNotice(ok); apply(await fetchAll()); } catch (e) { setError(errorText(e, 'Action failed')); } };
+  useEffect(() => { let active = true; void fetchAll().then((d) => { if (active) { setTaxonomy(d.t); setTemplates(d.tp); setOverview(d.o); } }).catch((e) => { if (active) setError(errorText(e, (id?'Tidak dapat memuat operasi capture':'Unable to load capture operations'))); }); return () => { active = false; }; }, [id, fetchAll]);
+  const act = async (fn: () => Promise<unknown>, ok: string) => { setError(''); setNotice(''); try { await fn(); setNotice(ok); apply(await fetchAll()); } catch (e) { setError(errorText(e, (id?'Aksi gagal':'Action failed'))); } };
   const tax = taxonomy.length ? taxonomy : initialTax;
   return <div className="space-y-5">
-    <section className={card}><h1 className="text-xl font-bold">Capture specification & collection operations</h1>
+    <section className={card}><h1 className="text-xl font-bold">{id?'Operasi spesifikasi capture & koleksi':'Capture specification & collection operations'}</h1>
       {overview && <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">{Object.entries(overview).map(([k, v]) => <div key={k} className="rounded-xl border border-[var(--egvox-border-default)] p-3"><p className="text-[11px] text-[var(--egvox-text-muted)]">{k.replaceAll('_', ' ')}</p><p className="text-lg font-bold tabular-nums">{v}</p></div>)}</div>}</section>
     <Notice error={error} notice={notice} />
-    <section className={card}><h2 className="font-bold">Capture taxonomy</h2>
+    <section className={card}><h2 className="font-bold">{id?'Taksonomi capture':'Capture taxonomy'}</h2>
       <div className="mt-2 space-y-1">{tax.map((t) => <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 text-sm" style={{ paddingLeft: (t.level - 1) * 16 }}>
-        <span>{t.label_en} <span className="text-xs text-[var(--egvox-text-muted)]">/ {t.label_id} · {t.slug}{t.sensitive ? ' · sensitive' : ''}</span></span>
+        <span>{id ? t.label_id : t.label_en} <span className="text-xs text-[var(--egvox-text-muted)]">/ {id ? t.label_en : t.label_id} · {t.slug}{t.sensitive ? (id ? ' · sensitif' : ' · sensitive') : ''}</span></span>
         <span className="flex items-center gap-2"><StatusPill value={t.status} />
-          {t.sensitive && !t.policy_reviewed_at && <button type="button" className={secondaryBtn} onClick={() => void act(() => egvoxApi('/admin/capture/taxonomy/' + t.id, { method: 'PATCH', body: JSON.stringify({ policy_reviewed: true }) }), 'Policy review recorded.')}>Record policy review</button>}
-          <button type="button" className={secondaryBtn} onClick={() => void act(() => egvoxApi('/admin/capture/taxonomy/' + t.id, { method: 'PATCH', body: JSON.stringify({ status: t.status === 'active' ? 'inactive' : 'active' }) }), 'Category updated.')}>{t.status === 'active' ? 'Deactivate' : 'Activate'}</button></span></div>)}</div>
-      <form className="mt-4 grid gap-2 md:grid-cols-6" onSubmit={(e) => { e.preventDefault(); void act(() => egvoxApi('/admin/capture/taxonomy', { method: 'POST', body: JSON.stringify({ ...node, parent_id: node.parent_id || null }) }), 'Category added.'); }}>
+          {t.sensitive && !t.policy_reviewed_at && <button type="button" className={secondaryBtn} onClick={() => void act(() => egvoxApi('/admin/capture/taxonomy/' + t.id, { method: 'PATCH', body: JSON.stringify({ policy_reviewed: true }) }), (id?'Review kebijakan tercatat.':'Policy review recorded.'))}>{id?'Catat review kebijakan':'Record policy review'}</button>}
+          <button type="button" className={secondaryBtn} onClick={() => void act(() => egvoxApi('/admin/capture/taxonomy/' + t.id, { method: 'PATCH', body: JSON.stringify({ status: t.status === 'active' ? 'inactive' : 'active' }) }), (id?'Kategori diperbarui.':'Category updated.'))}>{t.status === 'active' ? (id ? 'Nonaktifkan' : 'Deactivate') : (id ? 'Aktifkan' : 'Activate')}</button></span></div>)}</div>
+      <form className="mt-4 grid gap-2 md:grid-cols-6" onSubmit={(e) => { e.preventDefault(); void act(() => egvoxApi('/admin/capture/taxonomy', { method: 'POST', body: JSON.stringify({ ...node, parent_id: node.parent_id || null }) }), (id?'Kategori ditambahkan.':'Category added.')); }}>
         <input required placeholder="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" value={node.slug} onChange={(e) => setNode({ ...node, slug: e.target.value })} className={input} />
-        <select value={node.parent_id} onChange={(e) => setNode({ ...node, parent_id: e.target.value })} className={input}><option value="">(top level)</option>{tax.filter((t) => t.level < 3).map((t) => <option key={t.id} value={t.id}>{'— '.repeat(t.level - 1)}{t.label_en}</option>)}</select>
-        <input required placeholder="Label (EN)" value={node.label_en} onChange={(e) => setNode({ ...node, label_en: e.target.value })} className={input} />
-        <input required placeholder="Label (ID)" value={node.label_id} onChange={(e) => setNode({ ...node, label_id: e.target.value })} className={input} />
-        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={node.sensitive} onChange={(e) => setNode({ ...node, sensitive: e.target.checked })} />Sensitive (needs policy review)</label>
-        <button className={primaryBtn}>Add</button></form></section>
-    <section className={card + ' space-y-3'}><h2 className="font-bold">Capture specification templates</h2>
-      {templates.map((t) => <p key={t.id} className="text-sm">{t.name} <span className="text-xs text-[var(--egvox-text-muted)]">· {t.slug} · v{t.current_version} · {Object.keys(t.fields || {}).length} fields</span></p>)}
-      {!templates.length && <p className="text-sm text-[var(--egvox-text-muted)]">No templates yet.</p>}
-      <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); void act(async () => { await egvoxApi('/admin/capture/templates', { method: 'POST', body: JSON.stringify({ ...tpl, fields: Object.fromEntries(Object.entries(tplFields).map(([k, v]) => [k, { requirement: v.requirement }])) }) }); setTpl({ slug: '', name: '', description: '' }); setTplFields({}); }, 'Template published.'); }}>
+        <select value={node.parent_id} onChange={(e) => setNode({ ...node, parent_id: e.target.value })} className={input}><option value="">{id?'(tingkat atas)':'(top level)'}</option>{tax.filter((t) => t.level < 3).map((t) => <option key={t.id} value={t.id}>{'— '.repeat(t.level - 1)}{id ? t.label_id : t.label_en}</option>)}</select>
+        <input required placeholder={id?'Label (EN)':'Label (EN)'} value={node.label_en} onChange={(e) => setNode({ ...node, label_en: e.target.value })} className={input} />
+        <input required placeholder={id?'Label (ID)':'Label (ID)'} value={node.label_id} onChange={(e) => setNode({ ...node, label_id: e.target.value })} className={input} />
+        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={node.sensitive} onChange={(e) => setNode({ ...node, sensitive: e.target.checked })} />{id?'Sensitif (perlu review kebijakan)':'Sensitive (needs policy review)'}</label>
+        <button className={primaryBtn}>{id?'Tambah':'Add'}</button></form></section>
+    <section className={card + ' space-y-3'}><h2 className="font-bold">{id?'Template spesifikasi capture':'Capture specification templates'}</h2>
+      {templates.map((t) => <p key={t.id} className="text-sm">{t.name} <span className="text-xs text-[var(--egvox-text-muted)]">· {t.slug} · v{t.current_version} · {Object.keys(t.fields || {}).length} field</span></p>)}
+      {!templates.length && <p className="text-sm text-[var(--egvox-text-muted)]">{id?'Belum ada template.':'No templates yet.'}</p>}
+      <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); void act(async () => { await egvoxApi('/admin/capture/templates', { method: 'POST', body: JSON.stringify({ ...tpl, fields: Object.fromEntries(Object.entries(tplFields).map(([k, v]) => [k, { requirement: v.requirement }])) }) }); setTpl({ slug: '', name: '', description: '' }); setTplFields({}); }, (id?'Template diterbitkan.':'Template published.')); }}>
         <div className="grid gap-2 md:grid-cols-3"><input required placeholder="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" value={tpl.slug} onChange={(e) => setTpl({ ...tpl, slug: e.target.value })} className={input} />
-          <input required minLength={3} placeholder="Name" value={tpl.name} onChange={(e) => setTpl({ ...tpl, name: e.target.value })} className={input} />
-          <input placeholder="Description" value={tpl.description} onChange={(e) => setTpl({ ...tpl, description: e.target.value })} className={input} /></div>
-        <p className="text-xs text-[var(--egvox-text-muted)]">Select fields and default requirement (templates carry no values).</p>
-        <div className="grid gap-1 md:grid-cols-2">{fields.map((f) => <label key={f.key} className="flex items-center justify-between gap-2 text-xs"><span>{f.label_en}</span>
+          <input required minLength={3} placeholder={id?'Nama':'Name'} value={tpl.name} onChange={(e) => setTpl({ ...tpl, name: e.target.value })} className={input} />
+          <input placeholder={id?'Deskripsi':'Description'} value={tpl.description} onChange={(e) => setTpl({ ...tpl, description: e.target.value })} className={input} /></div>
+        <p className="text-xs text-[var(--egvox-text-muted)]">{id?'Pilih field dan status default (template tidak berisi nilai).':'Select fields and default requirement (templates carry no values).'}</p>
+        <div className="grid gap-1 md:grid-cols-2">{fields.map((f) => <label key={f.key} className="flex items-center justify-between gap-2 text-xs"><span>{id ? f.label_id : f.label_en}</span>
           <select value={tplFields[f.key]?.requirement || ''} onChange={(e) => setTplFields(e.target.value ? { ...tplFields, [f.key]: { requirement: e.target.value as FieldValue['requirement'], value: null } } : Object.fromEntries(Object.entries(tplFields).filter(([k]) => k !== f.key)))} className={input + ' mt-0 w-40'}>
-            <option value="">(not in template)</option><option value="required">required</option><option value="optional">optional</option><option value="not_applicable">not applicable</option></select></label>)}</div>
-        <div><button className={primaryBtn} disabled={!Object.keys(tplFields).length}>Publish template</button></div></form>
+            <option value="">{id?'(tidak ada di template)':'(not in template)'}</option><option value="required">{id ? 'wajib' : 'required'}</option><option value="optional">{id ? 'opsional' : 'optional'}</option><option value="not_applicable">{id ? 'tidak berlaku' : 'not applicable'}</option></select></label>)}</div>
+        <div><button className={primaryBtn} disabled={!Object.keys(tplFields).length}>{id?'Terbitkan template':'Publish template'}</button></div></form>
     </section>
-    <section className={card}><h2 className="font-bold">Media submissions</h2><p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">Submitted files and their technical validation are in the Uploads / Quarantine modules; review batches, decisions and acceptance are in the Quality Assurance module.</p>
+    <section className={card}><h2 className="font-bold">{id?'Kiriman media':'Media submissions'}</h2><p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">{id?'File terkirim dan validasi teknisnya ada di modul Upload / Karantina; batch review, keputusan, dan penerimaan ada di modul Quality Assurance.':'Submitted files and their technical validation are in the Uploads / Quarantine modules; review batches, decisions and acceptance are in the Quality Assurance module.'}</p>
 </section>
   </div>;
 };

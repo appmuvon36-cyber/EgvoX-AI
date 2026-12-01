@@ -545,6 +545,7 @@ export const SuperAdminPortal: React.FC<{
       <BreakGlassAccessModal
         open={breakGlassOpen}
         onClose={() => setBreakGlassOpen(false)}
+        onOpenMedia={() => setActiveModule('media_qa')}
       />
     </div>
   );

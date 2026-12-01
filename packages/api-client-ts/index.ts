@@ -7,7 +7,7 @@ function apiErrorMessage(payload: { error?: { message?: unknown }; detail?: unkn
       .filter(Boolean);
     if (messages.length) return messages.join('; ');
   }
-  return 'Request failed';
+  return typeof document !== 'undefined' && document.documentElement.lang === 'id' ? 'Permintaan gagal' : 'Request failed';
 }
 function csrfToken(): string {
   if (typeof document === 'undefined') return '';
@@ -48,7 +48,7 @@ export async function egvoxAuth(action: string, body?: Record<string, unknown>) 
     body: JSON.stringify(body || {}),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data?.error?.message || 'Authentication failed');
+  if (!response.ok) throw new Error(data?.error?.message || (typeof document !== 'undefined' && document.documentElement.lang === 'id' ? 'Autentikasi gagal' : 'Authentication failed'));
   return data;
 }
 

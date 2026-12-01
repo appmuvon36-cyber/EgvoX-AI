@@ -1,4 +1,6 @@
 // Native primitives mirroring the Web PWA card / button / pill / notice patterns and tokens.
+import { statusLabel } from '../../../packages/i18n/status-labels';
+import { useI18n } from './i18n';
 import React from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,7 +23,7 @@ export const Button: React.FC<{ label: string; onPress: () => void; variant?: 'p
     <Text style={[s.buttonText, variant === 'secondary' && { color: colors.text }]}>{label}</Text>
   </Pressable>;
 
-export const Pill: React.FC<{ value: string }> = ({ value }) => <View style={s.pill}><Text style={s.pillText}>{value.replace(/_/g, ' ')}</Text></View>;
+export const Pill: React.FC<{ value: string }> = ({ value }) => { const { locale } = useI18n(); return <View style={s.pill}><Text style={s.pillText}>{statusLabel(value, locale)}</Text></View>; };
 export const H2: React.FC<{ children: React.ReactNode }> = ({ children }) => <Text style={s.h2}>{children}</Text>;
 export const Body: React.FC<{ children: React.ReactNode; muted?: boolean }> = ({ children, muted }) => <Text style={[s.body, muted && { color: colors.textMuted, fontSize: font.xs }]}>{children}</Text>;
 export const Field: React.FC<TextInputProps & { label: string }> = ({ label, style, ...props }) =>

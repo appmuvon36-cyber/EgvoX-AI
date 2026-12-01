@@ -5,5 +5,5 @@
     "noUnusedLocals": true,
     "skipLibCheck": true
   },
-  "include": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx", "../../packages/design-system/tokens.ts"]
+  "include": ["app/**/*.ts", "app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx", "../../packages/design-system/tokens.ts", "../../packages/i18n/status-labels.ts"]
 }

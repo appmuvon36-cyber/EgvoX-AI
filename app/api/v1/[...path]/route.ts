@@ -25,6 +25,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const headers = new Headers();
   const contentType = request.headers.get('content-type'); if (contentType) headers.set('content-type', contentType);
   const range = request.headers.get('range'); if (range) headers.set('range', range);
+  // PRD §13.2: API messages follow the site language (English root, Bahasa Indonesia under /id).
+  headers.set('accept-language', request.cookies.get('egvox_locale')?.value === 'id' ? 'id' : 'en');
   if (access && !isPublicRoute) headers.set('authorization', `Bearer ${access}`);
   if (publicInquiry) headers.set('origin', requestOrigin(request));
   headers.set('x-request-id', request.headers.get('x-request-id') || crypto.randomUUID());

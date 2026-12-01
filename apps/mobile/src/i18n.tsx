@@ -11,11 +11,15 @@ const deviceLocale = (): Locale => {
 };
 type Ctx = { locale: Locale; id: boolean; setLocale: (l: Locale) => void; t: (en: string, idText: string) => string; webUrl: (path: string) => string };
 const I18nContext = createContext<Ctx | null>(null);
+let active: Locale = deviceLocale();
+/** Locale for non-React callers (API client Accept-Language). */
+export const currentLocale = (): Locale => active;
 
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [locale, setState] = useState<Locale>(deviceLocale());
   useEffect(() => { SecureStore.getItemAsync(KEY).then((v) => { if (v === 'en' || v === 'id') setState(v); }).catch(() => undefined); }, []);
   const setLocale = useCallback((l: Locale) => { setState(l); void SecureStore.setItemAsync(KEY, l).catch(() => undefined); }, []);
+  active = locale;
   const value = useMemo<Ctx>(() => ({ locale, id: locale === 'id', setLocale, t: (en, idText) => (locale === 'id' ? idText : en),
     webUrl: (path: string) => config.webUrl + (locale === 'id' ? '/id' : '') + (path.startsWith('/') ? path : '/' + path) }), [locale, setLocale]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

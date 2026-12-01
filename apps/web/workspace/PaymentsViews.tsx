@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { egvoxApi } from '@/lib/egvox-api';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { card, formatMinor, idempotencyKey, input, LoadingBlock, Notice, primaryBtn, secondaryBtn, StatusPill, toMinor } from './recruitment-ui';
+import { statusLabel } from '@/packages/i18n/status-labels';
 
 type Org = { id: string; kind: 'vendor' | 'enterprise'; legal_name: string };
 type Profile = { region: 'international' | 'indonesia'; provider: 'stripe' | 'midtrans'; currency: 'USD' | 'IDR'; provider_configured: boolean; provisional?: boolean; notice: string };
@@ -43,7 +44,7 @@ export const VendorBillingView: React.FC = () => {
       const params = new URLSearchParams(window.location.search);
       if (params.get('topup') && params.get('result') === 'returned') setNotice(id ? 'Pembayaran sedang dikonfirmasi oleh provider. Saldo bertambah setelah notifikasi settlement terverifikasi diterima.' : 'Your payment is being confirmed by the provider. The balance updates only after a verified settlement notification is received.');
       if (params.get('result') === 'canceled') setNotice(id ? 'Pembayaran dibatalkan. Tidak ada dana yang ditambahkan.' : 'Payment was canceled. No funds were added.');
-    } catch (e) { if (active) setError(errorText(e, 'Unable to load billing')); } finally { if (active) setLoading(false); } })(); return () => { active = false; }; }, [fetchAll, apply, id]);
+    } catch (e) { if (active) setError(errorText(e, (id?'Tidak dapat memuat penagihan':'Unable to load billing'))); } finally { if (active) setLoading(false); } })(); return () => { active = false; }; }, [fetchAll, apply, id]);
 
   const reload = async () => { if (org) apply(await fetchAll(org.id)); };
   const topup = async (e: React.FormEvent) => {
@@ -61,7 +62,7 @@ export const VendorBillingView: React.FC = () => {
     const minor = toMinor(refundAmount, profile.currency); if (minor === null) { setError(id ? 'Jumlah tidak valid.' : 'Invalid amount.'); return; }
     try { await egvoxApi('/payments/' + profile.region + '/refunds?organization_id=' + org.id, { method: 'POST', body: JSON.stringify({ payment_order_id: refundFor, amount_minor: minor, reason: refundReason }), headers: { 'Idempotency-Key': idempotencyKey() } });
       setRefundFor(''); setRefundAmount(''); setRefundReason(''); setNotice(id ? 'Refund diajukan ke provider.' : 'Refund submitted to the provider.'); await reload();
-    } catch (err) { setError(errorText(err, 'Refund failed')); }
+    } catch (err) { setError(errorText(err, (id?'Refund gagal':'Refund failed'))); }
   };
 
   if (loading) return <main className="mx-auto max-w-5xl p-6"><LoadingBlock /></main>;
@@ -99,9 +100,9 @@ export const FreelancerEarningsView: React.FC = () => {
     return { a, e };
   }, []);
   useEffect(() => { let active = true; void fetchRegion(region).then(({ a, e }) => { if (active) { setAccounts(a.items || []); setConfigured(a.provider_configured); setElig(e); setError(''); } })
-    .catch((err) => { if (active) setError(errorText(err, 'Unable to load earnings')); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [region, fetchRegion]);
-  const onboard = async () => { try { const r = await egvoxApi<{ onboarding_url: string }>('/payments/international/payout-accounts/onboarding', { method: 'POST', body: '{}' }); window.location.assign(r.onboarding_url); } catch (e) { setError(errorText(e, 'Onboarding failed')); } };
-  const saveBank = async (ev: React.FormEvent) => { ev.preventDefault(); setError(''); try { await egvoxApi('/payments/indonesia/payout-accounts/beneficiary', { method: 'POST', body: JSON.stringify(bank) }); setNotice('Rekening payout tersimpan di Midtrans Iris.'); const d = await fetchRegion(region); setAccounts(d.a.items || []); } catch (e) { setError(errorText(e, 'Unable to save payout account')); } };
+    .catch((err) => { if (active) setError(errorText(err, (id?'Tidak dapat memuat pendapatan':'Unable to load earnings'))); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [id, region, fetchRegion]);
+  const onboard = async () => { try { const r = await egvoxApi<{ onboarding_url: string }>('/payments/international/payout-accounts/onboarding', { method: 'POST', body: '{}' }); window.location.assign(r.onboarding_url); } catch (e) { setError(errorText(e, (id?'Onboarding gagal':'Onboarding failed'))); } };
+  const saveBank = async (ev: React.FormEvent) => { ev.preventDefault(); setError(''); try { await egvoxApi('/payments/indonesia/payout-accounts/beneficiary', { method: 'POST', body: JSON.stringify(bank) }); setNotice('Rekening payout tersimpan di Midtrans Iris.'); const d = await fetchRegion(region); setAccounts(d.a.items || []); } catch (e) { setError(errorText(e, (id?'Tidak dapat menyimpan rekening payout':'Unable to save payout account'))); } };
   return <main className="mx-auto max-w-5xl space-y-5 px-4 py-8 sm:px-6">
     <header><h1 className="text-2xl font-bold">{id ? 'Pendapatan & Payout' : 'Earnings & Payouts'}</h1><p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">{id ? 'Biaya layanan, biaya admin dan biaya transaksi ditanggung freelancer dan dipotong dari nilai bruto sesuai rincian di setiap penawaran.' : 'Service, admin and transaction fees are borne by the freelancer and deducted from the gross amount, as itemized in every offer.'}</p></header>
     <div className="flex gap-2">{(['international', 'indonesia'] as const).map((r) => <button key={r} type="button" onClick={() => { if (r !== region) { setLoading(true); setRegion(r); } }} className={region === r ? primaryBtn : secondaryBtn}>{r === 'international' ? 'International · Stripe · USD' : 'Indonesia · Midtrans · IDR'}</button>)}</div>
@@ -120,17 +121,18 @@ export const FreelancerEarningsView: React.FC = () => {
 type Overview = { region: string; currency: string; provider_configured: boolean; orders: { status: string; n: number; total: number }[]; ledger: { account_type: string; total: number }[]; events: { event_type: string; processing_result: string; received_at: string }[] };
 type Recon = { id: string; issues: Record<string, unknown>[]; settled_minor: number; provider_clearing_minor: number };
 export const AdminPaymentsView: React.FC = () => {
+  const { locale } = useAppState(); const id = locale === 'id';
   const [region, setRegion] = useState<'international' | 'indonesia'>('international');
   const [data, setData] = useState<Overview | null>(null); const [recon, setRecon] = useState<Recon | null>(null); const [error, setError] = useState('');
-  useEffect(() => { let active = true; void egvoxApi<Overview>('/admin/payments/overview?region=' + region).then((r) => { if (active) { setData(r); setError(''); } }).catch((e) => { if (active) setError(errorText(e, 'Unable to load payments')); }); return () => { active = false; }; }, [region]);
-  const run = async () => { setError(''); try { setRecon(await egvoxApi<Recon>('/admin/payments/reconciliation?region=' + region, { method: 'POST', body: '{}' })); } catch (e) { setError(errorText(e, 'Reconciliation failed')); } };
-  return <div className="space-y-5"><section className={card}><h1 className="text-xl font-bold">Regional payments & ledger</h1><div className="mt-3 flex gap-2">{(['international', 'indonesia'] as const).map((r) => <button key={r} type="button" onClick={() => { if (r !== region) { setData(null); setRecon(null); setRegion(r); } }} className={region === r ? primaryBtn : secondaryBtn}>{r === 'international' ? 'International · Stripe · USD' : 'Indonesia · Midtrans · IDR'}</button>)}</div></section>
+  useEffect(() => { let active = true; void egvoxApi<Overview>('/admin/payments/overview?region=' + region).then((r) => { if (active) { setData(r); setError(''); } }).catch((e) => { if (active) setError(errorText(e, (id?'Tidak dapat memuat pembayaran':'Unable to load payments'))); }); return () => { active = false; }; }, [id, region]);
+  const run = async () => { setError(''); try { setRecon(await egvoxApi<Recon>('/admin/payments/reconciliation?region=' + region, { method: 'POST', body: '{}' })); } catch (e) { setError(errorText(e, (id?'Rekonsiliasi gagal':'Reconciliation failed'))); } };
+  return <div className="space-y-5"><section className={card}><h1 className="text-xl font-bold">{id?'Pembayaran regional & ledger':'Regional payments & ledger'}</h1><div className="mt-3 flex gap-2">{(['international', 'indonesia'] as const).map((r) => <button key={r} type="button" onClick={() => { if (r !== region) { setData(null); setRecon(null); setRegion(r); } }} className={region === r ? primaryBtn : secondaryBtn}>{r === 'international' ? 'International · Stripe · USD' : 'Indonesia · Midtrans · IDR'}</button>)}</div></section>
     <Notice error={error} />
     {!data ? <LoadingBlock /> : <>
-      <section className={card}><p className="text-sm">Provider configured: <strong>{String(data.provider_configured)}</strong></p><h2 className="mt-3 font-bold">Top-ups by status</h2>{data.orders.map((o) => <p key={o.status} className="text-sm">{o.status}: {o.n} · {formatMinor(Number(o.total), data.currency, 'en')}</p>)}{!data.orders.length && <p className="text-sm text-[var(--egvox-text-muted)]">No payment orders.</p>}
-        <h2 className="mt-3 font-bold">Ledger balances</h2>{data.ledger.map((l) => <p key={l.account_type} className="text-sm">{l.account_type}: {formatMinor(Number(l.total), data.currency, 'en')}</p>)}{!data.ledger.length && <p className="text-sm text-[var(--egvox-text-muted)]">No ledger activity.</p>}</section>
-      <section className={card}><div className="flex items-center justify-between"><h2 className="font-bold">Reconciliation</h2><button type="button" onClick={() => void run()} className={primaryBtn}>Run reconciliation</button></div>
-        {recon && <div className="mt-2 text-sm"><p>{recon.issues.length ? `${recon.issues.length} issue(s)` : 'No mismatches found.'}</p><pre className="mt-2 max-h-60 overflow-auto rounded-lg bg-[var(--egvox-bg-canvas)] p-2 text-xs">{JSON.stringify(recon, null, 2)}</pre></div>}</section>
-      <section className={card}><h2 className="font-bold">Recent verified provider events</h2>{data.events.map((ev, i) => <p key={i} className="text-xs">{new Date(ev.received_at).toLocaleString()} · {ev.event_type} · {ev.processing_result}</p>)}{!data.events.length && <p className="text-sm text-[var(--egvox-text-muted)]">No events received.</p>}</section></>}
+      <section className={card}><p className="text-sm">{id ? 'Penyedia terkonfigurasi' : 'Provider configured'}: <strong>{data.provider_configured ? (id ? 'ya' : 'yes') : (id ? 'tidak' : 'no')}</strong></p><h2 className="mt-3 font-bold">{id?'Top-up per status':'Top-ups by status'}</h2>{data.orders.map((o) => <p key={o.status} className="text-sm">{statusLabel(o.status, locale)}: {o.n} · {formatMinor(Number(o.total), data.currency, locale)}</p>)}{!data.orders.length && <p className="text-sm text-[var(--egvox-text-muted)]">{id?'Belum ada order pembayaran.':'No payment orders.'}</p>}
+        <h2 className="mt-3 font-bold">{id?'Saldo ledger':'Ledger balances'}</h2>{data.ledger.map((l) => <p key={l.account_type} className="text-sm">{l.account_type}: {formatMinor(Number(l.total), data.currency, 'en')}</p>)}{!data.ledger.length && <p className="text-sm text-[var(--egvox-text-muted)]">{id?'Belum ada aktivitas ledger.':'No ledger activity.'}</p>}</section>
+      <section className={card}><div className="flex items-center justify-between"><h2 className="font-bold">{id?'Rekonsiliasi':'Reconciliation'}</h2><button type="button" onClick={() => void run()} className={primaryBtn}>{id?'Jalankan rekonsiliasi':'Run reconciliation'}</button></div>
+        {recon && <div className="mt-2 text-sm"><p>{recon.issues.length ? `${recon.issues.length} ${id ? 'masalah' : 'issue(s)'}` : (id ? 'Tidak ada ketidaksesuaian.' : 'No mismatches found.')}</p><pre className="mt-2 max-h-60 overflow-auto rounded-lg bg-[var(--egvox-bg-canvas)] p-2 text-xs">{JSON.stringify(recon, null, 2)}</pre></div>}</section>
+      <section className={card}><h2 className="font-bold">{id?'Event penyedia terverifikasi terbaru':'Recent verified provider events'}</h2>{data.events.map((ev, i) => <p key={i} className="text-xs">{new Date(ev.received_at).toLocaleString()} · {ev.event_type} · {ev.processing_result}</p>)}{!data.events.length && <p className="text-sm text-[var(--egvox-text-muted)]">{id?'Belum ada event diterima.':'No events received.'}</p>}</section></>}
   </div>;
 };
