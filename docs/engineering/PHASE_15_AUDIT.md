@@ -35,6 +35,7 @@ supply under platform management.
 | Isolated e2e Phase 08–15 (fresh database, mocked providers) | 314/314 passed (29 new) |
 | Web tsc / ESLint (0 errors) / next build; Expo tsc | passed |
 | Logged-in render (local API + mock auth, both locales) | PM console, enterprise Official Projects and freelancer invitations render real e2e data; "Work package" kept as PRD term |
+| CI on `1de088b`, `0e5b7c9`, `c4e3fc8` (backend + 19 pgTAP suites on the Supabase image, web, Expo, Semgrep, Gitleaks, Trivy) | success |
 | Migration md5 | `63dd4924023b0e40fa9ab1d3da97d3bb` |
 
 ## 5. Gaps and deferred items
