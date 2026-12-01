@@ -23,6 +23,7 @@ from domains.capture.api.router import router as capture_router
 from domains.qa.api.router import router as qa_router
 from domains.annotation.api.router import router as annotation_router
 from domains.delivery.api.router import router as delivery_router
+from domains.crm.api.router import router as crm_router
 
 logger = logging.getLogger("egvox.api")
 
@@ -158,3 +159,4 @@ app.include_router(capture_router, prefix="/api/v1")
 app.include_router(qa_router, prefix="/api/v1")
 app.include_router(annotation_router, prefix="/api/v1")
 app.include_router(delivery_router, prefix="/api/v1")
+app.include_router(crm_router, prefix="/api/v1")

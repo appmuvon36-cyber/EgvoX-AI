@@ -18,8 +18,8 @@ select ok(not exists(select 1 from information_schema.columns where table_schema
   and table_name in ('project_shortlist_entries','screening_invitations','recruitment_requests','recruitment_request_candidates','discovery_ranking_policies')
   and column_name ~ '(price|rate|fee|budget|cost|currency|amount|commission)'),'Phase 06 tables contain no commercial columns');
 select ok(not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public'
-  and c.relname in ('enterprise_requests','enterprise_contracts','official_projects')),
-  'Phase 14+ enterprise partnership and Official Project domains are not introduced');
+  and c.relname in ('official_projects','official_project_work_packages','workforce_allocations')),
+  'Phase 15+ Official Project and workforce allocation domains are not introduced');
 select ok(exists(select 1 from public.discovery_ranking_policies where version=1 and excluded_signals @> array['price','rate','budget','fee']),
   'Ranking policy v1 explicitly excludes price signals');
 select throws_ok($$update public.discovery_ranking_policies set description='mutated policy description' where version=1$$,'55000',null,

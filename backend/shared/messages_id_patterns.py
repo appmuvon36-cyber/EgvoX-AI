@@ -53,6 +53,15 @@ _RAW: list[tuple[str, str]] = [
     (r"(\d+) dataset package\(s\) contain a file whose rights were revoked; it cannot be delivered or accepted\.",
      r"\1 paket dataset memuat file yang haknya dicabut; file tersebut tidak dapat dikirim atau diterima."),
     (r"Reason: (.+)", r"Alasan: \1"),
+    (r"Cannot move a (\S+) request to (\S+) manually", r"Permintaan \1 tidak dapat dipindahkan ke \2 secara manual"),
+    (r"(\S+) submitted an enterprise data request\.", r"\1 mengajukan permintaan data enterprise."),
+    (r"(\S+): requirement version (\d+) was confirmed\.", r"\1: versi requirement \2 telah dikonfirmasi."),
+    (r"(\S+): requirement version (\d+) needs your confirmation\.", r"\1: versi requirement \2 memerlukan konfirmasi Anda."),
+    (r"(\S+): proposal v(\d+) is ready for your decision\.", r"\1: proposal v\2 siap untuk keputusan Anda."),
+    (r"(\S+): proposal v(\d+)(.*)", r"\1: proposal v\2\3"),
+    (r"(\S+) is now (.+)\.", r"\1 sekarang berstatus \2."),
+    (r"(\S+): add billing and procurement details before the contract is sent for signature\.", r"\1: tambahkan detail penagihan dan procurement sebelum kontrak dikirim untuk ditandatangani."),
+    (r"(\S+) is ready for signature\.", r"\1 siap ditandatangani."),
     (r"Proposed outcome: (\S+)\. Accept or appeal once\.", r"Usulan hasil: \1. Terima atau ajukan banding satu kali."),
 ]
 PATTERNS_ID: list[tuple[re.Pattern[str], str]] = [(re.compile("^" + rx + "$", re.S), tpl) for rx, tpl in _RAW]
