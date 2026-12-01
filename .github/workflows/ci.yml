@@ -178,6 +178,8 @@ jobs:
         run: supabase test db supabase/tests/phase11_data_qa_acceptance.test.sql
       - name: Run Phase 12 annotation workspace pgTAP tests
         run: supabase test db supabase/tests/phase12_annotation_workspace.test.sql
+      - name: Run Phase 13 dataset packaging and delivery pgTAP tests
+        run: supabase test db supabase/tests/phase13_dataset_delivery.test.sql
       - name: Run cross-phase browser access security pgTAP tests
         run: supabase test db supabase/tests/security_browser_access.test.sql
       - name: Install FFmpeg for isolated media pipeline validation
