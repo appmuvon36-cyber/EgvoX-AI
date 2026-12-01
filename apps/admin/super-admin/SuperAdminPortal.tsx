@@ -36,6 +36,7 @@ import { AdminMediaQueueView } from '@/apps/web/workspace/MediaViews';
 import { AdminCaptureView } from '@/apps/web/workspace/CaptureViews';
 import { DisputesAdminView, PlatformQaView } from '@/apps/web/workspace/QaViews';
 import { AdminAnnotationView } from '@/apps/web/workspace/AnnotationViews';
+import { RightsReviewView } from '@/apps/web/workspace/DeliveryViews';
 import { PhaseUnavailable } from '@/apps/web/workspace/recruitment-ui';
 import { BreakGlassAccessModal } from './SuperAdminModals';
 import { ContentManagementView } from './ContentManagementView';
@@ -477,6 +478,8 @@ export const SuperAdminPortal: React.FC<{
             <><PlatformQaView /><AdminMediaQueueView /></>
           ) : activeModule === 'annotation_oversight' ? (
             <AdminAnnotationView />
+          ) : activeModule === 'rights' ? (
+            <RightsReviewView />
           ) : activeModule === 'disputes' ? (
             <DisputesAdminView />
           ) : activeModule === 'finance' ? (

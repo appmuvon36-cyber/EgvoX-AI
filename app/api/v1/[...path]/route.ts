@@ -36,7 +36,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     const upstream = await fetch(target, { method: request.method, headers, body, cache: 'no-store' });
     const responseHeaders = new Headers();
     const upstreamType = upstream.headers.get('content-type'); if (upstreamType) responseHeaders.set('content-type', upstreamType);
-    for (const name of ['cache-control','x-content-type-options','content-security-policy','content-range','accept-ranges','content-length','etag','content-disposition','x-content-sha256']) {
+    for (const name of ['cache-control','x-content-type-options','content-security-policy','content-range','accept-ranges','content-length','etag','content-disposition','x-content-sha256','x-manifest-sha256']) {
       const value = upstream.headers.get(name); if (value) responseHeaders.set(name, value);
     }
     const requestId = upstream.headers.get('x-request-id'); if (requestId) responseHeaders.set('x-request-id', requestId);

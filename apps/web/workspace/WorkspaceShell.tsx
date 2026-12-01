@@ -24,6 +24,7 @@ import { FreelancerUploadsView } from './MediaViews';
 import { FreelancerCollectionView, VendorCaptureSpecsView, VendorCollectionDashboard } from './CaptureViews';
 import { FreelancerQaView, VendorQaQueueView } from './QaViews';
 import { FreelancerAnnotationView, VendorAnnotationView } from './AnnotationViews';
+import { FreelancerRightsView, VendorDeliveryView } from './DeliveryViews';
 
 type WorkspaceTab = 'overview' | 'browse' | 'services' | 'proposals' | 'offers' | 'tracking' | 'uploads' | 'annotation' | 'delivery'
   | 'earnings' | 'billing' | 'team' | 'profile' | 'settings' | 'plugins' | 'reports';
@@ -187,7 +188,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'tracking': return <WorkOrdersListView persona="freelancer" />;
         case 'uploads': return <><FreelancerCollectionView /><FreelancerQaView /><FreelancerUploadsView /></>;
         case 'annotation': return <FreelancerAnnotationView />;
-        case 'delivery': return phase(isId ? 'Pengiriman Dataset' : 'Deliveries', (isId?'Fase 13 — Pengemasan & Pengiriman Dataset':'Phase 13 — Dataset Packaging & Delivery'));
+        case 'delivery': return <FreelancerRightsView />;
         case 'earnings': return <FreelancerEarningsView />;
         case 'profile': case 'settings': case 'team': return accountPanel;
         case 'plugins': return integrationsPanel;
@@ -201,7 +202,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'tracking': return <WorkOrdersListView persona="vendor" />;
         case 'uploads': return <><VendorCollectionDashboard /><VendorQaQueueView /><VendorCaptureSpecsView /></>;
         case 'annotation': return <VendorAnnotationView />;
-        case 'delivery': return phase(isId ? 'Pengiriman & Manifest' : 'Deliveries & Manifest', (isId?'Fase 13 — Pengemasan & Pengiriman Dataset':'Phase 13 — Dataset Packaging & Delivery'));
+        case 'delivery': return <VendorDeliveryView />;
         case 'billing': return <VendorBillingView />;
         case 'team': case 'settings': case 'profile': return accountPanel;
         case 'plugins': return integrationsPanel;
