@@ -126,7 +126,7 @@ export const AdminMediaQueueView: React.FC = () => {
   const act = async (fn: () => Promise<unknown>, ok: string) => { setError(''); setNotice(''); try { await fn(); setNotice(ok); setQueue(await load(status)); if (selected) await select(selected); } catch (e) { setError(errorText(e, 'Action failed')); } };
   return <div className="space-y-5">
     <section className={card}><h1 className="text-xl font-bold">Private media — quarantine & QA queue</h1>
-      <p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">Technical validation results, audited QA access, access grants and retention. Accept/rework/reject decisions are delivered in Phase 11 (Data QA & Acceptance).</p>
+      <p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">Technical validation results, audited QA access, access grants and retention. Accept/rework/reject decisions are recorded on review batches in Data QA & Acceptance.</p>
       {queue && <p className="mt-2 text-xs">Storage configured: <strong>{String(queue.storage_configured)}</strong> · Malware scanner: <strong>{queue.scanner_configured ? 'active' : 'not configured (fail closed)'}</strong> · {Object.entries(queue.counts).map(([k, v]) => `${k.replaceAll('_', ' ')} ${v}`).join(' · ') || 'no media'}</p>}
       <div className="mt-3 flex flex-wrap gap-2">{(['human_review', 'quarantined', 'technical_validation', 'rejected', 'all'] as const).map((s) => <button key={s} type="button" onClick={() => { if (s !== status) { setQueue(null); setSelected(null); setStatus(s); } }} className={status === s ? primaryBtn : secondaryBtn}>{s.replaceAll('_', ' ')}</button>)}</div></section>
     <Notice error={error} notice={notice} />

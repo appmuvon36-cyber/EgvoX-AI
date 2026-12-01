@@ -6,6 +6,7 @@ import { egvoxApi } from '@/lib/egvox-api';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { WorkOrderMediaSection } from './MediaViews';
 import { WorkOrderCaptureSection } from './CaptureViews';
+import { WorkOrderQaSection } from './QaViews';
 import { card, FeeVersion, FeeWaterfall, formatMinor, idempotencyKey, input, LoadingBlock, Notice, primaryBtn, secondaryBtn, StatusPill, toMinor } from './recruitment-ui';
 
 type Org = { id: string; kind: 'vendor' | 'enterprise'; legal_name: string };
@@ -259,6 +260,7 @@ export const WorkOrderDetailView: React.FC<{ workOrderId: string }> = ({ workOrd
     </section>
     <div id="capture"><WorkOrderCaptureSection workOrderId={w.id} /></div>
     <div id="media"><WorkOrderMediaSection workOrderId={w.id} workOrderStatus={w.status} /></div>
+    <div id="qa"><WorkOrderQaSection workOrderId={w.id} /></div>
     <section className={card}><h2 className="font-bold">{id ? 'Versi ketentuan' : 'Terms versions'}</h2><ul className="mt-2 text-xs">{w.terms_versions.map((t) => <li key={t.version_number}>v{t.version_number} · {t.source} · {new Date(t.created_at).toLocaleString()}</li>)}</ul></section></main>;
 };
 

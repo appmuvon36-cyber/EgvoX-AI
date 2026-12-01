@@ -226,7 +226,7 @@ export const AdminCaptureView: React.FC = () => {
             <option value="">(not in template)</option><option value="required">required</option><option value="optional">optional</option><option value="not_applicable">not applicable</option></select></label>)}</div>
         <div><button className={primaryBtn} disabled={!Object.keys(tplFields).length}>Publish template</button></div></form>
     </section>
-    <section className={card}><h2 className="font-bold">Media submissions</h2><p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">Submitted files and their technical validation are in the Uploads / Quarantine modules; acceptance decisions arrive with Phase 11.</p>
+    <section className={card}><h2 className="font-bold">Media submissions</h2><p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">Submitted files and their technical validation are in the Uploads / Quarantine modules; review batches, decisions and acceptance are in the Quality Assurance module.</p>
 </section>
   </div>;
 };
