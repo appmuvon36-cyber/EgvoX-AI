@@ -140,3 +140,20 @@ changed and the CLI history stays consistent with the repository.
   post-deploy public catalog response must be confirmed by reloading the site. `egvox-clamav` unchanged.
 - Owner follow-up: Super Admin designates the EgvoX operating organization per currency (approved vendor with billing profile).
 - No production smoke test or real transaction was run (AGENTS.md §9).
+
+## Post-checks after 20261206000100 (2026-12-01, Phase 17 compliance block)
+- Owner release authorization given in session on 2026-12-01 ("Ya, Saya setuju otorisasi Full").
+- Payload rehearsed on a local copy at state 20261205000100: applied, recorded md5 matched, re-run refused.
+- Staged in four md5-verified chunks in a private `egvox_release` schema; assembled md5 checked inside the migration block before
+  atomic execution; staging schema dropped afterwards (0 remaining).
+- 22 recorded migrations; recorded md5 `20261206000100` = `4de833806648be1e36c9b513ac202b36` = repository file.
+- 8 Phase 17 tables, all with RLS; 0 public tables without RLS; 0 browser-role privileges on Phase 17 tables; 0 SECURITY DEFINER
+  functions executable by browser roles. Configuration rows only: 8 retention policies and 3 privacy jurisdictions, all
+  `owner_review_required` (no business records seeded).
+- Security advisor: INFO notices only — `identity_rate_limits` and `enterprise_invoice_sequences` (both existing, intended).
+- Railway: `egvox-api` and `egvox-web` re-pinned to `a4c03c4` (CI success); both deployments SUCCESS. `egvox-clamav` unchanged.
+- Public pages reloaded after deploy (external fetch): `/services`, `/id/services` and `/projects` return 200 with honest empty
+  states ("No published capability listings yet", "No public projects yet"); no API error.
+- Owner follow-up: review and approve retention policies and jurisdiction response windows in the Compliance console (Super
+  Admin with MFA). Seeded values are configuration, not legal advice.
+- No production smoke test or real transaction was run (AGENTS.md §9).
