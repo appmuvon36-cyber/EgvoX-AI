@@ -59,7 +59,7 @@ insert into public.supported_locales(code,english_name,native_name,direction,fal
  ('en','English','English','ltr',null,'active','complete'),
  ('id','Indonesian','Bahasa Indonesia','ltr','en','active','complete')
 on conflict(code) do nothing;
-create or replace function public.supported_locale_guard() returns trigger language plpgsql set search_path=pg_catalog,public as $$
+create or replace function public.supported_locale_guard() returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
 begin
  if tg_op='UPDATE' and new.code<>old.code then raise exception 'locale codes are immutable' using errcode='55000'; end if;
  if new.code='en' and new.status<>'active' then raise exception 'English is the platform fallback locale and stays active' using errcode='23514'; end if;
@@ -67,6 +67,7 @@ begin
  return new;
 end $$;
 drop trigger if exists supported_locales_guard on public.supported_locales;
+revoke all on function public.supported_locale_guard() from public,anon,authenticated;
 create trigger supported_locales_guard before insert or update on public.supported_locales for each row execute function public.supported_locale_guard();
 
 alter table public.user_preferences drop constraint if exists user_preferences_locale_check;
@@ -109,7 +110,7 @@ create table if not exists public.country_configurations (
  updated_by uuid references public.profiles(id),
  updated_at timestamptz not null default now()
 );
-create or replace function public.country_configuration_guard() returns trigger language plpgsql set search_path=pg_catalog,public as $$
+create or replace function public.country_configuration_guard() returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
 declare v_allowed text[] := array['line1','line2','district','city','region','postal_code']; v_fields text[]; v_required text[]; v_probe boolean;
 begin
  if tg_op='UPDATE' and new.country_code<>old.country_code then raise exception 'country codes are immutable' using errcode='55000'; end if;
@@ -135,6 +136,7 @@ begin
  return new;
 end $$;
 drop trigger if exists country_configurations_guard on public.country_configurations;
+revoke all on function public.country_configuration_guard() from public,anon,authenticated;
 create trigger country_configurations_guard before insert or update on public.country_configurations for each row execute function public.country_configuration_guard();
 drop trigger if exists country_configurations_no_delete on public.country_configurations;
 create trigger country_configurations_no_delete before delete on public.country_configurations for each row execute function public.global_config_no_delete();
@@ -201,7 +203,7 @@ create table if not exists public.provider_country_capabilities (
  unique(provider,country_code,currency,capability),
  check(min_minor is null or max_minor is null or max_minor>min_minor)
 );
-create or replace function public.provider_capability_guard() returns trigger language plpgsql set search_path=pg_catalog,public as $$
+create or replace function public.provider_capability_guard() returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
 begin
  if tg_op='UPDATE' and row(new.provider,new.country_code,new.currency,new.capability) is distinct from row(old.provider,old.country_code,old.currency,old.capability) then
    raise exception 'capability keys are immutable; add a new row instead' using errcode='55000';
@@ -213,6 +215,7 @@ begin
  return new;
 end $$;
 drop trigger if exists provider_country_capabilities_guard on public.provider_country_capabilities;
+revoke all on function public.provider_capability_guard() from public,anon,authenticated;
 create trigger provider_country_capabilities_guard before insert or update on public.provider_country_capabilities for each row execute function public.provider_capability_guard();
 drop trigger if exists provider_country_capabilities_no_delete on public.provider_country_capabilities;
 create trigger provider_country_capabilities_no_delete before delete on public.provider_country_capabilities for each row execute function public.global_config_no_delete();
@@ -360,12 +363,13 @@ create table if not exists public.international_delivery_rules (
  updated_by uuid references public.profiles(id),
  updated_at timestamptz not null default now()
 );
-create or replace function public.delivery_rule_touch() returns trigger language plpgsql set search_path=pg_catalog,public as $$
+create or replace function public.delivery_rule_touch() returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
 begin
  if tg_op='UPDATE' and new.country_code<>old.country_code then raise exception 'country codes are immutable' using errcode='55000'; end if;
  new.updated_by := coalesce(auth.uid(),new.updated_by); new.updated_at := now(); return new;
 end $$;
 drop trigger if exists international_delivery_rules_touch on public.international_delivery_rules;
+revoke all on function public.delivery_rule_touch() from public,anon,authenticated;
 create trigger international_delivery_rules_touch before insert or update on public.international_delivery_rules for each row execute function public.delivery_rule_touch();
 drop trigger if exists international_delivery_rules_no_delete on public.international_delivery_rules;
 create trigger international_delivery_rules_no_delete before delete on public.international_delivery_rules for each row execute function public.global_config_no_delete();
