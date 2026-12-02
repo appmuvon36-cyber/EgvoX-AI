@@ -90,6 +90,8 @@ handling and business logic do not change. All new API and database guard messag
 2. **Expo showed no user name**: `/me` returns `{user_id, email, profile}`; the app read `display_name` at the top level.
 3. **Vendor project "Edit" loaded an empty form**: the detail endpoint returns `{project, version}`; the form now reads the
    version snapshot.
+4. **CI finding on `2ccfb8b`**: on the Supabase stack the API role cannot reference the `auth` schema from an invoker trigger;
+   the four configuration guards that stamp `updated_by` from `auth.uid()` now run as SECURITY DEFINER (`9498ad1`).
 
 ## 5. Evidence (local, isolated; 2026-12-02)
 
@@ -101,7 +103,7 @@ handling and business logic do not change. All new API and database guard messag
 | Local e2e (FastAPI + Postgres, mocked providers): all earlier phases + 32 Phase 19 checks | 545/545 pass |
 | Web `tsc --noEmit`, `eslint .` (0 errors, 12 pre-existing `<img>` warnings), `next build` | pass |
 | Expo `tsc --noEmit`, `expo export` Android + iOS | pass |
-| CI | pending push (pgTAP step added for Phase 19) |
+| CI run 46876148932 on `9498ad1` (all 6 jobs, incl. Phase 19 pgTAP on the Supabase CLI stack) | success |
 
 Unverified: rendering of the new forms against the hosted API (no production smoke tests by policy); legal documents
 (owner content); behavior with real provider accounts per country.
