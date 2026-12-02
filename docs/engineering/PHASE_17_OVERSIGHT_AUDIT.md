@@ -32,3 +32,6 @@ AGENTS.md §4 (real data only, honest empty states), §6–§7 (authorization on
 - Reports are on-demand queries (no scheduled snapshots or trend history); analytics beyond operational counts are Phase 24.
 - Audit search by free text in metadata is not offered (exact filters only).
 - Hosted migration and deployment need separate owner authorization.
+
+## 5. CI evidence
+- `2d12a28`: EgvoX CI **success** — pytest, static migration validation, pgTAP suites incl. Phase 17 finance and oversight, web build, Expo typecheck, security scans.

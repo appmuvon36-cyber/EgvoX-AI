@@ -36,3 +36,6 @@ Migration: `20261207000100_phase17_finance.sql`.
 - Duplicate provider payments are detected and flagged, not refunded automatically (manual refund decision).
 - Tax on credit notes is out of scope (Phase 19 tax configuration; invoices carry no tax today).
 - Hosted migration and deployment need separate owner authorization.
+
+## 5. CI evidence
+- `7dea4bb` (backend, migration, pgTAP) and `985c419` (web/Expo UI): EgvoX CI **success**.
