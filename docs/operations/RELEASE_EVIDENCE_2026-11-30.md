@@ -283,3 +283,29 @@ freelancer onboarding endpoint returned HTTP 500.
 
 **Not verified.** No onboarding or inquiry was submitted in production, because the no-real-transaction rule applies. The
 submit path is covered locally by e2e R21: onboarding succeeds and the taxonomy, ISO and device validations hold.
+
+## Release 2026-12-02 (2): marketplace search, capability profile, SEO/GEO, Cloudflare hardening
+
+- Authorization: owner message of 2026-12-02 ("Saya otorisasi, lanjutkan") covering this batch's migration and deploy.
+- Commits: `d68952f` (marketplace search filters, capability profile view/edit, migration 20261214000100) and
+  `06090650f83919927ccef3843c9f3e9ad6163350` (SEO/GEO).
+- CI run 46996685234 on `0609065`: success (lint/typecheck/build, FastAPI + isolated migration checks, Expo bundles,
+  Semgrep, Trivy, Gitleaks).
+- Local checks: pytest 265 passed; ruff F clean; validate_migration 30 files; pgTAP 29 files / 590 tests PASS;
+  isolated e2e 558/558 (7 new S22 search-filter checks); `next build` OK; Expo `tsc` clean; Playwright on 8 public pages
+  0 page errors.
+- Hosted migration `20261214000100_capability_profile_moderator_read` (md5 `4ebd8f41b06a5255e3536d347739af38`) applied
+  in one guarded DO block (md5 check, refuse-if-recorded, recorded in `supabase_migrations.schema_migrations`).
+  Post-check: policy `freelancer_onboarding_profiles_review` = `verification.review OR freelancer.moderation.read`.
+- Railway deployments pinned to `0609065`: egvox-api `7b4fb2fe` SUCCESS, egvox-web `5a0837a5` SUCCESS,
+  egvox-admin `6258256a` SUCCESS.
+- Cloudflare (zone egvox.com): dynamic redirect `www.egvox.com/*` → `https://egvox.com/<path>` 301 (query preserved);
+  SSL mode Full (strict) after confirming valid Railway certificates; Always Use HTTPS on; minimum TLS 1.2; Early Hints on.
+- Production read-only checks: `/`, `/id`, `/marketplace/services`, `/id/marketplace/projects`,
+  `/categories/retail-store-operations` → 200 with correct `lang`, self canonical, hreflang en/id/x-default,
+  `index, follow`; `/login` noindex; `/categories/retail` 308 → taxonomy slug; `/opengraph-image` 200 image/png;
+  `robots.txt` 86 disallow lines; `sitemap.xml` 62 URLs; `llms.txt` 200; API `public/projects?country=ID&open_only=true`
+  200, `country=IDN` 422, `public/services?activity_domain=agriculture` 200; `www` 301; `adm.egvox.com/login` 200;
+  `api.egvox.com/health` 200. No writes, logins or transactions were performed.
+- UNVERIFIED / owner: Supabase Auth Site URL must be `https://egvox.com` (no MCP access to auth config); Search Console /
+  Bing Webmaster sitemap submission.
