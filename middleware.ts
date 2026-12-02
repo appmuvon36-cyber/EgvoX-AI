@@ -73,6 +73,12 @@ export async function middleware(request: NextRequest) {
 }
 
 async function route(request: NextRequest): Promise<NextResponse> {
+  // Canonical host: www.<domain> permanently redirects to the apex (egvox.com) with path and query preserved.
+  const host = (request.headers.get('host') || request.nextUrl.host).toLowerCase();
+  if (host.startsWith('www.')) {
+    const target = new URL(request.nextUrl.pathname + request.nextUrl.search, 'https://' + host.slice(4));
+    return NextResponse.redirect(target, 308);
+  }
   const rawPath = request.nextUrl.pathname;
   const isId = rawPath === '/id' || rawPath.startsWith('/id/');
   const path = isId ? (rawPath.slice(3) || '/') : rawPath;

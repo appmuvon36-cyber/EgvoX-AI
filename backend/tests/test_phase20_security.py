@@ -28,18 +28,37 @@ def test_api_responses_carry_security_headers():
     assert "server" not in {k.lower() for k in r.headers}
 
 
-def test_oversized_and_unbounded_bodies_are_rejected_before_routing():
+def test_oversized_bodies_are_rejected_even_without_content_length():
     r = client.post("/api/v1/onboarding/freelancer", content=b"{}", headers={"content-length": str(27 * 1024 * 1024), "content-type": "application/json"})
     assert r.status_code == 413 and r.json()["error"]["code"] == "PAYLOAD_TOO_LARGE"
-    def chunks():
-        yield b"{}"
-    r = client.post("/api/v1/onboarding/freelancer", content=chunks(), headers={"content-type": "application/json"})
-    assert r.status_code == 411
+    def chunks():  # streamed without Content-Length, as proxies may forward it
+        for _ in range(30):
+            yield b"x" * (1024 * 1024)
+    # A body-reading endpoint behind the same middleware: the streaming counter stops oversized bodies with no length.
+    from fastapi import FastAPI, Request
+    from app.main import MAX_BODY_BYTES, BodyLimitMiddleware
+    mini = FastAPI()
+
+    @mini.post("/echo")
+    async def echo(request: Request):
+        return {"size": len(await request.body())}
+    mini.add_middleware(BodyLimitMiddleware, limit=MAX_BODY_BYTES)
+    mc = TestClient(mini)
+    assert mc.post("/echo", content=chunks()).status_code == 413
+    assert mc.post("/echo", content=iter([b"{}"])).json() == {"size": 2}
 
 
-def test_client_address_ignores_forged_left_most_forwarded_entries():
+def test_client_address_ignores_forged_values_and_trusts_cloudflare_only_from_cloudflare():
     req = SimpleNamespace(headers={"x-forwarded-for": "6.6.6.6, 203.0.113.9"}, client=SimpleNamespace(host="10.0.0.1"))
     assert client_address(req) == "203.0.113.9"
+    # Via Cloudflare: right-most peer is a Cloudflare edge address, the visitor comes from CF-Connecting-IP.
+    via_cf = SimpleNamespace(headers={"x-forwarded-for": "6.6.6.6, 198.51.100.7, 172.70.1.2", "cf-connecting-ip": "198.51.100.7"}, client=None)
+    assert client_address(via_cf) == "198.51.100.7"
+    via_cf6 = SimpleNamespace(headers={"x-forwarded-for": "2606:4700:10::1", "cf-connecting-ip": "2001:db8::5"}, client=None)
+    assert client_address(via_cf6) == "2001:db8::5"
+    # Forged CF-Connecting-IP from a non-Cloudflare peer is ignored.
+    forged = SimpleNamespace(headers={"x-forwarded-for": "203.0.113.50", "cf-connecting-ip": "1.1.1.1"}, client=None)
+    assert client_address(forged) == "203.0.113.50"
     assert client_address(SimpleNamespace(headers={}, client=SimpleNamespace(host="10.0.0.1"))) == "10.0.0.1"
     serve = (ROOT / "backend/app/serve.py").read_text()
     assert "proxy_headers=False" in serve and "forwarded_allow_ips" not in serve
@@ -80,7 +99,9 @@ def test_web_security_configuration():
                   "poweredByHeader: false"):
         assert token in cfg, token
     bff = (ROOT / "app/api/v1/[...path]/route.ts").read_text()
-    assert "SAFE_SEGMENT" in bff and "PAYLOAD_TOO_LARGE" in bff and "clientAddress(request)" in bff and "split(',')[0]" not in bff
+    assert "SAFE_SEGMENT" in bff and "readLimited(request)" in bff and "resolveClientAddress" in bff and "split(',')[0]" not in bff
+    assert "global/locales" in bff
+    assert "host.startsWith('www.')" in (ROOT / "middleware.ts").read_text()
     redirect = (ROOT / "lib/safe-redirect.ts").read_text()
     assert "safeInternalPath" in redirect
     assert "safeInternalPath(" in (ROOT / "apps/web/marketplace/AuthViews.tsx").read_text()

@@ -111,15 +111,12 @@ def public_rate_limit_key() -> bytes | None:
     return hmac.new(base.encode(), b"egvox-public-api-rate-limit-v1", hashlib.sha256).digest()
 
 def client_address(request: Request) -> str:
-    """Client IP for anonymous rate limiting. The Railway edge appends the real peer address as the right-most
-    X-Forwarded-For entry (and the web BFF forwards exactly that value), so the right-most entry is used; left-most entries
-    are client-controlled and must never be trusted (Phase 20: forged X-Forwarded-For no longer bypasses limits)."""
+    """Client IP for anonymous rate limiting (see shared.client_ip): the Railway-edge peer, or Cloudflare's
+    CF-Connecting-IP when that peer is a Cloudflare edge address. Client-supplied values are never trusted."""
+    from shared.client_ip import resolve_client_address
     headers = getattr(request, "headers", None) or {}
-    forwarded = [part.strip() for part in (headers.get("x-forwarded-for") or "").split(",") if part.strip()]
-    if forwarded:
-        return forwarded[-1][:64]
     client = getattr(request, "client", None)
-    return client.host if client else "unknown"
+    return resolve_client_address(headers.get("x-forwarded-for"), headers.get("cf-connecting-ip"), client.host if client else None)
 
 def public_rate_limit(action: str, limit: int, window_seconds: int):
     async def dependency(request: Request):

@@ -136,14 +136,56 @@ DOCS_CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.j
             "img-src 'self' data: https://fastapi.tiangolo.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
 
 
+class BodyLimitMiddleware:
+    """ASGI body ceiling enforced while streaming: proxies (Cloudflare/Railway) may forward bodies without Content-Length,
+    so the declared length alone is not trusted. Oversized requests get 413 before the application reads them."""
+    def __init__(self, app, limit: int):
+        self.app, self.limit = app, limit
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        declared = dict(scope.get("headers") or []).get(b"content-length")
+        if declared is not None and (not declared.isdigit() or int(declared) > self.limit):
+            return await self._reject(send)
+        received = 0
+        started = False
+
+        async def guarded_receive():
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.limit:
+                    raise _BodyTooLarge()
+            return message
+
+        async def tracking_send(message):
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, guarded_receive, tracking_send)
+        except _BodyTooLarge:
+            if not started:
+                await self._reject(send)
+
+    @staticmethod
+    async def _reject(send):
+        body = b'{"error":{"code":"PAYLOAD_TOO_LARGE","message":"Request body is too large"}}'
+        await send({"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode()), (b"connection", b"close")]})
+        await send({"type": "http.response.body", "body": body})
+
+
+class _BodyTooLarge(Exception):
+    pass
+
+
 @app.middleware("http")
 async def security_boundary(request: Request, call_next):
-    declared = request.headers.get("content-length")
-    if declared is not None:
-        if not declared.isdigit() or int(declared) > MAX_BODY_BYTES:
-            return JSONResponse(status_code=413, content={"error": {"code": "PAYLOAD_TOO_LARGE", "message": "Request body is too large"}})
-    elif request.method in ("POST", "PUT", "PATCH") and request.headers.get("transfer-encoding", "").lower() == "chunked":
-        return JSONResponse(status_code=411, content={"error": {"code": "LENGTH_REQUIRED", "message": "Content-Length is required"}})
     response = await call_next(request)
     for name, value in API_SECURITY_HEADERS.items():
         response.headers.setdefault(name, value)
@@ -167,6 +209,7 @@ async def request_context(request: Request, call_next):
         "path": request.url.path, "status_code": response.status_code})
     return response
 
+app.add_middleware(BodyLimitMiddleware, limit=MAX_BODY_BYTES)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "Accept-Language"])

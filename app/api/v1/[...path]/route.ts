@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiBaseUrl, isAllowedOrigin, requestOrigin } from '@/lib/server-env';
+import { resolveClientAddress } from '@/lib/client-ip';
 
 const ACCESS = 'egvox_access';
 const CSRF = 'egvox_csrf';
@@ -12,10 +13,24 @@ function validCsrf(request: NextRequest) {
 // Storage through resumable uploads), and path segments that cannot escape /api/v1 on the upstream.
 const MAX_BODY_BYTES = 26 * 1024 * 1024;
 const SAFE_SEGMENT = /^[A-Za-z0-9._~-]{1,200}$/;
-/** Client address as seen by the Railway edge: the right-most X-Forwarded-For entry (left-most values are client-supplied). */
+/** Visitor address behind Cloudflare + Railway (see lib/client-ip.ts); never the client-supplied left-most entry. */
 function clientAddress(request: NextRequest): string {
-  const forwarded = (request.headers.get('x-forwarded-for') || '').split(',').map((x) => x.trim()).filter(Boolean);
-  return forwarded[forwarded.length - 1] || request.headers.get('x-real-ip') || '';
+  return resolveClientAddress(request.headers.get('x-forwarded-for'), request.headers.get('cf-connecting-ip'), request.headers.get('x-real-ip'));
+}
+/** Reads the body while counting bytes, so a missing or false Content-Length cannot bypass the ceiling. */
+async function readLimited(request: NextRequest): Promise<ArrayBuffer | null> {
+  if (!request.body) return new ArrayBuffer(0);
+  const reader = request.body.getReader(); const chunks: Uint8Array[] = []; let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) { await reader.cancel(); return null; }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size); let offset = 0;
+  for (const c of chunks) { out.set(c, offset); offset += c.byteLength; }
+  return out.buffer;
 }
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
@@ -29,7 +44,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const access = request.cookies.get(ACCESS)?.value;
   const route = path.join('/');
   const publicRead = request.method === 'GET' &&
-    (route === 'content' || /^content\/(landing_section|faq|resource)\/[a-z0-9-]+$/.test(route) || route === 'public/services' || /^public\/services\/[a-z0-9-]+$/.test(route) || route === 'public/projects' || /^public\/projects\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/portfolio\/[0-9a-f-]{36}\/(preview|thumbnail)$/.test(route));
+    (route === 'content' || /^content\/(landing_section|faq|resource)\/[a-z0-9-]+$/.test(route) || route === 'public/services' || /^public\/services\/[a-z0-9-]+$/.test(route) || route === 'public/projects' || /^public\/projects\/[a-z0-9-]+$/.test(route) || route === 'global/locales' || route === 'global/countries' || /^global\/countries\/[A-Za-z]{2}$/.test(route) || /^global\/legal\/[a-z_]+$/.test(route) || /^public\/freelancers\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/portfolio\/[0-9a-f-]{36}\/(preview|thumbnail)$/.test(route));
   const publicInquiry = request.method === 'POST' && route === 'public/enterprise-inquiries';
   const isPublicRoute = publicRead || publicInquiry;
   if (!isPublicRoute && !access) return NextResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'Authentication required' } }, { status: 401 });
@@ -50,8 +65,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   // visitor would share the BFF's own address and one bucket.
   if (isPublicRoute) { const client = clientAddress(request); if (client) headers.set('x-forwarded-for', client); }
   const idempotencyKey = request.headers.get('idempotency-key'); if (idempotencyKey) headers.set('idempotency-key', idempotencyKey);
-  const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.arrayBuffer();
-  if (body && body.byteLength > MAX_BODY_BYTES) {
+  const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await readLimited(request);
+  if (body === null) {
     return NextResponse.json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large' } }, { status: 413 });
   }
   try {
