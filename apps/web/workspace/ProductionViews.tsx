@@ -131,7 +131,7 @@ type PackageFile = { id: string; file_name: string; size_bytes: number; duration
 const DeliveryReview: React.FC<{ d: Delivery; orgId: string; canDecide: boolean; members: Member[]; onChanged: () => void }> = ({ d, orgId, canDecide, members, onChanged }) => {
   const { t, id, locale } = useT();
   const [crit, setCrit] = useState<Record<string, boolean>>(Object.fromEntries(Object.keys(CRITERIA).map((k) => [k, true]))); const [notes, setNotes] = useState('');
-  const [files, setFiles] = useState<PackageFile[] | null>(null); const [myGrant, setMyGrant] = useState<string | null>(null); const [grantee, setGrantee] = useState('');
+  const [files, setFiles] = useState<PackageFile[] | null>(null); const [myGrant, setMyGrant] = useState<string | null>(null); const [grantee, setGrantee] = useState(''); const [basis, setBasis] = useState('');
   const [error, setError] = useState(''); const [notice, setNotice] = useState(''); const [busy, setBusy] = useState(false);
   const loadFiles = useCallback(async () => { const p = await egvoxApi<{ files: PackageFile[]; my_grant_id: string | null }>(`/delivery/packages/${d.package_id}`); setFiles(p.files || []); setMyGrant(p.my_grant_id); }, [d.package_id]);
   useEffect(() => { let active = true; void (async () => { try { if (active) await loadFiles(); } catch { if (active) setFiles([]); } })(); return () => { active = false; }; }, [loadFiles]);
@@ -151,7 +151,8 @@ const DeliveryReview: React.FC<{ d: Delivery; orgId: string; canDecide: boolean;
       {!myGrant && <p className="text-[var(--egvox-text-muted)]">{t('Downloads need a time-boxed grant from an enterprise owner.', 'Unduhan memerlukan izin berbatas waktu dari enterprise owner.')}</p>}</div>}
     {canDecide && ['submitted', 'accepted'].includes(d.status) && <div className="flex flex-wrap items-center gap-2"><select value={grantee} onChange={(e) => setGrantee(e.target.value)} className={input + ' mt-0 max-w-xs'}>
       <option value="">{t('Grant download access to…', 'Beri akses unduh ke…')}</option>{members.map((u) => <option key={u.user_id} value={u.user_id}>{u.display_name || u.user_id.slice(0, 8)} · {statusLabel(u.role_id, locale)}</option>)}</select>
-      <button type="button" disabled={busy || !grantee} className={secondaryBtn} onClick={() => void act(() => post(`/enterprise/deliveries/${d.id}/grants`, { grantee_user_id: grantee, expires_in_days: 7, max_downloads: 20 }), t('Download access granted for 7 days.', 'Akses unduh diberikan selama 7 hari.'), false)}>{t('Grant 7 days', 'Beri 7 hari')}</button></div>}
+      <input value={basis} maxLength={500} onChange={(e) => setBasis(e.target.value)} className={input + ' mt-0 max-w-xs'} placeholder={t('Cross-border transfer basis (if required)', 'Dasar transfer lintas negara (jika diwajibkan)')} />
+      <button type="button" disabled={busy || !grantee} className={secondaryBtn} onClick={() => void act(() => post(`/enterprise/deliveries/${d.id}/grants`, { grantee_user_id: grantee, expires_in_days: 7, max_downloads: 20, transfer_basis: basis.trim() || null }), t('Download access granted for 7 days.', 'Akses unduh diberikan selama 7 hari.'), false)}>{t('Grant 7 days', 'Beri 7 hari')}</button></div>}
     {canDecide && d.status === 'submitted' && <div className="space-y-1 rounded-lg bg-[var(--egvox-bg-subtle)] p-2">
       <p className="font-semibold">{t('Acceptance criteria', 'Kriteria penerimaan')}</p>
       {Object.entries(CRITERIA).map(([k, v]) => <label key={k} className="flex items-center gap-2"><input type="checkbox" checked={crit[k]} onChange={(e) => setCrit({ ...crit, [k]: e.target.checked })} />{id ? v[1] : v[0]}</label>)}

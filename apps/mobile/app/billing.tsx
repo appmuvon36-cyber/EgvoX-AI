@@ -6,7 +6,7 @@ import { Linking, View } from 'react-native';
 import { useApi } from '../src/api';
 import { useProfile } from '../src/profile';
 import { Body, Button, Card, Empty, Field, H2, Loading, Notice, Pill, Screen, formatMinor, toMinor } from '../src/ui';
-import { useI18n } from '../src/i18n';
+import { useI18n, formatDate } from '../src/i18n';
 
 type Profile = { region: 'international' | 'indonesia'; provider: 'stripe' | 'midtrans'; currency: 'USD' | 'IDR'; provider_configured: boolean; notice: string };
 type Balance = { available_minor: number; reserved_minor: number; committed_minor: number; pending_topups_minor: number; pending_note: string };
@@ -50,7 +50,7 @@ export default function Billing() {
           <Button label={busy ? '…' : t('Continue to payment', 'Lanjut ke pembayaran')} disabled={busy || !amount} onPress={() => void topup()} />
           <Body muted>{t("The balance updates only after the provider's verified settlement notification. Returning from the payment page does not add funds.", 'Saldo hanya bertambah setelah notifikasi settlement terverifikasi dari penyedia. Kembali dari halaman pembayaran tidak menambah dana.')}</Body></>}
         <Body muted>{p.notice}</Body></Card>
-      <Card><H2>{t('Top-ups', 'Top-up')}</H2>{topups.length ? topups.map((t) => <View key={t.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}><Body>{formatMinor(t.amount_minor, t.currency)} · {new Date(t.created_at).toLocaleDateString()}</Body><Pill value={t.status} /></View>) : <Body muted>{t('No top-ups yet.', 'Belum ada top-up.')}</Body>}</Card>
+      <Card><H2>{t('Top-ups', 'Top-up')}</H2>{topups.length ? topups.map((t) => <View key={t.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}><Body>{formatMinor(t.amount_minor, t.currency)} · {formatDate(t.created_at)}</Body><Pill value={t.status} /></View>) : <Body muted>{t('No top-ups yet.', 'Belum ada top-up.')}</Body>}</Card>
       <Card><H2>{t('Invoices / receipts', 'Faktur / kuitansi')}</H2>{invoices.length ? invoices.map((i) => <Body key={i.id}>{i.number} · {formatMinor(i.total_minor, i.currency)}</Body>) : <Body muted>{t('Invoices are issued after verified settlement.', 'Faktur diterbitkan setelah settlement terverifikasi.')}</Body>}</Card>
     </>}
   </Screen>;

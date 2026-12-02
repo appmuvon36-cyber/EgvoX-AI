@@ -43,6 +43,7 @@ import { FinanceReconciliationOverview, OperatingOrganizationsAdmin } from '@/ap
 import { EnterpriseFinanceConsole } from '@/apps/web/workspace/FinanceViews';
 import { AuditLogViewer, OperationsReport, ProjectOversight, WorkOrderOversight } from '@/apps/web/workspace/OversightViews';
 import { PlatformAccessAdmin, SystemConfigurationView, UnifiedReviewQueue } from '@/apps/web/workspace/PlatformAdminViews';
+import { GlobalOperationsAdmin } from '@/apps/web/workspace/GlobalOperationsViews';
 import { PhaseUnavailable } from '@/apps/web/workspace/recruitment-ui';
 import { BreakGlassAccessModal } from './SuperAdminModals';
 import { ContentManagementView } from './ContentManagementView';
@@ -491,7 +492,7 @@ export const SuperAdminPortal: React.FC<{
           ) : activeModule === 'verification' || activeModule === 'moderation' ? (
             <UnifiedReviewQueue onOpen={(m) => setActiveModule(m as AdminModuleId)} />
           ) : activeModule === 'config' ? (
-            <div className="space-y-4"><SystemConfigurationView /><PlatformAccessAdmin /></div>
+            <div className="space-y-4"><SystemConfigurationView /><GlobalOperationsAdmin /><PlatformAccessAdmin /></div>
           ) : activeModule === 'orders' ? (
             <WorkOrderOversight />
           ) : activeModule === 'projects' ? (

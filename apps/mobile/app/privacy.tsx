@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking } from 'react-native';
 import { Stack } from 'expo-router';
 import { useApi } from '../src/api';
-import { useI18n } from '../src/i18n';
+import { useI18n, formatDate } from '../src/i18n';
 import { Body, Button, Card, Empty, Field, H2, Loading, Notice, Pill, Screen } from '../src/ui';
 
 // Phase 17: self-service privacy requests (access, correction, deletion, restriction, objection, portability, consent
@@ -13,7 +13,7 @@ const TYPES: [string, string, string][] = [['access', 'Access to my data', 'Akse
   ['objection', 'Object to processing', 'Keberatan atas pemrosesan'], ['consent_withdrawal', 'Withdraw consent', 'Tarik persetujuan']];
 
 export default function Privacy() {
-  const api = useApi(); const { t, id, webUrl, locale } = useI18n();
+  const api = useApi(); const { t, id, webUrl } = useI18n();
   const [items, setItems] = useState<Req[] | null>(null); const [notice, setNotice] = useState(''); const [error, setError] = useState(''); const [ok, setOk] = useState('');
   const [type, setType] = useState('access'); const [description, setDescription] = useState('');
   const load = useCallback(async () => {
@@ -32,7 +32,7 @@ export default function Privacy() {
       <Button label={t('Submit privacy request', 'Kirim permintaan privasi')} disabled={description.trim().length < 10} onPress={() => void submit()} /></Card>
     {!items ? <Loading /> : items.length === 0 ? <Empty text={t('No privacy requests yet.', 'Belum ada permintaan privasi.')} /> : items.map((r) => <Card key={r.id}>
       <Pill value={r.status} /><H2>{r.code}</H2>
-      <Body muted>{(TYPES.find((x) => x[0] === r.request_type) || [r.request_type, r.request_type, r.request_type])[id ? 2 : 1]} · {t('due', 'tenggat')} {new Date(r.extended_due_at || r.due_at).toLocaleDateString(locale)}</Body>
+      <Body muted>{(TYPES.find((x) => x[0] === r.request_type) || [r.request_type, r.request_type, r.request_type])[id ? 2 : 1]} · {t('due', 'tenggat')} {formatDate(r.extended_due_at || r.due_at)}</Body>
       {r.outcome_summary ? <Body>{r.outcome_summary}</Body> : null}
       {r.export_id ? <Button variant="secondary" label={t('Download my data on the web', 'Unduh data saya di web')} onPress={() => void Linking.openURL(webUrl('/workspace?tab=settings'))} /> : null}
       {['received', 'identity_verification', 'awaiting_subject'].includes(r.status) ? <Button variant="secondary" label={t('Withdraw', 'Tarik')} onPress={() => void withdraw(r.id)} /> : null}</Card>)}

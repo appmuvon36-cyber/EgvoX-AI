@@ -15,6 +15,20 @@ let active: Locale = deviceLocale();
 /** Locale for non-React callers (API client Accept-Language). */
 export const currentLocale = (): Locale => active;
 
+// Phase 19 (PRD §13.2): dates and times use the language and the timezone saved in the user's EgvoX profile.
+let userTimezone: string | undefined;
+export const setUserTimezone = (tz: string | null | undefined) => { userTimezone = tz || undefined; };
+const tag = () => (active === 'id' ? 'id-ID' : 'en-US');
+const safe = (value: string | number | Date | null | undefined, opts: Intl.DateTimeFormatOptions): string => {
+  if (value === null || value === undefined || value === '') return '—';
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return '—';
+  try { return d.toLocaleString(tag(), { ...opts, timeZone: userTimezone }); } catch { return d.toLocaleString(tag(), opts); }
+};
+export const formatDate = (value: string | number | Date | null | undefined) => safe(value, { year: 'numeric', month: 'short', day: 'numeric' });
+export const formatDateTime = (value: string | number | Date | null | undefined) =>
+  safe(value, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [locale, setState] = useState<Locale>(deviceLocale());
   useEffect(() => { SecureStore.getItemAsync(KEY).then((v) => { if (v === 'en' || v === 'id') setState(v); }).catch(() => undefined); }, []);

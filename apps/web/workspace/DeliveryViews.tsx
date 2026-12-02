@@ -135,7 +135,7 @@ export const FreelancerRightsView: React.FC = () => {
 const PackageDetailView: React.FC<{ packageId: string; orgId: string; onChanged: () => void }> = ({ packageId, orgId, onChanged }) => {
   const { t, id } = useT();
   const [d, setD] = useState<PackageDetail | null>(null); const [cands, setCands] = useState<Candidate[]>([]); const [sel, setSel] = useState<string[]>([]);
-  const [members, setMembers] = useState<{ user_id: string; display_name: string | null; role_id: string }[]>([]); const [grant, setGrant] = useState({ user: '', days: 7, max: 50 });
+  const [members, setMembers] = useState<{ user_id: string; display_name: string | null; role_id: string }[]>([]); const [grant, setGrant] = useState({ user: '', days: 7, max: 50, basis: '' });
   const [crit, setCrit] = useState<Record<string, boolean>>({}); const [notes, setNotes] = useState(''); const [error, setError] = useState(''); const [notice, setNotice] = useState(''); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => { const p = await egvoxApi<PackageDetail>('/delivery/packages/' + packageId); setD(p);
     if (p.can_manage && p.status === 'draft') setCands((await egvoxApi<{ items: Candidate[] }>(`/vendor/projects/${p.project_id}/delivery/candidates`)).items || []);
@@ -180,7 +180,8 @@ const PackageDetailView: React.FC<{ packageId: string; orgId: string; onChanged:
         {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.display_name || m.user_id.slice(0, 8)} · {m.role_id}</option>)}</select></label>
         <label className="font-semibold">{t('Days (max 30)', 'Hari (maks 30)')}<input type="number" min={1} max={30} value={grant.days} onChange={(e) => setGrant({ ...grant, days: Number(e.target.value) })} className={input + ' w-24'} /></label>
         <label className="font-semibold">{t('Max downloads', 'Maks unduhan')}<input type="number" min={1} max={10000} value={grant.max} onChange={(e) => setGrant({ ...grant, max: Number(e.target.value) })} className={input + ' w-28'} /></label>
-        <button type="button" disabled={busy || !grant.user} className={secondaryBtn} onClick={() => void act(() => post(`/delivery/packages/${d.id}/grants`, { grantee_user_id: grant.user, expires_in_days: grant.days, max_downloads: grant.max }), t('Grant issued.', 'Grant diterbitkan.'))}>{t('Issue grant', 'Terbitkan grant')}</button></div>
+        <label className="font-semibold">{t('Cross-border transfer basis (if required)', 'Dasar transfer lintas negara (jika diwajibkan)')}<input value={grant.basis} maxLength={500} placeholder={t('e.g. data transfer agreement ref.', 'mis. ref. perjanjian transfer data')} onChange={(e) => setGrant({ ...grant, basis: e.target.value })} className={input + ' w-64'} /></label>
+        <button type="button" disabled={busy || !grant.user} className={secondaryBtn} onClick={() => void act(() => post(`/delivery/packages/${d.id}/grants`, { grantee_user_id: grant.user, expires_in_days: grant.days, max_downloads: grant.max, transfer_basis: grant.basis.trim() || null }), t('Grant issued.', 'Grant diterbitkan.'))}>{t('Issue grant', 'Terbitkan grant')}</button></div>
       {d.grants.map((g) => <p key={g.id} className="mt-1">{g.grantee_name || g.grantee_user_id.slice(0, 8)} · {g.downloads_used}/{g.max_downloads} · {t('expires', 'kedaluwarsa')} {new Date(g.expires_at).toLocaleString()} · <StatusPill value={g.status} />
         {g.status === 'active' && <button type="button" className="ml-2 text-[#C43D3D]" onClick={() => void act(() => post(`/delivery/grants/${g.id}/revoke`, { reason: '' }), t('Grant revoked.', 'Grant dicabut.'))}>{t('Revoke', 'Cabut')}</button>}</p>)}</div>}
     {d.can_accept && <div className="rounded-lg border border-[#027F86]/40 p-3 text-xs">

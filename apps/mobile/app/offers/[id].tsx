@@ -3,7 +3,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { useApi } from '../../src/api';
 import { Body, Button, Card, Field, H2, Loading, Notice, Pill, Screen, formatMinor } from '../../src/ui';
-import { useI18n } from '../../src/i18n';
+import { useI18n, formatDate } from '../../src/i18n';
 
 type Version = { version_number: number; author_role: string; terms: Record<string, any>; currency: string; freelancer_gross_minor: number; platform_fee_minor: number; platform_fee_payer: string; admin_fee_minor?: number | null; transaction_fee_minor?: number | null; processing_fee_minor: number; withholding_minor: number; recruiter_total_minor: number; freelancer_net_minor: number };
 type Offer = { id: string; status: string; current_version: number; currency: string; project_title: string; vendor_name: string; viewer_role: 'recruiter' | 'freelancer'; latest_version?: Version;
@@ -25,7 +25,7 @@ export default function OfferDetail() {
     <Pill value={o.status} /><View style={{ height: 12 }} />
     <Notice error={error} notice={notice} />
     {recruiter && o.eligibility_checks?.[0]?.result === 'failed' ? <Notice error={tr('Last send blocked (fail-closed): ', 'Pengiriman terakhir diblokir (fail-closed): ') + o.eligibility_checks[0].reasons.join(', ')} /> : null}
-    <Card><H2>{tr('Terms', 'Ketentuan')} · v{v?.version_number} ({v?.author_role === 'recruiter' ? tr('recruiter', 'perekrut') : 'freelancer'})</H2><Body>{String(t.scope || '')}</Body><Body muted>{String(t.volume)} {String(t.units)} · {String(t.price_basis)} · {tr('deadline', 'tenggat')} {t.deadline ? new Date(String(t.deadline)).toLocaleDateString() : '—'} · {tr('revisions', 'revisi')} {String(t.revision_limit)}</Body>
+    <Card><H2>{tr('Terms', 'Ketentuan')} · v{v?.version_number} ({v?.author_role === 'recruiter' ? tr('recruiter', 'perekrut') : 'freelancer'})</H2><Body>{String(t.scope || '')}</Body><Body muted>{String(t.volume)} {String(t.units)} · {String(t.price_basis)} · {tr('deadline', 'tenggat')} {t.deadline ? formatDate(String(t.deadline)) : '—'} · {tr('revisions', 'revisi')} {String(t.revision_limit)}</Body>
       {(t.milestones || []).map((m: { title: string; amount_minor: number }, i: number) => <View key={i}>{row(m.title, m.amount_minor)}</View>)}</Card>
     {v ? <Card><H2>{tr('Fee disclosure', 'Rincian biaya')}</H2>{row(tr('Gross (paid by recruiter)', 'Bruto (dibayar perekrut)'), v.freelancer_gross_minor)}{v.platform_fee_payer === 'freelancer' ? <>{row(tr('EgvoX service fee', 'Biaya layanan EgvoX'), v.platform_fee_minor)}{row(tr('Admin fee', 'Biaya admin'), v.admin_fee_minor ?? 0)}{row(tr('Transaction fee', 'Biaya transaksi'), v.transaction_fee_minor ?? 0)}</> : <>{row(tr('Platform fee', 'Biaya platform') + ` (${v.platform_fee_payer})`, v.platform_fee_minor)}{row(tr('Processing fee', 'Biaya pemrosesan'), v.processing_fee_minor)}</>}{row(tr('Tax / withholding', 'Pajak / withholding'), v.withholding_minor)}{row(tr('Recruiter total', 'Total perekrut'), v.recruiter_total_minor)}{row(tr('Freelancer net', 'Neto freelancer'), v.freelancer_net_minor)}{v.platform_fee_payer === 'freelancer' ? <Body muted>{tr('All fees are borne by the freelancer and deducted from the gross amount.', 'Seluruh biaya ditanggung freelancer dan dipotong dari nilai bruto.')}</Body> : null}</Card> : null}
     <Card><H2>{tr('Actions', 'Aksi')}</H2>

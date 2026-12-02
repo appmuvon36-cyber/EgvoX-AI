@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking } from 'react-native';
 import { Stack } from 'expo-router';
 import { useApi } from '../src/api';
-import { useI18n } from '../src/i18n';
+import { useI18n, formatDateTime } from '../src/i18n';
 import { Body, Button, Card, Empty, H2, Loading, Notice, Pill, Screen } from '../src/ui';
 
 // Phase 13: mobile shows rights-review status of accepted media and the user's dataset download grants. Package building,
@@ -30,7 +30,7 @@ export default function Delivery() {
     <H2>{t('Dataset download grants', 'Grant unduhan dataset')}</H2>
     {!grants ? <Loading /> : grants.length === 0 ? <Empty text={t('No download grants.', 'Belum ada grant unduhan.')} /> : grants.map((g) => <Card key={g.id}>
       <Pill value={g.status} /><H2>{g.title} · v{g.version}</H2>
-      <Body muted>{g.package_status} · {g.downloads_used}/{g.max_downloads} · {t('expires', 'kedaluwarsa')} {new Date(g.expires_at).toLocaleString()}</Body>
+      <Body muted>{g.package_status} · {g.downloads_used}/{g.max_downloads} · {t('expires', 'kedaluwarsa')} {formatDateTime(g.expires_at)}</Body>
       <Button variant="secondary" label={t('Open package on the web', 'Buka paket di web')} onPress={() => void Linking.openURL(webUrl('/workspace?tab=delivery'))} /></Card>)}
   </Screen>;
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
 import { useApi } from '../src/api';
-import { useI18n } from '../src/i18n';
+import { useI18n, formatDate } from '../src/i18n';
 import { Body, Button, Card, Empty, Field, H2, Loading, Notice, Pill, Screen } from '../src/ui';
 
 // Phase 15: restricted EgvoX Official Project capacity invitations. Answering is a simple structured response
@@ -21,7 +21,7 @@ export default function Allocations() {
     <Stack.Screen options={{ title: t('Invitations', 'Undangan') }} /><Notice error={error} notice={notice} />
     {!items ? <Loading /> : items.length === 0 ? <Empty text={t('No invitations.', 'Belum ada undangan.')} /> : items.map((a) => <Card key={a.id}>
       <Pill value={a.status} /><H2>{a.project_code} · {a.work_package_code}</H2><Body>{a.work_package_title}</Body><Body muted>{a.scope}</Body>
-      <Body muted>{a.capacity_units}/{a.capacity_period}{a.due_date ? ` · ${a.due_date}` : ''} · {t('reply by', 'jawab sebelum')} {new Date(a.expires_at).toLocaleDateString()}</Body>
+      <Body muted>{a.capacity_units}/{a.capacity_period}{a.due_date ? ` · ${a.due_date}` : ''} · {t('reply by', 'jawab sebelum')} {formatDate(a.expires_at)}</Body>
       {a.message ? <Body>{a.message}</Body> : null}
       {a.status === 'invited' ? <>
         <Button label={t('Confirm capacity', 'Konfirmasi kapasitas')} onPress={() => void respond(a.id, 'accepted')} />

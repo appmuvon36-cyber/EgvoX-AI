@@ -2,9 +2,10 @@
 import { useEffect, useState } from 'react';
 import { useApi } from './api';
 import { useAuth } from './auth';
+import { setUserTimezone } from './i18n';
 
 export type Persona = 'freelancer' | 'vendor' | 'enterprise';
-export type Profile = { me: { id: string; display_name: string | null } | null; roles: string[]; personas: Persona[]; vendorOrgId: string | null };
+export type Profile = { me: { id: string; display_name: string | null; locale: string; timezone: string } | null; roles: string[]; personas: Persona[]; vendorOrgId: string | null };
 
 export function useProfile() {
   const api = useApi();
@@ -16,11 +17,13 @@ export function useProfile() {
     let active = true;
     (async () => {
       try {
-        const [me, roles, orgs] = await Promise.all([
-          api<{ id: string; display_name: string | null }>('/me'),
+        const [meResponse, roles, orgs] = await Promise.all([
+          api<{ user_id: string; profile: { id: string; display_name: string | null; locale: string; timezone: string } }>('/me'),
           api<{ items: { id: string }[] }>('/me/roles'),
           api<{ items: { id: string; kind: string }[] }>('/organizations').catch(() => ({ items: [] })),
         ]);
+        const me = { id: meResponse.profile.id, display_name: meResponse.profile.display_name, locale: meResponse.profile.locale, timezone: meResponse.profile.timezone };
+        setUserTimezone(me.timezone);
         const ids = roles.items.map((r) => r.id);
         const personas: Persona[] = [];
         if (ids.some((r) => r.startsWith('freelancer_'))) personas.push('freelancer');

@@ -5,7 +5,7 @@ import * as Device from 'expo-device';
 import { useApi } from '../src/api';
 import { obtainPushToken, rememberPushToken, rememberedPushToken } from '../src/push';
 import { Body, Button, Card, Empty, H2, Loading, Notice, Screen } from '../src/ui';
-import { useI18n } from '../src/i18n';
+import { useI18n, formatDateTime } from '../src/i18n';
 
 type Item = { id: string; title: string; body: string; read_at: string | null; created_at: string };
 
@@ -40,6 +40,6 @@ export default function Notifications() {
     <Card><H2>{t('Push notifications', 'Notifikasi push')}</H2><Body muted>{t('Get system notifications about offers, Work Orders, QA and payments on this device.', 'Terima notifikasi sistem tentang penawaran, Work Order, QA, dan pembayaran di perangkat ini.')}</Body>
       {pushToken ? <Button variant="secondary" label={t('Turn off on this device', 'Matikan di perangkat ini')} onPress={() => void disablePush()} /> : <Button label={t('Turn on push notifications', 'Aktifkan notifikasi push')} onPress={() => void enablePush()} />}</Card>
     {!items ? <Loading /> : items.length === 0 ? <Empty text={t('No notifications yet.', 'Belum ada notifikasi.')} /> : items.map((n) => <Card key={n.id} onPress={n.read_at ? undefined : async () => { try { await api('/notifications/' + n.id + '/read', { method: 'POST', body: {} }); await load(); } catch { /* keep unread on failure */ } }}>
-      <H2>{n.title}{n.read_at ? '' : ' •'}</H2><Body>{n.body}</Body><Body muted>{new Date(n.created_at).toLocaleString()}</Body></Card>)}
+      <H2>{n.title}{n.read_at ? '' : ' •'}</H2><Body>{n.body}</Body><Body muted>{formatDateTime(n.created_at)}</Body></Card>)}
   </Screen>;
 }
