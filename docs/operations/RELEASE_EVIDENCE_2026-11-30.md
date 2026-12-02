@@ -249,3 +249,37 @@ changed and the CLI history stays consistent with the repository.
   DEFINER functions without pinned search_path or executable by browser roles, 0 browser table grants, 0 PUBLIC policies,
   application roles without superuser/BYPASSRLS/CREATEROLE.
 - No production smoke test or real transaction was run (AGENTS.md §9).
+
+## Release 2026-12-02 — onboarding fix, ISO countries, activity taxonomy (commit 018184e)
+
+**Authorization.** The owner asked to apply and fully integrate this on egvox.com and /id ("terapkan dan integrasikan full"),
+building on the earlier standing authorization for migrations and deploys. The change also fixes a production defect: the
+freelancer onboarding endpoint returned HTTP 500.
+
+**CI.** Run 46946114189 on 018184e succeeded.
+
+**Hosted migration `20261213000100_onboarding_capabilities_taxonomy`.**
+- Staged in 2 chunks. Each chunk md5 and the total md5 (`93877a5d2bf2b3a0c3382eb1bde079e8`) matched the file.
+- Executed once and recorded in `supabase_migrations.schema_migrations`. The staging schema was dropped.
+- Post-checks:
+  - 23 active level-1 domains and 119 active level-2 activities.
+  - 0 sensitive nodes active.
+  - `egvox_api` holds UPDATE on `profiles.onboarding_completed_at`.
+  - `freelancer_onboarding_profiles` exists with RLS on.
+  - `enterprise_inquiries.specification` exists.
+
+**Railway.** egvox-api, egvox-web and egvox-admin were pinned to 018184e. All three deployments reached SUCCESS
+(02580ca1, 4669dfe5, 1e2e74a5).
+
+**Production checks (read-only, no data written).**
+
+| Check | Result |
+|---|---|
+| `GET api.egvox.com/api/v1/global/activity-taxonomy` | 200 |
+| `GET egvox.com/api/v1/global/activity-taxonomy` (BFF, public) | 200 |
+| `/enterprise/partnership` and `/id/enterprise/partnership` | 249 countries, 23 data domains, specification chips rendered, 0 page errors |
+| `/id/onboarding/freelancer` without a session | 307 to sign-in, as expected |
+| `adm.egvox.com/login` | 200 |
+
+**Not verified.** No onboarding or inquiry was submitted in production, because the no-real-transaction rule applies. The
+submit path is covered locally by e2e R21: onboarding succeeds and the taxonomy, ISO and device validations hold.
