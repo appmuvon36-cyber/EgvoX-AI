@@ -157,3 +157,25 @@ changed and the CLI history stays consistent with the repository.
 - Owner follow-up: review and approve retention policies and jurisdiction response windows in the Compliance console (Super
   Admin with MFA). Seeded values are configuration, not legal advice.
 - No production smoke test or real transaction was run (AGENTS.md §9).
+
+## Post-checks after 20261207000100, 20261208000100, 20261209000100 (2026-12-02, Phase 17 finance, oversight, landing copy)
+- Owner release authorization given in session on 2026-12-02 ("Saya otorisasi full migrasi").
+- Rehearsal on a fresh local database at state 20261206000100: both Phase 17 payloads applied, recorded md5 matched, re-run refused,
+  0 tables without RLS. Hosted pre-check: 22 migrations, the constraint names replaced by the finance migration present, 0 invoices.
+- 20261207000100 staged in five md5-verified chunks, 20261208000100 in two; each assembled payload md5 was checked inside the
+  migration block before atomic execution; staging schema dropped.
+- Recorded md5: `20261207000100` = `08bf300839da18bf542d75020acddb54`, `20261208000100` = `9814c1ffeb2ac83fdfec4e4630e04bac`,
+  `20261209000100` = `4108b2c839ba812c2c6ff03a24aef412` (all equal to the repository files); 25 recorded migrations.
+- 0 public tables without RLS; 0 browser-role privileges on the new finance tables or `audit_events`; 0 SECURITY DEFINER functions
+  executable by browser roles; credit-note refund results executable by `egvox_payments` only; 0 business rows created.
+- 20261209000100 updated only the two seeded, never-edited CMS introduction rows (2 content audit events).
+- Security advisor: INFO notices for `identity_rate_limits`, `enterprise_invoice_sequences`, `enterprise_credit_note_sequences`
+  (deny-by-default, written only by definer numbering functions) and one WARN: Supabase Auth leaked-password protection disabled —
+  a hosted Auth setting deferred to the release gate (AGENTS.md §14); owner action, not changed by this release.
+- Railway: `egvox-api` and `egvox-web` pinned to `0244b33` (SUCCESS), then `egvox-web` to `32997df` (landing copy, CI success,
+  SUCCESS; `egvox-api` build skipped by Railway because no backend files changed — backend code identical to `0244b33`).
+- Production landing page reloaded (external fetch, EN and ID): new hero, CTA "Join as a Freelancer" / "Gabung sebagai Freelancer",
+  "Data Annotation" wording; no "human annotation" text in the hero.
+- Pending at the time of writing: 20261210000100 (platform administration) — payload staged and md5-verified on hosted, execution
+  awaiting the database tool confirmation; Railway stays on the current commits until it is applied (the new admin endpoints need it).
+- No production smoke test or real transaction was run (AGENTS.md §9).
