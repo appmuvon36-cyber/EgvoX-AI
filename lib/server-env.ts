@@ -63,6 +63,11 @@ export function adminHost(): string | undefined {
   try { return new URL(raw.includes('://') ? raw : 'https://' + raw).host.toLowerCase(); } catch { return undefined; }
 }
 
+/** True on the dedicated internal console service (egvox-admin): every host is treated as the internal host. */
+export function internalConsoleOnly(): boolean {
+  return read('INTERNAL_CONSOLE_ONLY') === 'true';
+}
+
 /** Canonical public site origin (e.g. https://egvox.com) for redirects away from the internal host. */
 export function publicSiteOrigin(): string | undefined {
   return configuredOrigins()[0];

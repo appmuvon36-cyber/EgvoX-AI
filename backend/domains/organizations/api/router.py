@@ -4,7 +4,7 @@ from datetime import datetime,timedelta,timezone
 from uuid import UUID,uuid4
 from fastapi import Header
 from fastapi import APIRouter,Depends,HTTPException,File,Form,UploadFile
-from pydantic import BaseModel,Field,EmailStr,AnyUrl
+from pydantic import ConfigDict, BaseModel,Field,EmailStr,AnyUrl
 import httpx
 from shared.config import settings
 from shared.security import Actor,db_connection,require_actor,require_permission,rate_limit
@@ -16,6 +16,7 @@ from domains.global_ops.rules import address_problem, country_config, registrati
 
 router=APIRouter(tags=["organizations"])
 class OrgInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     kind:str=Field(pattern="^(vendor|enterprise)$")
     legal_name:str=Field(min_length=2,max_length=200)
     trading_name:str|None=None
@@ -98,17 +99,24 @@ class VerificationDocumentListResponse(BaseModel):
     items: list[VerificationDocumentResponse]
 
 class InviteInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     email:EmailStr
     role_id:str
     expires_in_days:int=Field(default=7,ge=1,le=30)
-class TokenInput(BaseModel): token:str=Field(min_length=32,max_length=128)
-class MemberStatus(BaseModel): status:str=Field(pattern="^(active|suspended|removed)$")
+class TokenInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token:str=Field(min_length=32,max_length=128)
+class MemberStatus(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status:str=Field(pattern="^(active|suspended|removed)$")
 class VerificationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     subject_type:str=Field(pattern="^(freelancer|organization)$")
     subject_id:UUID|None=None
     case_type:str=Field(min_length=3,max_length=80)
     notes:str|None=None
 class DecisionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     status:str=Field(pattern="^(under_review|changes_requested|approved|rejected)$")
     reason:str|None=None
 

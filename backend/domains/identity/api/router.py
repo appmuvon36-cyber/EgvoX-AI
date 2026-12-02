@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import ConfigDict, BaseModel, Field
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import field_validator
@@ -9,6 +9,7 @@ from domains.global_ops.rules import country_config
 router = APIRouter(tags=["identity"])
 
 class ProfilePatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     display_name: str | None = Field(default=None, min_length=1, max_length=120)
     phone: str | None = Field(default=None, max_length=40)
     country_code: str | None = Field(default=None, pattern="^[A-Za-z]{2}$")
@@ -61,6 +62,7 @@ class SessionResponse(BaseModel):
     expires_at: int | None = None
 
 class FreelancerOnboarding(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     persona_roles: list[str] = Field(min_length=1, max_length=3)
     country_code: str = Field(pattern="^[A-Za-z]{2}$")
     city: str = Field(min_length=2, max_length=120)

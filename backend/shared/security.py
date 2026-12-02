@@ -110,6 +110,17 @@ def public_rate_limit_key() -> bytes | None:
         return None
     return hmac.new(base.encode(), b"egvox-public-api-rate-limit-v1", hashlib.sha256).digest()
 
+def client_address(request: Request) -> str:
+    """Client IP for anonymous rate limiting. The Railway edge appends the real peer address as the right-most
+    X-Forwarded-For entry (and the web BFF forwards exactly that value), so the right-most entry is used; left-most entries
+    are client-controlled and must never be trusted (Phase 20: forged X-Forwarded-For no longer bypasses limits)."""
+    headers = getattr(request, "headers", None) or {}
+    forwarded = [part.strip() for part in (headers.get("x-forwarded-for") or "").split(",") if part.strip()]
+    if forwarded:
+        return forwarded[-1][:64]
+    client = getattr(request, "client", None)
+    return client.host if client else "unknown"
+
 def public_rate_limit(action: str, limit: int, window_seconds: int):
     async def dependency(request: Request):
         key=public_rate_limit_key()
@@ -117,7 +128,7 @@ def public_rate_limit(action: str, limit: int, window_seconds: int):
             raise HTTPException(503,"Public API rate limiting is not configured")
         if not action or not action.replace("_","").replace("-","").replace(".","").isalnum() or not 1 <= limit <= 1000 or not 1 <= window_seconds <= 86400:
             raise HTTPException(500,"Invalid public rate limit policy")
-        client_ip=request.client.host if request.client else "unknown"
+        client_ip=client_address(request)
         digest=hmac.new(key,f"egvox-public-api:{action}:{client_ip}".encode(),hashlib.sha256).hexdigest()
         pool=request.app.state.pool
         async with pool.acquire() as conn:

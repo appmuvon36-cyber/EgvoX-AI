@@ -497,7 +497,8 @@ async def midtrans_webhook(request: Request, db=Depends(_payments_conn)):
     if await _seen(db, "midtrans", event_id):
         return {"received": True, "outcome": "duplicate"}
     outcome = "ignored"
-    if status == "settlement" or (status == "capture" and payload.get("fraud_status") in {None, "accept"}):
+    # Phase 20: a card capture settles only when Midtrans explicitly accepted it after fraud screening.
+    if status == "settlement" or (status == "capture" and payload.get("fraud_status") == "accept"):
         if str(payload.get("currency", "IDR")).upper() != "IDR":
             outcome = "amount_mismatch"
         else:

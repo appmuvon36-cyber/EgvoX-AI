@@ -8,8 +8,24 @@ function validCsrf(request: NextRequest) {
   const cookie = request.cookies.get(CSRF)?.value;
   return Boolean(isAllowedOrigin(request, origin) && cookie && cookie === request.headers.get('x-egvox-csrf'));
 }
+// Phase 20: request size ceiling at the BFF (JSON bodies and verification document uploads; media goes directly to
+// Storage through resumable uploads), and path segments that cannot escape /api/v1 on the upstream.
+const MAX_BODY_BYTES = 26 * 1024 * 1024;
+const SAFE_SEGMENT = /^[A-Za-z0-9._~-]{1,200}$/;
+/** Client address as seen by the Railway edge: the right-most X-Forwarded-For entry (left-most values are client-supplied). */
+function clientAddress(request: NextRequest): string {
+  const forwarded = (request.headers.get('x-forwarded-for') || '').split(',').map((x) => x.trim()).filter(Boolean);
+  return forwarded[forwarded.length - 1] || request.headers.get('x-real-ip') || '';
+}
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
+  if (!path.length || path.some((segment) => !SAFE_SEGMENT.test(segment) || segment === '.' || segment === '..')) {
+    return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, { status: 404 });
+  }
+  const declared = Number(request.headers.get('content-length') || '0');
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large' } }, { status: 413 });
+  }
   const access = request.cookies.get(ACCESS)?.value;
   const route = path.join('/');
   const publicRead = request.method === 'GET' &&
@@ -32,9 +48,12 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   headers.set('x-request-id', request.headers.get('x-request-id') || crypto.randomUUID());
   // Anonymous public routes are rate limited per client: pass the visitor address set by the edge proxy, otherwise every
   // visitor would share the BFF's own address and one bucket.
-  if (isPublicRoute) { const client = (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || request.headers.get('x-real-ip') || ''; if (client) headers.set('x-forwarded-for', client); }
+  if (isPublicRoute) { const client = clientAddress(request); if (client) headers.set('x-forwarded-for', client); }
   const idempotencyKey = request.headers.get('idempotency-key'); if (idempotencyKey) headers.set('idempotency-key', idempotencyKey);
   const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.arrayBuffer();
+  if (body && body.byteLength > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large' } }, { status: 413 });
+  }
   try {
     const upstream = await fetch(target, { method: request.method, headers, body, cache: 'no-store' });
     const responseHeaders = new Headers();

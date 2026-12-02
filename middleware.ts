@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminHost, apiBaseUrl, publicSiteOrigin, supabaseAuthConfig } from '@/lib/server-env';
+import { adminHost, apiBaseUrl, internalConsoleOnly, publicSiteOrigin, supabaseAuthConfig } from '@/lib/server-env';
 
 const ACCESS = 'egvox_access';
 const REFRESH = 'egvox_refresh';
@@ -43,12 +43,17 @@ function localeResponse(request: NextRequest, isId: boolean, path: string) {
 const INTERNAL_PREFIXES = ['/admin', '/ops'];
 const INTERNAL_HOST_PAGES = ['/login', '/forgot-password', '/account/security', '/verify-email'];
 const startsWithAny = (path: string, prefixes: string[]) => prefixes.some((p) => path === p || path.startsWith(p + '/'));
+const isInternalHost = (request: NextRequest) => {
+  if (internalConsoleOnly()) return true;
+  const internal = adminHost();
+  return Boolean(internal) && (request.headers.get('host') || request.nextUrl.host).toLowerCase() === internal;
+};
 function hostRouting(request: NextRequest, path: string, prefix: string): NextResponse | null {
   const internal = adminHost();
-  if (!internal) return null;
-  const host = (request.headers.get('host') || request.nextUrl.host).toLowerCase();
+  const onInternal = isInternalHost(request);
+  if (!internal && !onInternal) return null;
   const search = request.nextUrl.search;
-  if (host !== internal) {
+  if (!onInternal) {
     if (startsWithAny(path, INTERNAL_PREFIXES)) return NextResponse.redirect(new URL(prefix + path + search, 'https://' + internal));
     return null;
   }
@@ -58,8 +63,7 @@ function hostRouting(request: NextRequest, path: string, prefix: string): NextRe
   return NextResponse.redirect(site ? new URL(prefix + path + search, site) : new URL(prefix + '/admin', request.url));
 }
 const noIndexOnInternal = (request: NextRequest, response: NextResponse) => {
-  const internal = adminHost();
-  if (internal && (request.headers.get('host') || request.nextUrl.host).toLowerCase() === internal) response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  if (isInternalHost(request)) response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   return response;
 };
 

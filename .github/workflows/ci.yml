@@ -205,6 +205,8 @@ jobs:
         run: supabase test db supabase/tests/phase18_mobile_push.test.sql
       - name: Run Phase 19 global operations pgTAP tests
         run: supabase test db supabase/tests/phase19_global_operations.test.sql
+      - name: Run Phase 20 security audit pgTAP tests
+        run: supabase test db supabase/tests/phase20_security_audit.test.sql
       - name: Run cross-phase browser access security pgTAP tests
         run: supabase test db supabase/tests/security_browser_access.test.sql
       - name: Install FFmpeg for isolated media pipeline validation

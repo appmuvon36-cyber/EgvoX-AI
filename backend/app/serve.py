@@ -28,9 +28,11 @@ def dual_stack_socket(port: int) -> socket.socket:
     return sock
 
 
+# Phase 20: Uvicorn's proxy-header support trusted the left-most (client-supplied) X-Forwarded-For value when every peer
+# is trusted. It is disabled; shared.security.client_address derives the client from the edge-appended right-most entry.
 def main() -> None:
     port = int(os.environ.get("PORT", "8000"))
-    config = uvicorn.Config("app.main:app", proxy_headers=True, forwarded_allow_ips="*", server_header=False,
+    config = uvicorn.Config("app.main:app", proxy_headers=False, server_header=False, date_header=False,
                             log_level=os.environ.get("LOG_LEVEL", "info").lower())
     asyncio.run(uvicorn.Server(config).serve(sockets=[dual_stack_socket(port)]))
 

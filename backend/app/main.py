@@ -120,6 +120,39 @@ async def _localized_response(response):
     return Response(content=body, status_code=response.status_code, headers=headers, media_type="application/json")
 
 
+# Phase 20 hardening: body size ceiling (media goes directly to Storage via resumable uploads; the largest API body is a
+# verification document) and security headers on every API response.
+MAX_BODY_BYTES = 26 * 1024 * 1024
+API_SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+    "Cross-Origin-Resource-Policy": "same-site",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+DOCS_CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+            "img-src 'self' data: https://fastapi.tiangolo.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+
+
+@app.middleware("http")
+async def security_boundary(request: Request, call_next):
+    declared = request.headers.get("content-length")
+    if declared is not None:
+        if not declared.isdigit() or int(declared) > MAX_BODY_BYTES:
+            return JSONResponse(status_code=413, content={"error": {"code": "PAYLOAD_TOO_LARGE", "message": "Request body is too large"}})
+    elif request.method in ("POST", "PUT", "PATCH") and request.headers.get("transfer-encoding", "").lower() == "chunked":
+        return JSONResponse(status_code=411, content={"error": {"code": "LENGTH_REQUIRED", "message": "Content-Length is required"}})
+    response = await call_next(request)
+    for name, value in API_SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    response.headers.setdefault("Content-Security-Policy", DOCS_CSP if request.url.path == "/api/v1/docs" else API_CSP)
+    if request.url.path.startswith("/api/v1/") and request.url.path != "/api/v1/openapi.json":
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
 @app.middleware("http")
 async def request_context(request: Request, call_next):
     candidate = request.headers.get("x-request-id", "")
