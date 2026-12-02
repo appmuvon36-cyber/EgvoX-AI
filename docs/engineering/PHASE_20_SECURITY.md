@@ -49,14 +49,15 @@ Expo app ─HTTPS──▶ api.egvox.com (egvox-api)        Stripe / Midtrans �
 Every SECURITY DEFINER function pins `search_path`; none executable by PUBLIC/anon/authenticated; every RLS table has
 policies (documented deny-by-default exceptions); no policy targets PUBLIC; no anonymous unconditional writes; PUBLIC holds no
 table privileges; browser roles cannot create objects or read views; application roles are not superuser, cannot bypass RLS
-or create roles. Runs in CI with the 26 earlier pgTAP files (575 tests locally) and after a restore (below).
+or create roles. Runs in CI with the 26 earlier pgTAP files (575 tests locally) and after a restore (below). The same
+queries return 0 violations on the hosted database (read-only check, 2026-12-02).
 
 ## 4. Scans
 | Scan | Result |
 |---|---|
 | pip-audit (backend) | no known vulnerabilities after Pillow 13 / pytest 9 |
 | npm audit (Expo app) | 3 moderate (`minimatch` via `@expo/fingerprint`, build-time tooling, fix requires an Expo major upgrade) — **risk-accepted**: not shipped in the app bundle, no network exposure |
-| Trivy, Gitleaks, Semgrep | run on every CI push (green) |
+| Trivy, Gitleaks, Semgrep | run on every CI push; green on `1184b40` (CI run 46928180875) |
 
 ## 5. Load test (local, isolated)
 Local FastAPI + Postgres with the e2e dataset, 600 requests per scenario, concurrency 40:

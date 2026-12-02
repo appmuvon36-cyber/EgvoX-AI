@@ -231,3 +231,21 @@ changed and the CLI history stays consistent with the repository.
 - Variables: web `PUBLIC_SITE_URL`, `NEXT_PUBLIC_SITE_URL`, `APP_ORIGINS`; API `PUBLIC_WEB_URL`, `CORS_ORIGINS`
   (railway domain kept in the allow-lists until DNS verifies).
 - No production smoke test or real transaction was run (AGENTS.md §9).
+
+## Post-checks after deploy 1184b40 (2026-12-02, Phase 20 hardening + internal console service)
+- Owner instruction in session on 2026-12-02 (DNS for egvox.com / api.egvox.com in place; create a dedicated Railway service
+  for Super Admin and Data Operations). No database migration in this release.
+- Custom domains: `egvox.com` (egvox-web), `api.egvox.com` (egvox-api), `adm.egvox.com` (new service `egvox-admin`) all
+  verified with valid certificates.
+- `egvox-admin` created from the same repository/Dockerfile; Supabase URL/anon key and API URL as Railway references to
+  `egvox-web`; `INTERNAL_CONSOLE_ONLY=true`, `ADMIN_HOST=adm.egvox.com`, healthcheck `/login`.
+- Origins tightened: web `APP_ORIGINS=https://egvox.com`, `ADMIN_HOST=adm.egvox.com`; API
+  `CORS_ORIGINS=["https://egvox.com","https://adm.egvox.com"]` (Railway domains removed).
+- CI run 46928180875 on `1184b40` green; deployments SUCCESS: egvox-admin `aed0227b`, egvox-api `8b3253fb` (startup complete,
+  `/health` 200), egvox-web `1d7184a8`.
+- External checks: `https://egvox.com/admin` → `https://adm.egvox.com/login?next=/admin` (robots `noindex, nofollow`);
+  `https://adm.egvox.com/` → sign-in; `https://api.egvox.com/api/v1/global/countries/ID` → 200 JSON.
+- Hosted database audit (read-only): 0 tables without RLS, 0 RLS tables without policies (documented exceptions), 0 SECURITY
+  DEFINER functions without pinned search_path or executable by browser roles, 0 browser table grants, 0 PUBLIC policies,
+  application roles without superuser/BYPASSRLS/CREATEROLE.
+- No production smoke test or real transaction was run (AGENTS.md §9).
