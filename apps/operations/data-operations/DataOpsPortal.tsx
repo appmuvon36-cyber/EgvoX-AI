@@ -154,7 +154,7 @@ export const DataOpsPortal: React.FC<{
               <EgvoXLogo width={132} />
             </div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#027F86]">
-              Ops Workspace — ops.egvox.ai
+              Ops Workspace — adm.egvox.com/ops
             </p>
             <h1 className="text-xl font-bold">
               {isId ? 'Login Internal Data Operations' : 'Internal Data Operations Login'}
@@ -422,8 +422,8 @@ export const DataOpsPortal: React.FC<{
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#027F86]/8 border border-[#027F86]/20 px-3 py-1.5 text-[11px]">
             <span className="font-bold text-[#027F86] dark:text-[#04B8B4]">
               {isId
-                ? 'Platform Operasional Internal EgvoX (Non-Public) · ops.egvox.ai'
-                : 'Internal EgvoX Operations Platform (Non-Public) · ops.egvox.ai'}
+                ? 'Platform Operasional Internal EgvoX (Non-Public) · adm.egvox.com/ops'
+                : 'Internal EgvoX Operations Platform (Non-Public) · adm.egvox.com/ops'}
             </span>
             <div className="flex flex-wrap items-center gap-3 font-medium text-[var(--egvox-text-secondary)]">
               <span className="inline-flex items-center gap-1">

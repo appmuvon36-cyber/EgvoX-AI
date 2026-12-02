@@ -65,8 +65,8 @@ def test_request_locale_uses_available_catalogues_with_english_fallback():
 
 
 def test_invitation_email_is_localized_and_escaped():
-    url = invitation_link("https://egvox.ai", "tok", "id")
-    assert url == "https://egvox.ai/id/accept-invitation#token=tok"
+    url = invitation_link("https://egvox.com", "tok", "id")
+    assert url == "https://egvox.com/id/accept-invitation#token=tok"
     mail = invitation_email("m@example.test", "<PT Data>", "vendor_admin", url, "2026-12-09 10:00 WIB", "id")
     assert mail.subject.startswith("Undangan bergabung") and "&lt;PT Data&gt;" in mail.html and "Tinjau dan terima undangan" in mail.html
     assert "berlaku hingga 2026-12-09 10:00 WIB" in mail.text

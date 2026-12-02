@@ -25,10 +25,10 @@ Set by engineering (non-secret): `SUPABASE_URL`, `SUPABASE_ANON_KEY` (publishabl
    - `SUPABASE_SERVICE_ROLE_KEY` (private media storage), `INQUIRY_RATE_LIMIT_SECRET` (random 48+ characters)
    - `SUPABASE_JWT_SECRET` only if the project still signs user tokens with HS256 (JWKS is used otherwise)
    - optional: `SMTP_*`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_IRIS_CREATOR_KEY`
-3. Supabase Auth: custom SMTP; Site URL `https://egvox-web-production.up.railway.app`; redirect allowlist
-   `https://egvox-web-production.up.railway.app/verify-email` (and `/id/verify-email`).
-4. Webhooks (when payment keys exist): Stripe → `https://egvox-api-production.up.railway.app/api/v1/webhooks/stripe`,
-   Midtrans → `https://egvox-api-production.up.railway.app/api/v1/webhooks/midtrans`.
+3. Supabase Auth: custom SMTP; Site URL `https://egvox.com`; redirect allowlist `https://egvox.com/verify-email`,
+   `https://egvox.com/id/verify-email` (and the same paths on `https://adm.egvox.com` if internal staff reset passwords there).
+4. Webhooks (when payment keys exist): Stripe → `https://api.egvox.com/api/v1/webhooks/stripe`,
+   Midtrans → `https://api.egvox.com/api/v1/webhooks/midtrans`.
 
 After the variables are saved, deploy the staged changes in Railway; the API then starts, connects as `egvox_app` and runs
 its in-process lifecycle and media workers. Verification is limited to deployment status, health checks and logs — no real
@@ -39,3 +39,22 @@ transactions or real-user tests (AGENTS.md §9).
   `backend/app/serve.py` now binds one dual-stack socket (IPv4 fallback where IPv6 is absent).
 - The portfolio lifecycle worker sent ints for `"$n::text || ' seconds'"`; asyncpg rejects that on PostgreSQL 17. Fixed to
   `"$n::int * interval '1 second'"` with a regression test.
+
+## Domains (2026-12-02)
+
+| Host | Service | Purpose |
+|---|---|---|
+| `egvox.com` | `egvox-web` | Public site, marketplace, sign-in/registration, customer workspace (Web PWA) |
+| `adm.egvox.com` | `egvox-web` | Internal consoles only: `/admin` (Super Admin) and `/ops` (Data Operations), plus `/login`, `/forgot-password`, `/verify-email`, `/account/security`; every other path redirects to `egvox.com`; responses carry `X-Robots-Tag: noindex` |
+| `api.egvox.com` | `egvox-api` | FastAPI `/api/v1` for the Expo apps and payment webhooks; the web BFF keeps calling `EGVOX_API_URL` server-side |
+
+Web variables: `PUBLIC_SITE_URL=https://egvox.com`, `NEXT_PUBLIC_SITE_URL=https://egvox.com` (build time),
+`APP_ORIGINS=https://egvox.com,https://adm.egvox.com`, `ADMIN_HOST=adm.egvox.com`. API variables:
+`PUBLIC_WEB_URL=https://egvox.com`, `CORS_ORIGINS=["https://egvox.com","https://adm.egvox.com"]`. Expo builds:
+`EXPO_PUBLIC_WEB_URL=https://egvox.com`, `EXPO_PUBLIC_API_URL=https://api.egvox.com` (`apps/mobile/eas.json`).
+Session cookies are host-only, so staff sign in on `adm.egvox.com` separately from the public site.
+The `*.up.railway.app` domains stay attached until the custom domains verify, so the service is never unreachable.
+
+Super Admin MFA: the first sign-in needs no authenticator; the console opens in restricted mode showing **Security & MFA**
+(enable/disable TOTP). Control Plane modules unlock only while the session is AAL2 with a TOTP verification in the last
+10 minutes, enforced by FastAPI and RLS (`has_permission`), as Master PRD v1.3 requires MFA for privileged roles.

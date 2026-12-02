@@ -44,6 +44,7 @@ import { EnterpriseFinanceConsole } from '@/apps/web/workspace/FinanceViews';
 import { AuditLogViewer, OperationsReport, ProjectOversight, WorkOrderOversight } from '@/apps/web/workspace/OversightViews';
 import { PlatformAccessAdmin, SystemConfigurationView, UnifiedReviewQueue } from '@/apps/web/workspace/PlatformAdminViews';
 import { GlobalOperationsAdmin } from '@/apps/web/workspace/GlobalOperationsViews';
+import { MfaSettingsPanel } from '@/apps/web/shared/MfaSettingsPanel';
 import { PhaseUnavailable } from '@/apps/web/workspace/recruitment-ui';
 import { BreakGlassAccessModal } from './SuperAdminModals';
 import { ContentManagementView } from './ContentManagementView';
@@ -51,7 +52,10 @@ import { FreelancerModerationView } from './FreelancerModerationView';
 import { VendorProjectModerationView } from './VendorProjectModerationView';
 import { egvoxAuth, egvoxApi } from '@/lib/egvox-api';
 export type AdminModuleId = 'dashboard' | 'content' | 'freelancer_network' | 'vendor_projects' | 'verification' | 'moderation' | 'projects'
-  | 'orders' | 'ops_monitor' | 'media_qa' | 'annotation_oversight' | 'enterprise' | 'finance' | 'rights' | 'disputes' | 'analytics' | 'audit' | 'config';
+  | 'orders' | 'ops_monitor' | 'media_qa' | 'annotation_oversight' | 'enterprise' | 'finance' | 'rights' | 'disputes' | 'analytics' | 'audit' | 'config' | 'security';
+
+// Public site origin (build-time public value); the console itself is served from the internal host.
+const PUBLIC_SITE = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '');
 
 const ADMIN_NAV_ITEMS: {
   id: AdminModuleId;
@@ -77,6 +81,7 @@ const ADMIN_NAV_ITEMS: {
   { id: 'analytics', labelId: 'Laporan & Analitik', labelEn: 'Reports & Analytics', icon: BarChart3 },
   { id: 'audit', labelId: 'Audit Log', labelEn: 'Audit Log', icon: Lock },
   { id: 'config', labelId: 'Konfigurasi Sistem', labelEn: 'System Configuration', icon: Settings },
+  { id: 'security', labelId: 'Keamanan & MFA', labelEn: 'Security & MFA', icon: ShieldAlert },
 ];
 
 
@@ -96,9 +101,12 @@ export const SuperAdminPortal: React.FC<{
   const isId = locale === 'id';
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  // MFA assurance (AAL2 + TOTP verified in the last 10 minutes). Without it the console opens in restricted mode: only
+  // Security & MFA settings are available, and FastAPI/RLS refuse every privileged call (PRD: MFA for privileged roles).
+  const [assured, setAssured] = useState(false);
   const [authError, setAuthError] = useState('');
   const [factorId, setFactorId] = useState('');
-  useEffect(() => { let active = true; (async () => { try { const session = await fetch('/api/auth/session', { cache: 'no-store' }).then(r => r.json()); if (!session.authenticated) return; const [roles, assurance] = await Promise.all([egvoxApi<{items:{id:string}[]}>('/me/roles'), egvoxApi<{aal:string;recent_mfa:boolean}>('/sessions')]); if (active && roles.items.some(r => r.id === 'super_admin') && assurance.aal === 'aal2' && assurance.recent_mfa) setIsAuthenticated(true); } catch { if (active) setIsAuthenticated(false); } })(); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; (async () => { try { const session = await fetch('/api/auth/session', { cache: 'no-store' }).then(r => r.json()); if (!session.authenticated) return; const [roles, assurance] = await Promise.all([egvoxApi<{items:{id:string}[]}>('/me/roles'), egvoxApi<{aal:string;recent_mfa:boolean}>('/sessions')]); if (active && roles.items.some(r => r.id === 'super_admin')) { setIsAuthenticated(true); setAssured(assurance.aal === 'aal2' && assurance.recent_mfa); } } catch { if (active) setIsAuthenticated(false); } })(); return () => { active = false; }; }, []);
 
   // 2-Step Provisioned Login + Mandatory 6-Digit MFA
   const [loginStep, setLoginStep] = useState<'credentials' | 'mfa'>('credentials');
@@ -122,11 +130,12 @@ export const SuperAdminPortal: React.FC<{
       const assurance = await egvoxApi<{aal:string;recent_mfa:boolean}>('/sessions');
       if (assurance.aal !== 'aal2' || !assurance.recent_mfa) {
         const factors = await fetch('/api/auth/mfa-list', { cache: 'no-store' }).then(r => r.json());
-        const factor = [...(factors.totp || []), ...(factors.phone || [])].find((item:any) => item.status === 'verified');
-        if (!factor) { window.location.assign('/account/security'); return; }
+        const factor = [...(factors.totp || []), ...(factors.phone || [])].find((item: { status: string }) => item.status === 'verified') as { id: string } | undefined;
+        // No authenticator yet: open the console in restricted mode on the Security & MFA settings.
+        if (!factor) { setAssured(false); setActiveModule('security'); setIsAuthenticated(true); return; }
         setFactorId(factor.id); setLoginStep('mfa'); return;
       }
-      setIsAuthenticated(true);
+      setAssured(true); setIsAuthenticated(true);
     } catch (error) { setAuthError(error instanceof Error ? error.message : 'Authentication failed'); }
   };
 
@@ -138,12 +147,12 @@ export const SuperAdminPortal: React.FC<{
       await egvoxAuth('mfa-verify', { factor_id: factorId, challenge_id: challenge.challenge.id, code: mfaCode });
       const assurance = await egvoxApi<{aal:string;recent_mfa:boolean}>('/sessions');
       if (assurance.aal !== 'aal2' || !assurance.recent_mfa) throw new Error('Recent MFA assurance was not established.');
-      setIsAuthenticated(true);
+      setAssured(true); setIsAuthenticated(true);
     } catch (error) { setAuthError(error instanceof Error ? error.message : 'MFA verification failed'); }
   };
 
   const handleAdminLogout = async () => {
-    await egvoxAuth('signout'); setIsAuthenticated(false); setLoginStep('credentials');
+    await egvoxAuth('signout'); setIsAuthenticated(false); setAssured(false); setLoginStep('credentials');
     showToast(isId ? 'Sesi Super Admin ditutup.' : 'Super Admin session closed.');
   };
 
@@ -165,7 +174,7 @@ export const SuperAdminPortal: React.FC<{
               <EgvoXLogo width={132} />
             </div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#FC840E]">
-              Super Admin Control Plane — admin.egvox.ai
+              Super Admin Control Plane — adm.egvox.com
             </p>
             <h1 className="text-xl font-bold">
               {loginStep === 'credentials'
@@ -273,11 +282,11 @@ export const SuperAdminPortal: React.FC<{
           </div>
 
           <div className="flex items-center justify-between text-[11px] pt-1">
-            <Link href="/" className="text-[#027F86] font-semibold hover:underline">
+            <a href={PUBLIC_SITE || '/'} className="text-[#027F86] font-semibold hover:underline">
               ← {isId ? 'Beranda Publik' : 'Public Site'}
-            </Link>
+            </a>
             <Link href="/ops" className="text-[var(--egvox-text-muted)] hover:underline">
-              Data Ops (ops.egvox.ai) →
+              Data Operations →
             </Link>
           </div>
         </div>
@@ -368,14 +377,14 @@ export const SuperAdminPortal: React.FC<{
               href="/ops"
               className="rounded-lg border border-white/15 px-2 py-1.5 text-center font-semibold hover:bg-white/10"
             >
-              ops.egvox.ai
+              Data Operations
             </Link>
-            <Link
-              href="/workspace"
+            <a
+              href={(PUBLIC_SITE || '') + '/workspace'}
               className="rounded-lg border border-white/15 px-2 py-1.5 text-center font-semibold hover:bg-white/10"
             >
-              app.egvox.ai
-            </Link>
+              egvox.com
+            </a>
           </div>
         </div>
       </aside>
@@ -459,13 +468,13 @@ export const SuperAdminPortal: React.FC<{
 
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#027F86]/8 border border-[#027F86]/20 px-3 py-1.5 text-[11px]">
             <span className="font-bold text-[#027F86] dark:text-[#04B8B4]">
-              Super Admin Portal (Internal &amp; Provisioned Only) · admin.egvox.ai
+              Super Admin Portal (Internal &amp; Provisioned Only) · adm.egvox.com
             </span>
             <span className="text-[var(--egvox-text-secondary)]">
               {isId ? 'Perbedaan Portal:' : 'Portal Scope:'}{' '}
-              <strong>admin.egvox.ai</strong> (Control Plane) ·{' '}
+              <strong>adm.egvox.com</strong> (Control Plane) ·{' '}
               <Link href="/ops" className="text-[#027F86] font-semibold underline">
-                ops.egvox.ai
+                adm.egvox.com/ops
               </Link>{' '}
               (Data Operations &amp; QA)
             </span>
@@ -473,7 +482,19 @@ export const SuperAdminPortal: React.FC<{
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
-          {activeModule === 'vendor_projects' ? (
+          {!assured ? (
+            <div className="space-y-4">
+              <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+                <p className="font-semibold">{isId ? 'Mode terbatas: verifikasi MFA diperlukan' : 'Restricted mode: MFA verification required'}</p>
+                <p className="mt-1 text-xs">{isId
+                  ? 'Anda sudah masuk sebagai Super Admin. Aktifkan MFA (aplikasi authenticator) di bawah ini, atau verifikasi kode authenticator Anda, untuk membuka modul Control Plane. Aksi istimewa tetap memerlukan verifikasi MFA dalam 10 menit terakhir.'
+                  : 'You are signed in as Super Admin. Enable MFA (authenticator app) below, or verify your authenticator code, to unlock the Control Plane modules. Privileged actions require an MFA verification within the last 10 minutes.'}</p>
+              </div>
+              <MfaSettingsPanel onChange={(st) => setAssured(st.aal === 'aal2' && st.recent)} />
+            </div>
+          ) : activeModule === 'security' ? (
+            <MfaSettingsPanel onChange={(st) => setAssured(st.aal === 'aal2' && st.recent)} />
+          ) : activeModule === 'vendor_projects' ? (
             <VendorProjectModerationView />
           ) : activeModule === 'freelancer_network' ? (
             <FreelancerModerationView />

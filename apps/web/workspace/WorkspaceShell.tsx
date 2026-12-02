@@ -1,5 +1,5 @@
 'use client';
-// Customer Workspace shell (app.egvox.ai). The sidebar, header, persona navigation, mobile drawer and bottom navigation
+// Customer Workspace shell (egvox.com). The sidebar, header, persona navigation, mobile drawer and bottom navigation
 // keep the existing Web PWA layout and design tokens. Every tab now renders FastAPI-backed data (Phases 02–07) or an
 // honest "available in Phase X" panel; no fixture or simulated business data is rendered (AGENTS.md §4).
 import React, { useCallback, useEffect, useState } from 'react';
@@ -303,7 +303,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
             </div>
           </div>
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--egvox-text-secondary)]">
-            <span className="inline-flex items-center gap-2 font-medium"><span className="font-bold text-[#027F86] dark:text-[#04B8B4]">app.egvox.ai</span><span>·</span><span>{persona === 'freelancer' ? (isId ? 'Workspace Freelancer' : 'Freelancer Workspace') : persona === 'vendor' ? (isId ? 'Workspace Vendor Dataset' : 'Dataset Vendor Workspace') : (isId ? 'Workspace Enterprise Terkelola' : 'Enterprise Managed Workspace')}</span></span>
+            <span className="inline-flex items-center gap-2 font-medium"><span className="font-bold text-[#027F86] dark:text-[#04B8B4]">egvox.com</span><span>·</span><span>{persona === 'freelancer' ? (isId ? 'Workspace Freelancer' : 'Freelancer Workspace') : persona === 'vendor' ? (isId ? 'Workspace Vendor Dataset' : 'Dataset Vendor Workspace') : (isId ? 'Workspace Enterprise Terkelola' : 'Enterprise Managed Workspace')}</span></span>
             <span className="inline-flex items-center gap-1.5 text-[#16835D] font-medium"><Lock className="h-3.5 w-3.5" />{isId ? 'Raw Video Bersifat Privat · Portofolio Hanya Preview Berizin' : 'Raw Video Strictly Private · Consented Previews Only'}</span>
           </div>
         </header>

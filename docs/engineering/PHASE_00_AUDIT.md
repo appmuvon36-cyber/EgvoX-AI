@@ -10,7 +10,7 @@
 ## 1. Source-of-truth reconciliation
 
 - `AGENTS.md` exists at repository root and contains mandatory main-only, no-staging/no-real-world-testing, phase-boundary, real-data-only, Expo visual parity and evidence-based phase completion rules. There is no Product Owner acceptance role or phase acceptance gate.
-- The canonical v1.3 PRD previously existed under `public/assets/aistudio/EgvoX_Master_PRD_v1.3_Final_5b0e051d.md`, not at the root path required by `AGENTS.md`. It is now published byte-for-byte as root `MASTER_PRD.md`.
+- The canonical v1.3 PRD previously existed under `docs/reference/aistudio/EgvoX_Master_PRD_v1.3_Final_5b0e051d.md`, not at the root path required by `AGENTS.md`. It is now published byte-for-byte as root `MASTER_PRD.md`.
 - The PRD's Phase 00 deliverables are: monorepo, AGENTS.md, Master PRD, contribution rules, ADRs, branch protection, CI skeleton and environment strategy. Exit criteria: repository builds, domain ownership documented, and CI validates lint/type/build/security baseline.
 - Root README and earlier engineering plan/checklist documents referenced in previous working-branch history were not present on `main` at audit time. This audit is now the current main-branch record.
 

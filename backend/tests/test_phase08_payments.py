@@ -117,7 +117,7 @@ def test_stripe_adapter_uses_hosted_checkout_with_idempotency(monkeypatch):
 def test_midtrans_adapter_uses_snap_in_whole_rupiah(monkeypatch):
     calls, transport = _capture(lambda r: httpx.Response(201, json={"token": "tok", "redirect_url": "https://app.sandbox.midtrans.com/snap/v4/redirection/tok"}))
     monkeypatch.setattr(providers, "_TRANSPORT", transport)
-    result = asyncio.run(MidtransAdapter("SB-key", False, None).create_checkout("EGX-ID-1", 15_000_000, "https://egvox.ai/id/billing", "a@b.test"))
+    result = asyncio.run(MidtransAdapter("SB-key", False, None).create_checkout("EGX-ID-1", 15_000_000, "https://egvox.com/id/billing", "a@b.test"))
     assert "sandbox" in result.redirect_url
     payload = json.loads(calls[0].content)
     assert payload["transaction_details"] == {"order_id": "EGX-ID-1", "gross_amount": 150000}

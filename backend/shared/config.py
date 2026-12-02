@@ -9,9 +9,9 @@ class Settings(BaseSettings):
     supabase_jwt_audience: str = "authenticated"
     supabase_jwt_secret: str | None = None
     supabase_service_role_key: str | None = None
-    cors_origins: list[str] = ["https://egvox.ai"]
+    cors_origins: list[str] = ["https://egvox.com", "https://adm.egvox.com"]
     verification_max_upload_bytes: int = 10 * 1024 * 1024
-    public_web_url: str = "https://egvox.ai"
+    public_web_url: str = "https://egvox.com"
     inquiry_rate_limit_secret: str | None = None
     smtp_host: str | None = None
     smtp_port: int = 587

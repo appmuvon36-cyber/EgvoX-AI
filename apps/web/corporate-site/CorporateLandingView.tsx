@@ -780,7 +780,7 @@ export const CorporateLandingView: React.FC = () => {
             <h3 className="text-lg font-bold text-[var(--egvox-text-primary)]">
               {t.landing.systemTitle}
             </h3>
-            <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[
                 {
                   name: 'Freelancer Network',
@@ -798,19 +798,9 @@ export const CorporateLandingView: React.FC = () => {
                   href: '/marketplace/services',
                 },
                 {
-                  name: 'Data Operations',
-                  desc: locale === 'id' ? 'Validasi media, QA & packaging' : 'Media validation, QA & packaging',
-                  href: '/ops',
-                },
-                {
                   name: 'Enterprise Hub',
                   desc: locale === 'id' ? 'RFP, kontrak & Official Project' : 'RFP, contracts & Official Projects',
                   href: '/workspace?role=enterprise',
-                },
-                {
-                  name: 'Control Plane',
-                  desc: locale === 'id' ? 'Moderasi, rights, ledger & audit' : 'Moderation, rights, ledger & audit',
-                  href: '/admin',
                 },
               ].map((sys) => (
                 <Link

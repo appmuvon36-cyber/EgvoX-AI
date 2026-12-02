@@ -65,16 +65,6 @@ export const SiteFooter: React.FC = () => {
                   {locale === 'id' ? 'Customer Workspace (app)' : 'Customer Workspace (app)'}
                 </Link>
               </li>
-              <li>
-                <Link href="/ops" className="hover:text-[#027F86] dark:hover:text-[#04B8B4]">
-                  {locale === 'id' ? 'Data Operations (ops)' : 'Data Operations (ops)'}
-                </Link>
-              </li>
-              <li>
-                <Link href="/admin" className="hover:text-[#027F86] dark:hover:text-[#04B8B4]">
-                  {locale === 'id' ? 'Super Admin Control Plane' : 'Super Admin Control Plane'}
-                </Link>
-              </li>
             </ul>
           </div>
 

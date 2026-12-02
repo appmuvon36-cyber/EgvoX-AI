@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { apiBaseUrl, supabaseAuthConfig } from '@/lib/server-env';
+import { adminHost, apiBaseUrl, publicSiteOrigin, supabaseAuthConfig } from '@/lib/server-env';
 
 const ACCESS = 'egvox_access';
 const REFRESH = 'egvox_refresh';
@@ -38,10 +38,42 @@ function localeResponse(request: NextRequest, isId: boolean, path: string) {
   return response;
 }
 
+// Internal consoles live on their own host (ADMIN_HOST, e.g. adm.egvox.com). The public site never serves /admin or /ops,
+// and the internal host serves only the consoles plus the sign-in and account security pages they need.
+const INTERNAL_PREFIXES = ['/admin', '/ops'];
+const INTERNAL_HOST_PAGES = ['/login', '/forgot-password', '/account/security', '/verify-email'];
+const startsWithAny = (path: string, prefixes: string[]) => prefixes.some((p) => path === p || path.startsWith(p + '/'));
+function hostRouting(request: NextRequest, path: string, prefix: string): NextResponse | null {
+  const internal = adminHost();
+  if (!internal) return null;
+  const host = (request.headers.get('host') || request.nextUrl.host).toLowerCase();
+  const search = request.nextUrl.search;
+  if (host !== internal) {
+    if (startsWithAny(path, INTERNAL_PREFIXES)) return NextResponse.redirect(new URL(prefix + path + search, 'https://' + internal));
+    return null;
+  }
+  if (path === '/') return NextResponse.redirect(new URL(prefix + '/admin', request.url));
+  if (startsWithAny(path, INTERNAL_PREFIXES) || startsWithAny(path, INTERNAL_HOST_PAGES)) return null;
+  const site = publicSiteOrigin();
+  return NextResponse.redirect(site ? new URL(prefix + path + search, site) : new URL(prefix + '/admin', request.url));
+}
+const noIndexOnInternal = (request: NextRequest, response: NextResponse) => {
+  const internal = adminHost();
+  if (internal && (request.headers.get('host') || request.nextUrl.host).toLowerCase() === internal) response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return response;
+};
+
 export async function middleware(request: NextRequest) {
+  const response = await route(request);
+  return noIndexOnInternal(request, response);
+}
+
+async function route(request: NextRequest): Promise<NextResponse> {
   const rawPath = request.nextUrl.pathname;
   const isId = rawPath === '/id' || rawPath.startsWith('/id/');
   const path = isId ? (rawPath.slice(3) || '/') : rawPath;
+  const routed = hostRouting(request, path, isId ? '/id' : '');
+  if (routed) return routed;
   const legacy = request.nextUrl.searchParams.get('locale');
   if (!isId && (legacy === 'id' || (!legacy && request.cookies.get(LOCALE_COOKIE)?.value === 'id' && request.method === 'GET'))) {
     const target = request.nextUrl.clone();
@@ -121,7 +153,9 @@ export async function middleware(request: NextRequest) {
     const roleIds = (roles.items || []).map((role: {id:string}) => role.id);
     if (path.startsWith('/admin') && !roleIds.includes('super_admin')) return redirect(request, prefix + '/workspace', nextResponse);
     if (path.startsWith('/ops') && !roleIds.some((id:string) => OPS_ROLES.has(id))) return redirect(request, prefix + '/workspace', nextResponse);
-    if (session.aal !== 'aal2' || session.recent_mfa !== true) return redirect(request, prefix + '/account/security', nextResponse);
+    // Super Admins may open the console without MFA: it then shows only the security settings (MFA enrollment) and every
+    // privileged API call stays refused by FastAPI/RLS until the session is AAL2 with recent TOTP (PRD: MFA for privileged roles).
+    if (path.startsWith('/ops') && (session.aal !== 'aal2' || session.recent_mfa !== true)) return redirect(request, prefix + '/account/security', nextResponse);
   }
 
   return nextResponse;

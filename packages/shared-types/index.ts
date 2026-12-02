@@ -448,7 +448,7 @@ export interface WorkspaceTaskListItem {
   due?: string;
 }
 
-// ================= DATA OPERATIONS WORKSPACE (ops.egvox.ai) =================
+// ================= DATA OPERATIONS WORKSPACE (adm.egvox.com/ops) =================
 
 export type OpsStaffRole =
   | 'data_operations'
@@ -585,7 +585,7 @@ export interface OpsDeliveryPackage {
   exportFormat: 'MP4 + JSONL' | 'MP4 + COCO JSON' | 'MP4 + CSV';
 }
 
-// ================= SUPER ADMIN CONTROL PLANE (admin.egvox.ai) =================
+// ================= SUPER ADMIN CONTROL PLANE (adm.egvox.com) =================
 
 export interface AdminVerificationCase {
   id: string;

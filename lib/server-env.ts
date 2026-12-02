@@ -55,3 +55,15 @@ export function isAllowedOrigin(request: NextRequest, origin: string | null): bo
 export function siteOrigin(request: NextRequest): string {
   return configuredOrigins()[0] || requestOrigin(request);
 }
+
+/** Hostname that serves the internal Super Admin / Data Operations consoles (e.g. adm.egvox.com). Unset = single host. */
+export function adminHost(): string | undefined {
+  const raw = read('ADMIN_HOST');
+  if (!raw) return undefined;
+  try { return new URL(raw.includes('://') ? raw : 'https://' + raw).host.toLowerCase(); } catch { return undefined; }
+}
+
+/** Canonical public site origin (e.g. https://egvox.com) for redirects away from the internal host. */
+export function publicSiteOrigin(): string | undefined {
+  return configuredOrigins()[0];
+}

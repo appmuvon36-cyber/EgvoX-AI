@@ -5,7 +5,7 @@ import { fetchPublishedContentList } from '@/lib/server-public-content';
 export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = (process.env.NEXT_PUBLIC_SITE_URL || 'https://egvox.ai').replace(/\/$/, '');
+  const base = (process.env.NEXT_PUBLIC_SITE_URL || 'https://egvox.com').replace(/\/$/, '');
   const staticRoutes = [
     '/', '/marketplace', '/marketplace/projects', '/marketplace/services',
     '/enterprise/partnership', '/resources', '/status',
