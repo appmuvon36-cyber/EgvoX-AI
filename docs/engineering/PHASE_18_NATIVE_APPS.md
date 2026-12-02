@@ -52,3 +52,11 @@ Web PWA visual language) apply.
 - Some advanced flows stay deliberately on the Web PWA (offer authoring, project authoring, KYB/MFA enrolment, annotation
   workspace, rights declaration forms), with in-app links; listed as companion scope.
 - Hosted migration `20261211000100` and deployment need owner authorization.
+
+## 6. CI evidence
+- `416e3e8` (landing/PWA/Data Ops) and `323c372` (Phase 18): all jobs passed except the dependency scan, which flagged a newly
+  published advisory (CVE-2026-140252, HIGH) in transitive `tar` 7.5.23 via `@tailwindcss/oxide` 4.1.11 — not introduced by
+  these changes.
+- `0f4a7b9`: Tailwind patch upgrade 4.1.11 → 4.1.18 removes `tar` from the dependency tree (landing page pixel-identical in an
+  automated screenshot diff). EgvoX CI **success** — all jobs, including Trivy, Expo config validation and Android/iOS bundles,
+  and the Phase 18 pgTAP suite.
