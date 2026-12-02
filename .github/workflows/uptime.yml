@@ -1,0 +1,71 @@
+# Free external uptime monitor (no Railway Pro, no extra service). Read-only GET checks every 15 minutes from GitHub's
+# runners. A failure fails the run (GitHub notifies the workflow owner) and opens one "uptime" issue; recovery closes it.
+name: EgvoX uptime monitor
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe public endpoints
+        id: probe
+        shell: bash
+        run: |
+          set -u
+          fail=0; report=""
+          check() { # name url expected_code [expected_redirect_prefix]
+            local name="$1" url="$2" want="$3" loc="${4:-}" code="" redir="" ok=0
+            for attempt in 1 2 3; do
+              read -r code redir < <(curl -sS -o /dev/null --max-time 15 -w '%{http_code} %{redirect_url}\n' -A 'EgvoX-Uptime/1.0' "$url" || echo "000 -")
+              if [ "$code" = "$want" ] && { [ -z "$loc" ] || [[ "$redir" == "$loc"* ]]; }; then ok=1; break; fi
+              sleep 5
+            done
+            if [ $ok = 1 ]; then report+="| ✅ $name | $url | $code |"$'\n'; else fail=1; report+="| ❌ $name | $url | got $code ${redir} (want $want ${loc}) |"$'\n'; fi
+          }
+          check "Web (EN)"        https://egvox.com/                 200
+          check "Web (ID)"        https://egvox.com/id               200
+          check "Marketplace"     https://egvox.com/marketplace/services 200
+          check "API health"      https://api.egvox.com/health       200
+          check "API public read" "https://api.egvox.com/api/v1/global/activity-taxonomy" 200
+          check "Admin console"   https://adm.egvox.com/login        200
+          check "www redirect"    https://www.egvox.com/             301 https://egvox.com/
+          check "Sitemap"         https://egvox.com/sitemap.xml      200
+          check "Robots"          https://egvox.com/robots.txt       200
+          { echo "## EgvoX uptime $(date -u +%FT%TZ)"; echo "| Check | URL | Result |"; echo "|---|---|---|"; printf '%s' "$report"; } | tee -a "$GITHUB_STEP_SUMMARY" > report.md
+          echo "failed=$fail" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update incident issue
+        if: steps.probe.outputs.failed == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh label create uptime --repo "$REPO" --color B60205 --description "Automated uptime incident" 2>/dev/null || true
+          n=$(gh api "repos/$REPO/issues?state=open&labels=uptime&per_page=1" --jq '.[0].number // empty')
+          if [ -n "$n" ]; then gh api "repos/$REPO/issues/$n/comments" -f body="$(cat report.md)" >/dev/null
+          else gh api "repos/$REPO/issues" -f title="Uptime incident: EgvoX endpoint check failing" -f body="$(cat report.md)" -f 'labels[]=uptime' >/dev/null; fi
+          exit 1
+
+      - name: Close incident on recovery
+        if: steps.probe.outputs.failed == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for n in $(gh api "repos/$REPO/issues?state=open&labels=uptime&per_page=20" --jq '.[].number'); do
+            gh api "repos/$REPO/issues/$n/comments" -f body="Recovered: $(date -u +%FT%TZ). All checks passed." >/dev/null
+            gh api -X PATCH "repos/$REPO/issues/$n" -f state=closed >/dev/null
+          done
