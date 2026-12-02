@@ -1,7 +1,8 @@
-import { localePath } from '@/lib/locale-path';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { fetchPublishedContent } from '@/lib/server-public-content';
+import { SITE_URL, jsonLd, pageMetadata, seoLocale } from '@/lib/seo';
+import { localePath } from '@/lib/locale-path';
 
 type ResourceProps = {
   params: Promise<{ slug: string }>;
@@ -10,29 +11,39 @@ type ResourceProps = {
 
 export async function generateMetadata({ params, searchParams }: ResourceProps): Promise<Metadata> {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
-  const locale = query.locale === 'id' ? 'id' : 'en';
+  const locale = seoLocale(query.locale);
   const content = await fetchPublishedContent('resource', slug, locale);
   if (!content) return { title: 'Resource | EgvoX', robots: { index: false, follow: false } };
   const title = content.seo_title || content.title;
   const description = content.seo_description || content.summary || content.body.slice(0, 160);
-  return {
-    title,
-    description,
-    alternates: {
-      canonical: localePath('/resources/' + slug, locale),
-      languages: { 'id-ID': localePath('/resources/' + slug, 'id'), 'en-US': '/resources/' + slug },
-    },
-    openGraph: { title, description, type: 'article', url: localePath('/resources/' + slug, locale), images: content.featured_image_url ? [content.featured_image_url] : undefined },
-  };
+  return pageMetadata({
+    path: '/resources/' + slug, locale, title, description, type: 'article',
+    images: content.featured_image_url ? [content.featured_image_url] : undefined,
+  });
 }
 
 export default async function PublicResourcePage({ params, searchParams }: ResourceProps) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
-  const locale = query.locale === 'id' ? 'id' : 'en';
+  const locale = seoLocale(query.locale);
   const content = await fetchPublishedContent('resource', slug, locale);
   if (!content) notFound();
+  const url = SITE_URL + localePath('/resources/' + slug, locale);
+  const ld = jsonLd({
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'Article', headline: content.title, description: content.summary || undefined, inLanguage: content.locale,
+        image: content.featured_image_url || undefined, dateModified: content.updated_at, mainEntityOfPage: url,
+        publisher: { '@id': SITE_URL + '/#organization' } },
+      { '@type': 'BreadcrumbList', itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'EgvoX', item: SITE_URL + localePath('/', locale) },
+        { '@type': 'ListItem', position: 2, name: locale === 'id' ? 'Resource' : 'Resources', item: SITE_URL + localePath('/resources', locale) },
+        { '@type': 'ListItem', position: 3, name: content.title, item: url },
+      ] },
+    ],
+  });
   return (
     <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />
       <article className="rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-6 sm:p-10">
         <p className="text-xs font-semibold uppercase tracking-wide text-[#027F86]">EgvoX Resources · {content.locale.toUpperCase()}</p>
         {content.featured_image_url && <img src={content.featured_image_url} alt={content.title} className="mt-4 max-h-80 w-full rounded-xl object-cover" />}

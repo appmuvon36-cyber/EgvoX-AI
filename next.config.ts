@@ -36,8 +36,17 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  compress: true,
+  images: { formats: ['image/avif', 'image/webp'] },
   async headers() {
-    return [{ source: '/:path*', headers: SECURITY_HEADERS }];
+    // Long-lived caching for static public assets (fingerprinted _next/static is already immutable).
+    const assetCache = [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }];
+    return [
+      { source: '/:path*', headers: SECURITY_HEADERS },
+      { source: '/assets/:path*', headers: assetCache },
+      { source: '/images/:path*', headers: assetCache },
+      { source: '/:file(icon.svg|apple-touch-icon.png|pwa-192x192.png|pwa-512x512.png|pwa-maskable-512x512.png)', headers: assetCache },
+    ];
   },
   eslint: {
     ignoreDuringBuilds: true,

@@ -1,21 +1,18 @@
-import { localePath } from '@/lib/locale-path';
 import type { Metadata } from 'next';
 import { EnterprisePartnershipView } from '@/apps/web/marketplace/OnboardingViews';
+import { pageMetadata, seoLocale } from '@/lib/seo';
 
-type Props = { searchParams: Promise<{ locale?: string }> };
+type Props = { searchParams: Promise<{ q?: string; locale?: string }> };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const query = await searchParams;
-  const isEn = query.locale !== 'id';
-  const title = isEn ? 'Enterprise Partnership Inquiry | EgvoX' : 'Permintaan Kemitraan Enterprise | EgvoX';
-  const description = isEn
-    ? 'Submit your organization data collection and annotation requirements to the EgvoX partnership team.'
-    : 'Sampaikan kebutuhan pengumpulan dan anotasi data organisasi Anda kepada tim partnership EgvoX.';
-  return {
-    title, description,
-    alternates: { canonical: localePath('/enterprise/partnership', (isEn ? 'en' : 'id')), languages: { 'id-ID': localePath('/enterprise/partnership', 'id'), 'en-US': '/enterprise/partnership' } },
-    openGraph: { title, description, type: 'website', url: localePath('/enterprise/partnership', (isEn ? 'en' : 'id')) },
-  };
+  const locale = seoLocale((await searchParams).locale);
+  const en = locale === 'en';
+  return pageMetadata({
+    path: '/enterprise/partnership', locale,
+    title: en ? 'Enterprise Egocentric Video Datasets & Managed Annotation | EgvoX' : 'Dataset Video Egocentric Enterprise & Managed Annotation | EgvoX',
+    description: en ? 'Tell the EgvoX team about your first-person video dataset, annotation and QA requirements. Managed collection with consent, rights and quality controls.' : 'Sampaikan kebutuhan dataset video sudut pandang pertama, anotasi, dan QA organisasi Anda kepada tim EgvoX. Pengumpulan terkelola dengan kontrol consent, hak, dan kualitas.',
+    keywords: en ? ['enterprise video dataset', 'managed data annotation', 'egocentric dataset provider', 'custom AI training data'] : ['dataset video enterprise', 'managed data annotation', 'penyedia dataset egocentric', 'data pelatihan AI kustom'],
+  });
 }
 
 export default function EnterprisePartnershipPage() {

@@ -1,24 +1,17 @@
-import { localePath } from '@/lib/locale-path';
 import type { Metadata } from 'next';
 import StatusView from '@/apps/web/corporate-site/StatusView';
+import { pageMetadata, seoLocale } from '@/lib/seo';
 
-type Props = { searchParams: Promise<{ locale?: string }> };
+type Props = { searchParams: Promise<{ q?: string; locale?: string }> };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const query = await searchParams;
-  const isEn = query.locale !== 'id';
-  const title = isEn ? 'EgvoX Service Status' : 'Status Layanan EgvoX';
-  const description = isEn
-    ? 'Public service monitoring is not yet available; no unverified uptime or incident claims are shown.'
-    : 'Monitoring layanan publik belum tersedia; tidak ada klaim uptime atau insiden yang belum tervalidasi.';
-  return {
-    title, description,
-    alternates: {
-      canonical: localePath('/status', (isEn ? 'en' : 'id')),
-      languages: { 'id-ID': localePath('/status', 'id'), 'en-US': '/status' },
-    },
-    openGraph: { title, description, type: 'website', url: localePath('/status', (isEn ? 'en' : 'id')) },
-  };
+  const locale = seoLocale((await searchParams).locale);
+  const en = locale === 'en';
+  return pageMetadata({
+    path: '/status', locale,
+    title: en ? 'EgvoX Service Status' : 'Status Layanan EgvoX',
+    description: en ? 'Public service monitoring is not yet available; no unverified uptime or incident claims are shown.' : 'Monitoring layanan publik belum tersedia; tidak ada klaim uptime atau insiden yang belum tervalidasi.',
+  });
 }
 
 export default function SystemStatusPage() {

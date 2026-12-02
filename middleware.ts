@@ -29,11 +29,14 @@ const PROTECTED = ['/workspace', '/admin', '/ops', '/account', '/onboarding', '/
 // ADR-0003: English at the root, Bahasa Indonesia under /id. /id/* is rewritten to the same page with ?locale=id so
 // server metadata and client state agree; an Indonesian cookie keeps unprefixed page links in Indonesian.
 function localeResponse(request: NextRequest, isId: boolean, path: string) {
-  if (!isId) return NextResponse.next();
+  // x-egvox-locale lets the root layout render the correct <html lang> (never trusted for anything but that).
+  const headers = new Headers(request.headers);
+  headers.set('x-egvox-locale', isId ? 'id' : 'en');
+  if (!isId) return NextResponse.next({ request: { headers } });
   const target = request.nextUrl.clone();
   target.pathname = path;
   target.searchParams.set('locale', 'id');
-  const response = NextResponse.rewrite(target);
+  const response = NextResponse.rewrite(target, { request: { headers } });
   response.cookies.set(LOCALE_COOKIE, 'id', { sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 365 });
   return response;
 }

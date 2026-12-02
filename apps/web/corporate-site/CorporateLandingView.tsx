@@ -1493,12 +1493,12 @@ export const CorporateLandingView: React.FC = () => {
           </h2>
           <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
-              { icon: Car, name: locale === 'id' ? 'Otomotif' : 'Automotive', slug: 'automotive' },
-              { icon: Factory, name: locale === 'id' ? 'Manufaktur' : 'Manufacturing', slug: 'manufacturing' },
-              { icon: Store, name: locale === 'id' ? 'Ritel' : 'Retail', slug: 'retail' },
-              { icon: Truck, name: locale === 'id' ? 'Gudang' : 'Warehouse', slug: 'warehouse' },
+              { icon: Car, name: locale === 'id' ? 'Otomotif' : 'Automotive', slug: 'automotive-mechanical' },
+              { icon: Factory, name: locale === 'id' ? 'Manufaktur' : 'Manufacturing', slug: 'manufacturing-assembly' },
+              { icon: Store, name: locale === 'id' ? 'Ritel' : 'Retail', slug: 'retail-store-operations' },
+              { icon: Truck, name: locale === 'id' ? 'Gudang' : 'Warehouse', slug: 'warehouse-logistics' },
               { icon: HeartPulse, name: locale === 'id' ? 'Kesehatan' : 'Healthcare', slug: 'healthcare' },
-              { icon: GraduationCap, name: locale === 'id' ? 'Riset & Edukasi' : 'Research & Edu', slug: 'office' },
+              { icon: GraduationCap, name: locale === 'id' ? 'Riset & Edukasi' : 'Research & Edu', slug: 'office-professional-tasks' },
             ].map((ind) => {
               const Icon = ind.icon;
               return (

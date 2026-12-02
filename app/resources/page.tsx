@@ -1,24 +1,17 @@
-import { localePath } from '@/lib/locale-path';
 import type { Metadata } from 'next';
 import ResourcesView from '@/apps/web/corporate-site/ResourcesView';
+import { pageMetadata, seoLocale } from '@/lib/seo';
 
-type Props = { searchParams: Promise<{ locale?: string }> };
+type Props = { searchParams: Promise<{ q?: string; locale?: string }> };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const query = await searchParams;
-  const isEn = query.locale !== 'id';
-  const title = isEn ? 'EgvoX Resources & Help Center' : 'Resource & Pusat Bantuan EgvoX';
-  const description = isEn
-    ? 'Official EgvoX guides, policies and enterprise partnership information.'
-    : 'Panduan resmi, kebijakan, dan informasi kemitraan enterprise EgvoX.';
-  return {
-    title, description,
-    alternates: {
-      canonical: localePath('/resources', (isEn ? 'en' : 'id')),
-      languages: { 'id-ID': localePath('/resources', 'id'), 'en-US': '/resources' },
-    },
-    openGraph: { title, description, type: 'website', url: localePath('/resources', (isEn ? 'en' : 'id')) },
-  };
+  const locale = seoLocale((await searchParams).locale);
+  const en = locale === 'en';
+  return pageMetadata({
+    path: '/resources', locale,
+    title: en ? 'EgvoX Resources & Help Center' : 'Resource & Pusat Bantuan EgvoX',
+    description: en ? 'Official EgvoX guides on egocentric video capture, data annotation, QA, policies and enterprise partnership.' : 'Panduan resmi EgvoX tentang perekaman video egocentric, data annotation, QA, kebijakan, dan kemitraan enterprise.',
+  });
 }
 
 export default function ResourcesPage() {
