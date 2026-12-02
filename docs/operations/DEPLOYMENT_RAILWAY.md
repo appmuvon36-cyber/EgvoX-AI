@@ -45,15 +45,18 @@ transactions or real-user tests (AGENTS.md §9).
 | Host | Service | Purpose |
 |---|---|---|
 | `egvox.com` | `egvox-web` | Public site, marketplace, sign-in/registration, customer workspace (Web PWA) |
-| `adm.egvox.com` | `egvox-web` | Internal consoles only: `/admin` (Super Admin) and `/ops` (Data Operations), plus `/login`, `/forgot-password`, `/verify-email`, `/account/security`; every other path redirects to `egvox.com`; responses carry `X-Robots-Tag: noindex` |
+| `adm.egvox.com` | `egvox-admin` (dedicated service, same Dockerfile, `INTERNAL_CONSOLE_ONLY=true`) | Internal consoles only: `/admin` (Super Admin) and `/ops` (Data Operations), plus `/login`, `/forgot-password`, `/verify-email`, `/account/security`; every other path redirects to `egvox.com`; responses carry `X-Robots-Tag: noindex` |
 | `api.egvox.com` | `egvox-api` | FastAPI `/api/v1` for the Expo apps and payment webhooks; the web BFF keeps calling `EGVOX_API_URL` server-side |
 
 Web variables: `PUBLIC_SITE_URL=https://egvox.com`, `NEXT_PUBLIC_SITE_URL=https://egvox.com` (build time),
-`APP_ORIGINS=https://egvox.com,https://adm.egvox.com`, `ADMIN_HOST=adm.egvox.com`. API variables:
+`APP_ORIGINS=https://egvox.com`, `ADMIN_HOST=adm.egvox.com`. Admin service (`egvox-admin`): `SUPABASE_URL`, `SUPABASE_ANON_KEY`
+and `EGVOX_API_URL` as Railway references to `egvox-web` (no copied values), `APP_ORIGINS=https://adm.egvox.com`,
+`ADMIN_HOST=adm.egvox.com`, `INTERNAL_CONSOLE_ONLY=true`, healthcheck `/login`. API variables:
 `PUBLIC_WEB_URL=https://egvox.com`, `CORS_ORIGINS=["https://egvox.com","https://adm.egvox.com"]`. Expo builds:
 `EXPO_PUBLIC_WEB_URL=https://egvox.com`, `EXPO_PUBLIC_API_URL=https://api.egvox.com` (`apps/mobile/eas.json`).
 Session cookies are host-only, so staff sign in on `adm.egvox.com` separately from the public site.
-The `*.up.railway.app` domains stay attached until the custom domains verify, so the service is never unreachable.
+The custom domains are verified with valid certificates; the `*.up.railway.app` origins were removed from `APP_ORIGINS`
+and `CORS_ORIGINS` (2026-12-02).
 
 Super Admin MFA: the first sign-in needs no authenticator; the console opens in restricted mode showing **Security & MFA**
 (enable/disable TOTP). Control Plane modules unlock only while the session is AAL2 with a TOTP verification in the last
