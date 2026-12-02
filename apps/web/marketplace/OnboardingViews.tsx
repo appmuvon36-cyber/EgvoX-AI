@@ -9,6 +9,7 @@ import { useAppState } from '@/lib/hooks/useAppState';
 import { ActivityCategorySlug, FreelancerServiceListing } from '@/packages/shared-types';
 import { validateEnterpriseInquiry } from '@/packages/validation-schemas';
 import { egvoxPublicApi } from '@/lib/egvox-api';
+import { CountrySelect, DomainCategorySelect, InquirySpecificationFields, emptyInquirySpec } from '@/apps/web/shared/OnboardingFields';
 import type { EnterpriseInquiryCreateRequest, EnterpriseInquirySubmissionDTO } from '@/packages/api-contracts';
 
 const ANNOTATOR_SPEC_OPTIONS = [
@@ -1190,8 +1191,9 @@ export const EnterprisePartnershipView: React.FC = () => {
   const [businessEmail, setBusinessEmail] = useState('');
   const [contactPerson, setContactPerson] = useState('');
   const [contactPhone, setContactPhone] = useState('');
-  const [country, setCountry] = useState('Indonesia');
-  const [domainCategory, setDomainCategory] = useState<string>(ACTIVITY_CATEGORIES[0].nameEn);
+  const [country, setCountry] = useState('');
+  const [spec, setSpec] = useState(emptyInquirySpec);
+  const [domainCategory, setDomainCategory] = useState('');
   const [deliveryFormat, setDeliveryFormat] = useState('MP4 + JSONL');
   const [targetDeadline, setTargetDeadline] = useState('');
   const [estimatedVolume, setEstimatedVolume] = useState('50 – 250 jam');
@@ -1208,7 +1210,8 @@ export const EnterprisePartnershipView: React.FC = () => {
       { companyName, businessEmail, contactPerson, contactPhone, country,
         estimatedVolume, requirementSummary, consentToContact }, locale
     );
-    if (!res.valid) { setErrors(res.errors); return; }
+    if (!domainCategory) res.errors.domainCategory = isId ? 'Pilih domain data.' : 'Select a data domain.';
+    if (!res.valid || !domainCategory) { setErrors(res.errors); return; }
     setErrors({}); setSubmitError(''); setSubmitting(true);
     const faxNumber = String(new FormData(e.currentTarget).get('fax_number') || '');
     const payload: EnterpriseInquiryCreateRequest = {
@@ -1217,7 +1220,7 @@ export const EnterprisePartnershipView: React.FC = () => {
       contact_person: contactPerson.trim(), contact_phone: contactPhone.trim(),
       domain_category: domainCategory, estimated_volume: estimatedVolume,
       delivery_format: deliveryFormat, target_deadline: targetDeadline.trim() || null,
-      requirement_summary: requirementSummary.trim(), consent_to_contact: true,
+      requirement_summary: requirementSummary.trim(), consent_to_contact: true, specification: spec,
       locale, source: 'enterprise_partnership', fax_number: faxNumber || undefined,
     };
     try {
@@ -1323,20 +1326,8 @@ export const EnterprisePartnershipView: React.FC = () => {
                 )}
               </div>
               <div>
-                <label className="block text-xs font-semibold">
-                  {isId ? 'Negara *' : 'Country *'}
-                </label>
-                <select
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] px-3.5 py-2.5 text-sm"
-                >
-                  <option value="Indonesia">Indonesia</option>
-                  <option value="Singapore">{isId ? 'Singapura' : 'Singapore'}</option>
-                  <option value="Japan">{isId ? 'Jepang' : 'Japan'}</option>
-                  <option value="United States">{isId ? 'Amerika Serikat' : 'United States'}</option>
-                  <option value="Germany">{isId ? 'Jerman' : 'Germany'}</option>
-                </select>
+                <CountrySelect locale={locale} label={isId ? 'Negara *' : 'Country *'} value={country} onChange={setCountry} />
+                {errors.country && <p className="mt-1 text-xs text-[#C43D3D]">{errors.country}</p>}
               </div>
             </div>
 
@@ -1375,20 +1366,8 @@ export const EnterprisePartnershipView: React.FC = () => {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-semibold">
-                  {isId ? 'Kategori Domain Data *' : 'Data Domain Category *'}
-                </label>
-                <select
-                  value={domainCategory}
-                  onChange={(e) => setDomainCategory(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] px-3.5 py-2.5 text-sm"
-                >
-                  {ACTIVITY_CATEGORIES.map((cat) => (
-                    <option key={cat.slug} value={cat.nameEn}>
-                      {isId ? cat.nameId : cat.nameEn}
-                    </option>
-                  ))}
-                </select>
+                <DomainCategorySelect locale={locale} label={isId ? 'Kategori Domain Data *' : 'Data Domain Category *'} value={domainCategory} onChange={setDomainCategory} />
+                {errors.domainCategory && <p className="mt-1 text-xs text-[#C43D3D]">{errors.domainCategory}</p>}
               </div>
               <div>
                 <label className="block text-xs font-semibold">
@@ -1457,6 +1436,8 @@ export const EnterprisePartnershipView: React.FC = () => {
               )}
             </div>
 
+            <InquirySpecificationFields locale={locale} value={spec} onChange={setSpec} />
+
             <label className="flex items-start gap-2.5 text-xs text-[var(--egvox-text-secondary)]">
               <input
                 type="checkbox"
@@ -1476,9 +1457,10 @@ export const EnterprisePartnershipView: React.FC = () => {
 
             <button
               type="submit"
-              className="h-11 rounded-xl bg-[#027F86] px-6 text-sm font-semibold text-white hover:bg-[#039998]"
+              disabled={submitting}
+              className="h-11 rounded-xl bg-[#027F86] px-6 text-sm font-semibold text-white hover:bg-[#039998] disabled:opacity-50"
             >
-              {isId ? 'Kirim Permintaan' : 'Submit Request'}
+              {submitting ? '...' : isId ? 'Kirim Permintaan' : 'Submit Request'}
             </button>
           </form>
           </>

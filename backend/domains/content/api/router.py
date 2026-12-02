@@ -84,6 +84,10 @@ class ContentUpdate(BaseModel):
 class PublishInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     publish_at: datetime | None = None
+from shared.countries import normalize_country  # noqa: E402
+from shared.onboarding_options import InquirySpecification  # noqa: E402
+
+
 class EnterpriseInquiryCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -98,6 +102,12 @@ class EnterpriseInquiryCreate(BaseModel):
         return value
     company_name: str = Field(min_length=2,max_length=180)
     country: str = Field(min_length=2,max_length=80)
+    specification: InquirySpecification | None = None
+
+    @field_validator("country", mode="after")
+    @classmethod
+    def iso_country(cls, value: str) -> str:
+        return normalize_country(value)
     company_website: AnyHttpUrl | None = None
     business_email: EmailStr
     contact_person: str = Field(min_length=2,max_length=160)
@@ -243,6 +253,10 @@ async def create_enterprise_inquiry(payload: EnterpriseInquiryCreate,request: Re
     normalized_phone=re.sub(r"[^0-9+]","",payload.contact_phone)
     if len(normalized_phone)<8:
         raise HTTPException(422,"A valid contact phone number is required")
+    if payload.specification and payload.specification.activity_slugs:
+        known=await db.fetchval("select count(*) from public.capture_taxonomy_nodes where status='active' and slug=any($1::text[])",payload.specification.activity_slugs)
+        if known!=len(payload.specification.activity_slugs):
+            raise HTTPException(422,"Unknown activity category")
     hit=await db.fetchval("""insert into public.public_inquiry_rate_limits(key_hash,window_started_at,hit_count)
         values($1,date_trunc('hour',now()),1)
         on conflict(key_hash,window_started_at) do update
@@ -252,12 +266,13 @@ async def create_enterprise_inquiry(payload: EnterpriseInquiryCreate,request: Re
     await db.execute("delete from public.public_inquiry_rate_limits where window_started_at<now()-interval '2 days'")
     row=await db.fetchrow("""insert into public.enterprise_inquiries
         (company_name,country,company_website,business_email,contact_person,contact_phone,domain_category,
-        estimated_volume,delivery_format,target_deadline,requirement_summary,consent_to_contact,locale,source)
-        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true,$12,$13) returning id::text,status,created_at""",
+        estimated_volume,delivery_format,target_deadline,requirement_summary,consent_to_contact,locale,source,specification)
+        values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true,$12,$13,$14::jsonb) returning id::text,status,created_at""",
         payload.company_name.strip(),payload.country.strip(),str(payload.company_website) if payload.company_website else None,
         normalized_email,payload.contact_person.strip(),normalized_phone,
         payload.domain_category.strip(),payload.estimated_volume.strip(),payload.delivery_format,payload.target_deadline,
-        payload.requirement_summary.strip(),payload.locale,payload.source)
+        payload.requirement_summary.strip(),payload.locale,payload.source,
+        payload.specification.model_dump_json() if payload.specification else "{}")
     await db.execute("""insert into public.content_audit_events(actor_user_id,action,target_type,target_id,metadata)
         values(null,'inquiry.submitted','enterprise_inquiry',$1::uuid,jsonb_build_object('source',$2::text,'locale',$3::text))""",
         row["id"],payload.source,payload.locale)

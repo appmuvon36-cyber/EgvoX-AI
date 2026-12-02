@@ -41,7 +41,7 @@ import { AppDownloadSection, InstallPwaButton } from './AppInstallViews';
 import type { PublicContentDTO, PublicContentListDTO, EnterpriseInquiryCreateRequest, EnterpriseInquirySubmissionDTO } from '@/packages/api-contracts';
 import { dictionaries } from '@/packages/localization/dictionaries';
 import { validateEnterpriseInquiry } from '@/packages/validation-schemas';
-import { ACTIVITY_CATEGORIES } from '@/lib/catalog-data';
+import { CountrySelect, DomainCategorySelect, InquirySpecificationFields, emptyInquirySpec } from '@/apps/web/shared/OnboardingFields';
 import { useAppState } from '@/lib/hooks/useAppState';
 
 const ANNOTATION_EXAMPLES = [
@@ -309,12 +309,13 @@ export const CorporateLandingView: React.FC = () => {
 
   // Enterprise inquiry quick form state
   const [companyName, setCompanyName] = useState('');
-  const [country, setCountry] = useState('Indonesia');
+  const [country, setCountry] = useState('');
+  const [spec, setSpec] = useState(emptyInquirySpec);
   const [website, setWebsite] = useState('');
   const [businessEmail, setBusinessEmail] = useState('');
   const [contactPerson, setContactPerson] = useState('');
   const [contactPhone, setContactPhone] = useState('');
-  const [domainCategory, setDomainCategory] = useState<string>(ACTIVITY_CATEGORIES[0].nameEn);
+  const [domainCategory, setDomainCategory] = useState('');
   const [deliveryFormat, setDeliveryFormat] = useState('MP4 + JSONL');
   const [targetDeadline, setTargetDeadline] = useState('');
   const [estimatedVolume, setEstimatedVolume] = useState('50 – 250 jam');
@@ -351,7 +352,8 @@ export const CorporateLandingView: React.FC = () => {
       { companyName, businessEmail, contactPerson, contactPhone, country,
         estimatedVolume, requirementSummary, consentToContact }, locale
     );
-    if (!res.valid) { setInquiryErrors(res.errors); return; }
+    if (!domainCategory) res.errors.domainCategory = locale === 'id' ? 'Pilih domain data.' : 'Select a data domain.';
+    if (!res.valid || !domainCategory) { setInquiryErrors(res.errors); return; }
     setInquiryErrors({});
     setInquirySubmitError('');
     setInquirySubmitting(true);
@@ -362,7 +364,7 @@ export const CorporateLandingView: React.FC = () => {
       contact_person: contactPerson.trim(), contact_phone: contactPhone.trim(),
       domain_category: domainCategory, estimated_volume: estimatedVolume,
       delivery_format: deliveryFormat, target_deadline: targetDeadline.trim() || null,
-      requirement_summary: requirementSummary.trim(), consent_to_contact: true,
+      requirement_summary: requirementSummary.trim(), consent_to_contact: true, specification: spec,
       locale, source: 'corporate_website', fax_number: faxNumber || undefined,
     };
     try {
@@ -372,7 +374,7 @@ export const CorporateLandingView: React.FC = () => {
       setInquirySubmitted(true);
       setCompanyName(''); setWebsite(''); setBusinessEmail(''); setContactPerson('');
       setContactPhone(''); setTargetDeadline(''); setRequirementSummary('');
-      setConsentToContact(false);
+      setConsentToContact(false); setSpec(emptyInquirySpec()); setDomainCategory('');
     } catch (error) {
       setInquirySubmitError(error instanceof Error ? error.message : (locale === 'id' ? 'Permintaan gagal disimpan. Coba kembali.' : 'Unable to save your request. Please try again.'));
     } finally { setInquirySubmitting(false); }
@@ -1624,20 +1626,8 @@ export const CorporateLandingView: React.FC = () => {
                     )}
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--egvox-text-primary)]">
-                      {locale === 'id' ? 'Negara *' : 'Country *'}
-                    </label>
-                    <select
-                      value={country}
-                      onChange={(e) => setCountry(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] px-3.5 py-2.5 text-sm focus:border-[#027F86] focus:outline-none"
-                    >
-                      <option value="Indonesia">Indonesia</option>
-                      <option value="Singapore">{locale === 'id' ? 'Singapura' : 'Singapore'}</option>
-                      <option value="Japan">{locale === 'id' ? 'Jepang' : 'Japan'}</option>
-                      <option value="United States">{locale === 'id' ? 'Amerika Serikat' : 'United States'}</option>
-                      <option value="Germany">{locale === 'id' ? 'Jerman' : 'Germany'}</option>
-                    </select>
+                    <CountrySelect locale={locale} label={locale === 'id' ? 'Negara *' : 'Country *'} value={country} onChange={setCountry} />
+                    {inquiryErrors.country && <p className="mt-1 text-xs text-[#C43D3D]">{inquiryErrors.country}</p>}
                   </div>
                 </div>
 
@@ -1706,20 +1696,8 @@ export const CorporateLandingView: React.FC = () => {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--egvox-text-primary)]">
-                      {locale === 'id' ? 'Kategori Domain Data *' : 'Data Domain Category *'}
-                    </label>
-                    <select
-                      value={domainCategory}
-                      onChange={(e) => setDomainCategory(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] px-3.5 py-2.5 text-sm focus:border-[#027F86] focus:outline-none"
-                    >
-                      {ACTIVITY_CATEGORIES.map((cat) => (
-                        <option key={cat.slug} value={cat.nameEn}>
-                          {locale === 'id' ? cat.nameId : cat.nameEn}
-                        </option>
-                      ))}
-                    </select>
+                    <DomainCategorySelect locale={locale} label={locale === 'id' ? 'Kategori Domain Data *' : 'Data Domain Category *'} value={domainCategory} onChange={setDomainCategory} />
+                    {inquiryErrors.domainCategory && <p className="mt-1 text-xs text-[#C43D3D]">{inquiryErrors.domainCategory}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[var(--egvox-text-primary)]">
@@ -1796,6 +1774,7 @@ export const CorporateLandingView: React.FC = () => {
                   )}
                 </div>
 
+                <InquirySpecificationFields locale={locale} value={spec} onChange={setSpec} />
                 <label className="flex items-start gap-2.5 text-xs text-[var(--egvox-text-secondary)]">
                   <input
                     type="checkbox"

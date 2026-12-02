@@ -23,8 +23,11 @@ def test_phase02_auth_surfaces_use_same_origin_bff_and_typed_api():
 
 def test_onboarding_verification_submissions_send_stable_idempotency_keys():
     onboarding = (ROOT / "apps/web/marketplace/IdentityOnboardingViews.tsx").read_text()
+    # Organization form keeps the key in a ref; the freelancer form keeps it in state (reset whenever an input changes).
     assert "useRef<string|undefined>(undefined)" in onboarding
-    assert onboarding.count("'Idempotency-Key':verificationKey.current") == 2
+    assert onboarding.count("'Idempotency-Key':verificationKey.current") == 1
+    assert "const key=verificationKey||crypto.randomUUID();setVerificationKey(key)" in onboarding
+    assert "'Idempotency-Key':key" in onboarding
     assert "crypto.randomUUID()" in onboarding
     router = (ROOT / "backend/domains/organizations/api/router.py").read_text()
     assert 'alias="Idempotency-Key"' in router

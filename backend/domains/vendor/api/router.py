@@ -444,7 +444,7 @@ async def decide_vendor_verification(organization_id: UUID,payload: Verification
             if exc.sqlstate=="22023": raise HTTPException(422,"Invalid verification decision or missing reason") from exc
             if exc.sqlstate=="23514": raise HTTPException(422,"KYB evidence documents are required before approval") from exc
             raise
-        await db.execute("select public.write_vendor_audit_event('vendor.kyb_decision','organization',$1::uuid,jsonb_build_object('decision',$2,'case_id',$3::uuid,'reason',$4))",organization_id,payload.decision,case["id"],payload.reason)
+        await db.execute("select public.write_vendor_audit_event('vendor.kyb_decision','organization',$1::uuid,jsonb_build_object('decision',$2::text,'case_id',$3::uuid,'reason',$4::text))",organization_id,payload.decision,case["id"],payload.reason)
     return {"organization_id":str(organization_id),"verification_status":status,"case_id":case["id"]}
 
 @router.get("/vendor/dashboard")

@@ -4,7 +4,8 @@ from datetime import datetime,timedelta,timezone
 from uuid import UUID,uuid4
 from fastapi import Header
 from fastapi import APIRouter,Depends,HTTPException,File,Form,UploadFile
-from pydantic import ConfigDict, BaseModel,Field,EmailStr,AnyUrl
+from pydantic import ConfigDict, BaseModel,Field,EmailStr,AnyUrl,field_validator
+from shared.countries import normalize_country
 import httpx
 from shared.config import settings
 from shared.security import Actor,db_connection,require_actor,require_permission,rate_limit
@@ -17,6 +18,11 @@ from domains.global_ops.rules import address_problem, country_config, registrati
 router=APIRouter(tags=["organizations"])
 class OrgInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("country_code")
+    @classmethod
+    def _country(cls, value: str) -> str:
+        return normalize_country(value)
     kind:str=Field(pattern="^(vendor|enterprise)$")
     legal_name:str=Field(min_length=2,max_length=200)
     trading_name:str|None=None
@@ -320,7 +326,7 @@ async def member_status(oid:UUID,mid:UUID,p:MemberStatus,_rate=Depends(rate_limi
     result=await db.execute("update public.organization_members set status=$3,updated_at=now() where id=$1::uuid and organization_id=$2::uuid and role_id not in ('vendor_owner','enterprise_owner')",mid,oid,p.status)
     if result.endswith(" 0"): raise HTTPException(404,"Member not found or owner cannot be changed")
     await db.execute("""select public.write_audit_event('organization.membership_status_updated','organization_member',$1::uuid,
-        jsonb_build_object('organization_id',$2::uuid,'status',$3))""",mid,oid,p.status)
+        jsonb_build_object('organization_id',$2::uuid,'status',$3::text))""",mid,oid,p.status)
     return {"status":p.status}
 @router.post("/verification/submissions",status_code=201,response_model=VerificationSubmissionResponse)
 async def submit_verification(
@@ -404,7 +410,7 @@ async def upload_document(case_id:UUID,file:UploadFile=File(...),document_type:s
     try:
         row=await db.fetchrow("""insert into public.verification_documents(case_id,storage_path,original_filename,mime_type,size_bytes,uploaded_by,document_type) values($1::uuid,$2,$3,$4,$5,$6::uuid,$7) returning id::text,document_type,original_filename,mime_type,size_bytes""",case_id,path,name,file.content_type,len(data),a.user_id,document_type)
         await db.execute("""select public.write_audit_event('verification.document_uploaded','verification_document',$1::uuid,
-            jsonb_build_object('case_id',$2::uuid,'document_type',$5,'mime_type',$3,'size_bytes',$4))""",row["id"],case_id,file.content_type,len(data),document_type)
+            jsonb_build_object('case_id',$2::uuid,'document_type',$5::text,'mime_type',$3::text,'size_bytes',$4::bigint))""",row["id"],case_id,file.content_type,len(data),document_type)
     except Exception:
         async with httpx.AsyncClient(timeout=15) as cleanup:
             await cleanup.delete(f"{base}/storage/v1/object/verification-private/{path}",

@@ -84,3 +84,18 @@ export function useLocales() {
   }, []);
   return items;
 }
+
+export interface ActivityDomain { slug: string; label_en: string; label_id: string; children: { slug: string; label_en: string; label_id: string }[] }
+/** Active activity taxonomy (domains → sub-activities) from FastAPI; empty list on failure (honest empty state). */
+export function useActivityTaxonomy() {
+  const [items, setItems] = useState<ActivityDomain[] | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    egvoxPublicApi<{ items: ActivityDomain[] }>('/global/activity-taxonomy')
+      .then((r) => { if (live) setItems(r.items); })
+      .catch((e) => { if (live) { setItems([]); setError(e instanceof Error ? e.message : 'Request failed'); } });
+    return () => { live = false; };
+  }, []);
+  return { items, error };
+}

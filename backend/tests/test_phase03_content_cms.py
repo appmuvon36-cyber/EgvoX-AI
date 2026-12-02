@@ -53,20 +53,20 @@ def test_content_update_cannot_change_publication_status_or_author():
 
 
 def test_enterprise_inquiry_requires_consent_and_valid_minimum_fields():
-    payload = EnterpriseInquiryCreate(company_name="Example Robotics", country="Indonesia",
+    payload = EnterpriseInquiryCreate(company_name="Example Robotics", country="ID",
         business_email="buyer@example.com", contact_person="Jane Doe",
         contact_phone="+62812345678", domain_category="Automotive",
         estimated_volume="50-250 hours", requirement_summary="We need egocentric collection and annotation.",
         consent_to_contact=True, locale="en")
     assert payload.consent_to_contact is True
     with pytest.raises(ValidationError):
-        EnterpriseInquiryCreate(company_name="Example Robotics", country="Indonesia",
+        EnterpriseInquiryCreate(company_name="Example Robotics", country="ID",
             business_email="buyer@example.com", contact_person="Jane Doe",
             contact_phone="+62812345678", domain_category="Automotive",
             estimated_volume="50-250 hours", requirement_summary="We need egocentric collection and annotation.",
             consent_to_contact=False, locale="en")
     with pytest.raises(ValidationError):
-        EnterpriseInquiryCreate(company_name="  ", country="Indonesia",
+        EnterpriseInquiryCreate(company_name="  ", country="ID",
             business_email="buyer@example.com", contact_person="Jane Doe",
             contact_phone="+62812345678", domain_category="Automotive",
             estimated_volume="50-250 hours", requirement_summary="We need egocentric collection and annotation.",

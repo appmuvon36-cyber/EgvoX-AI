@@ -105,3 +105,16 @@ def test_web_security_configuration():
     redirect = (ROOT / "lib/safe-redirect.ts").read_text()
     assert "safeInternalPath" in redirect
     assert "safeInternalPath(" in (ROOT / "apps/web/marketplace/AuthViews.tsx").read_text()
+
+
+def test_jsonb_build_object_parameters_are_typed():
+    """asyncpg cannot infer types of bare parameters inside jsonb_build_object (IndeterminateDatatypeError at runtime);
+    every placeholder there must carry an explicit cast (release-gate finding on onboarding and audit writes)."""
+    import re
+    bad = []
+    for p in (ROOT / "backend/domains").rglob("*.py"):
+        s = p.read_text()
+        for m in re.finditer(r"jsonb_build_object\(([^()]*(?:\([^()]*\)[^()]*)*)\)", s):
+            if any(not ph.group(2) for ph in re.finditer(r"\$(\d+)(?!\d)(::\w+)?", m.group(1))):
+                bad.append(f"{p.name}:{s[:m.start()].count(chr(10)) + 1}")
+    assert not bad, bad

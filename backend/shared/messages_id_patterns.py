@@ -88,5 +88,6 @@ _RAW: list[tuple[str, str]] = [
     (r"(\S+) rows are not deleted; disable or retire them instead", r"baris \1 tidak dihapus; nonaktifkan atau pensiunkan"),
     (r"Amount must be at least (\S+) minor units", r"Jumlah minimal \1 unit minor"),
     (r"Amount must be at most (\S+) minor units", r"Jumlah maksimal \1 unit minor"),
+    (r"Unknown (device type|mount|capture feature|environment|annotation type|annotation tool|QA review type|language|use case|modality|delivery format): (.+)", r"\1 tidak dikenal: \2"),
 ]
 PATTERNS_ID: list[tuple[re.Pattern[str], str]] = [(re.compile("^" + rx + "$", re.S), tpl) for rx, tpl in _RAW]

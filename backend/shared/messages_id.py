@@ -833,4 +833,10 @@ MESSAGES_ID: dict[str, str] = {
     'address_format fields must be a subset of line1, line2, district, city, region, postal_code and include line1': 'kolom address_format harus bagian dari line1, line2, district, city, region, postal_code dan mencakup line1',
     'postal_code_pattern is not a valid regular expression': 'postal_code_pattern bukan regular expression yang valid',
     'registration_pattern is not a valid regular expression': 'registration_pattern bukan regular expression yang valid',
+    'Unknown activity category': 'Kategori aktivitas tidak dikenal',
+    'Unknown country code (ISO 3166-1 alpha-2)': 'Kode negara tidak dikenal (ISO 3166-1 alpha-2)',
+    'activity categories must be active taxonomy entries': 'kategori aktivitas harus berupa entri taksonomi yang aktif',
+    'languages must be ISO 639 codes': 'bahasa harus berupa kode ISO 639',
+    'Device model names are limited to 80 characters': 'Nama model perangkat maksimal 80 karakter',
+    'Invalid activity category': 'Kategori aktivitas tidak valid',
 }

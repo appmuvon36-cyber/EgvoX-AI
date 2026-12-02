@@ -208,6 +208,7 @@ export interface EnterpriseInquiryCreateRequest {
   locale: 'id' | 'en';
   source: 'corporate_website' | 'enterprise_partnership';
   fax_number?: string;
+  specification?: { activity_slugs: string[]; use_cases: string[]; modalities: string[]; annotation_types: string[]; device_types: string[]; delivery_formats: string[]; target_countries: string[] };
 }
 export interface EnterpriseInquirySubmissionDTO {
   id: string;

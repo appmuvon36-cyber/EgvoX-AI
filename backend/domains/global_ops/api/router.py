@@ -82,6 +82,24 @@ async def country(country_code: str, db=Depends(public_db_connection)):
     return {**_country_out(d), "requested_country_code": country_code.upper(), "uses_default": not d["configured"]}
 
 
+@router.get("/global/activity-taxonomy")
+async def activity_taxonomy(db=Depends(public_db_connection)):
+    """Active activity domains and sub-activities (English and Indonesian labels) for onboarding and intake forms.
+    Inactive entries, including sensitive environments awaiting policy review, are never returned."""
+    rows = await db.fetch("""select n.slug,n.label_en,n.label_id,n.level,n.sort_order,p.slug parent_slug
+      from public.capture_taxonomy_nodes n left join public.capture_taxonomy_nodes p on p.id=n.parent_id
+      where n.status='active' and n.level<=2 and (n.parent_id is null or p.status='active')
+      order by n.level,n.sort_order,n.label_en""")
+    domains: dict[str, dict] = {}
+    for r in rows:
+        if r["level"] == 1:
+            domains[r["slug"]] = {"slug": r["slug"], "label_en": r["label_en"], "label_id": r["label_id"], "children": []}
+    for r in rows:
+        if r["level"] == 2 and r["parent_slug"] in domains:
+            domains[r["parent_slug"]]["children"].append({"slug": r["slug"], "label_en": r["label_en"], "label_id": r["label_id"]})
+    return {"items": list(domains.values())}
+
+
 @router.get("/global/legal/{kind}")
 async def published_legal(kind: DOC_KINDS, country: str = Query(default="ZZ", pattern=COUNTRY), locale: str = Query(default="en", pattern=LOCALE),
                           db=Depends(public_db_connection)):

@@ -5,6 +5,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import field_validator
 from shared.security import Actor, db_connection, require_actor, has_recent_mfa, rate_limit
 from domains.global_ops.rules import country_config
+from shared.countries import normalize_country
+from shared.onboarding_options import FreelancerCapabilities
+import json
+import asyncpg
 
 router = APIRouter(tags=["identity"])
 
@@ -14,6 +18,11 @@ class ProfilePatch(BaseModel):
     phone: str | None = Field(default=None, max_length=40)
     country_code: str | None = Field(default=None, pattern="^[A-Za-z]{2}$")
     city: str | None = Field(default=None, max_length=120)
+
+    @field_validator("country_code")
+    @classmethod
+    def _country(cls, value: str | None):
+        return normalize_country(value) if value is not None else None
     bio: str | None = Field(default=None, max_length=2000)
     locale: str | None = Field(default=None, pattern=r"^[a-z]{2}(-[A-Z]{2})?$")
     timezone: str | None = Field(default=None, max_length=64)
@@ -67,6 +76,12 @@ class FreelancerOnboarding(BaseModel):
     country_code: str = Field(pattern="^[A-Za-z]{2}$")
     city: str = Field(min_length=2, max_length=120)
     bio: str | None = Field(default=None, max_length=2000)
+    capabilities: FreelancerCapabilities | None = None
+
+    @field_validator("country_code")
+    @classmethod
+    def _country(cls, value: str) -> str:
+        return normalize_country(value)
 
 @router.get("/me", response_model=MeResponse)
 async def me(actor: Actor = Depends(require_actor), db=Depends(db_connection)):
@@ -137,10 +152,43 @@ async def freelancer(payload: FreelancerOnboarding, _rate=Depends(rate_limit("id
         await db.execute("""insert into public.user_role_assignments(user_id,role_id,status,created_by)
             values($1::uuid,$2,'active',$1::uuid)
             on conflict(user_id,role_id,organization_id) do nothing""", actor.user_id, role)
+    if payload.capabilities is not None:
+        await _save_capabilities(db, actor.user_id, payload.capabilities)
     await db.execute("""select public.write_audit_event('identity.freelancer_onboarded','profile',$1::uuid,
-        jsonb_build_object('roles',$2::text[],'country_code',$3,'city',$4))""",
+        jsonb_build_object('roles',$2::text[],'country_code',$3::text,'city',$4::text))""",
         actor.user_id, sorted(roles), payload.country_code.upper(), payload.city)
     return {"status": "completed", "roles": sorted(roles)}
+
+
+async def _save_capabilities(db, user_id: str, c: FreelancerCapabilities) -> None:
+    try:
+        async with db.transaction():
+            await db.execute("""insert into public.freelancer_onboarding_profiles(user_id,activity_slugs,capture,annotation,qa,languages,weekly_hours)
+              values($1::uuid,$2::text[],$3::jsonb,$4::jsonb,$5::jsonb,$6::text[],$7)
+              on conflict(user_id) do update set activity_slugs=excluded.activity_slugs,capture=excluded.capture,annotation=excluded.annotation,
+              qa=excluded.qa,languages=excluded.languages,weekly_hours=excluded.weekly_hours""",
+              user_id, c.activity_slugs, c.capture.model_dump_json(), c.annotation.model_dump_json(), c.qa.model_dump_json(), c.languages, c.weekly_hours)
+    except (asyncpg.CheckViolationError, asyncpg.RaiseError) as exc:
+        raise HTTPException(422, str(getattr(exc, "message", "") or exc).split("\n")[0]) from exc
+
+
+@router.get("/me/onboarding-profile")
+async def my_onboarding_profile(actor: Actor = Depends(require_actor), db=Depends(db_connection)):
+    row = await db.fetchrow("""select activity_slugs,capture,annotation,qa,languages,weekly_hours,updated_at
+      from public.freelancer_onboarding_profiles where user_id=$1::uuid""", actor.user_id)
+    if not row:
+        return {"profile": None}
+    d = dict(row)
+    for k in ("capture", "annotation", "qa"):
+        d[k] = json.loads(d[k]) if isinstance(d[k], str) else d[k]
+    return {"profile": d}
+
+
+@router.put("/me/onboarding-profile")
+async def update_onboarding_profile(payload: FreelancerCapabilities, _rate=Depends(rate_limit("identity.onboarding_profile", 30, 3600)),
+                                    actor: Actor = Depends(require_actor), db=Depends(db_connection)):
+    await _save_capabilities(db, actor.user_id, payload)
+    return {"status": "saved"}
 
 @router.get("/sessions", response_model=SessionResponse)
 async def sessions(actor: Actor = Depends(require_actor)):
