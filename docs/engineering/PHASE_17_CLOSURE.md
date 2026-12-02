@@ -71,3 +71,11 @@ Migration `20261210000100_phase17_platform_admin.sql` (no new tables):
 - Reports are on-demand (no trend snapshots); analytics are Phase 24.
 - Bank-transfer evidence is a fingerprint only; duplicate provider payments are flagged, refunds are manual.
 - Hosted password leaked-password protection is disabled (security advisor WARN) — release-gate item for the owner.
+
+## 7. Release
+- Hosted migrations `20261207000100`–`20261210000100` applied 2026-12-02 (26 recorded); Railway pinned to `09d42a9`. Evidence:
+  `docs/operations/RELEASE_EVIDENCE_2026-11-30.md`.
+- Owner decisions recorded: leaked-password protection stays disabled (accepted deviation at the release gate).
+- Owner actions before the console is usable in production: bootstrap the first Super Admin once (service-role
+  `provision_platform_role`), then assign at least two Finance Operators and approve retention policies and response windows in
+  the console.

@@ -176,6 +176,22 @@ changed and the CLI history stays consistent with the repository.
   SUCCESS; `egvox-api` build skipped by Railway because no backend files changed — backend code identical to `0244b33`).
 - Production landing page reloaded (external fetch, EN and ID): new hero, CTA "Join as a Freelancer" / "Gabung sebagai Freelancer",
   "Data Annotation" wording; no "human annotation" text in the hero.
-- Pending at the time of writing: 20261210000100 (platform administration) — payload staged and md5-verified on hosted, execution
-  awaiting the database tool confirmation; Railway stays on the current commits until it is applied (the new admin endpoints need it).
+- 20261210000100 (platform administration): payload staged and md5-verified on hosted; executed after the owner confirmed on
+  2026-12-02 ("Lanjut dan saya setujui full"). See the next section.
+- No production smoke test or real transaction was run (AGENTS.md §9).
+
+## Post-checks after 20261210000100 (2026-12-02, Phase 17 platform administration)
+- Owner confirmation in session on 2026-12-02 ("Lanjut dan saya setujui full"; leaked-password protection to stay disabled by owner
+  decision — recorded as an accepted release-gate deviation, not as a configured control).
+- Rehearsed on the local copy (applied, functions present, full pgTAP suite 528 passed). Staged in two md5-verified chunks; assembled
+  md5 checked inside the migration block before atomic execution; staging dropped (0 remaining).
+- 26 recorded migrations; recorded md5 `20261210000100` = `6d92fb5fe8acba19f334739ca697533d` = repository file.
+- 0 public tables without RLS; 0 SECURITY DEFINER functions executable by browser roles; administration functions executable by
+  `egvox_api` only (`admin_active_super_admins` not granted); `platform.identity.manage` held by `super_admin` only.
+- Security advisor unchanged: three intended INFO notices and the Auth leaked-password WARN (owner decision: stays disabled).
+- Production platform roles at release: 0 active Super Admin, 0 active Finance Operator. The console cannot be used until the first
+  Super Admin is bootstrapped once with the service-role provisioning function (owner action, see PHASE_17_CLOSURE.md §4).
+- Railway: `egvox-api` and `egvox-web` pinned to `09d42a9` (includes `c2123f8` platform administration and `824b6a1` landing calls
+  to action; CI success); both deployments SUCCESS, API `/health` 200. Production landing reloaded (ID): new hero and freelancer calls
+  to action ("Daftar sebagai Freelancer", Contributor / Data Annotator / QA Specialist) served.
 - No production smoke test or real transaction was run (AGENTS.md §9).
