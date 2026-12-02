@@ -10,10 +10,10 @@ import { AdminPaymentsView } from '@/apps/web/workspace/PaymentsViews';
 export const ADMIN_MODULE_PHASE: Record<string, string> = {
   verification: 'Use “Freelancer Moderation” and “Vendor Project Moderation” (KYB) for live queues · unified view: Phase 17',
   moderation: 'Use “Freelancer Moderation” and “Vendor Project Moderation” for live queues · unified view: Phase 17',
-  projects: 'Phase 17 — Project oversight', orders: 'Phase 17 — Recruitment & Work Order oversight',
+  
   annotation_oversight: 'Phase 12 — Annotation',
   enterprise: 'Phase 14 — Enterprise Partnership & CRM', rights: 'Phase 13 — Rights review & dataset delivery',
-  disputes: 'Phase 11/17 — Disputes', analytics: 'Phase 17/24 — Reports & Analytics', audit: 'Phase 17 — Audit log viewer', config: 'Phase 17 — System configuration',
+  disputes: 'Phase 11/17 — Disputes', config: 'Phase 17 — System configuration',
 };
 
 export const AdminHomeView: React.FC<{ locale: string; onNavigate: (module: string) => void }> = ({ locale, onNavigate }) => {

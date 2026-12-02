@@ -770,4 +770,6 @@ MESSAGES_ID: dict[str, str] = {
     'a bank reference and evidence fingerprint are required': 'referensi bank dan sidik bukti wajib diisi',
     'a cancellation reason is required': 'alasan pembatalan wajib diisi',
     'unsupported action': 'aksi tidak didukung',
+    'The report window must be positive and at most one year': 'Rentang laporan harus positif dan paling lama satu tahun',
+    'the report window must be positive and at most one year': 'rentang laporan harus positif dan paling lama satu tahun',
 }

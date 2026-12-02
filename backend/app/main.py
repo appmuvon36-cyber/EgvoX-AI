@@ -28,6 +28,7 @@ from domains.official.api.router import router as official_router
 from domains.production.api.router import router as production_router
 from domains.compliance.api.router import router as compliance_router
 from domains.finance.api.router import router as finance_router
+from domains.oversight.api.router import router as oversight_router
 
 logger = logging.getLogger("egvox.api")
 
@@ -168,3 +169,4 @@ app.include_router(official_router, prefix="/api/v1")
 app.include_router(production_router, prefix="/api/v1")
 app.include_router(compliance_router, prefix="/api/v1")
 app.include_router(finance_router, prefix="/api/v1")
+app.include_router(oversight_router, prefix="/api/v1")
