@@ -210,3 +210,24 @@ changed and the CLI history stays consistent with the repository.
 - Push delivery stays inactive in practice until the owner creates the EAS project (`extra.eas.projectId`) and, optionally, sets
   `EXPO_PUSH_ACCESS_TOKEN` in Railway; no token is registered yet.
 - No production smoke test or real transaction was run (AGENTS.md §9).
+
+## Post-checks after 20261212000100 and deploy 3fe3612 (2026-12-02, Phase 19 + domains)
+- Owner authorization in session on 2026-12-02 ("Ya, saya otorisasi full migrasi dan deploy").
+- Rehearsed on a fresh local database at state 20261211000100 (applied, re-run refused, 0 tables without RLS). Staged on
+  hosted in four md5-verified chunks; assembled md5 checked inside the migration block before atomic execution; staging
+  dropped. Recorded md5 `20261212000100` = `5e8ae209a4890c21eb7ada8851fa7304` = repository file; 28 recorded migrations.
+- 0 public tables without RLS; 0 browser-role privileges on the five configuration tables; 0 SECURITY DEFINER functions
+  executable by browser roles; seeds present (2 countries, 4 provider capabilities, 2 locales, 1 delivery rule);
+  `members_create_owner` no longer reads `profiles` (onboarding recursion fixed).
+- Super Admin bootstrap: `provision_platform_role(f7d14006-…, 'super_admin', …)` executed with service-role claims on owner
+  instruction; assignment active; `platform.role_provisioned` audit event recorded. No MFA factor yet (owner enrolls in the
+  console's Security & MFA settings).
+- Railway: `egvox-api` (deployment `eb100575`) and `egvox-web` (`d0226608`) pinned to `3fe3612` (CI run 46921728971 green);
+  both SUCCESS; API startup complete and `/health` 200; public landing page reloaded externally: no `/admin` or `/ops`
+  links, `og:url` = `https://egvox.com`; internal PRD copies no longer served.
+- Custom domains attached: `egvox.com` → egvox-web, `api.egvox.com` → egvox-api (awaiting owner DNS records).
+  `adm.egvox.com` refused by the Railway plan limit (one custom domain per service); `ADMIN_HOST` deliberately left unset
+  so the Super Admin console stays reachable at `/admin` until that domain can be attached.
+- Variables: web `PUBLIC_SITE_URL`, `NEXT_PUBLIC_SITE_URL`, `APP_ORIGINS`; API `PUBLIC_WEB_URL`, `CORS_ORIGINS`
+  (railway domain kept in the allow-lists until DNS verifies).
+- No production smoke test or real transaction was run (AGENTS.md §9).
