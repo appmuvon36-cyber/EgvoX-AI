@@ -116,9 +116,10 @@ export const FreelancerUploadsView: React.FC = () => {
 type QueueItem = Version & { work_order_id: string; work_order_code: string | null };
 type Queue = { items: QueueItem[]; counts: Record<string, number>; scanner_configured: boolean; storage_configured: boolean };
 type AccessLog = { events: { action: string; purpose: string | null; actor_user_id: string | null; created_at: string }[]; grants: { id: string; grantee_user_id: string; purpose: string; reason: string; expires_at: string; revoked_at: string | null }[] };
-export const AdminMediaQueueView: React.FC = () => {
+type QueueStatus = 'human_review' | 'quarantined' | 'technical_validation' | 'rejected' | 'all';
+export const AdminMediaQueueView: React.FC<{ initialStatus?: QueueStatus }> = ({ initialStatus = 'human_review' }) => {
   const { locale } = useAppState(); const id = locale === 'id';
-  const [status, setStatus] = useState<'human_review' | 'quarantined' | 'technical_validation' | 'rejected' | 'all'>('human_review');
+  const [status, setStatus] = useState<QueueStatus>(initialStatus);
   const [queue, setQueue] = useState<Queue | null>(null); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const [selected, setSelected] = useState<QueueItem | null>(null); const [log, setLog] = useState<AccessLog | null>(null);
   const [reason, setReason] = useState(''); const [grant, setGrant] = useState({ grantee_user_id: '', purpose: 'vendor_review', reason: '', expires_in_hours: '24' });

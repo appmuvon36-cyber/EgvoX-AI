@@ -109,11 +109,11 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       whatIsTitle: 'Apa itu EgvoX?',
       whatIsSubtitle:
         'Platform marketplace rekrutmen talenta data dan operasi produksi terkelola untuk perekaman video sudut pandang pertama (egocentric), Data Annotation terstandar, QA independen, dan pengiriman dataset siap pakai.',
-      benefitsTitle: 'Model Nilai & Rencana Kemampuan',
-      howItWorksTitle: 'Rancangan Alur Kerja EgvoX',
+      benefitsTitle: 'Model Nilai & Kemampuan',
+      howItWorksTitle: 'Cara Kerja EgvoX',
       howItWorksSubtitle:
-        'Alur target yang dirancang untuk diluncurkan bertahap. Katalog publik dan workflow produksi belum tersedia sebagai layanan aktif.',
-      systemTitle: 'Enam Domain Sistem EgvoX · Peluncuran Bertahap',
+        'Tiga cara bekerja dengan EgvoX — dari marketplace vendor, rekrutmen freelancer privat, hingga proyek enterprise terkelola.',
+      systemTitle: 'Enam Domain Sistem EgvoX',
       catalogPreviewTitle: 'Katalog Marketplace EgvoX',
       catalogPreviewSubtitle:
         'Listing project dan profil talenta hanya akan ditampilkan setelah tersedia dan disetujui untuk publikasi. Saat ini belum ada listing publik.',
@@ -127,7 +127,7 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       industriesTitle: 'Solusi untuk Berbagai Industri',
       privacyCaptureTitle: 'Standar Perekaman Video & Perlindungan Data Pribadi',
       privacyCaptureSubtitle:
-        'Rancangan tata kelola EgvoX menempatkan privasi, persetujuan, sanitasi media, dan verifikasi kualitas sebagai kontrol yang harus tersedia sebelum workflow produksi diaktifkan.',
+        'Tata kelola EgvoX menempatkan privasi, persetujuan, peninjauan media, dan verifikasi kualitas sebagai kontrol wajib pada setiap pengumpulan data.',
       trustTitle: 'Prinsip Kepercayaan, Hak Data & Kualitas',
       enterpriseFormTitle: 'Permintaan Kemitraan Enterprise',
       enterpriseFormSubtitle:
@@ -190,12 +190,12 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       ctaEnterpriseQuote: 'Partner with EgvoX',
       whatIsTitle: 'What is EgvoX?',
       whatIsSubtitle:
-        'EgvoX is being built as a B2B marketplace and managed data operations platform for egocentric capture, data annotation, independent QA and rights-governed dataset delivery.',
-      benefitsTitle: 'Value Model & Planned Capabilities',
-      howItWorksTitle: 'EgvoX Planned Operating Model',
+        'EgvoX is a B2B marketplace and managed data operations platform for egocentric capture, data annotation, independent QA and rights-governed dataset delivery.',
+      benefitsTitle: 'Value Model & Capabilities',
+      howItWorksTitle: 'How EgvoX Works',
       howItWorksSubtitle:
-        'These target workflows are planned for phased delivery. Public catalogs and production workflows are not currently available as active services.',
-      systemTitle: 'Six EgvoX Platform Domains · Phased Rollout',
+        'Three ways to work with EgvoX — the vendor marketplace, private freelancer recruitment and managed enterprise projects.',
+      systemTitle: 'Six EgvoX Platform Domains',
       catalogPreviewTitle: 'EgvoX Marketplace Preview',
       catalogPreviewSubtitle:
         'Project listings and talent profiles will appear only after real records are available and approved for publication. No public listings are available yet.',
@@ -209,7 +209,7 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       industriesTitle: 'Industry Solutions',
       privacyCaptureTitle: 'Capture Guidelines & Personal Data Protection',
       privacyCaptureSubtitle:
-        'EgvoX is designed around privacy, consent, media sanitization and quality controls that must be implemented before production collection workflows are activated.',
+        'EgvoX enforces privacy, consent, media review and quality controls on every data collection workflow.',
       trustTitle: 'Trust, Rights Governance & Quality Assurance',
       enterpriseFormTitle: 'Enterprise Partnership Request',
       enterpriseFormSubtitle:

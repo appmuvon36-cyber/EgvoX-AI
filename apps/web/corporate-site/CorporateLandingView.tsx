@@ -37,6 +37,7 @@ import {
   Video,
 } from 'lucide-react';
 import { egvoxPublicApi } from '@/lib/egvox-api';
+import { AppDownloadSection, InstallPwaButton } from './AppInstallViews';
 import type { PublicContentDTO, PublicContentListDTO, EnterpriseInquiryCreateRequest, EnterpriseInquirySubmissionDTO } from '@/packages/api-contracts';
 import { dictionaries } from '@/packages/localization/dictionaries';
 import { validateEnterpriseInquiry } from '@/packages/validation-schemas';
@@ -211,18 +212,18 @@ const RAW_PIPELINE_STAGES = [
   {
     id: 'quarantine',
     step: '01',
-    titleId: 'Model Target: Upload Privat ke Karantina',
-    titleEn: 'Target Model: Private Upload to Quarantine',
+    titleId: 'Upload Privat ke Karantina',
+    titleEn: 'Private Upload to Quarantine',
     shortId: 'Signed Session',
     shortEn: 'Signed Session',
     descId:
-      'Dalam model target, video mentah akan masuk melalui jalur privat terenkripsi ke ruang karantina terisolasi dan tidak ditampilkan di katalog publik.',
+      'Video mentah diunggah hanya untuk Work Order yang berwenang melalui sesi privat yang dapat dilanjutkan, masuk ke karantina terisolasi, dan tidak pernah ditampilkan di katalog publik.',
     descEn:
-      'In the target model, raw footage will enter isolated quarantine through private encrypted sessions and will not appear in public catalogs.',
+      'Raw footage is uploaded only for an authorized Work Order through private resumable sessions, lands in isolated quarantine and never appears in public catalogs.',
     outcomeId:
-      'Target kontrol Tahap 01: berkas raw dikunci di karantina dengan checksum SHA-256 dan sanitasi metadata GPS/EXIF.',
+      'Tahap 01: setiap berkas diverifikasi checksum SHA-256, divalidasi format teknisnya, dan dipindai malware sebelum dapat direview.',
     outcomeEn:
-      'Target Stage 01 control: raw files are locked in quarantine with SHA-256 verification and initial GPS/EXIF metadata sanitization.',
+      'Stage 01: every file is SHA-256 verified, technically validated and malware-scanned before it can be reviewed.',
   },
   {
     id: 'trim',
@@ -232,29 +233,29 @@ const RAW_PIPELINE_STAGES = [
     shortId: 'Sanitasi & Cut',
     shortEn: 'Sanitize & Cut',
     descId:
-      'Model target menempatkan inspeksi operator dan pemotongan segmen sensitif sebelum media diproses lebih lanjut.',
+      'Reviewer independen memeriksa privasi dan kesesuaian brief; media yang memuat wajah pihak ketiga atau data pribadi dikembalikan untuk rework atau ditolak dengan kode alasan.',
     descEn:
-      'The target workflow includes operator review and removal of sensitive segments before media proceeds to production.',
+      'Independent reviewers check privacy and brief fit; media showing third-party faces or personal data is returned for rework or rejected with a reason code.',
     outcomeId:
-      'Target kontrol Tahap 02: segmen sensitif akan ditinjau dan dihapus sesuai kebijakan hak data sebelum pemrosesan.',
+      'Tahap 02: deklarasi hak dan bukti persetujuan diverifikasi sebelum media dapat diterima atau dikirim.',
     outcomeEn:
-      'Target Stage 02 control: sensitive segments will be reviewed and removed under the data-rights policy before processing.',
+      'Stage 02: rights declarations and consent evidence are verified before media can be accepted or delivered.',
   },
   {
     id: 'meter',
     step: '03',
     titleId: 'Seleksi Segmen Aksi & Kalkulasi Jam Valid',
-    titleEn: 'Target Activity Curation & Duration Validation',
+    titleEn: 'Activity Curation & Duration Validation',
     shortId: 'Kalkulasi / Jam',
     shortEn: 'Hourly Metering',
     descId:
-      'Model target akan menyeleksi rentang aktivitas sesuai brief dan mencatat durasi yang tervalidasi secara transparan.',
+      'Hanya segmen aktivitas yang sesuai brief yang diterima; durasi tervalidasi dicatat per item dan menjadi dasar penerimaan serta pembayaran.',
     descEn:
-      'The target model will curate activity segments matching the brief and record validated duration transparently.',
+      'Only activity segments that match the brief are accepted; validated duration is recorded per item and drives acceptance and payment.',
     outcomeId:
-      'Target kontrol Tahap 03: aktivitas yang sesuai brief akan dicatat dan durasinya divalidasi sebelum dapat digunakan sebagai dasar penerimaan.',
+      'Tahap 03: penerimaan parsial didukung — hanya unit yang lolos QA yang dibayarkan.',
     outcomeEn:
-      'Target Stage 03 control: activity matching the brief will be recorded and its duration validated before acceptance.',
+      'Stage 03: partial acceptance is supported — only units that pass QA are paid.',
   },
 ];
 
@@ -263,33 +264,33 @@ const INDUSTRY_SECURITY_CONTROLS = [
     titleId: 'Pembersihan Metadata & Geotag GPS',
     titleEn: 'EXIF & GPS Geotag Stripping',
     descId:
-      'Rancangan kontrol mencakup pembersihan koordinat GPS, serial perangkat pribadi, dan metadata sensitif sebelum media dapat diteruskan.',
+      'Kontributor diwajibkan menyingkirkan data lokasi dan identitas perangkat; reviewer memeriksa metadata sensitif sebagai bagian dari review privasi.',
     descEn:
-      'The control design includes removing precise GPS coordinates, personal device serials and sensitive EXIF attributes before media can proceed.',
+      'Contributors must remove location and device identifiers; reviewers check sensitive metadata as part of the privacy review.',
   },
   {
     titleId: 'Isolasi Full Raw vs Pratinjau Berizin',
     titleEn: 'Raw Isolation vs Consented Previews',
     descId:
-      'Model target membatasi profil talenta pada klip pratinjau ber-watermark dengan izin eksplisit; berkas produksi penuh tetap privat.',
+      'Profil talenta hanya menampilkan pratinjau portfolio yang telah disetujui dan berizin; berkas produksi penuh tetap privat.',
     descEn:
-      'The target model limits talent profiles to consented watermarked previews while full production assets remain private.',
+      'Talent profiles show only approved, consented portfolio previews; full production assets stay private.',
   },
   {
     titleId: 'Manifest Hak Data & Batas Retensi',
     titleEn: 'Rights Manifest & Retention Bounds',
     descId:
-      'Rancangan delivery akan menyertakan catatan persetujuan kontributor/lokasi, ruang lingkup lisensi, dan retensi sesuai kontrak.',
+      'Setiap delivery menyertakan catatan persetujuan kontributor/lokasi, ruang lingkup lisensi, dan retensi sesuai kontrak.',
     descEn:
-      'The delivery design will include contributor/site consent records, license scope and contract-bound retention schedules.',
+      'Every delivery includes contributor/site consent records, license scope and contract-bound retention.',
   },
   {
     titleId: 'Kontrol Akses RBAC & Audit Log Menyeluruh',
     titleEn: 'Zero-Trust RBAC & Immutable Audit Trail',
     descId:
-      'Kontrol target membatasi akses karantina kepada QA dan operator berwenang serta mencatat setiap tinjauan dan pengunduhan.',
+      'Akses karantina dibatasi untuk QA dan operator berwenang, dan setiap tinjauan serta pengunduhan tercatat.',
     descEn:
-      'Target controls restrict quarantine access to authorized QA reviewers and operators and record each inspection and export event.',
+      'Quarantine access is restricted to authorized QA reviewers and operators, and every inspection and download is recorded.',
   },
 ];
 
@@ -410,6 +411,7 @@ export const CorporateLandingView: React.FC = () => {
                 >
                   {t.landing.ctaStartNow}
                 </Link>
+                <InstallPwaButton locale={locale} />
               </div>
 
               <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[var(--egvox-text-muted)]">
@@ -548,14 +550,14 @@ export const CorporateLandingView: React.FC = () => {
             <div className="space-y-3 pt-2">
               {(locale === 'id'
                 ? [
-                    'Model perekaman video egocentric terstruktur dengan Capture Specification berversi sedang dirancang.',
+                    'Perekaman video egocentric terstruktur berdasarkan Capture Specification berversi yang diakui kontributor sebelum merekam.',
                     'Data Annotation oleh Data Annotator freelance tersedia sebagai opsi melalui Freelancer Service Catalog.',
-                    'Private raw video submission dan Data Rights Manifest merupakan kontrol target untuk fase produksi berikutnya.',
+                    'Unggah video mentah privat, karantina, dan Data Rights Manifest melindungi setiap dataset yang dikirim.',
                   ]
                 : [
-                    'Structured first-person egocentric capture under versioned Capture Specifications is part of the planned operating model.',
+                    'Structured first-person capture under versioned Capture Specifications that contributors acknowledge before recording.',
                     'Optional data annotation by freelance Data Annotators is available through the Freelancer Service Catalog.',
-                    'Private raw media submission and Data Rights Manifest are target controls for later production phases.',
+                    'Private raw media upload, quarantine and a Data Rights Manifest protect every delivered dataset.',
                   ]
               ).map((point) => (
                 <div key={point} className="flex items-start gap-2.5 text-sm text-[var(--egvox-text-primary)]">
@@ -600,16 +602,16 @@ export const CorporateLandingView: React.FC = () => {
                 {benefitPersona === 'contributor' &&
                   (locale === 'id'
                     ? [
-                        { title: 'Rencana Akses Project & Listing Jasa', desc: 'Freelancer Service Catalog dirancang untuk menampilkan layanan perekaman dan anotasi setelah fase katalog tersedia.' },
-                        { title: 'Rencana Work Order & Milestone', desc: 'Workflow Work Order nantinya akan mengikat acceptance criteria, versi spesifikasi, dan proses negosiasi.' },
+                        { title: 'Listing Jasa & Akses Project', desc: 'Publikasikan kapabilitas perekaman, Data Annotation, atau QA di Freelancer Service Catalog — tanpa harga publik — dan lamar project vendor.' },
+                        { title: 'Work Order & Milestone', desc: 'Setiap Work Order mengikat acceptance criteria, versi spesifikasi, dan hasil negosiasi; dana dicadangkan sebelum pekerjaan dimulai.' },
                         { title: 'Upload Video Mentah Privat', desc: 'Kontributor mengunggah video mentah hanya untuk Work Order yang berwenang melalui upload privat yang dapat dilanjutkan dan karantina.' },
-                        { title: 'Rencana Pelacakan QA & Reputasi', desc: 'Pelacakan QA dan histori performa akan tersedia setelah workflow QA diluncurkan.' },
+                        { title: 'QA Transparan & Payout', desc: 'Keputusan QA disertai kode alasan dan bukti; unit yang diterima masuk saldo payout Anda.' },
                       ]
                     : [
-                        { title: 'Planned Project Access & Service Listings', desc: 'The Freelancer Catalog is planned to list capture and annotation capabilities after its catalog phase is delivered.' },
-                        { title: 'Planned Work Orders & Milestones', desc: 'The planned Work Order workflow will lock acceptance criteria, specification versions and negotiation records.' },
+                        { title: 'Service Listings & Project Access', desc: 'Publish capture, data annotation or QA capabilities in the Freelancer Service Catalog — with no public prices — and apply to vendor projects.' },
+                        { title: 'Work Orders & Milestones', desc: 'Every Work Order locks acceptance criteria, specification versions and negotiated terms; funds are reserved before work starts.' },
                         { title: 'Private Raw Video Uploads', desc: 'Contributors upload raw video only for an authorized Work Order through resumable private upload and quarantine.' },
-                        { title: 'Planned QA Tracking & Reputation', desc: 'QA tracking and performance history will be available after the QA workflow is delivered.' },
+                        { title: 'Transparent QA & Payouts', desc: 'QA decisions come with reason codes and evidence; accepted units flow to your payout balance.' },
                       ]
                   ).map((item) => (
                     <div key={item.title} className="rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-4">
@@ -621,16 +623,16 @@ export const CorporateLandingView: React.FC = () => {
                 {benefitPersona === 'vendor' &&
                   (locale === 'id'
                     ? [
-                        { title: 'Rencana Publikasi Project Catalog', desc: 'Project Catalog dirancang untuk memuat spesifikasi project setelah domain Vendor tersedia.' },
-                        { title: 'Rencana Rekrutmen Talenta', desc: 'Discovery talenta akan tersedia setelah profil dan katalog Freelancer diluncurkan.' },
-                        { title: 'Rencana Anotasi Fleksibel', desc: 'Opsi collection-only dan anotasi freelance direncanakan setelah service catalog tersedia.' },
-                        { title: 'Rencana QA Gate & Delivery', desc: 'Model delivery dirancang mencakup checksum, rights manifest, dan audit trail setelah workflow produksi tersedia.' },
+                        { title: 'Publikasi Project Catalog', desc: 'Vendor terverifikasi (KYB) mempublikasikan brief project setelah lolos moderasi.' },
+                        { title: 'Rekrutmen Talenta', desc: 'Temukan Contributor, Data Annotator, dan QA Specialist, lakukan screening, dan kirim penawaran privat yang didanai.' },
+                        { title: 'Anotasi Fleksibel', desc: 'Pilih collection-only atau tambahkan Data Annotation oleh Data Annotator freelance dengan skema berversi.' },
+                        { title: 'QA Gate & Delivery', desc: 'Paket dataset dikirim dengan checksum, rights manifest, dan audit trail.' },
                       ]
                     : [
-                        { title: 'Planned Project Catalog Publication', desc: 'Vendor project listings are planned after the catalog domain and moderation workflow are delivered.' },
-                        { title: 'Planned Specialist Recruitment', desc: 'Talent discovery is planned after Freelancer profiles and catalogs are delivered.' },
-                        { title: 'Planned Flexible Annotation', desc: 'Collection-only and optional freelance annotation choices are planned after the service catalog is delivered.' },
-                        { title: 'QA Gate & Structured Delivery', desc: 'The target delivery model includes checksum-verified assets, rights manifests and auditable financial records after the related phases are delivered.' },
+                        { title: 'Project Catalog Publication', desc: 'KYB-verified vendors publish project briefs once they pass moderation.' },
+                        { title: 'Specialist Recruitment', desc: 'Discover contributors, data annotators and QA specialists, screen them and send funded private offers.' },
+                        { title: 'Flexible Annotation', desc: 'Choose collection-only or add data annotation by freelance Data Annotators against versioned schemas.' },
+                        { title: 'QA Gate & Structured Delivery', desc: 'Dataset packages ship with checksum-verified assets, rights manifests and an audit trail.' },
                       ]
                   ).map((item) => (
                     <div key={item.title} className="rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-4">
@@ -642,16 +644,16 @@ export const CorporateLandingView: React.FC = () => {
                 {benefitPersona === 'enterprise' &&
                   (locale === 'id'
                     ? [
-                        { title: 'Rencana Kontrak Resmi Platform', desc: 'Enterprise dapat mengirim inquiry awal; kontrak dan Official Project memerlukan fase lanjutan.' },
-                        { title: 'Managed Official Project · Planned', desc: 'Model Enterprise akan mengalokasikan workforce setelah kontrak dan Official Project workflow tersedia.' },
-                        { title: 'Rencana SLA & Pelaporan', desc: 'Pelaporan SLA dan progres akan tersedia setelah workflow project terkelola diluncurkan.' },
-                        { title: 'Rencana Kontrol Rights & Privasi', desc: 'Data Rights Manifest dirancang untuk mencatat kepemilikan, consent peserta, lokasi, retensi, dan izin komersial.' },
+                        { title: 'Kontrak Resmi dengan EgvoX', desc: 'Dari inquiry ke proposal, SLA, dan kontrak yang ditandatangani dengan EgvoX.' },
+                        { title: 'Official Project Terkelola', desc: 'EgvoX mengalokasikan dan mengelola workforce freelance untuk proyek Anda.' },
+                        { title: 'SLA & Pelaporan', desc: 'Pantau progres per milestone, tinjau pengiriman, dan bayar invoice milestone.' },
+                        { title: 'Kontrol Rights & Privasi', desc: 'Data Rights Manifest mencatat kepemilikan, consent peserta, izin lokasi, retensi, dan batas lisensi.' },
                       ]
                     : [
-                        { title: 'Planned Official Platform Contract', desc: 'Enterprise can submit an initial inquiry; contracts and Official Projects require later phases.' },
-                        { title: 'Managed Official Projects · Planned', desc: 'The Enterprise model plans workforce allocation after contract and Official Project workflows are delivered.' },
-                        { title: 'Planned SLA & Reporting', desc: 'SLA and progress reporting are planned after managed project workflows are delivered.' },
-                        { title: 'Planned Rights & Privacy Controls', desc: 'The Data Rights Manifest is designed to record ownership, participant consent, venue clearance and license bounds.' },
+                        { title: 'Official Contract with EgvoX', desc: 'From inquiry to proposal, SLA and a contract signed with EgvoX.' },
+                        { title: 'Managed Official Projects', desc: 'EgvoX allocates and manages the freelance workforce for your project.' },
+                        { title: 'SLA & Reporting', desc: 'Track progress per milestone, review deliveries and pay milestone invoices.' },
+                        { title: 'Rights & Privacy Controls', desc: 'The Data Rights Manifest records ownership, participant consent, venue clearance, retention and license bounds.' },
                       ]
                   ).map((item) => (
                     <div key={item.title} className="rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-4">
@@ -685,16 +687,16 @@ export const CorporateLandingView: React.FC = () => {
                 steps:
                   locale === 'id'
                     ? [
-                        'Vendor Project Catalog dirancang untuk mempublikasikan brief setelah domain katalog tersedia.',
-                        'Freelancer nantinya dapat mengajukan minat sesuai kapabilitas setelah katalog dibuka.',
-                        'Work Order berversi akan dibuat melalui workflow kontrak pada fase lanjutan.',
-                        'Pengiriman media privat, QA, dan delivery akan tersedia setelah fase produksi terkait diluncurkan.',
+                        'Vendor terverifikasi mempublikasikan brief project setelah lolos moderasi.',
+                        'Freelancer melamar sesuai kapabilitas dan perangkat yang dimiliki.',
+                        'Penawaran yang disepakati menjadi Work Order berversi dengan dana tercadang.',
+                        'Media dikirim secara privat, lolos QA independen, lalu dikemas dan dikirim sebagai dataset.',
                       ]
                     : [
-                        'The Vendor Project Catalog is planned to publish briefs after its catalog domain is delivered.',
-                        'Freelancers will be able to express interest based on capability once the catalog opens.',
-                        'Versioned Work Orders are planned for a later contract workflow.',
-                        'Private media submission, QA and structured dataset delivery are planned for later production phases.',
+                        'Verified vendors publish project briefs after moderation.',
+                        'Freelancers apply based on their capabilities and equipment.',
+                        'Agreed offers become versioned Work Orders with reserved funds.',
+                        'Media is submitted privately, passes independent QA, then is packaged and delivered as a dataset.',
                       ],
                 ctaHref: '/marketplace/projects',
                 ctaLabel: locale === 'id' ? 'Lihat Project Catalog' : 'Browse Project Catalog',
@@ -705,16 +707,16 @@ export const CorporateLandingView: React.FC = () => {
                 steps:
                   locale === 'id'
                     ? [
-                        'Profil Contributor, Annotator & QA Specialist dirancang untuk menampilkan keahlian, perangkat, dan portfolio yang disetujui.',
-                        'Penawaran rekrutmen privat direncanakan setelah verifikasi Vendor dan workflow recruitment tersedia.',
-                        'Negosiasi dan reservasi dana akan mengikuti workflow kontrak dan ledger pada fase lanjutan.',
-                        'Payout hanya akan diproses setelah workflow pembayaran dan QA acceptance diluncurkan.',
+                        'Profil Contributor, Data Annotator & QA Specialist menampilkan keahlian, perangkat, dan portfolio yang disetujui.',
+                        'Vendor terverifikasi mengirim penawaran rekrutmen privat; harga tidak pernah tampil di katalog publik.',
+                        'Penawaran mengikat hanya setelah dana settle dicadangkan di ledger.',
+                        'Payout diproses dari unit yang diterima QA melalui penyedia pembayaran regional.',
                       ]
                     : [
-                        'Contributor, Annotator and QA profiles are designed to show approved skills, equipment and consented portfolios.',
-                        'Private recruitment offers are planned after Vendor verification and recruitment workflows are delivered.',
-                        'Negotiation and fund reservation will follow the later contract and ledger workflows.',
-                        'Payouts will only be processed after payment and QA acceptance workflows are delivered.',
+                        'Contributor, Data Annotator and QA profiles show approved skills, equipment and consented portfolios.',
+                        'Verified vendors send private recruitment offers; prices never appear in the public catalog.',
+                        'Offers become binding only after settled funds are reserved in the ledger.',
+                        'Payouts are made from QA-accepted units through regional payment providers.',
                       ],
                 ctaHref: '/marketplace/services',
                 ctaLabel: locale === 'id' ? 'Jelajahi Katalog Freelancer' : 'Browse Freelancer Catalog',
@@ -726,15 +728,15 @@ export const CorporateLandingView: React.FC = () => {
                   locale === 'id'
                     ? [
                         'Enterprise dapat mengirim inquiry awal melalui formulir partnership.',
-                        'Proposal, SLA, dan kontrak memerlukan peninjauan serta fase Enterprise lanjutan.',
-                        'Official Project dan alokasi workforce direncanakan pada fase lanjutan.',
-                        'Collection, annotation, QA, packaging, dan delivery merupakan target workflow produksi.',
+                        'Tim EgvoX menyusun proposal, SLA, dan kontrak bersama Anda.',
+                        'Official Project dijalankan EgvoX dengan workforce freelance terkelola.',
+                        'Collection, Data Annotation, QA, packaging, dan delivery per milestone.',
                       ]
                     : [
                         'Enterprise can submit an initial inquiry through the partnership form.',
-                        'Proposal, SLA and contracts require review and later Enterprise phases.',
-                        'Official Projects and workforce allocation are planned for later phases.',
-                        'Managed capture, annotation, QA, packaging and delivery are target production workflows.',
+                        'The EgvoX team prepares the proposal, SLA and contract with you.',
+                        'EgvoX runs the Official Project with a managed freelance workforce.',
+                        'Managed capture, data annotation, QA, packaging and delivery per milestone.',
                       ],
                 ctaHref: '/enterprise/partnership',
                 ctaLabel: locale === 'id' ? 'Ajukan Enterprise Request' : 'Submit Enterprise Request',
@@ -782,7 +784,7 @@ export const CorporateLandingView: React.FC = () => {
               {[
                 {
                   name: 'Freelancer Network',
-                  desc: locale === 'id' ? 'Profil Contributor & Annotator (bertahap)' : 'Contributor & Annotator profiles (phased)',
+                  desc: locale === 'id' ? 'Profil Contributor, Data Annotator & QA' : 'Contributor, Data Annotator & QA profiles',
                   href: '/workspace?role=freelancer',
                 },
                 {
@@ -1239,13 +1241,13 @@ export const CorporateLandingView: React.FC = () => {
               <div>
                 <h3 className="text-lg font-bold text-[var(--egvox-text-primary)]">
                   {locale === 'id'
-                    ? 'Alur Pengolahan Video Mentah, Penghapusan Wajah & Kalkulasi Jam Valid'
-                    : 'Target Media Governance & Duration Validation Model'}
+                    ? 'Tata Kelola Video Mentah & Validasi Durasi'
+                    : 'Raw Media Governance & Duration Validation'}
                 </h3>
                 <p className="mt-1 text-xs sm:text-sm text-[var(--egvox-text-secondary)]">
                   {locale === 'id'
-                    ? 'Setiap setor video mentah diseleksi secara objektif: hanya segmen gerakan yang dibutuhkan yang diambil, frame berisi wajah dipotong permanen, dan durasi valid dihitung per jam oleh Tim EgvoX.'
-                    : 'The target media workflow is designed to review task relevance, privacy risks and duration before production acceptance becomes available.'}
+                    ? 'Setiap setoran video mentah ditinjau secara objektif untuk kesesuaian tugas, risiko privasi, dan durasi sebelum diterima.'
+                    : 'Every raw video submission is reviewed objectively for task relevance, privacy risk and duration before it is accepted.'}
                 </p>
               </div>
               <div className="inline-flex flex-wrap gap-1.5 rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-1 shrink-0">
@@ -1337,7 +1339,7 @@ export const CorporateLandingView: React.FC = () => {
                 <p className="mt-1.5 text-xs sm:text-sm text-[var(--egvox-text-secondary)]">
                   {locale === 'id'
                     ? 'Ikuti empat aturan perekaman berikut agar video Anda lolos seleksi kualitas, bebas pelanggaran privasi, dan dihitung penuh oleh Tim QA EgvoX.'
-                    : 'Use these four recording guidelines as preparation. Final acceptance criteria will be defined by each future project specification.'}
+                    : 'Follow these four recording guidelines; final acceptance criteria are set by the Capture Specification of each project.'}
                 </p>
 
                 <div className="mt-5 divide-y divide-[var(--egvox-border-default)]">
@@ -1364,8 +1366,8 @@ export const CorporateLandingView: React.FC = () => {
               <div className="pt-2 border-t border-[var(--egvox-border-default)] flex flex-wrap items-center justify-between gap-3 text-xs">
                 <span className="text-[var(--egvox-text-muted)]">
                   {locale === 'id'
-                    ? 'Validasi durasi dan payout akan mengikuti workflow QA serta pembayaran pada fase lanjutan'
-                    : 'Duration validation and payouts depend on later QA and payment workflows'}
+                    ? 'Durasi tervalidasi dan payout mengikuti hasil QA'
+                    : 'Validated duration and payouts follow QA results'}
                 </span>
                 <Link
                   href="/onboarding/freelancer"
@@ -1414,8 +1416,8 @@ export const CorporateLandingView: React.FC = () => {
               <div className="pt-2 border-t border-[var(--egvox-border-default)] flex flex-wrap items-center justify-between gap-3 text-xs">
                 <span className="text-[var(--egvox-text-muted)]">
                   {locale === 'id'
-                    ? 'Rancangan kontrol audit · Akses berbasis peran · Perlindungan hak data'
-                    : 'Audit-control design · Role-based access · Data rights protection'}
+                    ? 'Audit trail · Akses berbasis peran · Perlindungan hak data'
+                    : 'Audit trail · Role-based access · Data rights protection'}
                 </span>
                 <Link
                   href="/enterprise/partnership"
@@ -1448,8 +1450,8 @@ export const CorporateLandingView: React.FC = () => {
               title: 'Dataset Vendor / Provider',
               desc:
                 locale === 'id'
-                  ? 'Daftarkan organisasi Vendor; publikasi project dan recruitment akan tersedia setelah fase katalog dan matching.'
-                  : 'Register a Vendor organization; project publishing and recruitment will follow the catalog and matching phases.',
+                  ? 'Daftarkan organisasi Vendor, selesaikan KYB, lalu publikasikan project dan rekrut talenta.'
+                  : 'Register a Vendor organization, complete KYB, then publish projects and recruit talent.',
               href: '/onboarding/vendor',
               cta: locale === 'id' ? 'Daftar Dataset Vendor' : 'Register Dataset Vendor',
               icon: Building2,
@@ -1862,6 +1864,9 @@ export const CorporateLandingView: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* 8. DOWNLOAD APLIKASI EGVOX (ANDROID, iOS & WEB PWA) */}
+      <AppDownloadSection locale={locale} />
     </div>
   );
 };
