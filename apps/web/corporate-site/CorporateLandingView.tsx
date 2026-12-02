@@ -1371,7 +1371,7 @@ export const CorporateLandingView: React.FC = () => {
                   href="/onboarding/freelancer"
                   className="inline-flex items-center gap-1.5 font-semibold text-[#027F86] dark:text-[#04B8B4] hover:underline whitespace-nowrap shrink-0"
                 >
-                  <span>{locale === 'id' ? 'Daftar Sebagai Kontributor' : 'Apply as Contributor'}</span>
+                  <span>{locale === 'id' ? 'Daftar sebagai Freelancer' : 'Apply as a Freelancer'}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -1438,8 +1438,8 @@ export const CorporateLandingView: React.FC = () => {
               title: locale === 'id' ? 'Kontributor / Freelancer' : 'Contributors / Freelancers',
               desc:
                 locale === 'id'
-                  ? 'Daftarkan minat sebagai Contributor; katalog layanan dan pembayaran milestone akan dibuka bertahap.'
-                  : 'Register interest as a Contributor; service listings and milestone payments will roll out in later phases.',
+                  ? 'Bergabung sebagai Contributor video egocentric, Data Annotator, atau QA Specialist; tawarkan kapabilitas Anda lewat Freelancer Service Catalog.'
+                  : 'Join as an egocentric video Contributor, Data Annotator or QA Specialist and offer your capabilities through the Freelancer Service Catalog.',
               href: '/onboarding/freelancer',
               cta: locale === 'id' ? 'Daftar Freelancer' : 'Join as Freelancer',
               icon: Camera,
