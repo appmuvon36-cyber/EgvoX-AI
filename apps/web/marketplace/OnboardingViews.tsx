@@ -292,8 +292,8 @@ export const FreelancerOnboardingView: React.FC = () => {
                 <p className="text-sm font-bold">Data Annotator</p>
                 <p className="text-xs text-[var(--egvox-text-secondary)]">
                   {isId
-                    ? 'Pelabelan data manusia: bounding box, pose estimation, segmentasi temporal, dan tracking.'
-                    : 'Human labeling: bounding boxes, pose estimation, temporal segmentation, and tracking.'}
+                    ? 'Data Annotation: bounding box, pose estimation, segmentasi temporal, dan tracking.'
+                    : 'Data annotation: bounding boxes, pose estimation, temporal segmentation, and tracking.'}
                 </p>
               </div>
             </label>

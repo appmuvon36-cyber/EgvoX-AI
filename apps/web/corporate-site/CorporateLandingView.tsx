@@ -444,7 +444,7 @@ export const CorporateLandingView: React.FC = () => {
                 </span>
                 <img
                   src="/images/capture_cooking_pov_1795676769816.jpg"
-                  alt="Egocentric cooking video capture sample with human annotation overlay"
+                  alt="Egocentric cooking video capture sample with data annotation overlay"
                   referrerPolicy="no-referrer"
                   className="h-full w-full object-cover"
                 />
@@ -503,7 +503,7 @@ export const CorporateLandingView: React.FC = () => {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {[
                   { icon: Camera, title: locale === 'id' ? 'Perekaman' : 'Capture', sub: locale === 'id' ? 'Sudut Pandang POV' : 'Egocentric POV' },
-                  { icon: Tag, title: locale === 'id' ? 'Anotasi' : 'Annotation', sub: locale === 'id' ? 'Pelabelan Manusia' : 'Human Labeling' },
+                  { icon: Tag, title: 'Data Annotation', sub: locale === 'id' ? 'Data Annotator Freelance' : 'Freelance Data Annotators' },
                   { icon: ShieldCheck, title: locale === 'id' ? 'Uji Kualitas' : 'Quality Check', sub: locale === 'id' ? 'QA & Hak Data' : 'QA & Rights Gate' },
                   { icon: Database, title: locale === 'id' ? 'Pengiriman Dataset' : 'Dataset Delivery', sub: locale === 'id' ? 'Paket Terstruktur' : 'Structured Package' },
                 ].map((step) => {
@@ -549,12 +549,12 @@ export const CorporateLandingView: React.FC = () => {
               {(locale === 'id'
                 ? [
                     'Model perekaman video egocentric terstruktur dengan Capture Specification berversi sedang dirancang.',
-                    'Layanan anotasi manusia direncanakan sebagai opsi setelah Freelancer Service Catalog tersedia.',
+                    'Data Annotation oleh Data Annotator freelance tersedia sebagai opsi melalui Freelancer Service Catalog.',
                     'Private raw video submission dan Data Rights Manifest merupakan kontrol target untuk fase produksi berikutnya.',
                   ]
                 : [
                     'Structured first-person egocentric capture under versioned Capture Specifications is part of the planned operating model.',
-                    'Optional human annotation is planned after the Freelancer Service Catalog becomes available.',
+                    'Optional data annotation by freelance Data Annotators is available through the Freelancer Service Catalog.',
                     'Private raw media submission and Data Rights Manifest are target controls for later production phases.',
                   ]
               ).map((point) => (

@@ -12,7 +12,7 @@ export async function generateMetadata({ searchParams }: HomeProps): Promise<Met
   const title = content?.seo_title || content?.title ||
     (locale === 'id' ? 'EgvoX — Jaringan Data Pengalaman Manusia' : 'EgvoX — The Human Experience Data Network');
   const description = content?.seo_description || content?.summary ||
-    (locale === 'id' ? 'Marketplace dan managed data operations untuk pengumpulan video egocentric dan anotasi manusia.' : 'Marketplace and managed data operations for egocentric video collection and human annotation.');
+    (locale === 'id' ? 'Marketplace dan managed data operations untuk pengumpulan video egocentric dan Data Annotation.' : 'Marketplace and managed data operations for egocentric video collection and data annotation.');
   return {
     title,
     description,

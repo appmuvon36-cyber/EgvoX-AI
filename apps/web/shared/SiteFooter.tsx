@@ -30,8 +30,8 @@ export const SiteFooter: React.FC = () => {
             <EgvoXLogo width={132} />
             <p className="text-sm leading-relaxed text-[var(--egvox-text-secondary)]">
               {locale === 'id'
-                ? 'Marketplace dan managed data operations platform untuk pengumpulan video egocentric, anotasi manusia, dan pengiriman dataset terstruktur.'
-                : 'Marketplace and managed data operations platform for egocentric video capture, human annotation, and structured dataset delivery.'}
+                ? 'Marketplace dan managed data operations platform untuk pengumpulan video egocentric, Data Annotation, dan pengiriman dataset terstruktur.'
+                : 'Marketplace and managed data operations platform for egocentric video capture, data annotation, and structured dataset delivery.'}
             </p>
             <p className="text-xs text-[var(--egvox-text-muted)]">
               {locale === 'id'

@@ -96,19 +96,19 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       wallet: 'Dompet Rekruter',
     },
     landing: {
-      kicker: 'Jaringan Data Pengalaman Manusia & Operasi Dataset Terkelola',
-      heroTitle: 'Jaringan Data Video Egocentric & Operasi Dataset Terkelola untuk',
-      heroHighlight: 'Pengembangan AI & Robotika',
+      kicker: 'Video Egocentric · Data Annotation · Operasi Dataset Terkelola',
+      heroTitle: 'Data Video Egocentric dan Data Annotation Berstandar Produksi untuk',
+      heroHighlight: 'Tim AI & Robotika',
       heroSubtitle:
-        'EgvoX menghubungkan kontributor video sudut pandang pertama (egocentric), data annotator, spesialis QA independen, penyedia data, dan tim enterprise untuk mengumpulkan, memvalidasi, serta mengirimkan dataset terstruktur siap pakai.',
+        'EgvoX merekrut dan mengelola talenta freelance terverifikasi — Contributor video egocentric, Data Annotator, dan QA Specialist independen — untuk menghasilkan dataset pelatihan yang terjamin kualitasnya dan jelas hak penggunaannya, dari brief perekaman hingga dataset diterima.',
       ctaExploreMarketplace: 'Jelajahi Marketplace',
       ctaStartNow: 'Mulai Sekarang',
-      ctaBecomeContributor: 'Jadi Kontributor',
+      ctaBecomeContributor: 'Gabung sebagai Freelancer',
       ctaBecomeVendor: 'Daftar Data Provider',
       ctaEnterpriseQuote: 'Ajukan Kemitraan Enterprise',
       whatIsTitle: 'Apa itu EgvoX?',
       whatIsSubtitle:
-        'Platform marketplace rekrutmen talenta data dan operasi produksi terkelola untuk perekaman video sudut pandang pertama (egocentric), anotasi manusia terstandar, QA independen, dan pengiriman dataset siap pakai.',
+        'Platform marketplace rekrutmen talenta data dan operasi produksi terkelola untuk perekaman video sudut pandang pertama (egocentric), Data Annotation terstandar, QA independen, dan pengiriman dataset siap pakai.',
       benefitsTitle: 'Model Nilai & Rencana Kemampuan',
       howItWorksTitle: 'Rancangan Alur Kerja EgvoX',
       howItWorksSubtitle:
@@ -121,7 +121,7 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       moreFreelancers: 'Lihat Semua Freelancer',
       annotationShowcaseTitle: 'Ilustrasi Anotasi per Kategori Platform',
       annotationShowcaseSubtitle:
-        'Berbagai standar perekaman egocentric dan jenis anotasi manusia untuk membangun dataset berkualitas di tiap industri.',
+        'Berbagai standar perekaman egocentric dan jenis Data Annotation untuk membangun dataset berkualitas di tiap industri.',
       supportedAnnotationTitle: 'Ilustrasi Kategori Anotasi',
       ecosystemTitle: 'Ekosistem EgvoX',
       industriesTitle: 'Solusi untuk Berbagai Industri',
@@ -178,19 +178,19 @@ export const dictionaries: Record<Locale, EgvoXDictionary> = {
       wallet: 'Recruiter Wallet',
     },
     landing: {
-      kicker: 'Human-Experience Data Network & Managed Operations',
-      heroTitle: 'The Human Experience Data Network for',
-      heroHighlight: 'AI & Robotics',
+      kicker: 'Egocentric Video · Data Annotation · Managed Dataset Operations',
+      heroTitle: 'Production-Grade Egocentric Video Data and Data Annotation for',
+      heroHighlight: 'AI & Robotics Teams',
       heroSubtitle:
-        'EgvoX is designed to connect organizations with future egocentric video contributors, annotators, dataset providers and managed operations. Public listings and production workflows are being delivered in phases.',
+        'EgvoX recruits and manages vetted freelance talent — egocentric video contributors, data annotators and independent QA specialists — to deliver quality-assured, rights-cleared training datasets, from capture brief to accepted delivery.',
       ctaExploreMarketplace: 'Explore Marketplace',
       ctaStartNow: 'Get Started',
-      ctaBecomeContributor: 'Become a Contributor',
+      ctaBecomeContributor: 'Join as a Freelancer',
       ctaBecomeVendor: 'Become a Data Provider',
       ctaEnterpriseQuote: 'Partner with EgvoX',
       whatIsTitle: 'What is EgvoX?',
       whatIsSubtitle:
-        'EgvoX is being built as a B2B marketplace and managed data operations platform for egocentric capture, human annotation, independent QA and rights-governed dataset delivery.',
+        'EgvoX is being built as a B2B marketplace and managed data operations platform for egocentric capture, data annotation, independent QA and rights-governed dataset delivery.',
       benefitsTitle: 'Value Model & Planned Capabilities',
       howItWorksTitle: 'EgvoX Planned Operating Model',
       howItWorksSubtitle:
