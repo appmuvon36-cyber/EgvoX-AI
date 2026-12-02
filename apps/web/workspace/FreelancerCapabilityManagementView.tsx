@@ -1,5 +1,6 @@
 'use client';
 import React,{useCallback,useEffect,useState} from 'react';
+import {CapabilityProfileEditor} from '@/apps/web/shared/CapabilityProfilePanel';
 import {egvoxApi} from '@/lib/egvox-api';
 import {useAppState} from '@/lib/hooks/useAppState';
 import type {FreelancerProfileDTO,FreelancerProfileResponseDTO,FreelancerProfileUpsertRequestDTO,FreelancerCapabilityListingDTO,FreelancerCapabilityCreateRequestDTO,FreelancerPortfolioAssetDTO,FreelancerSkillDTO,FreelancerSkillCreateRequestDTO,FreelancerRoleId,FreelancerPortfolioRightsRequestDTO,FreelancerRightsEvidenceDocumentDTO} from '@/packages/api-contracts';
@@ -119,6 +120,7 @@ export function FreelancerCapabilityManagementView(){
     <button disabled={busy||roles.length===0} className="md:col-span-2 rounded-lg bg-[#027F86] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy?'…':id?'Simpan Profil':'Save Profile'}</button>
    </form>
   </section>
+  <CapabilityProfileEditor locale={locale}/>
   <section className="rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-5 space-y-4">
    <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">{id?'Capability Listing':'Capability Listings'}</h2><p className="text-xs text-[var(--egvox-text-muted)]">{id?'Hanya listing approved/published tampil publik. Harga tidak dikumpulkan.':'Only approved and published listings appear publicly. No price fields exist.'}</p></div><span className="text-xs text-[var(--egvox-text-muted)]">{listings.length} {id?'listing':'listings'}</span></div>
    <form onSubmit={saveListing} className="grid gap-3 rounded-xl bg-[var(--egvox-bg-canvas)] p-4 md:grid-cols-2">

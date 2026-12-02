@@ -49,7 +49,10 @@ async def moderation_queue(resource_type:Resource|None=Query(default=None),statu
         jsonb_build_object('headline',p.headline,'biography',p.biography,'experience_years',p.experience_years,
           'city',p.city,'country_code',p.country_code,'coverage',p.coverage,'service_scope',p.service_scope,'exclusions',p.exclusions,
           'roles',coalesce((select jsonb_agg(jsonb_build_object('role_id',r.role_id,'role_details',r.role_details,'qualification_status',r.qualification_status) order by r.role_id)
-            from public.freelancer_profile_roles r where r.user_id=p.user_id),'[]'::jsonb)) review_details
+            from public.freelancer_profile_roles r where r.user_id=p.user_id),'[]'::jsonb),
+          'onboarding_capabilities',(select jsonb_build_object('activity_slugs',c.activity_slugs,'capture',c.capture,'annotation',c.annotation,
+            'qa',c.qa,'languages',c.languages,'weekly_hours',c.weekly_hours,'updated_at',c.updated_at)
+            from public.freelancer_onboarding_profiles c where c.user_id=p.user_id)) review_details
         from public.freelancer_profiles p
         where p.profile_status in ('submitted','under_review','changes_requested','suspended') and ($1::text is null or p.profile_status=$1)
         and ($2::text is null or exists(select 1 from public.freelancer_profile_roles pr where pr.user_id=p.user_id and pr.role_id=$2))

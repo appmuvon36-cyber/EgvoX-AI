@@ -221,7 +221,18 @@ async def public_services(request:Request,role:Role|None=Query(default=None),cat
     if mounting: add(mounting,_technical_filter(("mounting",),"$X"))
     if device: add(device,"("+_technical_filter(("devices","camera"),"$X")+" or exists(select 1 from unnest(l.equipment_tools) t where lower(t)=lower($X)))")
     if tool: add(tool,"("+_technical_filter(("tools",),"$X")+" or exists(select 1 from unnest(l.equipment_tools) t where lower(t)=lower($X)))")
-    if activity_domain: add(activity_domain,"("+_technical_filter(("activity_domains","domain_knowledge","specializations"),"$X")+" or exists(select 1 from unnest(l.capability_tags) t where lower(t)=lower($X)))")
+    if activity_domain:
+        # A taxonomy slug also matches its English/Indonesian labels (and its sub-activities) on listings.
+        terms={activity_domain.lower()}
+        for r in await db.fetch("""select n.slug,n.label_en,n.label_id from public.capture_taxonomy_nodes n
+            left join public.capture_taxonomy_nodes p on p.id=n.parent_id
+            where n.status='active' and (n.slug=$1 or p.slug=$1)""",activity_domain.lower()):
+            terms.update(v.lower() for v in (r["slug"],r["label_en"],r["label_id"]) if v)
+        args.append(sorted(terms)); ph="$"+str(len(args))
+        doms=" or ".join(f"""exists(select 1 from jsonb_array_elements_text(case jsonb_typeof(l.technical_details->'{k}')
+          when 'array' then l.technical_details->'{k}' when 'string' then jsonb_build_array(l.technical_details->'{k}') else '[]'::jsonb end) v
+          where lower(v)=any({ph}::text[]))""" for k in ("activity_domains","domain_knowledge","specializations"))
+        where.append(f"({doms} or exists(select 1 from unnest(l.capability_tags) t where lower(t)=any({ph}::text[])))")
     if skill: add(skill,"exists(select 1 from public.service_listing_skills ls join public.freelancer_skills s on s.id=ls.skill_id where ls.listing_id=l.id and s.verification_status='verified' and (lower(s.skill_code)=lower($X) or lower(s.display_name)=lower($X)))")
     args.extend([limit,offset])
     rows=await db.fetch("""select l.id::text,l.slug,l.role_id,l.title,l.summary,l.description,l.capability_tags,l.equipment_tools,

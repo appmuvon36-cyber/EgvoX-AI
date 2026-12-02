@@ -580,7 +580,7 @@ def _public_project(row) -> dict[str, Any]:
     return out
 
 @router.get("/public/projects",response_model=PublicProjectListDTO)
-async def public_projects(q: str|None=Query(default=None,max_length=120),category: str|None=Query(default=None,max_length=100),limit: int=Query(default=24,ge=1,le=100),offset: int=Query(default=0,ge=0,le=10000),_rate=Depends(public_rate_limit("project.public_catalog",120,60)),db=Depends(public_db_connection)):
+async def public_projects(q: str|None=Query(default=None,max_length=120),category: str|None=Query(default=None,max_length=100),country: str|None=Query(default=None,pattern=r"^[A-Za-z]{2}$"),subcategory: str|None=Query(default=None,max_length=100),open_only: bool=Query(default=False),limit: int=Query(default=24,ge=1,le=100),offset: int=Query(default=0,ge=0,le=10000),_rate=Depends(public_rate_limit("project.public_catalog",120,60)),db=Depends(public_db_connection)):
     rows=await db.fetch("""select p.id::text,p.slug,p.title,p.summary,p.description,p.activity_category,p.activity_subcategory,p.collection_requirements,
       p.target_quantity,p.quantity_unit,p.target_duration_days,p.geography,p.location_constraints,p.capture_specification,
       p.privacy_consent_requirements,p.annotation_qa_requirements,p.acceptance_criteria,p.device_requirements,p.deadline,
@@ -590,8 +590,14 @@ async def public_projects(q: str|None=Query(default=None,max_length=120),categor
       from public.project_listings p join public.organizations o on o.id=p.organization_id where p.status in ('published','active') and p.published_version is not null
       and p.official_project_id is null and o.kind='vendor' and o.verification_status='approved' and o.catalog_publishing_enabled=true
       and (o.verification_expires_at is null or o.verification_expires_at>now())
-      and ($1::text is null or p.activity_category=$1) and ($2::text is null or p.title ilike '%'||$2||'%' or p.summary ilike '%'||$2||'%')
-      order by p.published_at desc,p.id limit $3 offset $4""",category,q,limit,offset)
+      and ($1::text is null or lower(p.activity_category)=lower($1))
+      and ($2::text is null or p.title ilike '%'||$2||'%' or p.summary ilike '%'||$2||'%' or p.description ilike '%'||$2||'%'
+           or p.activity_category ilike '%'||$2||'%' or coalesce(p.activity_subcategory,'') ilike '%'||$2||'%')
+      and ($5::text is null or o.country_code=$5 or upper(coalesce(p.geography->>'country',''))=$5
+           or exists(select 1 from jsonb_array_elements_text(case jsonb_typeof(p.geography->'countries') when 'array' then p.geography->'countries' else '[]'::jsonb end) c where upper(c)=$5))
+      and ($6::text is null or lower(coalesce(p.activity_subcategory,''))=lower($6))
+      and (not $7::boolean or (coalesce(p.deadline>now(),true) and coalesce(p.application_closes_at>now(),true)))
+      order by p.published_at desc,p.id limit $3 offset $4""",category,q,limit,offset,country.upper() if country else None,subcategory,open_only)
     return {"items":[_public_project(r) for r in rows],"limit":limit,"offset":offset}
 
 @router.get("/public/projects/{slug}",response_model=PublicProjectDTO)

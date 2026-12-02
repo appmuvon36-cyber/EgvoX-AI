@@ -80,3 +80,15 @@ production. No new domain was added.
 
 - Local production-build render check (local API) on `/enterprise/partnership` and `/id/enterprise/partnership`: 249 countries, 23 domains, 0
   page errors.
+
+## Follow-up 2026-12-02: profile view/edit, reviewer view, marketplace search
+- Workspace → Capability management shows the onboarding capability profile (`CapabilityProfileEditor`,
+  `GET/PUT /me/onboarding-profile`) with view and edit modes.
+- Verification/moderation queue: profile items include `review_details.onboarding_capabilities`, rendered by
+  `CapabilitySummary`. Migration `20261214000100` lets freelancer moderators (`freelancer.moderation.read`, privileged
+  AAL2 + TOTP session) read the profile; pgTAP `capability_profile_moderator_read.test.sql`.
+- Freelancer catalog filters: country, activity (taxonomy slug, matched against slug/EN/ID labels of the domain and its
+  sub-activities), device, mounting, annotation tool, availability, resolution, FPS, verified. Project catalog filters:
+  text search (title/summary/description/category/subcategory), country (organization or project geography), activity
+  category (case-insensitive) and open applications only. Expo catalog has country and activity filters.
+- Local e2e: 7 new `S22` checks (558/558 total).

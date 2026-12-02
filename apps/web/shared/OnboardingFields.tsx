@@ -114,3 +114,38 @@ export function InquirySpecificationFields({ value, onChange, locale }: { value:
     </div>
   </details>;
 }
+
+const filterCls = 'mt-1 w-full rounded-lg border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-2 text-xs';
+
+/** Catalog filter: every ISO country (localized, client-rendered names) with an "all countries" option. */
+export function CountryFilter({ value, onChange, locale }: { value: string; onChange: (v: string) => void; locale: string }) {
+  const isId = locale === 'id';
+  const mounted = useMounted();
+  const list = useMemo(() => (mounted ? countryOptions(locale) : []), [locale, mounted]);
+  return <label className="text-[11px] font-semibold">{isId ? 'Negara' : 'Country'}
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={filterCls}>
+      <option value="">{isId ? 'Semua negara' : 'All countries'}</option>
+      {value && !list.some((c) => c.code === value) ? <option value={value}>{value}</option> : null}
+      {list.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+    </select></label>;
+}
+
+/** Catalog filter: activity domains with their sub-activities (taxonomy). `valueKind` picks slug or English label values. */
+export function ActivityFilter({ value, onChange, locale, valueKind = 'slug', label: text }: { value: string; onChange: (v: string) => void; locale: string; valueKind?: 'slug' | 'label_en'; label?: string }) {
+  const isId = locale === 'id';
+  const { items } = useActivityTaxonomy();
+  const name = (x: { label_en: string; label_id: string }) => (isId ? x.label_id : x.label_en);
+  return <label className="text-[11px] font-semibold">{text || (isId ? 'Kategori aktivitas' : 'Activity category')}
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={filterCls} disabled={items === null}>
+      <option value="">{items === null ? (isId ? 'Memuat…' : 'Loading…') : (isId ? 'Semua aktivitas' : 'All activities')}</option>
+      {(items || []).map((d) => valueKind === 'slug'
+        ? <optgroup key={d.slug} label={name(d)}><option value={d.slug}>{name(d)} — {isId ? 'semua' : 'all'}</option>{d.children.map((c) => <option key={c.slug} value={c.slug}>{name(c)}</option>)}</optgroup>
+        : <option key={d.slug} value={d.label_en}>{name(d)}</option>)}
+    </select></label>;
+}
+
+/** Simple option-set filter for catalogs. */
+export function OptionFilter({ title, options, value, onChange, locale }: { title: string; options: readonly Opt[]; value: string; onChange: (v: string) => void; locale: string }) {
+  return <label className="text-[11px] font-semibold">{title}<select value={value} onChange={(e) => onChange(e.target.value)} className={filterCls}>
+    <option value="">{locale === 'id' ? 'Semua' : 'Any'}</option>{options.map((o) => <option key={o[0]} value={o[0]}>{label(o, locale)}</option>)}</select></label>;
+}
