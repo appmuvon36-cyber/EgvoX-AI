@@ -27,6 +27,7 @@ const ID: Record<string, string> = {
   validated: 'tervalidasi', verified: 'terverifikasi', viewed: 'dilihat', withdrawn: 'ditarik', reviewer_assigned: 'reviewer ditugaskan', not_applicable: 'tidak berlaku',
   required: 'wajib', optional: 'opsional', upheld: 'dipertahankan', overturned: 'dibatalkan', partially_overturned: 'dibatalkan sebagian',
   pass: 'lolos', fail: 'gagal', warning: 'peringatan', release: 'rilis', reversal: 'pembalikan', none: 'tidak ada', acknowledged: 'diakui',
+  refund_pending: 'menunggu refund', pending_approval: 'menunggu persetujuan', recorded: 'tercatat', overdue: 'lewat jatuh tempo', issued: 'diterbitkan',
   'awaiting acknowledgement': 'menunggu pengakuan', clean: 'bersih', infected: 'terinfeksi', error: 'galat', unpublished: 'belum terbit',
   live: 'aktif', moderation: 'moderasi', awaiting_moderation: 'menunggu moderasi', accepted_by_parties: 'diterima para pihak',
   appeal_decided: 'banding diputus', vendor_reviewer: 'reviewer vendor', platform_qa: 'QA platform', platform_reviewer: 'reviewer platform',

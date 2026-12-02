@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { egvoxApi } from '@/lib/egvox-api';
 import { useAppState } from '@/lib/hooks/useAppState';
+import { EnterpriseCreditNotes } from './FinanceViews';
 import { card, formatMinor, idempotencyKey, input, LoadingBlock, Notice, primaryBtn, secondaryBtn, statusLabel, StatusPill, toMinor } from './recruitment-ui';
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
@@ -21,6 +22,8 @@ const FLAGS: Record<string, [string, string]> = {
   funding_exceeds_settled: ['Funding exceeds settled payments', 'Pendanaan melebihi pembayaran settle'],
   commitments_exceed_funding: ['Commitments exceed production funding', 'Komitmen melebihi dana produksi'],
   invoiced_exceeds_contract: ['Invoiced amount exceeds the contract', 'Jumlah invoice melebihi kontrak'], negative_prepaid: ['Negative prepaid balance', 'Saldo prabayar negatif'],
+  credit_exceeds_paid: ['Credit notes exceed paid invoices', 'Credit note melebihi invoice lunas'],
+  duplicate_payment: ['An invoice was paid twice; refund the duplicate', 'Invoice dibayar dua kali; refund pembayaran ganda'],
 };
 
 type Invoice = { id: string; number: string; milestone_id?: string; milestone_sequence: number; milestone_title: string; currency: string; total_minor: number; status: string;
@@ -29,6 +32,7 @@ type Delivery = { id: string; milestone_sequence: number; milestone_title: strin
   license_terms: Record<string, string>; manifest_sha256: string; status: string; review_due_at: string; review_overdue: boolean; note: string; decision_notes: string | null; submitted_at: string };
 type Recon = { currency: string; contract_total_minor: number; invoiced_minor: number; paid_minor: number; ledger_settled_minor: number; funded_net_minor: number; reserved_minor: number;
   committed_minor: number; unreserved_funding_minor: number; revenue_recognized_minor: number; prepaid_unallocated_minor: number; uninvoiced_minor: number; pending_payment_orders: number;
+  credited_minor?: number; pending_bank_settlements?: number;
   invoices?: (Invoice & { funded_minor: number; revenue_minor: number | null })[]; flags: string[]; balanced: boolean; code?: string };
 type Progress = { production_listings?: number; engagements?: { total: number; active: number }; collection?: { accepted_items: number; rework_items: number; rejected_items: number };
   qa_reviews?: { open: number; finalized: number }; annotation?: { tasks: number; accepted: number }; packages?: Record<string, number>; deliveries?: Record<string, number> };
@@ -52,7 +56,8 @@ const ReconciliationCard: React.FC<{ r: Recon }> = ({ r }) => { const { t, id, l
     <StatusPill value={r.balanced ? 'balanced' : 'needs_attention'} /></div>
     <div className="grid gap-2 sm:grid-cols-4">
       <Stat label={t('Invoiced / contract', 'Ditagih / kontrak')} value={`${m(r.invoiced_minor)} / ${m(r.contract_total_minor)}`} />
-      <Stat label={t('Paid (provider-settled)', 'Lunas (settle penyedia)')} value={m(r.paid_minor)} />
+      <Stat label={t('Paid (provider or approved bank transfer)', 'Lunas (penyedia atau transfer bank disetujui)')} value={m(r.paid_minor)} />
+      <Stat label={t('Credited (credit notes)', 'Dikreditkan (credit note)')} value={m(r.credited_minor ?? 0)} />
       <Stat label={t('Production funding (net)', 'Dana produksi (bersih)')} value={m(r.funded_net_minor)} />
       <Stat label={t('Reserved + committed', 'Dicadangkan + komitmen')} value={m(r.reserved_minor + r.committed_minor)} />
       <Stat label={t('Unreserved funding', 'Dana belum dicadangkan')} value={m(r.unreserved_funding_minor)} />
@@ -240,8 +245,9 @@ export const OperatingOrganizationsAdmin: React.FC = () => {
 export const EnterpriseInvoicesView: React.FC<{ orgLoader: () => Promise<{ id: string } | null> }> = ({ orgLoader }) => {
   const { t, locale } = useT();
   const [data, setData] = useState<{ items: Invoice[]; can_pay: boolean; notice: string } | null>(null); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
+  const [orgId, setOrgId] = useState<string | null>(null);
   const load = useCallback(async () => { const o = await orgLoader(); if (!o) { setData({ items: [], can_pay: false, notice: '' }); return; }
-    setData(await egvoxApi(`/enterprise/organizations/${o.id}/invoices`)); }, [orgLoader]);
+    setOrgId(o.id); setData(await egvoxApi(`/enterprise/organizations/${o.id}/invoices`)); }, [orgLoader]);
   useEffect(() => { let active = true; void (async () => { try { if (active) await load(); } catch (e) { if (active) { setError(errorText(e, t('Unable to load invoices', 'Tidak dapat memuat invoice'))); setData({ items: [], can_pay: false, notice: '' }); } } })(); return () => { active = false; }; }, [load, t]);
   const pay = async (inv: Invoice) => { setError(''); setNotice(''); try { const r = await post<{ checkout_url: string | null; notice: string }>(`/enterprise/invoices/${inv.id}/checkout`, {}, true);
     if (r.checkout_url) window.location.assign(r.checkout_url); else { setNotice(r.notice); await load(); } } catch (e) { setError(errorText(e, t('Payment could not start', 'Pembayaran tidak dapat dimulai'))); } };
@@ -253,5 +259,6 @@ export const EnterpriseInvoicesView: React.FC<{ orgLoader: () => Promise<{ id: s
     <div className="mt-3 space-y-2 text-sm">{data.items.map((inv) => <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--egvox-border-default)] p-3">
       <span><span className="font-semibold">{inv.number}</span><span className="block text-xs text-[var(--egvox-text-muted)]">{inv.project_code} · {t('milestone', 'milestone')} {inv.milestone_sequence} · {inv.milestone_title} · {t('due', 'jatuh tempo')} {inv.due_date}{inv.purchase_order_number ? ` · PO ${inv.purchase_order_number}` : ''}{inv.overdue ? ` · ${t('overdue', 'terlambat')}` : ''}</span></span>
       <span className="flex items-center gap-2"><span className="tabular-nums font-semibold">{formatMinor(inv.total_minor, inv.currency, locale)}</span><StatusPill value={inv.payment_status === 'pending_provider' && inv.status === 'issued' ? 'pending_provider' : inv.status} />
-        {data.can_pay && inv.status === 'issued' && inv.payment_status !== 'pending_provider' && <button type="button" className={primaryBtn} onClick={() => void pay(inv)}>{t('Pay invoice', 'Bayar invoice')}</button>}</span></div>)}</div></section>;
+        {data.can_pay && inv.status === 'issued' && inv.payment_status !== 'pending_provider' && <button type="button" className={primaryBtn} onClick={() => void pay(inv)}>{t('Pay invoice', 'Bayar invoice')}</button>}</span></div>)}</div>
+    {orgId ? <div className="mt-4"><EnterpriseCreditNotes organizationId={orgId} /></div> : null}</section>;
 };

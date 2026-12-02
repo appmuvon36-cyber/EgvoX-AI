@@ -17,16 +17,21 @@ type Invoice = { id: string; number: string; project_code: string; total_minor: 
 
 const money = (v: number, c: string, locale: string) => new Intl.NumberFormat(locale, { style: 'currency', currency: c }).format(v / 100);
 
+type CreditNote = { id: string; number: string; invoice_number: string; currency: string; amount_minor: number; status: string };
+
 export default function EnterpriseProduction() {
   const api = useApi(); const { t, webUrl, locale } = useI18n();
   const [projects, setProjects] = useState<(Project & { progress?: Progress; deliveries?: Delivery[] })[] | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]); const [error, setError] = useState('');
+  const [credits, setCredits] = useState<CreditNote[]>([]);
   const load = useCallback(async () => {
     try {
       const orgs = await api<{ items: Org[] }>('/organizations'); const ent = (orgs.items || []).find((o) => o.kind === 'enterprise');
       if (!ent) { setProjects([]); return; }
       await api('/organizations/' + ent.id + '/context', { method: 'POST', body: {} });
-      const [p, i] = await Promise.all([api<{ items: Project[] }>(`/enterprise/organizations/${ent.id}/projects`), api<{ items: Invoice[] }>(`/enterprise/organizations/${ent.id}/invoices`)]);
+      const [p, i, c] = await Promise.all([api<{ items: Project[] }>(`/enterprise/organizations/${ent.id}/projects`), api<{ items: Invoice[] }>(`/enterprise/organizations/${ent.id}/invoices`),
+        api<{ items: CreditNote[] }>(`/enterprise/organizations/${ent.id}/credit-notes`)]);
+      setCredits(c.items);
       const rows = await Promise.all(p.items.map(async (x) => ({ ...x, progress: await api<Progress>(`/enterprise/projects/${x.id}/progress`),
         deliveries: (await api<{ items: Delivery[] }>(`/enterprise/projects/${x.id}/deliveries`)).items })));
       setProjects(rows); setInvoices(i.items);
@@ -43,5 +48,6 @@ export default function EnterpriseProduction() {
       <Button variant="secondary" label={t('Review deliveries on the web', 'Review pengiriman di web')} onPress={() => void Linking.openURL(webUrl('/workspace?tab=delivery'))} /></Card>)}
     {invoices.length > 0 ? <Card><H2>{t('Invoices', 'Invoice')}</H2>{invoices.map((i) => <Body key={i.id}>{i.number} · {i.project_code} · {money(i.total_minor, i.currency, locale)} · {i.status}{i.overdue ? ` · ${t('overdue', 'terlambat')}` : ''}</Body>)}
       <Button label={t('Pay on the web', 'Bayar di web')} onPress={() => void Linking.openURL(webUrl('/workspace?tab=billing'))} /></Card> : null}
+    {credits.length > 0 ? <Card><H2>{t('Credit notes', 'Credit note')}</H2>{credits.map((c) => <Body key={c.id}>{c.number} · {c.invoice_number} · {money(c.amount_minor, c.currency, locale)} · {c.status}</Body>)}</Card> : null}
   </Screen>;
 }
