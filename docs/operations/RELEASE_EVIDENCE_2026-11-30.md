@@ -195,3 +195,18 @@ changed and the CLI history stays consistent with the repository.
   to action; CI success); both deployments SUCCESS, API `/health` 200. Production landing reloaded (ID): new hero and freelancer calls
   to action ("Daftar sebagai Freelancer", Contributor / Data Annotator / QA Specialist) served.
 - No production smoke test or real transaction was run (AGENTS.md §9).
+
+## Post-checks after 20261211000100 (2026-12-02, Phase 18 mobile push)
+- Owner authorization in session on 2026-12-02 ("Saya otorisasi migrasi dan deploy"); order: migration first, then deploy (the push
+  worker requires the new tables).
+- Rehearsed on the local copy (applied; pgTAP `phase18_mobile_push` 10 passed). Executed on hosted as one atomic block with the
+  payload md5 checked inside the block; re-run refused by the recorded-version guard.
+- 27 recorded migrations; recorded md5 `20261211000100` = `adb741c9e736c4f6b6e0ac2bdc64307b` = repository file.
+- 0 public tables without RLS; 0 browser-role privileges on `device_push_tokens` / `push_deliveries`; 0 SECURITY DEFINER functions
+  executable by browser roles (`register_push_token` / `revoke_push_token` executable by `egvox_api` only); 0 business rows created.
+- Security advisor unchanged: three intended INFO notices and the Auth leaked-password WARN (owner decision: stays disabled).
+- Railway: `egvox-api` (deployment `64837dc0`) and `egvox-web` (deployment `a0e05c48`) pinned to `9ba5733`; both SUCCESS; API
+  startup complete, `/health` 200, no worker errors in startup logs.
+- Push delivery stays inactive in practice until the owner creates the EAS project (`extra.eas.projectId`) and, optionally, sets
+  `EXPO_PUSH_ACCESS_TOKEN` in Railway; no token is registered yet.
+- No production smoke test or real transaction was run (AGENTS.md §9).
