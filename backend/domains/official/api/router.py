@@ -16,12 +16,13 @@ from uuid import UUID
 
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from domains.crm.rules import new_code
 from domains.discovery.api.router import _loads
 from shared.security import Actor, db_connection, rate_limit, require_actor, require_permission
 
+from domains.global_ops.rules import check_timezone  # noqa: E402
 router = APIRouter(tags=["official projects"])
 ROLES = Literal["freelancer_contributor", "freelancer_annotator", "freelancer_qa_specialist"]
 UNITS = Literal["video_hours", "clips", "sessions", "tasks", "frames"]
@@ -53,6 +54,12 @@ class PlanInput(BaseModel):
     data_operations_user_id: UUID | None = None
     start_date: date | None = None
     end_date: date | None = None
+    timezone: str | None = Field(default=None, max_length=64)  # Phase 19: IANA project timezone
+
+    @field_validator("timezone")
+    @classmethod
+    def _timezone(cls, value):
+        return check_timezone(value)
 
 
 class StatusInput(BaseModel):
@@ -255,7 +262,7 @@ async def get_project(project_id: UUID, actor: Actor = Depends(require_actor), d
         return {**p, "company_legal_name": company, "milestones": milestones, "work_packages": packages, "allocations": allocations, "events": events,
                 "viewer": {"manage": manage, "ops": True}}
     # Enterprise and allocated freelancers: status and aggregates only (no cost plan, no identities).
-    safe = {k: p[k] for k in ("id", "code", "title", "status", "start_date", "end_date", "currency")}
+    safe = {k: p[k] for k in ("id", "code", "title", "status", "start_date", "end_date", "currency", "timezone")}
     if await _has(db, "enterprise.project.read", p["organization_id"]):
         safe["budget_minor"] = p["budget_minor"]
         safe["milestones"] = [{k: m[k] for k in ("sequence", "title", "amount_minor", "due_date", "status")} for m in milestones]
@@ -275,7 +282,7 @@ async def plan_project(project_id: UUID, payload: PlanInput, actor: Actor = Depe
         lines = [c.model_dump() for c in payload.cost_plan or []]
         sets += ["cost_plan=$%d::jsonb", "planned_cost_minor=$%d"]
         args += [json.dumps(lines), sum(int(c["amount_minor"]) for c in lines)]
-    for k in ("title", "data_operations_user_id", "start_date", "end_date"):
+    for k in ("title", "data_operations_user_id", "start_date", "end_date", "timezone"):
         if k in data:
             sets.append(f"{k}=$%d")
             args.append(data[k])

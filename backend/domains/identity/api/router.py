@@ -4,6 +4,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import field_validator
 from shared.security import Actor, db_connection, require_actor, has_recent_mfa, rate_limit
+from domains.global_ops.rules import country_config
 
 router = APIRouter(tags=["identity"])
 
@@ -13,7 +14,7 @@ class ProfilePatch(BaseModel):
     country_code: str | None = Field(default=None, pattern="^[A-Za-z]{2}$")
     city: str | None = Field(default=None, max_length=120)
     bio: str | None = Field(default=None, max_length=2000)
-    locale: str | None = Field(default=None, pattern="^(id|en)$")
+    locale: str | None = Field(default=None, pattern=r"^[a-z]{2}(-[A-Z]{2})?$")
     timezone: str | None = Field(default=None, max_length=64)
 
     @field_validator("timezone")
@@ -81,6 +82,10 @@ async def me(actor: Actor = Depends(require_actor), db=Depends(db_connection)):
 @router.patch("/me", response_model=MeResponse)
 async def patch_me(payload: ProfilePatch, _rate=Depends(rate_limit("identity.profile_update",30,3600)), actor: Actor = Depends(require_actor), db=Depends(db_connection)):
     v = payload.model_dump(exclude_unset=True)
+    if v.get("country_code"):
+        v["country_code"] = v["country_code"].upper()
+    if v.get("locale") and not await db.fetchval("select exists(select 1 from public.supported_locales where code=$1 and status='active')", v["locale"]):
+        raise HTTPException(422, "This language is not available")
     await db.execute("""update public.profiles set
         display_name=coalesce($2,display_name), phone=coalesce($3,phone),
         country_code=coalesce($4,country_code), city=coalesce($5,city),
@@ -88,12 +93,14 @@ async def patch_me(payload: ProfilePatch, _rate=Depends(rate_limit("identity.pro
         actor.user_id, v.get("display_name"), v.get("phone"), v.get("country_code"),
         v.get("city"), v.get("bio"))
     if "locale" in v or "timezone" in v:
+        # New preference rows start from the user's country defaults (Phase 19 country configuration).
+        cfg = await country_config(db, await db.fetchval("select country_code from public.profiles where id=$1::uuid", actor.user_id))
         await db.execute("""insert into public.user_preferences(user_id,locale,timezone)
-            values($1::uuid,coalesce($2,'id'),coalesce($3,'Asia/Jakarta'))
+            values($1::uuid,coalesce($2,$4),coalesce($3,$5))
             on conflict(user_id) do update set
             locale=coalesce($2,user_preferences.locale),
             timezone=coalesce($3,user_preferences.timezone),updated_at=now()""",
-            actor.user_id, v.get("locale"), v.get("timezone"))
+            actor.user_id, v.get("locale"), v.get("timezone"), cfg["default_locale"], cfg["default_timezone"])
     return await me(actor, db)
 
 @router.get("/me/roles", response_model=RoleListResponse)
@@ -116,6 +123,11 @@ async def freelancer(payload: FreelancerOnboarding, _rate=Depends(rate_limit("id
     status = await db.fetchval("select status from public.profiles where id=$1::uuid", actor.user_id)
     if status != "active":
         raise HTTPException(403, "Active profile required")
+    cfg = await country_config(db, payload.country_code)
+    if cfg["onboarding_status"] != "open":
+        raise HTTPException(422, "Onboarding is not available for this country yet")
+    await db.execute("""insert into public.user_preferences(user_id,locale,timezone) values($1::uuid,$2,$3) on conflict(user_id) do nothing""",
+                     actor.user_id, cfg["default_locale"], cfg["default_timezone"])
     await db.execute("""update public.profiles set country_code=$2,city=$3,bio=$4,
         onboarding_completed_at=coalesce(onboarding_completed_at,now()),updated_at=now()
         where id=$1::uuid""", actor.user_id, payload.country_code.upper(), payload.city, payload.bio)

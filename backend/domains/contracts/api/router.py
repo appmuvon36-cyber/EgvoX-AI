@@ -22,7 +22,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from domains.contracts.fees import CommissionPolicy, compute_waterfall
 from domains.contracts.funding import FundingGateway, get_funding_gateway
-from domains.payments.regions import CURRENCY_REGION, REGIONS, region_for_country
+from domains.global_ops.rules import payment_region_for
+from domains.payments.regions import CURRENCY_REGION, REGIONS
 from domains.discovery.api.router import _active_policy, _evaluate_one, _loads, _project_for_discovery
 from domains.freelancer.api.common import _contains_commercial_text
 from shared.security import Actor, db_connection, rate_limit, require_actor, require_permission, require_recent_mfa
@@ -417,7 +418,9 @@ async def recruitment_funding(organization_id: UUID, actor: Actor = Depends(requ
     await require_permission(db, actor, "vendor.offer.manage", str(organization_id))
     profile_region = await db.fetchval("select region from public.billing_profiles where organization_id=$1::uuid", organization_id)
     country = await db.fetchval("select country_code from public.organizations where id=$1::uuid", organization_id)
-    region = profile_region or region_for_country(country or "")
+    region = profile_region or await payment_region_for(db, country)
+    if region is None:
+        raise HTTPException(409, "Billing is not available for this organization country")
     cfg = REGIONS[region]
     available = (await ledger.balances(db, region, "organization", str(organization_id))).get("recruiter_available", 0) if profile_region else 0
     configured = provider_configured(region)
@@ -506,7 +509,9 @@ async def create_offer(request_id: UUID, payload: CreateOfferInput, _rate=Depend
             raise HTTPException(422, "Offer deadline must be in the future")
         profile_region = await db.fetchval("select region from public.billing_profiles where organization_id=$1::uuid", req["organization_id"])
         org_country = await db.fetchval("select country_code from public.organizations where id=$1::uuid", req["organization_id"])
-        expected_region = profile_region or region_for_country(org_country or "")
+        expected_region = profile_region or await payment_region_for(db, org_country)
+        if expected_region is None:
+            raise HTTPException(409, "Billing is not available for this organization country")
         if REGIONS[expected_region].currency != payload.terms.currency:
             raise HTTPException(422, f"This organization transacts in the {expected_region} region; offers must be in {REGIONS[expected_region].currency}.")
         policy = await _policy(db, payload.terms.currency)

@@ -28,7 +28,8 @@ from domains.delivery.rules import ACCEPTANCE_CRITERIA, acceptance_ok
 from domains.discovery.api.router import _loads
 from domains.payments.api.router import _web_base
 from domains.payments.providers import ProviderError, ProviderUnavailable, midtrans_adapter, provider_configured, stripe_adapter
-from domains.payments.regions import REGIONS, region_for_country
+from domains.global_ops.rules import payment_region_for
+from domains.payments.regions import REGIONS
 from shared.security import Actor, db_connection, rate_limit, require_actor, require_permission, require_recent_mfa
 
 router = APIRouter(tags=["enterprise dataset production"])
@@ -366,8 +367,11 @@ async def invoice_checkout(invoice_id: UUID, idempotency_key: str | None = Heade
     profile = await db.fetchval("select region from public.billing_profiles where organization_id=$1::uuid", i["organization_id"])
     if profile is None:
         country = (await db.fetchval("select country_code from public.organizations where id=$1::uuid", i["organization_id"]) or "").strip()
-        if region_for_country(country) != region:
-            raise HTTPException(409, f"This organization bills in the {region_for_country(country)} region but the invoice settles in {cfg.currency}; contact EgvoX finance.")
+        country_region = await payment_region_for(db, country)
+        if country_region is None:
+            raise HTTPException(409, "Billing is not available for this organization country")
+        if country_region != region:
+            raise HTTPException(409, f"This organization bills in the {country_region} region but the invoice settles in {cfg.currency}; contact EgvoX finance.")
         await db.execute("""insert into public.billing_profiles(organization_id,region,country_code,created_by) values($1::uuid,$2,$3,$4::uuid)
           on conflict do nothing""", i["organization_id"], region, country, actor.user_id)
     elif profile != region:
@@ -573,9 +577,9 @@ async def enterprise_grant(delivery_id: UUID, payload: GrantInput, actor: Actor 
         raise HTTPException(409, "Download access is granted for deliveries under review or accepted")
     try:
         async with db.transaction():
-            gid = await db.fetchval("""insert into public.delivery_grants(package_id,grantee_user_id,granted_by,expires_at,max_downloads)
-              values($1::uuid,$2::uuid,$3::uuid,now()+make_interval(days=>$4),$5) returning id::text""", d["package_id"], payload.grantee_user_id,
-              actor.user_id, payload.expires_in_days, payload.max_downloads)
+            gid = await db.fetchval("""insert into public.delivery_grants(package_id,grantee_user_id,granted_by,expires_at,max_downloads,transfer_basis)
+              values($1::uuid,$2::uuid,$3::uuid,now()+make_interval(days=>$4),$5,$6) returning id::text""", d["package_id"], payload.grantee_user_id,
+              actor.user_id, payload.expires_in_days, payload.max_downloads, payload.transfer_basis.strip() if payload.transfer_basis else None)
     except DB_ERRORS as exc:
         raise _db_error(exc) from exc
     await _event(db, actor, d["project_id"], "official.delivery.grant", "delivery", d["id"], {"grant_id": gid, "days": payload.expires_in_days})

@@ -9,6 +9,10 @@ import httpx
 from shared.config import settings
 from shared.security import Actor,db_connection,require_actor,require_permission,rate_limit
 from shared.email_delivery import SMTPEmailProvider, deliver_with_retry, invitation_email, invitation_link
+from shared.i18n import request_locale
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from fastapi import Request
+from domains.global_ops.rules import address_problem, country_config, registration_problem, required_terms_version
 
 router=APIRouter(tags=["organizations"])
 class OrgInput(BaseModel):
@@ -25,7 +29,7 @@ class OrgInput(BaseModel):
     authorized_representative:str=Field(min_length=2,max_length=160)
     business_purpose:str=Field(min_length=10,max_length=3000)
     terms_accepted:bool
-    terms_version:str=Field(default="2026-11-26",pattern="^2026-11-26$")
+    terms_version:str=Field(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}(\.[0-9]{1,3})?$")
 class OrganizationResponse(BaseModel):
     id: str
     kind: str
@@ -109,9 +113,16 @@ class DecisionInput(BaseModel):
     reason:str|None=None
 
 @router.post("/onboarding/organizations",status_code=201,response_model=OrganizationResponse)
-async def onboard_org(p:OrgInput,_rate=Depends(rate_limit("organization.onboard",5,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
+async def onboard_org(p:OrgInput,request:Request,_rate=Depends(rate_limit("organization.onboard",5,3600)),a:Actor=Depends(require_actor),db=Depends(db_connection)):
     if not p.terms_accepted: raise HTTPException(422,"Organization terms must be accepted")
     if await db.fetchval("select status from public.profiles where id=$1::uuid",a.user_id)!="active": raise HTTPException(403,"Active profile required")
+    # Phase 19: country-specific onboarding rules come from configuration (country_configurations / country_legal_documents).
+    cfg=await country_config(db,p.country_code)
+    if cfg["onboarding_status"]!="open": raise HTTPException(422,"Onboarding is not available for this country yet")
+    problem=registration_problem(cfg,p.registration_identifier) or address_problem(cfg,p.address)
+    if problem: raise HTTPException(422,problem)
+    required,_doc=await required_terms_version(db,"organization_terms",p.country_code,request_locale(request))
+    if p.terms_version!=required: raise HTTPException(409,"The organization terms were updated; review and accept the current version")
     existing=await db.fetchrow("""select id::text,kind,legal_name,verification_status,created_at
         from public.organizations where created_by=$1::uuid and country_code=$2
         and upper(registration_identifier)=upper($3)""",a.user_id,p.country_code.upper(),p.registration_identifier.strip())
@@ -121,10 +132,14 @@ async def onboard_org(p:OrgInput,_rate=Depends(rate_limit("organization.onboard"
         return dict(existing)
     oid=str(uuid4()); owner="vendor_owner" if p.kind=="vendor" else "enterprise_owner"
     try:
-        row=await db.fetchrow("""insert into public.organizations(id,kind,legal_name,trading_name,country_code,registration_identifier,website,business_email,address,industry,contact_person,authorized_representative,business_purpose,terms_accepted_at,terms_version,verification_status,catalog_publishing_enabled,created_by) values($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13,now(),$14,'submitted',false,$15::uuid) returning id::text,kind,legal_name,verification_status,created_at""",oid,p.kind,p.legal_name,p.trading_name,p.country_code.upper(),p.registration_identifier.strip().upper(),str(p.website) if p.website else None,str(p.business_email).lower(),json.dumps(p.address),p.industry,p.contact_person,p.authorized_representative,p.business_purpose,p.terms_version,a.user_id)
+        await db.execute("""insert into public.organizations(id,kind,legal_name,trading_name,country_code,registration_identifier,website,business_email,address,industry,contact_person,authorized_representative,business_purpose,terms_accepted_at,terms_version,verification_status,catalog_publishing_enabled,created_by) values($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13,now(),$14,'submitted',false,$15::uuid)""",oid,p.kind,p.legal_name,p.trading_name,p.country_code.upper(),p.registration_identifier.strip().upper(),str(p.website) if p.website else None,str(p.business_email).lower(),json.dumps(p.address),p.industry,p.contact_person,p.authorized_representative,p.business_purpose,p.terms_version,a.user_id)
     except asyncpg.UniqueViolationError as exc:
         raise HTTPException(409,"This registration identifier is already registered") from exc
+    except (asyncpg.RaiseError,asyncpg.CheckViolationError) as exc:
+        raise HTTPException(422,str(getattr(exc,"message","") or exc).split("\n")[0]) from exc
+    # No RETURNING on the organization insert: the creator can read the row only once the owner membership exists (RLS).
     await db.execute("insert into public.organization_members(organization_id,user_id,role_id,status,created_by) values($1::uuid,$2::uuid,$3,'active',$2::uuid)",oid,a.user_id,owner)
+    row=await db.fetchrow("select id::text,kind,legal_name,verification_status,created_at from public.organizations where id=$1::uuid",oid)
     await db.execute("select public.write_audit_event('organization.created','organization',$1::uuid,'{}'::jsonb)",oid)
     return dict(row)
 @router.get("/organizations",response_model=OrganizationListResponse)
@@ -149,9 +164,10 @@ async def members(oid:UUID,a:Actor=Depends(require_actor),db=Depends(db_connecti
     rows=await db.fetch("""select m.id::text,m.user_id::text,p.display_name,m.role_id,m.status,m.created_at from public.organization_members m join public.profiles p on p.id=m.user_id where m.organization_id=$1::uuid order by m.created_at""",oid)
     return {"items":[dict(r) for r in rows]}
 async def _send_invitation_email(db, invitation: dict, organization_id: UUID, raw_token: str) -> dict:
-    org_name = await db.fetchval(
-        "select legal_name from public.organizations where id=$1::uuid", organization_id
+    org = await db.fetchrow(
+        "select legal_name,country_code from public.organizations where id=$1::uuid", organization_id
     )
+    org_name = org["legal_name"] if org else None
     if not org_name:
         raise HTTPException(404, "Organization not found")
     # The outbox stores status only. Raw tokens and invitation URLs never enter PostgreSQL.
@@ -162,10 +178,17 @@ async def _send_invitation_email(db, invitation: dict, organization_id: UUID, ra
           last_error_code=null,last_attempt_at=null,sent_at=null,updated_at=now()""",
         invitation["id"],
     )
-    url = invitation_link(settings.public_web_url, raw_token)
+    # Phase 19: the invitation is written in the organization country's default language and timezone.
+    cfg = await country_config(db, org["country_code"])
+    locale = cfg["default_locale"]
+    try:
+        expires = invitation["expires_at"].astimezone(ZoneInfo(cfg["default_timezone"]))
+    except ZoneInfoNotFoundError:
+        expires = invitation["expires_at"]
+    url = invitation_link(settings.public_web_url, raw_token, locale)
     message = invitation_email(
         invitation["email"], org_name, invitation["role_id"], url,
-        invitation["expires_at"].isoformat(),
+        expires.strftime("%Y-%m-%d %H:%M %Z"), locale,
     )
     status, attempts, error_code = await deliver_with_retry(SMTPEmailProvider(), message, max_attempts=3)
     await db.execute(

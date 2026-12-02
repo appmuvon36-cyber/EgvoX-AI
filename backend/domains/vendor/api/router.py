@@ -10,12 +10,13 @@ from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import field_validator, BaseModel, ConfigDict, Field, model_validator
 
 from shared.security import Actor, db_connection, public_db_connection, public_rate_limit, rate_limit, require_actor, require_permission
 from shared.i18n import localize_notification, request_locale
 from domains.organizations.api.router import VerificationInput, submit_verification
 
+from domains.global_ops.rules import check_timezone  # noqa: E402
 router = APIRouter(tags=["vendor portal and project catalog"])
 
 _REQUIREMENT_STATES = {"required", "optional", "not_applicable"}
@@ -85,6 +86,13 @@ class ProjectInput(BaseModel):
     budget_disclosure: dict[str, Any] | None = None
     # Phase 16: a restricted production listing of an Official Project operated by this organization (never public).
     official_project_id: UUID | None = None
+    # Phase 19: project timezone (IANA); dates are stored in UTC and shown in this timezone. Null = organization country default.
+    timezone: str | None = Field(default=None, max_length=64)
+
+    @field_validator("timezone")
+    @classmethod
+    def _timezone(cls, value):
+        return check_timezone(value)
 
     @model_validator(mode="after")
     def validate_spec(self):
@@ -123,6 +131,12 @@ class ProjectPatch(BaseModel):
     deadline: datetime | None = None
     application_closes_at: datetime | None = None
     budget_disclosure: dict[str, Any] | None = None
+    timezone: str | None = Field(default=None, max_length=64)
+
+    @field_validator("timezone")
+    @classmethod
+    def _timezone(cls, value):
+        return check_timezone(value)
 
     @model_validator(mode="after")
     def validate_patch_dates(self):
@@ -241,7 +255,7 @@ def _snapshot(data: dict[str, Any]) -> dict[str, Any]:
     fields = ("title","summary","description","activity_category","activity_subcategory","collection_requirements",
       "target_quantity","quantity_unit","target_duration_days","geography","location_constraints","capture_specification",
       "privacy_consent_requirements","annotation_qa_requirements","milestones","acceptance_criteria","device_requirements",
-      "deadline","application_closes_at","budget_disclosure")
+      "deadline","application_closes_at","budget_disclosure","timezone")
     return {key: data.get(key) for key in fields}
 
 async def _vendor_org(db, actor: Actor, organization_id: UUID, permission: str) -> dict:
@@ -475,12 +489,12 @@ async def create_vendor_project(organization_id: UUID,payload: ProjectInput,_rat
       async with db.transaction():
         row=await db.fetchrow("""insert into public.project_listings(organization_id,created_by,slug,title,summary,description,activity_category,activity_subcategory,
           collection_requirements,target_quantity,quantity_unit,target_duration_days,geography,location_constraints,capture_specification,
-          privacy_consent_requirements,annotation_qa_requirements,milestones,acceptance_criteria,device_requirements,deadline,application_closes_at,budget_disclosure,official_project_id)
-          values($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17::jsonb,$18::jsonb,$19::jsonb,$20::jsonb,$21::timestamptz,$22::timestamptz,$23::jsonb,$24::uuid)
+          privacy_consent_requirements,annotation_qa_requirements,milestones,acceptance_criteria,device_requirements,deadline,application_closes_at,budget_disclosure,official_project_id,timezone)
+          values($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17::jsonb,$18::jsonb,$19::jsonb,$20::jsonb,$21::timestamptz,$22::timestamptz,$23::jsonb,$24::uuid,$25)
           returning id::text,slug,status,current_version,official_project_id::text""",organization_id,actor.user_id,data["slug"],data["title"],data["summary"],data["description"],data["activity_category"],data["activity_subcategory"],
           json.dumps(data["collection_requirements"]),data["target_quantity"],data["quantity_unit"],data["target_duration_days"],json.dumps(data["geography"]),json.dumps(data["location_constraints"]),
           json.dumps(data["capture_specification"]),json.dumps(data["privacy_consent_requirements"]),json.dumps(data["annotation_qa_requirements"]),json.dumps(data["milestones"]),
-          json.dumps(data["acceptance_criteria"]),json.dumps(data["device_requirements"]),data["deadline"],data["application_closes_at"],json.dumps(data["budget_disclosure"]) if data["budget_disclosure"] is not None else None,data["official_project_id"])
+          json.dumps(data["acceptance_criteria"]),json.dumps(data["device_requirements"]),data["deadline"],data["application_closes_at"],json.dumps(data["budget_disclosure"]) if data["budget_disclosure"] is not None else None,data["official_project_id"],data["timezone"])
         await db.execute("insert into public.project_listing_versions(project_id,version_number,snapshot,created_by) values($1::uuid,1,$2::jsonb,$3::uuid)",row["id"],json.dumps(_snapshot(data),default=str),actor.user_id)
         await db.execute("select public.write_vendor_audit_event('vendor.project_created','project',$1::uuid,jsonb_build_object('organization_id',$2::uuid,'version',1))",row["id"],organization_id)
     except (asyncpg.RaiseError,asyncpg.CheckViolationError) as exc:

@@ -24,9 +24,10 @@ from domains.payments.providers import (
     ProviderError, ProviderUnavailable, midtrans_adapter, provider_configured, rupiah_string_to_minor, stripe_adapter,
     verify_midtrans_notification, verify_stripe_signature,
 )
-from domains.payments.regions import REGIONS, region_for_country, validate_amount
+from domains.global_ops.rules import capability_problem, payment_region_for, provider_capability
+from domains.payments.regions import REGIONS, validate_amount
 from shared.config import settings
-from shared.security import Actor, db_connection, rate_limit, require_actor, require_permission, require_recent_mfa
+from shared.security import Actor, db_connection, public_db_connection, rate_limit, require_actor, require_permission, require_recent_mfa
 
 router = APIRouter(tags=["regional payments and ledger"])
 RegionName = Literal["international", "indonesia"]
@@ -81,7 +82,9 @@ async def _org_profile(db, actor: Actor, organization_id: UUID, permission: str,
     org = await db.fetchrow("select kind,country_code from public.organizations where id=$1::uuid", organization_id)
     if not org or org["kind"] != "vendor":
         raise HTTPException(404, "Vendor organization not found")
-    region = region_for_country(org["country_code"])
+    region = await payment_region_for(db, org["country_code"])
+    if region is None:
+        raise HTTPException(409, "Billing is not available for this organization country")
     if not create:
         return {"organization_id": str(organization_id), "region": region, "country_code": org["country_code"].strip(), "created_at": None, "provisional": True}
     await db.execute("""insert into public.billing_profiles(organization_id,region,country_code,created_by) values($1::uuid,$2,$3,$4::uuid)
@@ -96,11 +99,21 @@ def _require_region(profile: dict, region: str) -> None:
                                  f"Use /payments/{target}.")
 
 
+async def _require_payout_capability(db, actor: Actor, cfg) -> None:
+    country = await db.fetchval("select country_code from public.profiles where id=$1::uuid", actor.user_id)
+    cap = await provider_capability(db, cfg.provider, country, cfg.currency, "payout")
+    if not cap or cap["status"] != "enabled":
+        raise HTTPException(409, "Payouts with this provider are not available for your country")
+
+
 # --------------------------------------------------------------------------------------------- shared
 @router.get("/payments/regions")
-async def payment_regions():
+async def payment_regions(db=Depends(public_db_connection)):
+    rows = await db.fetch("""select provider,country_code,currency,status,min_minor,max_minor from public.provider_country_capabilities
+      where capability='collect' order by provider,(country_code='ZZ'),country_code""")
+    caps = [{**dict(x), "country_code": x["country_code"].strip(), "currency": x["currency"].strip()} for x in rows]
     return {"items": [{"region": r.region, "provider": r.provider, "currency": r.currency, "locale": r.locale,
-                       "min_topup_minor": r.min_topup_minor, "max_topup_minor": r.max_topup_minor,
+                       "collect_capabilities": [c for c in caps if c["provider"] == r.provider and c["currency"] == r.currency],
                        "provider_configured": provider_configured(r.region)} for r in REGIONS.values()], "notice": NOT_EMONEY}
 
 
@@ -108,7 +121,10 @@ async def payment_regions():
 async def billing_profile(organization_id: UUID, actor: Actor = Depends(require_actor), db=Depends(db_connection)):
     profile = await _org_profile(db, actor, organization_id, "vendor.billing.read")
     cfg = REGIONS[profile["region"]]
-    return {**profile, "provider": cfg.provider, "currency": cfg.currency, "provider_configured": provider_configured(cfg.region), "notice": NOT_EMONEY}
+    cap = await provider_capability(db, cfg.provider, profile["country_code"], cfg.currency, "collect")
+    return {**profile, "provider": cfg.provider, "currency": cfg.currency, "provider_configured": provider_configured(cfg.region),
+            "topup_available": bool(cap and cap["status"] == "enabled"), "min_topup_minor": cap["min_minor"] if cap else None,
+            "max_topup_minor": cap["max_minor"] if cap else None, "notice": NOT_EMONEY}
 
 
 # --------------------------------------------------------------------------------------------- regional routes
@@ -136,7 +152,8 @@ def _region_routes(region: RegionName) -> APIRouter:
         _require_region(profile, region)
         if await db.fetchval("select public.is_official_operating_org($1::uuid)", organization_id):
             raise HTTPException(403, "The operating organization is funded only from settled enterprise invoice payments")
-        problem = validate_amount(region, payload.amount_minor)
+        problem = validate_amount(region, payload.amount_minor) or capability_problem(
+            await provider_capability(db, cfg.provider, profile["country_code"], cfg.currency, "collect"), payload.amount_minor)
         if problem:
             raise HTTPException(422, problem)
         existing = await db.fetchrow("""select id::text,status,amount_minor,provider_order_id from public.payment_orders
@@ -255,6 +272,7 @@ def _region_routes(region: RegionName) -> APIRouter:
         @r.post("/payout-accounts/onboarding")
         async def stripe_onboarding(actor: Actor = Depends(require_actor), db=Depends(db_connection)):
             await require_permission(db, actor, "freelancer.payout.manage")
+            await _require_payout_capability(db, actor, cfg)
             adapter = stripe_adapter()
             if not adapter:
                 raise HTTPException(503, "Stripe is not configured; payout onboarding is unavailable.")
@@ -272,6 +290,7 @@ def _region_routes(region: RegionName) -> APIRouter:
         @r.post("/payout-accounts/beneficiary", status_code=201)
         async def midtrans_beneficiary(payload: BeneficiaryInput, actor: Actor = Depends(require_actor), db=Depends(db_connection)):
             await require_permission(db, actor, "freelancer.payout.manage")
+            await _require_payout_capability(db, actor, cfg)
             adapter = midtrans_adapter()
             if not adapter or not adapter.iris_creator_key:
                 raise HTTPException(503, "Midtrans Iris is not configured; payout accounts are unavailable.")

@@ -71,25 +71,46 @@ class SMTPEmailProvider:
             raise EmailDeliveryError("provider_delivery_failed") from exc
 
 
+_INVITATION_COPY = {
+    "en": {
+        "subject": "Invitation to join {org} on EgvoX",
+        "lead": "You have been invited to join {org} on EgvoX as {role}.",
+        "accept_text": "Accept the invitation: {url}",
+        "accept_link": "Review and accept invitation",
+        "expiry": "This one-time link expires at {expiry}. If you did not expect this invitation, ignore it.",
+    },
+    "id": {
+        "subject": "Undangan bergabung dengan {org} di EgvoX",
+        "lead": "Anda diundang bergabung dengan {org} di EgvoX sebagai {role}.",
+        "accept_text": "Terima undangan: {url}",
+        "accept_link": "Tinjau dan terima undangan",
+        "expiry": "Tautan sekali pakai ini berlaku hingga {expiry}. Jika Anda tidak mengharapkan undangan ini, abaikan email ini.",
+    },
+}
+
+
 def invitation_email(
-    recipient: str, organization_name: str, role_id: str, invitation_url: str, expires_at: str
+    recipient: str, organization_name: str, role_id: str, invitation_url: str, expires_at: str, locale: str = "en"
 ) -> OutboundEmail:
+    """Localized invitation (PRD §13.2). Unknown locales fall back to English; content is HTML-escaped."""
+    copy = _INVITATION_COPY.get(locale) or _INVITATION_COPY.get(locale.split("-", 1)[0]) or _INVITATION_COPY["en"]
+    role_label = role_id.replace("_", " ").title()
     org = escape(organization_name)
-    role = escape(role_id.replace("_", " ").title())
+    role = escape(role_label)
     url = escape(invitation_url, quote=True)
     expiry = escape(expires_at)
     return OutboundEmail(
         recipient=recipient,
-        subject=f"Invitation to join {organization_name} on EgvoX",
+        subject=copy["subject"].format(org=organization_name),
         text=(
-            f"You have been invited to join {organization_name} on EgvoX as {role}.\n"
-            f"Accept the invitation: {invitation_url}\n"
-            f"This one-time link expires at {expires_at}. If you did not expect this invitation, ignore it."
+            copy["lead"].format(org=organization_name, role=role_label) + "\n"
+            + copy["accept_text"].format(url=invitation_url) + "\n"
+            + copy["expiry"].format(expiry=expires_at)
         ),
         html=(
-            f"<p>You have been invited to join <strong>{org}</strong> on EgvoX as {role}.</p>"
-            f'<p><a href="{url}">Review and accept invitation</a></p>'
-            f"<p>This one-time link expires at {expiry}. If you did not expect this invitation, ignore it.</p>"
+            f"<p>{copy['lead'].format(org=f'<strong>{org}</strong>', role=role)}</p>"
+            f'<p><a href="{url}">{escape(copy["accept_link"])}</a></p>'
+            f"<p>{copy['expiry'].format(expiry=expiry)}</p>"
         ),
     )
 
@@ -116,6 +137,7 @@ async def deliver_with_retry(
     return "failed", max_attempts, "provider_delivery_failed"
 
 
-def invitation_link(base_url: str, token: str) -> str:
+def invitation_link(base_url: str, token: str, locale: str = "en") -> str:
     # Keep the one-time token in the URL fragment: it is not sent in HTTP requests or referrers.
-    return f"{base_url.rstrip('/')}/accept-invitation#token={quote(token, safe='')}"
+    prefix = "/id" if locale == "id" else ""
+    return f"{base_url.rstrip('/')}{prefix}/accept-invitation#token={quote(token, safe='')}"

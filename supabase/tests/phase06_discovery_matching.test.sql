@@ -18,7 +18,7 @@ select ok(not exists(select 1 from information_schema.columns where table_schema
   and table_name in ('project_shortlist_entries','screening_invitations','recruitment_requests','recruitment_request_candidates','discovery_ranking_policies')
   and column_name ~ '(price|rate|fee|budget|cost|currency|amount|commission)'),'Phase 06 tables contain no commercial columns');
 select ok(not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public'
-  and c.relname in ('regional_tax_rules','country_legal_configurations','provider_country_capabilities')),
+  and c.relname in ('regional_tax_rules','country_legal_configurations')),
   'Phase 19+ regional tax, legal and provider-country domains are not introduced');
 select ok(exists(select 1 from public.discovery_ranking_policies where version=1 and excluded_signals @> array['price','rate','budget','fee']),
   'Ranking policy v1 explicitly excludes price signals');

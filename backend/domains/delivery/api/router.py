@@ -101,6 +101,8 @@ class GrantInput(BaseModel):
     grantee_user_id: UUID
     expires_in_days: int = Field(ge=1, le=30)
     max_downloads: int = Field(ge=1, le=10000)
+    # Phase 19: required when an international delivery rule asks for a cross-border transfer basis for the destination country.
+    transfer_basis: str | None = Field(default=None, min_length=10, max_length=500)
 
 
 class CriterionResult(BaseModel):
@@ -597,9 +599,9 @@ async def create_grant(package_id: UUID, payload: GrantInput, actor: Actor = Dep
         raise HTTPException(409, "Grants are issued for delivered packages")
     try:
         async with db.transaction():
-            gid = await db.fetchval("""insert into public.delivery_grants(package_id,grantee_user_id,granted_by,expires_at,max_downloads)
-              values($1::uuid,$2::uuid,$3::uuid,now()+make_interval(days=>$4),$5) returning id::text""", package_id, payload.grantee_user_id, actor.user_id,
-              payload.expires_in_days, payload.max_downloads)
+            gid = await db.fetchval("""insert into public.delivery_grants(package_id,grantee_user_id,granted_by,expires_at,max_downloads,transfer_basis)
+              values($1::uuid,$2::uuid,$3::uuid,now()+make_interval(days=>$4),$5,$6) returning id::text""", package_id, payload.grantee_user_id, actor.user_id,
+              payload.expires_in_days, payload.max_downloads, payload.transfer_basis.strip() if payload.transfer_basis else None)
     except (asyncpg.InsufficientPrivilegeError, asyncpg.CheckViolationError, asyncpg.RaiseError) as exc:
         raise _db_error(exc) from exc
     await _event(db, actor, "delivery.grant.created", "delivery_grant", gid, {"package_id": str(package_id), "days": payload.expires_in_days,

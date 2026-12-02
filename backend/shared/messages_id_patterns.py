@@ -83,5 +83,10 @@ _RAW: list[tuple[str, str]] = [
     ('(CN-\\S+) credits (\\d+) (\\S+) minor units against (\\S+); the refund is in progress\\.', '\\1 mengkreditkan \\2 unit minor \\3 atas \\4; refund sedang diproses.'),
     ('(CN-\\S+): the bank transfer refund against (\\S+) was confirmed\\.', '\\1: refund transfer bank atas \\2 telah dikonfirmasi.'),
     ('(EI-\\S+) was paid by bank transfer \\((\\d+) (\\S+) minor units\\)\\.', '\\1 telah dibayar melalui transfer bank (\\2 unit minor \\3).'),
+    (r"Amount must be between (\S+) and (\S+) minor units", r"Jumlah harus antara \1 dan \2 unit minor"),
+    (r"Registration identifier format is not valid for this country \((.+)\)", r"Format nomor registrasi tidak valid untuk negara ini (\1)"),
+    (r"(\S+) rows are not deleted; disable or retire them instead", r"baris \1 tidak dihapus; nonaktifkan atau pensiunkan"),
+    (r"Amount must be at least (\S+) minor units", r"Jumlah minimal \1 unit minor"),
+    (r"Amount must be at most (\S+) minor units", r"Jumlah maksimal \1 unit minor"),
 ]
 PATTERNS_ID: list[tuple[re.Pattern[str], str]] = [(re.compile("^" + rx + "$", re.S), tpl) for rx, tpl in _RAW]

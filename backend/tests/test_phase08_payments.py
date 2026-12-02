@@ -17,7 +17,7 @@ from domains.payments.providers import (
     MidtransAdapter, ProviderError, StripeAdapter, idr_minor_to_rupiah, midtrans_signature, rupiah_string_to_minor,
     verify_midtrans_notification, verify_stripe_signature,
 )
-from domains.payments.regions import REGIONS, region_for_country, validate_amount
+from domains.payments.regions import REGIONS, validate_amount
 
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATION = (ROOT / "supabase/migrations/20261130000400_phase08_regional_payments_ledger.sql").read_text()
@@ -56,8 +56,8 @@ def test_midtrans_signature_and_amounts():
 def test_regions_are_bound_to_provider_and_currency():
     assert REGIONS["international"].provider == "stripe" and REGIONS["international"].currency == "USD"
     assert REGIONS["indonesia"].provider == "midtrans" and REGIONS["indonesia"].currency == "IDR"
-    assert region_for_country("ID") == "indonesia" and region_for_country("sg") == "international"
-    assert validate_amount("international", 999) and validate_amount("international", 1000) is None
+    # Country → region mapping and provider limits are configuration since Phase 19 (see test_phase19_global_operations).
+    assert validate_amount("international", 0) and validate_amount("international", 1000) is None
     assert validate_amount("indonesia", 5_000_050) and validate_amount("indonesia", 5_000_000) is None
 
 
