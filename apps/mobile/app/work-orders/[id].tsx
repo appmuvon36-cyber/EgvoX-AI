@@ -5,6 +5,7 @@ import { statusLabel } from '../../../../packages/i18n/status-labels';
 import { useI18n } from '../../src/i18n';
 import { useApi } from '../../src/api';
 import { Body, Button, Card, H2, Loading, Notice, Pill, Screen, formatMinor } from '../../src/ui';
+import { MediaUploader } from '../../src/MediaUploader';
 
 type Detail = { id: string; code: string; status: string; project_title: string; vendor_name: string; viewer_role: string; funding_notice: string; current_terms_version: number;
   milestones: { id: string; sequence: number; title: string; due_at: string | null; amount_minor: number; currency: string }[];
@@ -44,7 +45,11 @@ export default function WorkOrderDetail() {
         {capture.sessions.map((s) => <View key={s.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}><Body muted>{s.title} · {s.media_count} file</Body><Pill value={s.status} /></View>)}
       </>}
       {notice ? <Notice notice={notice} /> : null}</Card>
-    <Card><H2>{t('Private media', 'Media privat')}</H2><Body muted>{t('Raw video is stored privately, verified (SHA-256), scanned, then reviewed. Upload from the Web PWA; native upload arrives with Phase 18.', 'Video mentah disimpan secara privat, diverifikasi (SHA-256), dipindai, lalu direview. Unggah dari Web PWA; unggah native hadir di Phase 18.')}</Body>
+    <Card><H2>{t('Private media', 'Media privat')}</H2><Body muted>{t('Raw video is stored privately, verified (SHA-256), scanned, then reviewed. Never share it outside EgvoX.', 'Video mentah disimpan secara privat, diverifikasi (SHA-256), dipindai, lalu direview. Jangan bagikan di luar EgvoX.')}</Body>
+      {w.viewer_role === 'freelancer' ? (w.status === 'funding_confirmed' || w.status === 'active') && capture?.acknowledged
+        ? <><MediaUploader workOrderId={id} onDone={() => void load()} />
+          {(media?.items || []).filter((f) => f.versions[0]?.status === 'rework_required').map((f) => <MediaUploader key={f.id} workOrderId={id} replaceFor={{ id: f.id, title: f.title }} onDone={() => void load()} />)}</>
+        : <Body muted>{t('Upload opens once funding is confirmed and you have acknowledged the capture specification.', 'Unggah dibuka setelah pendanaan dikonfirmasi dan Anda mengakui spesifikasi capture.')}</Body> : null}
       {media === null ? <Body muted>{t('Media status is unavailable.', 'Status media tidak tersedia.')}</Body> : media.items.length === 0 ? <Body muted>{t('No files yet.', 'Belum ada file.')}</Body> : media.items.map((f) => <View key={f.id} style={{ marginTop: 8 }}>
         <Body>{f.title}</Body>{f.versions.slice(0, 3).map((v) => <View key={v.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
           <Body muted>v{v.version} · {(v.size_bytes / 1e6).toFixed(1)} MB{v.status_reason && v.status === 'rejected' ? ' · ' + v.status_reason.replace(/_/g, ' ') : ''}</Body><Pill value={v.status} /></View>)}</View>)}

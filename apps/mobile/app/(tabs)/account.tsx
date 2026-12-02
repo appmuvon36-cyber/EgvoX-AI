@@ -14,6 +14,7 @@ export default function Account() {
     <Card><H2>{t('Language', 'Bahasa')}</H2><Body muted>{locale === 'id' ? 'Bahasa Indonesia' : 'English'}</Body>
       <Button variant="secondary" label={locale === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'} onPress={() => setLocale(locale === 'id' ? 'en' : 'id')} /></Card>
     {freelancer ? <Card><H2>Freelancer</H2>
+      <Button variant="secondary" label={t('My services', 'Layanan saya')} onPress={() => router.push('/services' as never)} />
       <Button variant="secondary" label={t('My applications', 'Pengajuan saya')} onPress={() => router.push('/applications' as never)} />
       <Button variant="secondary" label={t('Screening & conflict declarations', 'Screening & deklarasi konflik')} onPress={() => router.push('/screening' as never)} />
       <Button variant="secondary" label={t('Annotation tasks', 'Tugas anotasi')} onPress={() => router.push('/annotation' as never)} />

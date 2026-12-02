@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     clamav_port: int = 3310
     clamav_timeout_seconds: int = 600
     lifecycle_worker_enabled: bool = True
+    push_worker_enabled: bool = True
+    push_worker_poll_seconds: int = 5
+    expo_push_access_token: str | None = None  # optional; enables Expo enhanced push security when set
     lifecycle_worker_poll_seconds: int = 3
     lifecycle_worker_lease_seconds: int = 600
 

@@ -30,6 +30,7 @@ from domains.compliance.api.router import router as compliance_router
 from domains.finance.api.router import router as finance_router
 from domains.oversight.api.router import router as oversight_router
 from domains.platform_admin.api.router import router as platform_admin_router
+from domains.devices.api.router import router as devices_router
 
 logger = logging.getLogger("egvox.api")
 
@@ -74,10 +75,25 @@ async def lifespan(app: FastAPI):
                     await asyncio.sleep(max(10, settings.media_worker_poll_seconds * 5))
 
         media_task = asyncio.create_task(supervise_media_worker(), name="egvox-media-worker")
+    push_task = None
+    if settings.push_worker_enabled:
+        from workers.push_notifications import run_push_worker
+
+        async def supervise_push_worker():
+            while True:
+                try:
+                    await run_push_worker()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    logger.exception("push_worker_start_failed; retrying")
+                    await asyncio.sleep(max(10, settings.push_worker_poll_seconds * 5))
+
+        push_task = asyncio.create_task(supervise_push_worker(), name="egvox-push-worker")
     try:
         yield
     finally:
-        for task in (worker_task, media_task):
+        for task in (worker_task, media_task, push_task):
             if task:
                 task.cancel()
                 try:
@@ -172,3 +188,4 @@ app.include_router(compliance_router, prefix="/api/v1")
 app.include_router(finance_router, prefix="/api/v1")
 app.include_router(oversight_router, prefix="/api/v1")
 app.include_router(platform_admin_router, prefix="/api/v1")
+app.include_router(devices_router, prefix="/api/v1")

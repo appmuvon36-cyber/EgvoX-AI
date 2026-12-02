@@ -42,6 +42,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return 'verify_email';
   }, [persist]);
   const signOut = useCallback(async () => {
+    const pushToken = await SecureStore.getItemAsync('egvox.push.token.v1');
+    if (session && pushToken && config.apiUrl) {
+      // Stop pushes to this device for the account that is signing out.
+      await fetch(`${config.apiUrl}/api/v1/me/push-tokens/revoke`, { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: pushToken }) }).catch(() => undefined);
+      await SecureStore.deleteItemAsync('egvox.push.token.v1');
+    }
     if (session) await gotrue('logout', {}, session.access_token).catch(() => undefined);
     await persist(null);
   }, [persist, session]);

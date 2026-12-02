@@ -785,4 +785,5 @@ MESSAGES_ID: dict[str, str] = {
     'profile not found': 'profil tidak ditemukan',
     'erased accounts cannot be reactivated': 'akun yang sudah dihapus tidak dapat diaktifkan kembali',
     'the last active Super Admin cannot be suspended': 'Super Admin aktif terakhir tidak dapat ditangguhkan',
+    'authentication required': 'autentikasi diperlukan',
 }
