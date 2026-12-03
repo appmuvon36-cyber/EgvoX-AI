@@ -420,3 +420,25 @@ Not done / open:
   traffic grows.
 - Leaked-password protection remains disabled (owner decision). Hosted Auth settings (signup, password policy, session
   lifetime) were not readable from here and stay UNVERIFIED per AGENTS.md §14.
+
+## Hotfix 2026-12-03: freelancer dashboard "no access" (commit 30e4c22)
+
+Symptom: the freelancer workspace analytics panel showed "Anda tidak memiliki akses ke dasbor ini" (403).
+Root cause: `dashboard_analytics('freelancer')` required a `freelancer_profiles` row, which exists only after the public
+freelancer profile is saved. A freelancer with an active global freelancer role and completed onboarding but no saved
+profile was refused.
+
+Fix: migration `20261216000500_freelancer_dashboard_access.sql` accepts an active global freelancer persona role
+(`freelancer_contributor`, `freelancer_annotator`, `freelancer_qa_specialist`) or an existing freelancer profile. The scope
+still reads only the caller's own rows; no other scope changed. EXECUTE stays revoked from public/anon/authenticated and
+granted only to `egvox_api`.
+
+Checks run (2026-12-03):
+- Local: pgTAP 34 files / 637 PASS (new test: role holder without profile reads own dashboard; vendor without role or
+  profile still 42501); e2e 619/619; `validate_migration.py` 36 files OK.
+- CI on 30e4c22: Semgrep, Gitleaks, Trivy, lint/typecheck/build, Expo bundles success; FastAPI/migration job see GitHub.
+- Hosted release: payload md5 `fe28c6fd5983eb4cc07fe39cd080be22` matched; version `20261216000500` recorded; function
+  source contains the new check; `authenticated`/`anon` EXECUTE false, `egvox_api` true.
+- Hosted read-only simulation inside a rolled-back transaction as the affected freelancer (role `egvox_api`, JWT claims):
+  scope `freelancer` returned without error.
+- No application code changed, so the Railway services were not redeployed.
