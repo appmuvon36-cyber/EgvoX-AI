@@ -20,6 +20,7 @@ provider dashboards and Railway, never in chat or in the repository. After each 
 | 12 | Store links | Railway → egvox-web | `NEXT_PUBLIC_ANDROID_STORE_URL`, `NEXT_PUBLIC_IOS_STORE_URL` once the apps are published (redeploy web) |
 | 13 | Expo push token (optional) | Railway → egvox-api | `EXPO_PUSH_ACCESS_TOKEN` if enhanced push security is enabled in the EAS project |
 | 14 | Malware scanner | Railway | `CLAMAV_HOST` / `CLAMAV_PORT` when a ClamAV service is provisioned (uploads stay quarantined without it) |
+| 15 | Payout policy | Console → Master Data → Payout policy | Per region: minimum payout, two-approver threshold, destination cooling-off (hours). Business decision; not seeded. Without it every payout needs two finance approvers |
 
 Rules that stay in force: no live transaction tests by engineering; the owner performs the first sandbox payment per region
 and records it; switching Stripe/Midtrans to live keys is a separate release decision.

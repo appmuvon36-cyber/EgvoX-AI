@@ -332,3 +332,34 @@ submit path is covered locally by e2e R21: onboarding succeeds and the taxonomy,
   and `GET /admin/system/configuration` without a session → 401; API health, admin login, home → 200; uptime run success.
   No credential check was executed in production (no provider keys are configured yet).
 - Remaining (owner configuration): see `docs/operations/PHASE_21_OWNER_CONFIGURATION.md`.
+
+## Release 2026-12-03 (2): persona dashboards, payout workflow, Super Admin master data
+
+- Authorization: owner message of 2026-12-03 (dashboard UI without "Phase" text, KPI/charts per persona, master data CRUD,
+  payout/withdraw workflow), released under the standing "full migration, deploy and integrate" practice.
+- Commits on `main`: `fe8512f` (remove Phase labels), `9b8d35d` (payout workflow, migration 20261216000100),
+  `cab30d9` (persona dashboards, migration 20261216000200), `9f87b16` (master data hub, migration 20261216000300).
+  CI for `9f87b16`: all 6 jobs success (lint/typecheck/build, FastAPI + isolated migration checks, Expo bundles, Semgrep,
+  Gitleaks, Trivy).
+- Local checks (2026-12-03): pytest 265 passed; ruff F clean; validate_migration 34 files; pgTAP 33 files / 634 tests PASS
+  (new: `payout_workflow` 18, `dashboard_analytics` 9, `master_data_admin` 10); isolated e2e 619/619 (W22 payout,
+  D22 dashboards, M22 master data); `next build` OK; Expo `tsc` clean. Local render: freelancer and vendor dashboards
+  (light and dark) show KPIs, monthly charts with table view, progress breakdowns and transactions from e2e records; no
+  "Phase" text. Not rendered in a browser: the internal console views (Super Admin dashboard, master data, payout
+  queue), because console login needs hosted Supabase Auth. Covered by typecheck, lint, build and API e2e only.
+- Hosted migrations applied in guarded DO blocks (md5 checked, version not yet recorded, then recorded):
+  `20261216000100_payout_workflow` (`bb07b8ccfb53b64a046babf9143952d0`), `20261216000200_dashboard_analytics`
+  (`ebbf69c9edd222d576703dc860091a44`), `20261216000300_master_data_admin` (`15871a58ec7c4885190ef2ccb3ff55d2`).
+  Pre-check: 0 payouts and 0 payout accounts in production. Post-check: 6 functions present; `authenticated` cannot
+  execute `dashboard_analytics`; `anon` cannot execute `master_data_usage`; `egvox_api` cannot execute
+  `payout_provider_reversed` (payments role only); `payout_policies` has RLS on and 0 rows (not seeded, owner decision);
+  9 guard/audit triggers present. Security advisors unchanged (3 INFO tables with service-only access; leaked-password
+  protection disabled by owner decision).
+- Railway deployments pinned to `9f87b16f4a7be3699c223993b4cf4b9d75bcc82c`: egvox-api `c5f95b4d`, egvox-web `57c11f43`,
+  egvox-admin `3cb3a832` — all SUCCESS.
+- Production read-only checks: without a session, `GET /dashboard/analytics`, `GET /admin/master-data/summary`,
+  `DELETE /admin/qa/reason-codes/{code}`, `GET /admin/payouts`, `PUT /admin/payout-policies/{region}` and
+  `GET /payments/indonesia/payouts/eligibility` all return 401; API health 200; egvox.com, /id 200; adm.egvox.com redirects to its login page. No payout, policy or master data write was
+  executed in production.
+- Owner configuration added: checklist item 15 (payout policy) in `PHASE_21_OWNER_CONFIGURATION.md`. Workflow:
+  `docs/workflows/PAYOUT_WITHDRAWAL_WORKFLOW.md`.
