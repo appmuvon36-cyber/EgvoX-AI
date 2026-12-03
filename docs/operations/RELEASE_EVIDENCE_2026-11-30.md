@@ -480,3 +480,13 @@ Open items: colour contrast of the brand accent colours (#FC840E, #027F86 on lig
 text; changing them alters the approved visual language, so it needs an owner/design decision. The remaining console
 error in the audit is this container's proxy refusing the Cloudflare beacon host, not a site error. Search Console and
 Bing Webmaster verification/sitemap submission are owner actions and are UNVERIFIED.
+
+### Follow-up 2026-12-03: robots.txt blocked public read APIs for Googlebot rendering (commit ad8d94c)
+
+Google Search Console URL inspection of `/id` reported 3/26 resources "blocked by robots.txt":
+`/api/v1/content?content_type=faq`, `/api/v1/content?content_type=landing_section`, `/api/v1/global/activity-taxonomy`.
+Cause: `Disallow: /api/` also covered unauthenticated read endpoints used while rendering. Route enumeration confirmed
+every route under `/api/v1/content`, `/api/v1/global/` and `/api/v1/public/` uses `public_db_connection` (published data
+only; admin routes live under `/api/v1/admin/...`). robots.txt now allows those three prefixes; all other `/api/` paths
+remain disallowed; `/api/*` responses send `X-Robots-Tag: noindex, nofollow`. CI 6/6 success; Railway web `fa7475e0` and
+admin `de3b6a68` SUCCESS pinned to `ad8d94c47bfbf4098b3fa173fd8c8f5d0ba85dc9`; live robots.txt and header verified.
