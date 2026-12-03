@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     expo_push_access_token: str | None = None  # optional; enables Expo enhanced push security when set
     lifecycle_worker_poll_seconds: int = 3
     lifecycle_worker_lease_seconds: int = 600
+    # Interactive docs and the live OpenAPI document are off unless explicitly enabled (local development). The contract
+    # is exported with backend/scripts/export_openapi.py instead of being served to the public internet.
+    api_docs_enabled: bool = False
 
     @model_validator(mode="after")
     def validate_smtp_transport(self):

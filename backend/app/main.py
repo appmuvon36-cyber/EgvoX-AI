@@ -106,7 +106,8 @@ async def lifespan(app: FastAPI):
         await app.state.pool.close()
 
 app = FastAPI(title="EgvoX API", version="1.0.0",
-    openapi_url="/api/v1/openapi.json", docs_url="/api/v1/docs", redoc_url=None, lifespan=lifespan)
+    openapi_url="/api/v1/openapi.json" if settings.api_docs_enabled else None,
+    docs_url="/api/v1/docs" if settings.api_docs_enabled else None, redoc_url=None, lifespan=lifespan)
 
 async def _localized_response(response):
     """PRD §13.2: return known error messages and system notices in Bahasa Indonesia for Indonesian clients (codes stay

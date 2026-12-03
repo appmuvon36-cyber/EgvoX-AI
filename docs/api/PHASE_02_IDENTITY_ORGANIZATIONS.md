@@ -1,6 +1,6 @@
 # Phase 02 API contracts
 
-Base path: `/api/v1`; OpenAPI `/api/v1/openapi.json`; interactive docs `/api/v1/docs`.
+Base path: `/api/v1`. The OpenAPI contract is exported with `python backend/scripts/export_openapi.py`; the live `/api/v1/openapi.json` and `/api/v1/docs` are served only when `API_DOCS_ENABLED=true` (local development), never in production.
 
 ## Identity
 - `GET /me`, `PATCH /me`, `GET /me/roles`
