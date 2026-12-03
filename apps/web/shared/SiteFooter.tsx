@@ -112,7 +112,7 @@ export const SiteFooter: React.FC = () => {
                 </Link>
               </li>
               <li>
-                <Link href="/resources#privacy" className="hover:text-[#027F86] dark:hover:text-[#04B8B4]">
+                <Link href="/legal" className="hover:text-[#027F86] dark:hover:text-[#04B8B4]">
                   {locale === 'id' ? 'Kebijakan Privasi & Ketentuan' : 'Privacy Policy & Terms'}
                 </Link>
               </li>

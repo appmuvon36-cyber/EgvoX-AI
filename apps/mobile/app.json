@@ -58,9 +58,7 @@
       "policy": "appVersion"
     },
     "extra": {
-      "eas": {
-        "projectId": ""
-      }
+      "eas": {}
     }
   }
 }

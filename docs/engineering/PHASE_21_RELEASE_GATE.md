@@ -104,3 +104,21 @@ Severity: Sev-1 = outage, data exposure or money integrity; Sev-2 = core journey
 3. Super Admin MFA enrollment; two Finance Operators assigned; organization terms published by legal.
 4. Monitoring/alerting; backup/PITR decision recorded (AGENTS.md §14).
 5. `www.egvox.com` redirect at Cloudflare (Railway plan allows one custom domain per service).
+
+
+## 9. Integration completed 2026-12-03 (configuration left to the owner)
+- **Release readiness** (internal console → System configuration): payment keys and webhook secrets, Midtrans mode,
+  Iris, provider capabilities, SMTP, storage access, malware scanner, Expo push token, Super Admin MFA coverage,
+  finance dual control (two operators with MFA) and published legal documents per kind/locale. Booleans and counts
+  only; secrets are never returned (e2e asserts it). DB summary `admin_release_readiness()` (migration 20261215000100).
+- **Read-only credential verification**: `POST /api/v1/admin/system/payment-credentials/verify` (Super Admin, MFA,
+  rate-limited, audited via `record_payment_credential_check`, which stores region/status/mode only). Stripe: `GET
+  /v1/balance`; Midtrans: status of a random non-existent order (404 = key accepted). No charge, customer or payout.
+- **Public legal pages**: `/legal` and `/legal/{privacy,freelancer-terms,recruiter-terms,organization-terms}` (EN/ID)
+  render the published documents from `GET /global/legal/{kind}`; unpublished documents show an honest
+  "not yet published" state with `noindex`. Footer "Privacy Policy & Terms" links to `/legal`; published pages join the sitemap.
+- **Mobile release wiring**: `apps/mobile/app.config.js` takes `EAS_PROJECT_ID` / `EAS_OWNER` from the build environment
+  (no hard-coded account identifiers) and sets the EAS Update URL when the project exists.
+- **Monitoring**: `.github/workflows/uptime.yml` (see `docs/operations/MONITORING.md`).
+- Owner checklist: `docs/operations/PHASE_21_OWNER_CONFIGURATION.md`.
+- Checks: pgTAP 30 files / 597 tests; isolated e2e 565/565 (7 new release-readiness checks).
