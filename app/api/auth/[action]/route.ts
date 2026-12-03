@@ -64,8 +64,12 @@ export async function GET(request: NextRequest, context: { params: Promise<{ act
   if (action === 'mfa-list') {
     const access = request.cookies.get(ACCESS)?.value;
     if (!access) return failure(401, 'Authentication required');
-    const { response, data } = await supabase('factors', 'GET', undefined, access);
-    return NextResponse.json(data, { status: response.status });
+    // Supabase Auth has no factor-list endpoint: factors (verified and unverified) are part of the user object.
+    const { response, data } = await supabase('user', 'GET', undefined, access);
+    if (!response.ok) return failure(response.status === 401 ? 401 : 502, 'Unable to load MFA factors');
+    type F = { id: string; factor_type: string; status: string; friendly_name?: string; created_at?: string };
+    const all: F[] = Array.isArray(data.factors) ? data.factors.map((f: F) => ({ id: f.id, factor_type: f.factor_type, status: f.status, friendly_name: f.friendly_name, created_at: f.created_at })) : [];
+    return NextResponse.json({ all, totp: all.filter((f) => f.factor_type === 'totp'), phone: all.filter((f) => f.factor_type === 'phone') }, { headers: { 'Cache-Control': 'no-store' } });
   }
   return failure(404, 'Unknown auth action');
 }

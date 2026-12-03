@@ -45,7 +45,12 @@ export const MfaSettingsPanel: React.FC<{ onChange?: (state: MfaState) => void; 
     setBusy(true); setError(''); setNotice('');
     try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : fallback); } finally { setBusy(false); }
   };
-  const enroll = () => run(async () => { const r = await egvoxAuth('mfa-enroll', { friendly_name: 'EgvoX authenticator ' + new Date().toISOString().slice(0, 10) }); setFactor(r.factor as Factor); },
+  const enroll = () => run(async () => {
+    // An abandoned enrollment leaves an unverified factor behind; remove it so a fresh QR code can be issued.
+    for (const f of factors.filter((x) => x.status !== 'verified')) await egvoxAuth('mfa-unenroll', { factor_id: f.id });
+    const r = await egvoxAuth('mfa-enroll', { friendly_name: 'EgvoX authenticator ' + new Date().toISOString().slice(0, 16).replace('T', ' ') });
+    setFactor(r.factor as Factor);
+  },
     id ? 'Pendaftaran MFA gagal' : 'MFA enrollment failed');
   const verifyEnrollment = () => run(async () => {
     if (!factor?.id) return;
