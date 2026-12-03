@@ -309,3 +309,26 @@ submit path is covered locally by e2e R21: onboarding succeeds and the taxonomy,
   `api.egvox.com/health` 200. No writes, logins or transactions were performed.
 - UNVERIFIED / owner: Supabase Auth Site URL must be `https://egvox.com` (no MCP access to auth config); Search Console /
   Bing Webmaster sitemap submission.
+
+## Release 2026-12-03: Phase 21 integration (configuration left to the owner)
+
+- Authorization: owner message of 2026-12-03 ("Integrasikan full dahulu phase 21"), covering migration and deploy.
+- DNS (owner-approved): removed the duplicate `_dmarc` record `p=reject` (the Resend record `p=quarantine; rua=…` remains,
+  single DMARC policy) and the malformed `www.egvox.com` TXT `"_railway-verify.www"`. Google Search Console domain
+  verified by the owner. Resend API key "Onboarding" removed (owner-approved; `egvox-smtp` untouched).
+- Monitoring: `.github/workflows/uptime.yml` (commit `818b3f4`); manual runs succeeded. Cloudflare Health Checks are
+  unavailable on the Free plan (API: "health checks disabled for zone"); Railway monitors require Pro.
+- Commits: `f158692` (release readiness + credential verification, migration 20261215000100), `ef087ec` (legal pages,
+  EAS env wiring, owner checklist). CI run 47003596252: success.
+- Local checks: pytest 265 passed; ruff F clean; validate_migration 31 files; pgTAP 30 files / 597 tests PASS;
+  isolated e2e 565/565 (7 new release-readiness checks, incl. "no secret values in the response"); `next build` OK;
+  Expo `tsc` clean; local render of `/legal*` (EN/ID, noindex when unpublished, 404 for unknown slug).
+- Hosted migration `20261215000100_phase21_release_readiness` (md5 `048d1d714b788cebd1940313d0ab4cec`) applied in one
+  guarded DO block; post-check: both functions SECURITY DEFINER, `anon` cannot execute, `egvox_api` can.
+- Railway deployments pinned to `ef087ec4831eb14cff80c847cdfcca02236aa48e`: egvox-api `a4cd7b41`, egvox-web `a22dfb6d`,
+  egvox-admin `261208ec` — all SUCCESS.
+- Production read-only checks: `/legal` and `/id/legal` 200 (index) with "not yet published" state; `/legal/privacy`
+  and `/id/legal/freelancer-terms` 200 `noindex`; footer links to `/legal`; `POST /admin/system/payment-credentials/verify`
+  and `GET /admin/system/configuration` without a session → 401; API health, admin login, home → 200; uptime run success.
+  No credential check was executed in production (no provider keys are configured yet).
+- Remaining (owner configuration): see `docs/operations/PHASE_21_OWNER_CONFIGURATION.md`.
