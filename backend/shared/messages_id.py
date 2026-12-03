@@ -896,4 +896,6 @@ MESSAGES_ID: dict[str, str] = {
     'Payout reversed': 'Payout dibatalkan penyedia',
     'The payment provider reversed this payout. The amount was returned to your payable balance.': 'Penyedia pembayaran membatalkan (reverse) payout ini. Jumlahnya dikembalikan ke saldo payable Anda.',
     'Payout eligibility comes from QA-accepted units released to your payable balance. No accepted work is payable yet.': 'Kelayakan payout berasal dari unit yang diterima QA dan dirilis ke saldo payable Anda. Belum ada pekerjaan diterima yang dapat dibayarkan.',
+    'organization_id is required for organization dashboards': 'organization_id wajib untuk dasbor organisasi',
+    'You do not have access to this dashboard': 'Anda tidak memiliki akses ke dasbor ini',
 }

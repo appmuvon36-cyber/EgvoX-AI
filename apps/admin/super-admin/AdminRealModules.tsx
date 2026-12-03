@@ -6,6 +6,7 @@ import { useAppState } from '@/lib/hooks/useAppState';
 import { statusLabel } from '@/packages/i18n/status-labels';
 import { card, formatMinor, input, Notice, primaryBtn, toMinor } from '@/apps/web/workspace/recruitment-ui';
 import { AdminPaymentsView } from '@/apps/web/workspace/PaymentsViews';
+import { PersonaDashboard } from '@/apps/web/workspace/DashboardViews';
 
 
 export const AdminHomeView: React.FC<{ locale: string; onNavigate: (module: string) => void }> = ({ locale, onNavigate }) => {
@@ -23,6 +24,7 @@ export const AdminHomeView: React.FC<{ locale: string; onNavigate: (module: stri
   ];
   return <div className="space-y-5"><section className={card}><h1 className="text-xl font-bold">Super Admin Control Plane</h1>
     <p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">{id ? 'Modul di bawah terhubung ke FastAPI dan data nyata. Tidak ada angka contoh yang ditampilkan.' : 'The modules below are connected to FastAPI and real data. No sample figures are shown.'}</p></section>
+    <PersonaDashboard scope="platform" title={id ? 'KPI platform' : 'Platform KPIs'} />
     <section className="grid gap-3 sm:grid-cols-2">{links.map(([m, label]) => <button key={m} type="button" onClick={() => onNavigate(m)} className={card + ' text-left hover:bg-[var(--egvox-bg-subtle)]'}><p className="font-bold">{label} →</p></button>)}</section></div>;
 };
 

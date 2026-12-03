@@ -43,6 +43,11 @@
   --egvox-text-secondary: #42595B;
   --egvox-text-muted: #596F71;
   --egvox-border-default: #D7E1E1;
+  /* Data-viz categorical slots (validated: lightness band, chroma, CVD and normal-vision separation on #FFFFFF). */
+  --egvox-viz-1: #039998;
+  --egvox-viz-2: #f47230;
+  --egvox-viz-3: #6a4ce2;
+  --egvox-viz-4: #ec4647;
   --egvox-border-strong: #A9BABB;
 
   --font-sans: Inter, Aptos, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -85,6 +90,11 @@
   --egvox-text-secondary: #C4D5D3;
   --egvox-text-muted: #A5BCBA;
   --egvox-border-default: #355052;
+  /* Data-viz slots stepped for the dark surface #172B2D (validated separately, not inverted). */
+  --egvox-viz-1: #22a8a5;
+  --egvox-viz-2: #e76624;
+  --egvox-viz-3: #9887ef;
+  --egvox-viz-4: #eb6263;
   --egvox-border-strong: #557274;
   --egvox-success: #83D7B1;
   --egvox-success-bg: #173D30;

@@ -20,6 +20,7 @@ import { ProjectCatalogView } from '../marketplace/ProjectCatalogView';
 import { FreelancerApplicationsView, FreelancerRecruitmentInboxView, VendorRecruitmentView, WorkOrdersListView } from './RecruitmentViews';
 import { card, PhaseUnavailable } from './recruitment-ui';
 import { FreelancerEarningsView, VendorBillingView } from './PaymentsViews';
+import { PersonaDashboard } from './DashboardViews';
 import { FreelancerUploadsView } from './MediaViews';
 import { FreelancerCollectionView, VendorCaptureSpecsView, VendorCollectionDashboard } from './CaptureViews';
 import { FreelancerQaView, VendorQaQueueView } from './QaViews';
@@ -219,7 +220,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'tracking': return <EnterpriseProjectsView />;
         case 'uploads': case 'annotation': case 'delivery': return <EnterpriseProjectsView />;
         case 'billing': return <EnterpriseInvoicesView orgLoader={activeEnterpriseOrg} />;
-        case 'reports': return <EnterpriseProjectsView />;
+        case 'reports': return <PersonaDashboard scope="enterprise" organizationId={enterpriseOrg?.id} title={isId ? 'Laporan enterprise' : 'Enterprise reports'} />;
         case 'team': case 'settings': case 'profile': return accountPanel;
         case 'plugins': return integrationsPanel;
         default: break;
@@ -230,9 +231,11 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
       <section className={card}><p className="text-xs font-semibold uppercase tracking-wide text-[#027F86]">{isId ? 'Selamat datang' : 'Welcome'}</p>
         <h1 className="mt-1 text-xl font-bold">{me?.display_name || (isId ? 'Pengguna EgvoX' : 'EgvoX user')}</h1>
         <p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">{persona === 'vendor' ? vendorOrg?.legal_name : persona === 'enterprise' ? enterpriseOrg?.legal_name : roles.filter((r) => ROLE_LABEL[r]).map((r) => (isId ? ROLE_LABEL_ID : ROLE_LABEL)[r]).join(' · ')}</p></section>
-      {persona === 'enterprise' ? <><EnterpriseProjectsView /><EnterpriseRequestsView /></> :
+      {persona === 'enterprise' ? <><PersonaDashboard scope="enterprise" organizationId={enterpriseOrg?.id} title={isId ? 'Ringkasan proyek & pengeluaran' : 'Projects & spending overview'} /><EnterpriseProjectsView /><EnterpriseRequestsView /></> :
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{stats.map((s) => <Link key={s.label} href={s.href || '#'} className="rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-4 hover:bg-[var(--egvox-bg-subtle)]"><p className="text-xs text-[var(--egvox-text-muted)]">{s.label}</p><p className="mt-2 text-2xl font-bold tabular-nums">{s.value ?? '—'}</p></Link>)}
           {!stats.length && <div className="h-24 animate-pulse rounded-2xl bg-[var(--egvox-bg-subtle)] sm:col-span-2 lg:col-span-5" />}</section>}
+      {persona === 'freelancer' && <PersonaDashboard scope="freelancer" title={isId ? 'Pendapatan & progres pekerjaan' : 'Earnings & work progress'} />}
+      {persona === 'vendor' && vendorOrg && <PersonaDashboard scope="vendor" organizationId={vendorOrg.id} title={isId ? 'Keuangan, proyek & progres pekerjaan' : 'Finance, projects & work progress'} />}
       {persona === 'vendor' && <section className={card}><h2 className="font-bold">{isId ? 'Alur rekrutmen' : 'Recruitment flow'}</h2><div className="mt-3 flex flex-wrap gap-2 text-xs">{[['/vendor/portal', isId ? '1. Project & KYB' : '1. Project & KYB'], ['/vendor/discovery', isId ? '2. Discovery & shortlist' : '2. Discovery & shortlist'], ['/vendor/recruitment', isId ? '3. Request & penawaran privat' : '3. Request & private offers'], ['/work-orders?as=vendor', '4. Work Orders']].map(([href, label]) => <Link key={href} href={href} className="rounded-lg border px-3 py-2 font-semibold">{label}</Link>)}</div></section>}
     </div>;
   };

@@ -32,6 +32,7 @@ from domains.oversight.api.router import router as oversight_router
 from domains.platform_admin.api.router import router as platform_admin_router
 from domains.devices.api.router import router as devices_router
 from domains.global_ops.api.router import router as global_ops_router
+from domains.analytics.api.router import router as analytics_router
 
 logger = logging.getLogger("egvox.api")
 
@@ -267,3 +268,4 @@ app.include_router(oversight_router, prefix="/api/v1")
 app.include_router(platform_admin_router, prefix="/api/v1")
 app.include_router(devices_router, prefix="/api/v1")
 app.include_router(global_ops_router, prefix="/api/v1")
+app.include_router(analytics_router, prefix="/api/v1")
