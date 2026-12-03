@@ -363,3 +363,15 @@ submit path is covered locally by e2e R21: onboarding succeeds and the taxonomy,
   executed in production.
 - Owner configuration added: checklist item 15 (payout policy) in `PHASE_21_OWNER_CONFIGURATION.md`. Workflow:
   `docs/workflows/PAYOUT_WITHDRAWAL_WORKFLOW.md`.
+
+## Hotfix 2026-12-03: MFA factor list (commit 5f8a3cc)
+
+- Symptom reported by the owner: the console showed "MFA belum aktif" and enrolling again failed with
+  `A factor with the friendly name "EgvoX authenticator 2026-12-03" for this user already exists`.
+- Cause: the BFF `GET /api/auth/mfa-list` called `GET /auth/v1/factors`, which Supabase Auth does not provide, so the
+  factor list was always empty. A read-only check showed the Super Admin's TOTP factor was `verified` since
+  2026-12-03 00:27 UTC. Side effect: console login skipped the MFA code step and opened restricted mode.
+- Fix: read factors from `GET /auth/v1/user`. Enrollment now removes abandoned unverified factors and uses a unique name.
+- Checks: tsc, eslint and `next build` OK; CI all 6 jobs success. Railway egvox-web `09a8ef64` and egvox-admin `d4c0996e`
+  pinned to `5f8a3cc564e62174e7856ddcfb67cc6707abe66a`, both SUCCESS; `GET /api/auth/mfa-list` without a session → 401.
+  No MFA factor was changed in production.
