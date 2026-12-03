@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import { EgvoXLogo } from '@/packages/design-system';
 import { useAppState } from '@/lib/hooks/useAppState';
-import { AdminHomeView, ADMIN_MODULE_PHASE, FinanceAdminView } from './AdminRealModules';
+import { AdminHomeView, FinanceAdminView } from './AdminRealModules';
 import { AdminMediaQueueView } from '@/apps/web/workspace/MediaViews';
 import { AdminCaptureView } from '@/apps/web/workspace/CaptureViews';
 import { DisputesAdminView, PlatformQaView } from '@/apps/web/workspace/QaViews';
@@ -530,7 +530,6 @@ export const SuperAdminPortal: React.FC<{
             <AdminHomeView locale={locale} onNavigate={(m) => setActiveModule(m as AdminModuleId)} />
           ) : (
             <PhaseUnavailable locale={locale} title={(ADMIN_NAV_ITEMS.find((m) => m.id === activeModule)?.[locale === 'id' ? 'labelId' : 'labelEn']) || ''}
-              phase={ADMIN_MODULE_PHASE[activeModule] || 'Phase 17 — Super Admin & Data Operations Control Plane'}
               description={locale === 'id' ? 'Modul ini belum terhubung ke FastAPI. Tidak ada data contoh yang ditampilkan; gunakan modul moderasi yang aktif untuk keputusan nyata.' : 'This module is not connected to FastAPI yet. No sample data is shown; use the active moderation modules for real decisions.'} />
           )}
         </main>

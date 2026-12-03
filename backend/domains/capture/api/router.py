@@ -548,7 +548,7 @@ async def vendor_collection_dashboard(organization_id: UUID, project_id: UUID | 
              "by_status": {st: sum(i["summary"]["by_status"].get(st, 0) for i in items) for st in MEDIA_STATES},
              "validated_duration_ms": sum(i["summary"]["validated_duration_ms"] for i in items)}
     return {"work_orders": items, "totals": total,
-            "note": "Counts come from the private media registry. Acceptance decisions are made in Data QA (Phase 11)."}
+            "note": "Counts come from the private media registry. Acceptance decisions are made in Data QA."}
 
 
 @router.get("/freelancer/collection-dashboard")

@@ -227,7 +227,7 @@ export const VendorDiscoveryView: React.FC = () => {
 
       <section className={card}>
         <h2 className="font-bold">{id ? 'Draft Recruitment Request' : 'Draft Recruitment Request'}</h2>
-        <p className="mt-1 text-xs text-[var(--egvox-text-muted)]">{id ? 'Kandidat dipilih dari shortlist untuk peran yang sama. Penawaran privat, pengecekan dana, reservasi, perjanjian dan Work Order berada di Phase 07.' : 'Candidates are selected from the shortlist for the same role. Private offers, funds checks, reservations, agreements and Work Orders belong to Phase 07.'}</p>
+        <p className="mt-1 text-xs text-[var(--egvox-text-muted)]">{id ? 'Kandidat dipilih dari shortlist untuk peran yang sama. Penawaran privat, pengecekan dana, reservasi, perjanjian dan Work Order diproses di alur Penawaran & Work Order.' : 'Candidates are selected from the shortlist for the same role. Private offers, funds checks, reservations, agreements and Work Orders are handled in the Offers & Work Orders flow.'}</p>
         <form onSubmit={createRequest} className="mt-3 grid gap-3 md:grid-cols-2">
           <label className="text-xs font-semibold">{id ? 'Judul' : 'Title'}<input required minLength={5} value={requestTitle} onChange={(e) => setRequestTitle(e.target.value)} className={input} /></label>
           <label className="text-xs font-semibold">{id ? 'Kuantitas (opsional)' : 'Quantity (optional)'}<input type="number" min="1" value={requestQuantity} onChange={(e) => setRequestQuantity(e.target.value)} className={input} /></label>

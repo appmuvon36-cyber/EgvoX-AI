@@ -7,29 +7,23 @@ import { statusLabel } from '@/packages/i18n/status-labels';
 import { card, formatMinor, input, Notice, primaryBtn, toMinor } from '@/apps/web/workspace/recruitment-ui';
 import { AdminPaymentsView } from '@/apps/web/workspace/PaymentsViews';
 
-export const ADMIN_MODULE_PHASE: Record<string, string> = {
-  
-  annotation_oversight: 'Phase 12 — Annotation',
-  enterprise: 'Phase 14 — Enterprise Partnership & CRM', rights: 'Phase 13 — Rights review & dataset delivery',
-  disputes: 'Phase 11/17 — Disputes',
-};
 
 export const AdminHomeView: React.FC<{ locale: string; onNavigate: (module: string) => void }> = ({ locale, onNavigate }) => {
   const id = locale === 'id';
-  const links: [string, string, string][] = [
-    ['content', id ? 'Konten & Inquiry Enterprise' : 'Content & Enterprise Inquiries', 'Phase 03'],
-    ['freelancer_network', id ? 'Moderasi Freelancer & Hak Portfolio' : 'Freelancer & Portfolio Rights Moderation', 'Phase 04'],
-    ['vendor_projects', id ? 'KYB Vendor & Moderasi Project' : 'Vendor KYB & Project Moderation', 'Phase 05'],
-    ['ops_monitor', id ? 'Spesifikasi Capture & Operasi Koleksi' : 'Capture Specification & Collection Operations', 'Phase 10'],
-    ['media_qa', id ? 'Karantina Media Privat & Antrean QA' : 'Private Media Quarantine & QA Queue', 'Phase 09'],
-    ['finance', id ? 'Kebijakan Fee, Pembayaran Regional & Ledger' : 'Fee Policy, Regional Payments & Ledger', 'Phase 07–08'],
-    ['annotation_oversight', id ? 'Pengawasan Anotasi' : 'Annotation Oversight', 'Phase 12'],
-    ['rights', id ? 'Review Hak & Pengiriman Dataset' : 'Rights Review & Dataset Delivery', 'Phase 13'],
-    ['enterprise', id ? 'Kemitraan Enterprise & CRM' : 'Enterprise Partnership & CRM', 'Phase 14'],
+  const links: [string, string][] = [
+    ['content', id ? 'Konten & Inquiry Enterprise' : 'Content & Enterprise Inquiries'],
+    ['freelancer_network', id ? 'Moderasi Freelancer & Hak Portfolio' : 'Freelancer & Portfolio Rights Moderation'],
+    ['vendor_projects', id ? 'KYB Vendor & Moderasi Project' : 'Vendor KYB & Project Moderation'],
+    ['ops_monitor', id ? 'Spesifikasi Capture & Operasi Koleksi' : 'Capture Specification & Collection Operations'],
+    ['media_qa', id ? 'Karantina Media Privat & Antrean QA' : 'Private Media Quarantine & QA Queue'],
+    ['finance', id ? 'Kebijakan Fee, Pembayaran Regional & Ledger' : 'Fee Policy, Regional Payments & Ledger'],
+    ['annotation_oversight', id ? 'Pengawasan Anotasi' : 'Annotation Oversight'],
+    ['rights', id ? 'Review Hak & Pengiriman Dataset' : 'Rights Review & Dataset Delivery'],
+    ['enterprise', id ? 'Kemitraan Enterprise & CRM' : 'Enterprise Partnership & CRM'],
   ];
   return <div className="space-y-5"><section className={card}><h1 className="text-xl font-bold">Super Admin Control Plane</h1>
-    <p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">{id ? 'Modul di bawah terhubung ke FastAPI dan data nyata. KPI platform agregat dibangun di Phase 17; tidak ada angka contoh yang ditampilkan.' : 'The modules below are connected to FastAPI and real data. Aggregate platform KPIs are built in Phase 17; no sample figures are shown.'}</p></section>
-    <section className="grid gap-3 sm:grid-cols-2">{links.map(([m, label, phase]) => <button key={m} type="button" onClick={() => onNavigate(m)} className={card + ' text-left hover:bg-[var(--egvox-bg-subtle)]'}><p className="text-xs font-semibold text-[#027F86]">{phase}</p><p className="mt-1 font-bold">{label} →</p></button>)}</section></div>;
+    <p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">{id ? 'Modul di bawah terhubung ke FastAPI dan data nyata. Tidak ada angka contoh yang ditampilkan.' : 'The modules below are connected to FastAPI and real data. No sample figures are shown.'}</p></section>
+    <section className="grid gap-3 sm:grid-cols-2">{links.map(([m, label]) => <button key={m} type="button" onClick={() => onNavigate(m)} className={card + ' text-left hover:bg-[var(--egvox-bg-subtle)]'}><p className="font-bold">{label} →</p></button>)}</section></div>;
 };
 
 type Policy = { version: number; currency: string; region: string | null; fee_model: string; service_fee_bps: number; fee_payer: string; admin_fee_bps: number; admin_fee_fixed_minor: number;

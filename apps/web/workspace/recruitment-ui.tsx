@@ -81,11 +81,10 @@ export const FeeWaterfall: React.FC<{ v: FeeVersion; locale: string; viewer: 're
   </div>;
 };
 
-export const PhaseUnavailable: React.FC<{ locale: string; title: string; phase: string; description?: string }> = ({ locale, title, phase, description }) =>
+export const PhaseUnavailable: React.FC<{ locale: string; title: string; phase?: string; description?: string }> = ({ locale, title, description }) =>
   <section className={card}>
     <h2 className="font-bold">{title}</h2>
     <p className="mt-2 text-sm text-[var(--egvox-text-secondary)]">{description || (locale === 'id'
       ? 'Modul ini belum tersedia. Tidak ada data contoh yang ditampilkan.'
       : 'This module is not available yet. No sample data is shown.')}</p>
-    <p className="mt-3 inline-block rounded-lg bg-[var(--egvox-bg-subtle)] px-3 py-1 text-xs font-semibold">{phase}</p>
   </section>;

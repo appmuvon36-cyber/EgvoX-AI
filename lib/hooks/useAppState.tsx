@@ -444,10 +444,10 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
       ? `Tindakan ini diproses melalui alur terautentikasi di ${path}. Tidak ada perubahan yang disimpan di sini.`
       : `This action is handled by the authenticated workflow at ${path}. Nothing was saved here.`);
   };
-  const phaseUnavailable = (phase: string) => {
+  const phaseUnavailable = (_feature?: string) => {
     showToast(locale === 'id'
-      ? `Fitur ini belum tersedia (${phase}). Tidak ada data yang dibuat atau diubah.`
-      : `This capability is not available yet (${phase}). No data was created or changed.`);
+      ? 'Fitur ini belum tersedia. Tidak ada data yang dibuat atau diubah.'
+      : 'This capability is not available yet. No data was created or changed.');
   };
 
   const toggleTheme = () => {
@@ -497,14 +497,14 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
     note: string,
     amountIDR: number
   ) => {
-    phaseUnavailable('Phase 08 — Payment & Financial Ledger');
+    phaseUnavailable();
   };
 
   const acceptEnterpriseDelivery = (
     pkgId: string,
     decision: 'accepted' | 'revision' = 'accepted'
   ) => {
-    phaseUnavailable('Phase 16 — Enterprise Dataset Production');
+    phaseUnavailable();
   };
 
   const submitEnterpriseInquiry = (
@@ -528,11 +528,11 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
     method: TopUpRecord['method'],
     immediateSettle = true
   ) => {
-    phaseUnavailable('Phase 08 — Payment & Financial Ledger');
+    phaseUnavailable();
   };
 
   const settlePendingTopUp = (topUpId: string) => {
-    phaseUnavailable('Phase 08 — Payment & Financial Ledger');
+    phaseUnavailable();
   };
 
   const createRecruitmentOffer = (input: CreateRecruitmentOfferInput) => {
@@ -572,7 +572,7 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
     note: string,
     mode: 'rework' | 'appeal'
   ) => {
-    phaseUnavailable('Phase 11 — Data QA & Acceptance');
+    phaseUnavailable();
   };
 
   const respondOffer = (
@@ -585,7 +585,7 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const requestPayout = (amount: number, destination: string) => {
-    phaseUnavailable('Phase 08 — Payment & Financial Ledger');
+    phaseUnavailable();
   };
 
   const submitOrderReview = (
@@ -594,7 +594,7 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
     rating: number,
     comment: string
   ) => {
-    phaseUnavailable('Phase 11 — Data QA & Acceptance');
+    phaseUnavailable();
   };
 
   const createVendorProject = (input: {
@@ -665,7 +665,7 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
     specVersion: string;
     deadline: string;
   }) => {
-    phaseUnavailable('Phase 15 — Official Project & Workforce Operations');
+    phaseUnavailable();
   };
 
   const createOpsUploadSession = (
@@ -673,7 +673,7 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
     fileName: string,
     sizeLabel: string
   ) => {
-    phaseUnavailable('Phase 09 — Private Media Submission & Storage');
+    phaseUnavailable();
   };
 
   const updateQuarantineDecision = (
@@ -681,7 +681,7 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
     nextStatus: OpsQuarantineItem['status'],
     reasonCode?: string
   ) => {
-    phaseUnavailable('Phase 09 — Private Media Submission & Storage');
+    phaseUnavailable();
   };
 
   const updateAnnotationProjectStatus = (
@@ -689,11 +689,11 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
     status: OpsAnnotationProject['status'],
     progressPercent?: number
   ) => {
-    phaseUnavailable('Phase 12 — Annotation Workspace');
+    phaseUnavailable();
   };
 
   const dispatchDeliveryPackage = (pkgId: string) => {
-    phaseUnavailable('Phase 13 — Dataset Packaging & Delivery');
+    phaseUnavailable();
   };
 
   // ================= SUPER ADMIN HANDLERS =================
@@ -726,18 +726,18 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
     id: string,
     stage: AdminEnterpriseDeal['stage']
   ) => {
-    phaseUnavailable('Phase 14 — Enterprise Partnership & CRM');
+    phaseUnavailable();
   };
 
   const approveFinanceRecord = (id: string) => {
-    phaseUnavailable('Phase 08/17 — Finance and Control Plane');
+    phaseUnavailable();
   };
 
   const updateRightsStatus = (
     id: string,
     status: AdminRightsRecord['status']
   ) => {
-    phaseUnavailable('Phase 17 — Super Admin & Data Operations Control Plane');
+    phaseUnavailable();
   };
 
   const resolveDisputeCase = (
@@ -745,11 +745,11 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
     status: AdminDisputeCase['status'],
     rationale: string
   ) => {
-    phaseUnavailable('Phase 11/17 — QA, Disputes and Control Plane');
+    phaseUnavailable();
   };
 
   const updateRbacRolePermissions = (roleId: string, permissions: string[]) => {
-    phaseUnavailable('Phase 17 — Super Admin & Data Operations Control Plane');
+    phaseUnavailable();
   };
 
   return (
