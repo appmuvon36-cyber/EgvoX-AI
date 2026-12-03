@@ -96,7 +96,9 @@ export const PlatformAccessAdmin: React.FC = () => {
         <span className="ml-2 text-xs text-[var(--egvox-text-muted)]">{r.holders.length ? r.holders.map((h) => `${h.display_name || h.email}${h.account_status !== 'active' ? ` (${h.account_status})` : ''}`).join(', ') : t('nobody assigned', 'belum ada')}</span></li>)}</ul>}</section></div>;
 };
 
-type Config = { integrations: Record<string, boolean | null>; public_web_url: string; warnings: string[]; notice: string; release_checks: { id: string; label: string; status: string }[];
+type ReadinessItem = { id: string; status: 'ready' | 'action_required' | 'unknown'; detail: string; owner_action: string | null };
+type Config = {
+  readiness?: { items: ReadinessItem[]; ready: number; total: number }; integrations: Record<string, boolean | null>; public_web_url: string; warnings: string[]; notice: string; release_checks: { id: string; label: string; status: string }[];
   governance: { retention_policies?: { total: number; awaiting_owner_review: number }; privacy_jurisdictions?: { total: number; awaiting_owner_review: number };
     operating_organizations?: Record<string, number>; commission_policies?: Record<string, number>; platform_roles?: Record<string, number> } };
 const INTEGRATION_LABEL: Record<string, [string, string]> = {
@@ -134,6 +136,32 @@ export const SystemConfigurationView: React.FC = () => {
         <li>{t('Operating organizations', 'Organisasi operasional')}: <b>{Object.entries(g.operating_organizations || {}).map(([k, v]) => `${k} ${v}`).join(' · ') || t('none designated', 'belum ditetapkan')}</b></li>
         <li>{t('Fee schedule versions', 'Versi jadwal fee')}: <b>{Object.entries(g.commission_policies || {}).map(([k, v]) => `${k} v${v}`).join(' · ') || t('none published', 'belum diterbitkan')}</b></li>
         <li>{t('Active platform role holders', 'Pemegang peran platform aktif')}: <span className="text-xs">{Object.entries(g.platform_roles || {}).map(([k, v]) => `${k} ${v}`).join(' · ')}</span></li></ul></div></div>
+    {c.readiness ? <ReleaseReadiness r={c.readiness} /> : null}
     <div className="mt-4"><p className="text-sm font-semibold">{t('Release checks (verified at the release gate)', 'Pemeriksaan rilis (diverifikasi saat gerbang rilis)')}</p>
       <ul className="mt-2 space-y-1 text-sm">{c.release_checks.map((r) => <li key={r.id} className="flex justify-between gap-2"><span>{r.label}</span><StatusPill value={r.status} /></li>)}</ul></div></section>;
+};
+
+/** Phase 21 release readiness: configuration presence only (never secret values) plus a read-only provider credential check. */
+const ReleaseReadiness: React.FC<{ r: { items: ReadinessItem[]; ready: number; total: number } }> = ({ r }) => {
+  const { t } = useT();
+  const [check, setCheck] = useState<Record<string, string>>({}); const [busy, setBusy] = useState('');
+  const verify = async (region: 'international' | 'indonesia') => {
+    setBusy(region);
+    try {
+      const res = await post<{ status: string; mode?: string; http_status?: number }>('/admin/system/payment-credentials/verify', { region });
+      const label: Record<string, string> = { verified: t('Credentials accepted', 'Kredensial diterima'), not_configured: t('Not configured', 'Belum dikonfigurasi'),
+        rejected: t('Rejected by provider', 'Ditolak provider'), unreachable: t('Provider unreachable', 'Provider tidak dapat dihubungi') };
+      setCheck((c) => ({ ...c, [region]: (label[res.status] || res.status) + (res.mode ? ` (${res.mode})` : '') + (res.http_status ? ` · HTTP ${res.http_status}` : '') }));
+    } catch (e) { setCheck((c) => ({ ...c, [region]: errorText(e, t('Check failed', 'Pemeriksaan gagal')) })); }
+    finally { setBusy(''); }
+  };
+  return <div className="mt-4"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{t('Release readiness', 'Kesiapan rilis')} · {r.ready}/{r.total}</p>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={secondaryBtn} disabled={!!busy} onClick={() => void verify('international')}>{busy === 'international' ? '…' : t('Verify Stripe keys', 'Verifikasi kunci Stripe')}</button>
+      <button type="button" className={secondaryBtn} disabled={!!busy} onClick={() => void verify('indonesia')}>{busy === 'indonesia' ? '…' : t('Verify Midtrans key', 'Verifikasi kunci Midtrans')}</button></div></div>
+    <p className="mt-1 text-xs text-[var(--egvox-text-muted)]">{t('Read-only checks: no charge, customer or payout is created. Values are set in Railway, never here.', 'Pemeriksaan read-only: tidak membuat transaksi, pelanggan, atau payout. Nilai diatur di Railway, bukan di sini.')}</p>
+    {Object.entries(check).map(([k, v]) => <p key={k} className="mt-1 text-xs"><b>{k === 'international' ? 'Stripe' : 'Midtrans'}:</b> {v}</p>)}
+    <ul className="mt-2 divide-y divide-[var(--egvox-border-default)] text-sm">{r.items.map((i) => <li key={i.id} className="py-2">
+      <div className="flex justify-between gap-2"><span>{i.detail}</span><StatusPill value={i.status} /></div>
+      {i.owner_action ? <p className="mt-1 text-xs text-[var(--egvox-text-muted)]">→ {i.owner_action}</p> : null}</li>)}</ul></div>;
 };

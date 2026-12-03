@@ -11,6 +11,7 @@ import base64
 import hashlib
 import hmac
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Any
 
@@ -222,3 +223,30 @@ def provider_configured(region: str) -> bool:
     if region == "international":
         return bool(settings.stripe_secret_key and settings.stripe_webhook_secret)
     return bool(settings.midtrans_server_key)
+
+
+# --------------------------------------------------------------------------------------- credential verification
+async def verify_credentials(region: str) -> dict[str, Any]:
+    """Read-only credential check used by the release-readiness console. It never creates a charge, customer or payout:
+    Stripe reads the account balance; Midtrans asks for the status of a random, non-existent order (404 = key accepted)."""
+    if not provider_configured(region):
+        return {"status": "not_configured"}
+    try:
+        async with _client() as client:
+            if region == "international":
+                r = await client.get(f"{settings.stripe_api_base.rstrip('/')}/v1/balance",
+                                     headers={"Authorization": f"Bearer {settings.stripe_secret_key}"})
+                ok, live = r.status_code == 200, (r.json() if r.status_code == 200 and r.content else {}).get("livemode")
+                mode = "live" if live else ("test" if ok else None)
+            else:
+                base = "https://api.midtrans.com" if settings.midtrans_is_production else "https://api.sandbox.midtrans.com"
+                r = await client.get(f"{base}/v2/egvox-credential-check-{uuid.uuid4().hex}/status",
+                                     headers={"Authorization": MidtransAdapter._basic(settings.midtrans_server_key or ""), "Accept": "application/json"})
+                body = r.json() if r.content else {}
+                code = str(body.get("status_code", r.status_code))
+                ok, mode = code == "404", ("production" if settings.midtrans_is_production else "sandbox")
+    except (httpx.HTTPError, ValueError):
+        return {"status": "unreachable"}
+    if ok:
+        return {"status": "verified", "mode": mode}
+    return {"status": "rejected", "http_status": r.status_code}
