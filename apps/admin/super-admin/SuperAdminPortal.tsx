@@ -32,6 +32,7 @@ import {
 import { EgvoXLogo } from '@/packages/design-system';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { AdminHomeView, FinanceAdminView } from './AdminRealModules';
+import { AdminPayoutQueueView } from '@/apps/web/workspace/PaymentsViews';
 import { AdminMediaQueueView } from '@/apps/web/workspace/MediaViews';
 import { AdminCaptureView } from '@/apps/web/workspace/CaptureViews';
 import { DisputesAdminView, PlatformQaView } from '@/apps/web/workspace/QaViews';
@@ -525,7 +526,7 @@ export const SuperAdminPortal: React.FC<{
           ) : activeModule === 'disputes' ? (
             <DisputesAdminView />
           ) : activeModule === 'finance' ? (
-            <div className="space-y-4"><FinanceAdminView /><EnterpriseFinanceConsole /><FinanceReconciliationOverview /></div>
+            <div className="space-y-4"><FinanceAdminView /><AdminPayoutQueueView /><EnterpriseFinanceConsole /><FinanceReconciliationOverview /></div>
           ) : activeModule === 'dashboard' ? (
             <AdminHomeView locale={locale} onNavigate={(m) => setActiveModule(m as AdminModuleId)} />
           ) : (

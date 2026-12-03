@@ -15,7 +15,7 @@ from shared.messages_id import MESSAGES_ID
 from shared.messages_id_patterns import PATTERNS_ID
 
 # Top-level response fields that carry system copy (never business data such as titles or descriptions).
-NOTICE_FIELDS = ("notice", "message", "pending_note", "funding_notice")
+NOTICE_FIELDS = ("notice", "message", "pending_note", "funding_notice", "eligibility_note")
 
 
 # Translation catalogues per locale: (exact messages, (regex, template) patterns). English is the source language. Adding a

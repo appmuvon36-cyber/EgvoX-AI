@@ -99,6 +99,31 @@ def _require_region(profile: dict, region: str) -> None:
                                  f"Use /payments/{target}.")
 
 
+PAYOUT_DB_ERRORS = (asyncpg.CheckViolationError, asyncpg.RaiseError, asyncpg.InsufficientPrivilegeError, asyncpg.NoDataFoundError,
+                    asyncpg.InvalidParameterValueError, asyncpg.UniqueViolationError)
+
+
+def _payout_error(exc: Exception) -> HTTPException:
+    msg = str(getattr(exc, "message", "") or exc).split("\n")[0] or "The payout request was rejected"
+    if isinstance(exc, asyncpg.InsufficientPrivilegeError):
+        return HTTPException(403, msg)
+    if isinstance(exc, asyncpg.NoDataFoundError):
+        return HTTPException(404, msg)
+    if isinstance(exc, asyncpg.InvalidParameterValueError):
+        return HTTPException(422, msg)
+    return HTTPException(409, msg)
+
+
+def _loads(value: Any) -> dict:
+    return json.loads(value) if isinstance(value, str) else dict(value or {})
+
+
+async def _payout_policy(db, region: str) -> dict | None:
+    row = await db.fetchrow("""select region,min_amount_minor,dual_control_threshold_minor,destination_cooling_off_hours,updated_at
+      from public.payout_policies where region=$1""", region)
+    return dict(row) if row else None
+
+
 async def _require_payout_capability(db, actor: Actor, cfg) -> None:
     country = await db.fetchval("select country_code from public.profiles where id=$1::uuid", actor.user_id)
     cap = await provider_capability(db, cfg.provider, country, cfg.currency, "payout")
@@ -311,51 +336,57 @@ def _region_routes(region: RegionName) -> APIRouter:
         await require_permission(db, actor, "freelancer.payout.manage")
         b = await ledger.balances(db, region, "freelancer", actor.user_id)
         payable = b.get("freelancer_payable", 0)
+        policy = await _payout_policy(db, region)
+        account = await db.fetchrow("""select status,display_hint,payout_hold_until,destination_changed_at from public.payout_accounts
+          where freelancer_user_id=$1::uuid and region=$2""", actor.user_id, region)
+        open_payout = await db.fetchval("""select id::text from public.payouts where freelancer_user_id=$1::uuid and region=$2
+          and status in ('requested','queued','approved','pending_provider') limit 1""", actor.user_id, region)
+        hold = account["payout_hold_until"] if account else None
+        reason = None
+        if not payable:
+            reason = "Payout eligibility comes from QA-accepted units released to your payable balance. No accepted work is payable yet."
+        elif not account or account["status"] != "active":
+            reason = "Add and verify a payout account for this region first."
+        elif hold and hold > datetime.now(timezone.utc):
+            reason = "Your payout destination changed recently. Payouts resume after the cooling-off period."
+        elif open_payout:
+            reason = "Another payout request is still open."
+        elif policy and payable < policy["min_amount_minor"]:
+            reason = "Your payable balance is below the minimum payout amount for this region."
         return {"region": region, "currency": cfg.currency, "payable_minor": payable, "payout_pending_minor": b.get("payout_pending", 0),
-                "reason": None if payable else "Payout eligibility comes from QA-accepted units released to your payable balance. No accepted work is payable yet."}
+                "min_amount_minor": policy["min_amount_minor"] if policy else None, "payout_hold_until": hold, "open_payout_id": open_payout,
+                "eligible": reason is None, "reason": reason, "eligibility_note": reason,
+                "workflow": ["queued", "approved", "pending_provider", "paid"],
+                "notice": "Every payout is reviewed by EgvoX finance before it is sent to the payment provider."}
 
     @r.post("/payouts", status_code=201)
     async def request_payout(payload: PayoutInput, idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
                              _rate=Depends(rate_limit(f"payments.{region}.payout", 10, 3600)), actor: Actor = Depends(require_actor), db=Depends(db_connection)):
         key = _key(idempotency_key)
         await require_permission(db, actor, "freelancer.payout.manage")
-        existing = await db.fetchrow("select id::text,status from public.payouts where idempotency_key_hash=$1", _hash(f"{actor.user_id}:{key}"))
-        if existing:
-            return {**dict(existing), "replayed": True}
-        account = await db.fetchrow("""select id::text,provider_account_ref,status from public.payout_accounts
-          where freelancer_user_id=$1::uuid and region=$2""", actor.user_id, region)
-        if not account or account["status"] != "active":
-            raise HTTPException(409, "An active payout account for this region is required")
-        payable = (await ledger.balances(db, region, "freelancer", actor.user_id)).get("freelancer_payable", 0)
-        if payload.amount_minor > payable:
-            raise HTTPException(409, "Requested amount exceeds payable accepted work")
-        payout_id = await db.fetchval("""insert into public.payouts(freelancer_user_id,payout_account_id,region,currency,amount_minor,idempotency_key_hash)
-          values($1::uuid,$2::uuid,$3,$4,$5,$6) returning id::text""", actor.user_id, account["id"], region, cfg.currency, payload.amount_minor,
-          _hash(f"{actor.user_id}:{key}"))
-        await ledger.post(db, region, cfg.currency, "payout_requested", "payout", payout_id, f"payout:{payout_id}:requested", "Payout requested",
-                          ledger.payout_requested(actor.user_id, payload.amount_minor))
         try:
-            if region == "international":
-                ref = await stripe_adapter().transfer(account["provider_account_ref"], payload.amount_minor, cfg.currency, payout_id)
-                await db.execute("update public.payouts set status='paid',provider_payout_ref=$2,updated_at=now() where id=$1::uuid", payout_id, ref)
-                await ledger.post(db, region, cfg.currency, "payout_paid", "payout", payout_id, f"payout:{payout_id}:paid", "Stripe transfer created",
-                                  ledger.payout_paid(actor.user_id, payload.amount_minor))
-                status = "paid"
-            else:
-                ref = await midtrans_adapter().create_payout(account["provider_account_ref"], payload.amount_minor, payout_id)
-                await db.execute("update public.payouts set status='pending_provider',provider_payout_ref=$2,updated_at=now() where id=$1::uuid", payout_id, ref)
-                status = "pending_provider"
-        except (ProviderError, ProviderUnavailable, AttributeError) as exc:
-            await db.execute("update public.payouts set status='failed',failure_reason=$2,updated_at=now() where id=$1::uuid", payout_id, str(exc)[:300])
-            await ledger.post(db, region, cfg.currency, "payout_failed_reversal", "payout", payout_id, f"payout:{payout_id}:reversal", "Payout failed",
-                              ledger.payout_failed_reversal(actor.user_id, payload.amount_minor))
-            status = "failed"
-        return {"id": payout_id, "status": status}
+            async with db.transaction():
+                out = await db.fetchval("select public.payout_request($1,$2,$3)", region, payload.amount_minor, _hash(f"{actor.user_id}:{key}"))
+        except PAYOUT_DB_ERRORS as exc:
+            raise _payout_error(exc) from exc
+        return {**_loads(out), "notice": "Your payout is queued for finance review. The amount is reserved from your payable balance until it is paid, "
+                                         "rejected or cancelled."}
+
+    @r.post("/payouts/{payout_id}/cancel")
+    async def cancel_payout(payout_id: UUID, actor: Actor = Depends(require_actor), db=Depends(db_connection)):
+        await require_permission(db, actor, "freelancer.payout.manage")
+        try:
+            async with db.transaction():
+                out = await db.fetchval("select public.payout_cancel($1::uuid)", payout_id)
+        except PAYOUT_DB_ERRORS as exc:
+            raise _payout_error(exc) from exc
+        return _loads(out)
 
     @r.get("/payouts")
     async def list_payouts(actor: Actor = Depends(require_actor), db=Depends(db_connection)):
         await require_permission(db, actor, "freelancer.payout.manage")
-        rows = await db.fetch("""select id::text,currency,amount_minor,status,failure_reason,created_at,updated_at from public.payouts
+        rows = await db.fetch("""select id::text,currency,amount_minor,status,failure_reason,decided_reason,requires_second_approval,
+            first_approved_at,approved_at,dispatched_at,paid_at,closed_at,created_at,updated_at from public.payouts
           where freelancer_user_id=$1::uuid and region=$2 order by created_at desc limit 100""", actor.user_id, region)
         return {"items": [{**dict(x), "currency": x["currency"].strip()} for x in rows]}
 
@@ -442,6 +473,12 @@ async def _refund_result(db, refund_id: str, succeeded: bool, provider_ref: str 
     return "refund_failed"
 
 
+async def _payout_reversed(db, payout_id: str, transfer_id: str) -> str:
+    if not re.fullmatch(r"[0-9a-f-]{36}", payout_id):
+        return "ignored"
+    return str(await db.fetchval("select public.payout_provider_reversed($1::uuid,$2)", payout_id, transfer_id))
+
+
 @router.post("/webhooks/stripe")
 async def stripe_webhook(request: Request, stripe_signature: str | None = Header(default=None, alias="Stripe-Signature"), db=Depends(_payments_conn)):
     raw = await request.body()
@@ -469,6 +506,8 @@ async def stripe_webhook(request: Request, stripe_signature: str | None = Header
         status = obj.get("status")
         if status in {"succeeded", "failed", "canceled"}:
             outcome = await _refund_result(db, obj["metadata"]["refund_id"], status == "succeeded", obj.get("id"), str(obj.get("failure_reason") or status))
+    elif event_type == "transfer.reversed" and (obj.get("metadata") or {}).get("payout_id"):
+        outcome = await _payout_reversed(db, str(obj["metadata"]["payout_id"]), str(obj.get("id") or ""))
     elif event_type == "account.updated" and obj.get("id"):
         result = await db.execute("update public.payout_accounts set status=$2,updated_at=now() where provider='stripe' and provider_account_ref=$1",
                                   obj["id"], "active" if obj.get("payouts_enabled") else "pending")
@@ -581,3 +620,163 @@ async def list_reconciliation(region: RegionName, limit: int = Query(default=20,
     await require_permission(db, actor, "finance.payments.read")
     rows = await db.fetch("select id::text,mismatches,result,created_at from public.reconciliation_runs where region=$1 order by created_at desc limit $2", region, limit)
     return {"items": [{**dict(x), "result": json.loads(x["result"]) if isinstance(x["result"], str) else x["result"]} for x in rows]}
+
+
+# --------------------------------------------------------------------------------------------- finance payout queue (§12.5)
+class PayoutReview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: Literal["approved", "rejected"]
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class PayoutPolicyInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    min_amount_minor: int = Field(gt=0, le=10**13)
+    dual_control_threshold_minor: int = Field(gt=0, le=10**13)
+    destination_cooling_off_hours: int = Field(ge=0, le=720)
+
+
+PAYOUT_STATUSES = Literal["queued", "approved", "pending_provider", "paid", "failed", "cancelled", "rejected", "reversed", "requested", "open", "all"]
+
+
+@router.get("/admin/payouts")
+async def admin_payouts(region: RegionName, status: PAYOUT_STATUSES = "open", limit: int = Query(default=50, ge=1, le=200),
+                        actor: Actor = Depends(require_actor), db=Depends(db_connection)):
+    await require_permission(db, actor, "finance.payments.read")
+    statuses = {"open": ["requested", "queued", "approved", "pending_provider"], "all": None}.get(status, [status])
+    rows = await db.fetch("""select p.id::text,p.freelancer_user_id::text,coalesce(nullif(pr.display_name,''),fp.public_handle) payee,p.currency,p.amount_minor,
+        p.status,p.requires_second_approval,p.first_approved_by::text,p.first_approved_at,p.approved_by::text,p.approved_at,p.decided_reason,p.failure_reason,
+        p.dispatched_at,p.paid_at,p.created_at,a.display_hint,a.destination_changed_at,
+        (a.destination_changed_at is not null and a.destination_changed_at>now()-interval '30 days') destination_recently_changed
+      from public.payouts p join public.payout_accounts a on a.id=p.payout_account_id
+      left join public.profiles pr on pr.id=p.freelancer_user_id left join public.freelancer_profiles fp on fp.user_id=p.freelancer_user_id
+      where p.region=$1 and ($2::text[] is null or p.status=any($2::text[])) order by p.created_at desc limit $3""", region, statuses, limit)
+    totals = await db.fetch("select status,count(*)::int n,coalesce(sum(amount_minor),0)::bigint total from public.payouts where region=$1 group by status", region)
+    return {"region": region, "currency": REGIONS[region].currency, "policy": await _payout_policy(db, region), "provider_configured": provider_configured(region),
+            "items": [{**dict(x), "currency": x["currency"].strip(), "own": x["freelancer_user_id"] == actor.user_id} for x in rows],
+            "totals": [dict(x) for x in totals]}
+
+
+@router.post("/admin/payouts/{payout_id}/review")
+async def admin_review_payout(payout_id: UUID, payload: PayoutReview, _rate=Depends(rate_limit("admin.payouts.review", 60, 3600)),
+                              actor: Actor = Depends(require_actor), db=Depends(db_connection)):
+    await require_permission(db, actor, "finance.payments.manage")
+    require_recent_mfa(actor)
+    try:
+        async with db.transaction():
+            out = await db.fetchval("select public.payout_review($1::uuid,$2,$3)", payout_id, payload.decision, payload.reason)
+    except PAYOUT_DB_ERRORS as exc:
+        raise _payout_error(exc) from exc
+    return _loads(out)
+
+
+async def _locked_payout(db, payout_id: UUID) -> dict:
+    row = await db.fetchrow("""select p.id::text,p.freelancer_user_id::text,p.region,p.currency,p.amount_minor,p.status,p.provider_payout_ref,
+        a.provider_account_ref,a.status account_status from public.payouts p join public.payout_accounts a on a.id=p.payout_account_id
+      where p.id=$1::uuid for update of p""", payout_id)
+    if not row:
+        raise HTTPException(404, "Payout not found")
+    return {**dict(row), "currency": row["currency"].strip()}
+
+
+async def _payout_failed(db, p: dict, reason: str) -> None:
+    await db.execute("update public.payouts set status='failed',failure_reason=$2,closed_at=now(),updated_at=now() where id=$1::uuid", p["id"], reason[:300])
+    await ledger.post(db, p["region"], p["currency"], "payout_failed_reversal", "payout", p["id"], f"payout:{p['id']}:reversal", "Payout failed at provider",
+                      ledger.payout_failed_reversal(p["freelancer_user_id"], int(p["amount_minor"])))
+    await db.execute("select public.payout_notify($1::uuid,'payout.failed')", p["id"])
+
+
+async def _payout_paid(db, p: dict, ref: str | None) -> None:
+    await db.execute("""update public.payouts set status='paid',provider_payout_ref=coalesce($2,provider_payout_ref),paid_at=now(),closed_at=now(),
+      updated_at=now() where id=$1::uuid""", p["id"], ref)
+    await ledger.post(db, p["region"], p["currency"], "payout_paid", "payout", p["id"], f"payout:{p['id']}:paid", "Provider confirmed payout",
+                      ledger.payout_paid(p["freelancer_user_id"], int(p["amount_minor"])))
+    await db.execute("select public.payout_notify($1::uuid,'payout.paid')", p["id"])
+
+
+@router.post("/admin/payouts/{payout_id}/dispatch")
+async def admin_dispatch_payout(payout_id: UUID, _rate=Depends(rate_limit("admin.payouts.dispatch", 30, 3600)),
+                                actor: Actor = Depends(require_actor), db=Depends(db_connection)):
+    """Send an approved payout to the provider. Stripe transfers carry the payout id as idempotency key, so a retry cannot pay twice."""
+    await require_permission(db, actor, "finance.payments.manage")
+    require_recent_mfa(actor)
+    try:
+        p = await _locked_payout(db, payout_id)
+        if p["status"] != "approved":
+            raise HTTPException(409, "Only an approved payout can be sent to the provider")
+        if p["freelancer_user_id"] == actor.user_id:
+            raise HTTPException(403, "The payee cannot dispatch their own payout")
+        if p["account_status"] != "active":
+            raise HTTPException(409, "The payout account is no longer active")
+        try:
+            if p["region"] == "international":
+                adapter = stripe_adapter()
+                if not adapter:
+                    raise ProviderUnavailable("Stripe is not configured")
+                ref = await adapter.transfer(p["provider_account_ref"], int(p["amount_minor"]), p["currency"], p["id"])
+                await db.execute("update public.payouts set status='pending_provider',provider_payout_ref=$2,dispatched_by=$3::uuid,dispatched_at=now(),updated_at=now() where id=$1::uuid",
+                                 p["id"], ref, actor.user_id)
+                await _payout_paid(db, p, ref)
+                return {"id": p["id"], "status": "paid", "notice": "Stripe transfer created to the payee's connected account."}
+            adapter = midtrans_adapter()
+            if not adapter:
+                raise ProviderUnavailable("Midtrans is not configured")
+            ref = await adapter.create_payout(p["provider_account_ref"], int(p["amount_minor"]), p["id"])
+        except ProviderUnavailable as exc:
+            raise HTTPException(503, "The payment provider is not configured. The payout stays approved; nothing was sent.") from exc
+        except (ProviderError, AttributeError) as exc:
+            await _payout_failed(db, p, str(exc))
+            return {"id": p["id"], "status": "failed", "notice": "The provider rejected the payout; the amount was returned to the payee's payable balance."}
+        await db.execute("update public.payouts set status='pending_provider',provider_payout_ref=$2,dispatched_by=$3::uuid,dispatched_at=now(),updated_at=now() where id=$1::uuid",
+                         p["id"], ref, actor.user_id)
+        await db.execute("select public.payout_notify($1::uuid,'payout.processing')", p["id"])
+        return {"id": p["id"], "status": "pending_provider", "notice": "Submitted to Midtrans Iris. Use status sync to confirm completion."}
+    except PAYOUT_DB_ERRORS as exc:
+        raise _payout_error(exc) from exc
+
+
+@router.post("/admin/payouts/{payout_id}/sync")
+async def admin_sync_payout(payout_id: UUID, _rate=Depends(rate_limit("admin.payouts.sync", 120, 3600)),
+                            actor: Actor = Depends(require_actor), db=Depends(db_connection)):
+    """Read the provider's payout status (Midtrans Iris) and record paid/failed. Never marks a payout paid without provider confirmation."""
+    await require_permission(db, actor, "finance.payments.manage")
+    p = await _locked_payout(db, payout_id)
+    if p["status"] != "pending_provider" or p["region"] != "indonesia" or not p["provider_payout_ref"]:
+        raise HTTPException(409, "Only a Midtrans payout awaiting provider confirmation can be synced")
+    adapter = midtrans_adapter()
+    if not adapter:
+        raise HTTPException(503, "Midtrans is not configured")
+    try:
+        status = (await adapter.payout_status(p["provider_payout_ref"])).lower()
+    except (ProviderError, ProviderUnavailable) as exc:
+        raise HTTPException(502, "Midtrans Iris status is unavailable; nothing was changed") from exc
+    try:
+        if status == "completed":
+            await _payout_paid(db, p, None)
+            return {"id": p["id"], "status": "paid", "provider_status": status}
+        if status in {"failed", "rejected"}:
+            await _payout_failed(db, p, f"midtrans_iris_{status}")
+            return {"id": p["id"], "status": "failed", "provider_status": status}
+    except PAYOUT_DB_ERRORS as exc:
+        raise _payout_error(exc) from exc
+    return {"id": p["id"], "status": "pending_provider", "provider_status": status}
+
+
+@router.get("/admin/payout-policies")
+async def payout_policies(actor: Actor = Depends(require_actor), db=Depends(db_connection)):
+    await require_permission(db, actor, "finance.payments.read")
+    return {"items": [{"region": r, "currency": REGIONS[r].currency, "policy": await _payout_policy(db, r)} for r in REGIONS],
+            "notice": "Without a configured policy every payout needs two finance approvers and no minimum or cooling-off applies."}
+
+
+@router.put("/admin/payout-policies/{region}")
+async def put_payout_policy(region: RegionName, payload: PayoutPolicyInput, actor: Actor = Depends(require_actor), db=Depends(db_connection)):
+    await require_permission(db, actor, "platform.global.manage")
+    require_recent_mfa(actor)
+    try:
+        async with db.transaction():
+            out = await db.fetchval("select public.payout_policy_upsert($1,$2,$3,$4)", region, payload.min_amount_minor,
+                                    payload.dual_control_threshold_minor, payload.destination_cooling_off_hours)
+    except PAYOUT_DB_ERRORS as exc:
+        raise _payout_error(exc) from exc
+    return _loads(out)

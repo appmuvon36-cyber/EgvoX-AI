@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 
 _RAW: list[tuple[str, str]] = [
+    (r"The amount was returned to your payable balance\. Reason: (.+)", r"Jumlahnya dikembalikan ke saldo payable Anda. Alasan: \1"),
     # Dynamic HTTP errors (f-strings in routers)
     (r"Annotation project is (\S+)", r"Project anotasi berstatus \1"),
     (r"Shortlist entry (\S+) is not in a recruitable state", r"Entri shortlist \1 tidak dalam status yang dapat direkrut"),
