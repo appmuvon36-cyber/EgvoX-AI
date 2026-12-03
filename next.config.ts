@@ -47,6 +47,9 @@ const nextConfig: NextConfig = {
     const assetCache = [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=86400' }];
     return [
       { source: '/:path*', headers: SECURITY_HEADERS },
+      // API responses may be fetched by rendering crawlers (robots.txt allows the public read endpoints) but are never
+      // indexed as pages.
+      { source: '/api/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
       { source: '/assets/:path*', headers: assetCache },
       { source: '/images/:path*', headers: assetCache },
       { source: '/:file(icon.svg|apple-touch-icon.png|pwa-192x192.png|pwa-512x512.png|pwa-maskable-512x512.png)', headers: assetCache },
