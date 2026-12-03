@@ -375,3 +375,48 @@ submit path is covered locally by e2e R21: onboarding succeeds and the taxonomy,
 - Checks: tsc, eslint and `next build` OK; CI all 6 jobs success. Railway egvox-web `09a8ef64` and egvox-admin `d4c0996e`
   pinned to `5f8a3cc564e62174e7856ddcfb67cc6707abe66a`, both SUCCESS; `GET /api/auth/mfa-list` without a session → 401.
   No MFA factor was changed in production.
+
+## Security and bug audit 2026-12-03 (commits c6396eb, dd5eb72)
+
+Scope: production read-only probes, Supabase advisors and logs, Railway logs and HTTP metrics, code review of the public
+API surface, BFF proxy, auth cookies, JWT verification, webhooks, client bundles. No production data was written except
+the reviewed migration below; no real transaction or user test was run.
+
+Checked and found in order:
+- Database: every `public` table has RLS; `anon`/`authenticated` have no table grants in `public`; no client-executable
+  SECURITY DEFINER function; the only view (`ledger_account_balances`) is `security_invoker`. `pg_graphql` is not
+  installed (no GraphQL surface). Storage: RLS on all storage tables, no permissive client policies, private buckets
+  private, `egvox-public-content` public with 0 objects.
+- API: 430 routes; only 19 are unauthenticated (health, published content, public catalogs, global config, payment
+  regions, signed provider webhooks). Production responses of the public catalogs/config expose no price, email or
+  phone. Without a session, admin routes return 401 at the API and at the BFF. CORS does not grant foreign origins;
+  BFF login from a foreign origin → 403. Scanner traffic (`.env`, `.git`, `phpinfo`, credential files) → 404 only.
+- Headers on egvox.com, adm.egvox.com, api.egvox.com: CSP, HSTS preload, X-Frame-Options DENY, nosniff,
+  Referrer-Policy, Permissions-Policy. Auth cookies httpOnly + secure + SameSite=Lax, CSRF double-submit on writes.
+- Client bundles (14 production JS chunks) and Expo/web source: no service-role key, provider secret or database URL.
+- Logs: no Postgres ERROR/FATAL in 24 h; API 5xx: 0 in 72 h. The earlier `profiles` permission error (2026-12-02
+  18:10) predates its fix (018184e, 18:39). Auth `GET /factors` 405s predate the MFA hotfix.
+
+Fixed:
+1. Bug — web logged `useAppState must be used inside AppStateProvider` (2026-12-03 03:55, 04:50): Next.js rendered the
+   404 boundary outside the root layout. `app/not-found.tsx` now takes the locale from the URL. Local check: `/x`,
+   `/id/x`, malformed `/%c0%ae` → 404 with the right language, no server error.
+2. Exposure — `api.egvox.com/api/v1/openapi.json` and `/api/v1/docs` served the full API contract publicly. Now off
+   unless `API_DOCS_ENABLED=true`; contract export via `backend/scripts/export_openapi.py`; test added.
+3. Hardening — eight trigger functions in `public` still had PostgreSQL's default PUBLIC EXECUTE. Migration
+   `20261216000400_revoke_client_function_execute` (`66096df235dec0ca34bb47629bee6129`) applied in a guarded DO block;
+   post-check: 0 public functions executable by `anon`/`authenticated`; pgTAP test added.
+
+Checks run: pgTAP 34 files / 636 tests PASS; API e2e 619/619; pytest 267 passed; ruff F clean; static migration
+validation 35 files; tsc, eslint, `next build` OK; CI on dd5eb72: all 6 jobs success (Gitleaks, Semgrep, Trivy, lint/
+typecheck/build, Expo bundles, FastAPI + migration checks). Railway pinned to `dd5eb72a1b9d4cb77704b8c8fb0fc5cb7145558a`:
+egvox-api `ba2ce4b7`, egvox-web `c1b465b6`, egvox-admin `2345f820` — all SUCCESS. Post-deploy: egvox.com, /id 200;
+unknown pages 404; API docs/openapi 404; `/admin/payouts` 401; `mfa-list` 401.
+
+Not done / open:
+- The Claude Security multi-agent scan could not run (Workflow tool unavailable in this session); review was manual.
+- Supabase performance advisors: 191 RLS policies re-evaluate `auth.*()` per row, 290 unindexed foreign keys,
+  83 unused indexes, 33 multiple permissive policies. No security impact; worth a dedicated performance pass before
+  traffic grows.
+- Leaked-password protection remains disabled (owner decision). Hosted Auth settings (signup, password policy, session
+  lifetime) were not readable from here and stay UNVERIFIED per AGENTS.md §14.
