@@ -27,12 +27,14 @@ import {
   Sun,
   Tag,
   UserCheck,
+  Database,
   X,
 } from 'lucide-react';
 import { EgvoXLogo } from '@/packages/design-system';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { AdminHomeView, FinanceAdminView } from './AdminRealModules';
 import { AdminPayoutQueueView } from '@/apps/web/workspace/PaymentsViews';
+import { MasterDataHub } from '@/apps/web/workspace/MasterDataViews';
 import { AdminMediaQueueView } from '@/apps/web/workspace/MediaViews';
 import { AdminCaptureView } from '@/apps/web/workspace/CaptureViews';
 import { DisputesAdminView, PlatformQaView } from '@/apps/web/workspace/QaViews';
@@ -53,7 +55,7 @@ import { FreelancerModerationView } from './FreelancerModerationView';
 import { VendorProjectModerationView } from './VendorProjectModerationView';
 import { egvoxAuth, egvoxApi } from '@/lib/egvox-api';
 export type AdminModuleId = 'dashboard' | 'content' | 'freelancer_network' | 'vendor_projects' | 'verification' | 'moderation' | 'projects'
-  | 'orders' | 'ops_monitor' | 'media_qa' | 'annotation_oversight' | 'enterprise' | 'finance' | 'rights' | 'disputes' | 'analytics' | 'audit' | 'config' | 'security';
+  | 'orders' | 'ops_monitor' | 'media_qa' | 'annotation_oversight' | 'enterprise' | 'finance' | 'rights' | 'disputes' | 'analytics' | 'audit' | 'config' | 'master_data' | 'security';
 
 // Public site origin (build-time public value); the console itself is served from the internal host.
 const PUBLIC_SITE = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '');
@@ -81,6 +83,7 @@ const ADMIN_NAV_ITEMS: {
   { id: 'disputes', labelId: 'Disputes & Cases', labelEn: 'Disputes & Cases', icon: Scale },
   { id: 'analytics', labelId: 'Laporan & Analitik', labelEn: 'Reports & Analytics', icon: BarChart3 },
   { id: 'audit', labelId: 'Audit Log', labelEn: 'Audit Log', icon: Lock },
+  { id: 'master_data', labelId: 'Data Master', labelEn: 'Master Data', icon: Database },
   { id: 'config', labelId: 'Konfigurasi Sistem', labelEn: 'System Configuration', icon: Settings },
   { id: 'security', labelId: 'Keamanan & MFA', labelEn: 'Security & MFA', icon: ShieldAlert },
 ];
@@ -513,6 +516,8 @@ export const SuperAdminPortal: React.FC<{
             <div className="space-y-4"><ComplianceConsole /><RightsReviewView /></div>
           ) : activeModule === 'verification' || activeModule === 'moderation' ? (
             <UnifiedReviewQueue onOpen={(m) => setActiveModule(m as AdminModuleId)} />
+          ) : activeModule === 'master_data' ? (
+            <MasterDataHub onOpenModule={(m) => setActiveModule(m as AdminModuleId)} />
           ) : activeModule === 'config' ? (
             <div className="space-y-4"><SystemConfigurationView /><GlobalOperationsAdmin /><PlatformAccessAdmin /></div>
           ) : activeModule === 'orders' ? (

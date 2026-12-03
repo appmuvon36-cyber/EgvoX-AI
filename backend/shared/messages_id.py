@@ -898,4 +898,10 @@ MESSAGES_ID: dict[str, str] = {
     'Payout eligibility comes from QA-accepted units released to your payable balance. No accepted work is payable yet.': 'Kelayakan payout berasal dari unit yang diterima QA dan dirilis ke saldo payable Anda. Belum ada pekerjaan diterima yang dapat dibayarkan.',
     'organization_id is required for organization dashboards': 'organization_id wajib untuk dasbor organisasi',
     'You do not have access to this dashboard': 'Anda tidak memiliki akses ke dasbor ini',
+    "Master data entry not found": "Data master tidak ditemukan",
+    "Sensitive taxonomy entries are kept for policy history; deactivate them instead": "Entri taksonomi sensitif disimpan untuk riwayat kebijakan; nonaktifkan saja, jangan dihapus",
+    "Taxonomy keys are node ids": "Kunci taksonomi harus berupa ID node",
+    "The change violates a master data rule": "Perubahan melanggar aturan data master",
+    "This entry is in use; deactivate it instead of deleting": "Entri ini sedang dipakai; nonaktifkan saja, jangan dihapus",
+    "You do not have authority to manage this master data": "Anda tidak berwenang mengelola data master ini",
 }
