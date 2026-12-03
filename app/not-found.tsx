@@ -3,11 +3,13 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Compass } from 'lucide-react';
-import { useAppState } from '@/lib/hooks/useAppState';
+import { usePathname } from 'next/navigation';
 
 export default function NotFoundPage() {
-  const { locale } = useAppState();
-  const isId = locale === 'id';
+  // Self-contained: Next.js can render this boundary outside the root layout (and its AppStateProvider),
+  // so the locale comes from the URL instead of app state.
+  const pathname = usePathname() || '';
+  const isId = pathname === '/id' || pathname.startsWith('/id/');
 
   return (
     <div className="mx-auto max-w-xl px-4 py-20 text-center space-y-5">
