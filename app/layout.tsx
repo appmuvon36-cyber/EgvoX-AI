@@ -110,7 +110,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         suppressHydrationWarning
         className="min-h-screen flex flex-col bg-[var(--egvox-bg-canvas)] text-[var(--egvox-text-primary)] antialiased"
       >
-        <AppStateProvider>
+        <AppStateProvider initialLocale={lang}>
           <SiteHeader />
           <main className="flex-1">{children}</main>
           <SiteFooter />

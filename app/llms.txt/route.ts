@@ -1,12 +1,18 @@
 import { SITE_URL } from '@/lib/seo';
 import { fetchTaxonomy } from '@/lib/server-public-api';
+import { fetchPublishedContentList } from '@/lib/server-public-content';
 
 // llms.txt (https://llmstxt.org): a plain-language map of public EgvoX pages for AI answer engines (GEO).
 // Static product description plus the live approved taxonomy; no counts, prices or unverifiable claims.
-export const revalidate = 3600;
+// Rendered per request (upstream fetches are cached for 5 minutes): a build-time snapshot would freeze an empty taxonomy.
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const taxonomy = await fetchTaxonomy();
+  const [taxonomy, faqEn, resourcesEn] = await Promise.all([fetchTaxonomy(), fetchPublishedContentList('faq', 'en'), fetchPublishedContentList('resource', 'en')]);
+  const oneLine = (t: string) => t.replace(/\s+/g, ' ').trim();
+  // Only published CMS records; sections are omitted entirely when nothing is published.
+  const faq = faqEn.filter((f) => f.title && f.body).map((f) => `### ${oneLine(f.title)}\n${oneLine(f.body)}`).join('\n\n');
+  const resources = resourcesEn.map((r) => `- [${oneLine(r.title)}](${SITE_URL}/resources/${encodeURIComponent(r.slug)})${r.summary ? ': ' + oneLine(r.summary) : ''}`).join('\n');
   const categories = taxonomy.length
     ? taxonomy.map((d) => `- [${d.label_en} / ${d.label_id}](${SITE_URL}/categories/${d.slug})`).join('\n')
     : '- Category list is temporarily unavailable.';
@@ -39,7 +45,7 @@ ${categories}
 
 ## Resources
 - [Resources & help center](${SITE_URL}/resources)
-- [Sitemap](${SITE_URL}/sitemap.xml)
-`;
+${resources ? resources + '\n' : ''}- [Sitemap](${SITE_URL}/sitemap.xml)
+${faq ? '\n## Frequently asked questions\n\n' + faq + '\n' : ''}`;
   return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
 }

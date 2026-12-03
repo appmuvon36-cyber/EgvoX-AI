@@ -43,6 +43,7 @@ import { dictionaries } from '@/packages/localization/dictionaries';
 import { validateEnterpriseInquiry } from '@/packages/validation-schemas';
 import { CountrySelect, DomainCategorySelect, InquirySpecificationFields, emptyInquirySpec } from '@/apps/web/shared/OnboardingFields';
 import { useAppState } from '@/lib/hooks/useAppState';
+import { LandingImage } from './LandingImage';
 
 const ANNOTATION_EXAMPLES = [
   {
@@ -294,7 +295,7 @@ const INDUSTRY_SECURITY_CONTROLS = [
   },
 ];
 
-export const CorporateLandingView: React.FC = () => {
+export const CorporateLandingView: React.FC<{ initialFaq?: PublicContentDTO[] }> = ({ initialFaq = [] }) => {
   const {
     locale,
   } = useAppState();
@@ -325,7 +326,8 @@ export const CorporateLandingView: React.FC = () => {
   const [inquirySubmitted, setInquirySubmitted] = useState(false);
   const [inquirySubmitting, setInquirySubmitting] = useState(false);
   const [inquirySubmitError, setInquirySubmitError] = useState('');
-  const [cmsFaq, setCmsFaq] = useState<PublicContentDTO[]>([]);
+  // Published FAQ is server-rendered (initialFaq) so search and AI crawlers read it without JavaScript; the client refreshes it.
+  const [cmsFaq, setCmsFaq] = useState<PublicContentDTO[]>(initialFaq);
   const [cmsLanding, setCmsLanding] = useState<PublicContentDTO[]>([]);
 
   const landingIntro = cmsLanding.find((item) => item.slug === 'public-introduction');
@@ -446,7 +448,9 @@ export const CorporateLandingView: React.FC = () => {
                 <span className="absolute left-3 top-3 z-20 rounded-md bg-black/65 px-2 py-1 text-[10px] font-semibold text-white">
                   {locale === 'id' ? 'Ilustrasi visual · bukan data produksi' : 'Illustrative visual · not production data'}
                 </span>
-                <img
+                <LandingImage
+                  priority
+                  sizes="(min-width: 1024px) 50vw, 100vw"
                   src="/images/capture_cooking_pov_1795676769816.jpg"
                   alt="Egocentric cooking video capture sample with data annotation overlay"
                   referrerPolicy="no-referrer"
@@ -989,7 +993,8 @@ export const CorporateLandingView: React.FC = () => {
                   }`}
                 >
                   <span className="relative block aspect-[16/10] bg-[#102326] overflow-hidden">
-                    <img
+                    <LandingImage
+                      sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
                       src={catEx.image}
                       alt={locale === 'id' ? catEx.titleId : catEx.titleEn}
                       referrerPolicy="no-referrer"
@@ -1036,7 +1041,8 @@ export const CorporateLandingView: React.FC = () => {
           <div className="grid gap-6 lg:gap-8 lg:grid-cols-12 items-start">
             <div className="lg:col-span-7 min-w-0">
               <div className="relative overflow-hidden rounded-2xl border border-[var(--egvox-border-default)] bg-[#102326] aspect-[16/9]">
-                <img
+                <LandingImage
+                  sizes="(min-width: 1024px) 58vw, 100vw"
                   src={activeAnnotation.image}
                   alt={locale === 'id' ? activeAnnotation.titleId : activeAnnotation.titleEn}
                   referrerPolicy="no-referrer"
@@ -1099,7 +1105,8 @@ export const CorporateLandingView: React.FC = () => {
                         className="overflow-hidden rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)]"
                       >
                         <div className="relative h-20 bg-[#102326] overflow-hidden">
-                          <img
+                          <LandingImage
+                            sizes="(min-width: 1024px) 15vw, 50vw"
                             src={ann.image}
                             alt={ann.name}
                             referrerPolicy="no-referrer"
@@ -1700,10 +1707,11 @@ export const CorporateLandingView: React.FC = () => {
                     {inquiryErrors.domainCategory && <p className="mt-1 text-xs text-[#C43D3D]">{inquiryErrors.domainCategory}</p>}
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--egvox-text-primary)]">
+                    <label htmlFor="inquiry-volume" className="block text-xs font-semibold text-[var(--egvox-text-primary)]">
                       {locale === 'id' ? 'Estimasi Volume / Durasi (Per Jam) *' : 'Estimated Volume (Hours) *'}
                     </label>
                     <select
+                      id="inquiry-volume"
                       value={estimatedVolume}
                       onChange={(e) => setEstimatedVolume(e.target.value)}
                       className="mt-1 w-full rounded-lg border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] px-3.5 py-2.5 text-sm focus:border-[#027F86] focus:outline-none"
@@ -1726,10 +1734,11 @@ export const CorporateLandingView: React.FC = () => {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--egvox-text-primary)]">
+                    <label htmlFor="inquiry-delivery-format" className="block text-xs font-semibold text-[var(--egvox-text-primary)]">
                       {locale === 'id' ? 'Format Delivery & Anotasi *' : 'Delivery & Annotation Format *'}
                     </label>
                     <select
+                      id="inquiry-delivery-format"
                       value={deliveryFormat}
                       onChange={(e) => setDeliveryFormat(e.target.value)}
                       className="mt-1 w-full rounded-lg border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] px-3.5 py-2.5 text-sm focus:border-[#027F86] focus:outline-none"

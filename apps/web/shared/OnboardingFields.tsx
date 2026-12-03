@@ -1,7 +1,7 @@
 'use client';
 // Shared onboarding / intake fields in the existing Web PWA visual language: searchable country select (all ISO 3166-1
 // countries, localized names), hierarchical activity picker (FastAPI taxonomy) and multi-select chip groups.
-import React, { useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useId, useMemo, useState, useSyncExternalStore } from 'react';
 
 // Country names come from the browser's Intl data, which can differ from the server's ICU build; render them only on
 // the client so hydration never mismatches.
@@ -20,10 +20,12 @@ export function CountrySelect({ value, onChange, locale, label: text, required =
   const all = useMemo(() => (mounted ? countryOptions(locale) : []), [locale, mounted]);
   const list = useMemo(() => { const n = q.trim().toLowerCase(); return n ? all.filter((c) => c.name.toLowerCase().includes(n) || c.code.toLowerCase() === n) : all; }, [all, q]);
   const selected = all.find((c) => c.code === value);
+  const autoId = useId();
+  const selectId = id || autoId;
   return <div className="block text-xs font-semibold">
-    <label htmlFor={id}>{text}</label>
+    <label htmlFor={selectId}>{text}</label>
     <input aria-label={isId ? 'Cari negara' : 'Search country'} value={q} onChange={(e) => setQ(e.target.value)} placeholder={isId ? 'Cari negara…' : 'Search countries…'} className={inputCls} />
-    <select id={id} required={required} value={value} onChange={(e) => { onChange(e.target.value); setQ(''); }} size={q ? Math.min(6, Math.max(2, list.length)) : 1} className={inputCls}>
+    <select id={selectId} required={required} value={value} onChange={(e) => { onChange(e.target.value); setQ(''); }} size={q ? Math.min(6, Math.max(2, list.length)) : 1} className={inputCls}>
       {!value ? <option value="">{isId ? 'Pilih negara' : 'Select a country'}</option> : null}
       {selected && !list.some((c) => c.code === value) ? <option value={selected.code}>{selected.name}</option> : null}
       {list.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { CorporateLandingView } from '@/apps/web/corporate-site/CorporateLandingView';
-import { fetchPublishedContent } from '@/lib/server-public-content';
-import { pageMetadata, seoLocale } from '@/lib/seo';
+import { fetchPublishedContent, fetchPublishedContentList } from '@/lib/server-public-content';
+import { JsonLd } from '@/lib/seo-detail';
+import { SITE_URL, pageMetadata, seoLocale } from '@/lib/seo';
 
 type HomeProps = { searchParams: Promise<{ locale?: string }> };
 
@@ -22,6 +23,20 @@ export async function generateMetadata({ searchParams }: HomeProps): Promise<Met
   });
 }
 
-export default function HomePage() {
-  return <CorporateLandingView />;
+// FAQPage structured data is emitted only from published CMS FAQ records that are also rendered on the page.
+export default async function HomePage({ searchParams }: HomeProps) {
+  const locale = seoLocale((await searchParams).locale);
+  const faq = (await fetchPublishedContentList('faq', locale)).filter((item) => item.title && item.body);
+  return (
+    <>
+      {faq.length ? (
+        <JsonLd data={{
+          '@context': 'https://schema.org', '@type': 'FAQPage', '@id': SITE_URL + (locale === 'id' ? '/id' : '') + '/#faq',
+          inLanguage: locale,
+          mainEntity: faq.map((item) => ({ '@type': 'Question', name: item.title, acceptedAnswer: { '@type': 'Answer', text: item.body } })),
+        }} />
+      ) : null}
+      <CorporateLandingView initialFaq={faq} />
+    </>
+  );
 }

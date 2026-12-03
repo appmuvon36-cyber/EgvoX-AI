@@ -108,3 +108,17 @@ export async function freelancerJsonLd(handle: string, locale: SeoLocale) {
     ],
   };
 }
+
+/** CollectionPage + BreadcrumbList for public catalog pages (no item counts or prices; the list itself is live). */
+export function catalogJsonLd(locale: SeoLocale, path: string, name: string, description: string) {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage', '@id': SITE_URL + localePath(path, locale) + '#page', url: SITE_URL + localePath(path, locale),
+        name, description, inLanguage: locale, isPartOf: { '@id': SITE_URL + '/#website' }, publisher: { '@id': SITE_URL + '/#organization' },
+      },
+      crumbs(locale, [['EgvoX', '/'], ['Marketplace', '/marketplace'], [name, path]]),
+    ],
+  };
+}

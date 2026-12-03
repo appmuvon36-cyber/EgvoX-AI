@@ -2,17 +2,17 @@ import type {NextConfig} from 'next';
 
 // Phase 20 security headers for every page and BFF response. Scripts and styles are first-party only ('unsafe-inline' is
 // required by the Next.js runtime bootstrap); browsers talk only to this origin plus Supabase Storage (signed media and
-// resumable uploads). Pages cannot be framed, and device features the web app never uses (camera, microphone,
+// resumable uploads). Cloudflare Web Analytics (injected at the edge, cookieless) may load its beacon. Pages cannot be framed, and device features the web app never uses (camera, microphone,
 // geolocation, payment, USB) are disabled.
 const isDev = process.env.NODE_ENV !== 'production';
 const CSP = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
+  `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https://*.supabase.co",
   "font-src 'self' data:",
-  `connect-src 'self' https://*.supabase.co${isDev ? ' ws: http://localhost:*' : ''}`,
+  `connect-src 'self' https://*.supabase.co https://cloudflareinsights.com${isDev ? ' ws: http://localhost:*' : ''}`,
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "frame-src 'none'",
@@ -37,10 +37,14 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,
+  // Render page metadata (title, description, canonical, hreflang, Open Graph) in the initial <head> for every client
+  // instead of streaming it into <body>. Search engines and AI answer engines that are not on Next.js' bot list, and
+  // audit tools, otherwise miss the tags.
+  htmlLimitedBots: /.*/,
   images: { formats: ['image/avif', 'image/webp'] },
   async headers() {
     // Long-lived caching for static public assets (fingerprinted _next/static is already immutable).
-    const assetCache = [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }];
+    const assetCache = [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=86400' }];
     return [
       { source: '/:path*', headers: SECURITY_HEADERS },
       { source: '/assets/:path*', headers: assetCache },

@@ -325,16 +325,18 @@ function getThemeClient(): 'light' | 'dark' {
   return memoryTheme;
 }
 
-const getLocaleServer = (): Locale => 'en';
 const getThemeServer = (): 'light' | 'dark' => 'light';
 
-export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({
+// initialLocale comes from the request URL (root layout, x-egvox-locale) so server-rendered HTML for /id/* is already
+// Bahasa Indonesia. Crawlers that do not run JavaScript, including most AI answer-engine crawlers, see the right language.
+export const AppStateProvider: React.FC<{ children: React.ReactNode; initialLocale?: Locale }> = ({
   children,
+  initialLocale = 'en',
 }) => {
   const locale = useSyncExternalStore(
     subscribeClientPrefs,
     getLocaleClient,
-    getLocaleServer
+    () => initialLocale
   );
   const theme = useSyncExternalStore(
     subscribeClientPrefs,
