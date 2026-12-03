@@ -442,3 +442,41 @@ Checks run (2026-12-03):
 - Hosted read-only simulation inside a rolled-back transaction as the affected freelancer (role `egvox_api`, JWT claims):
   scope `freelancer` returned without error.
 - No application code changed, so the Railway services were not redeployed.
+
+## SEO / GEO performance pass 2026-12-03 (commit 6940a29)
+
+Audit tools: Lighthouse 12 (mobile, headless Chromium), Playwright DOM inspection, curl against production public pages.
+
+Findings before the change:
+- Page metadata (description, canonical, hreflang, OG) was streamed into `<body>`; Lighthouse reported "no meta
+  description" (SEO 92) and crawlers outside the Next.js bot list could miss it.
+- `/id/*` server HTML rendered English body content (client locale snapshot defaulted to `en` on the server); only the
+  metadata was Indonesian. Crawlers that do not execute JavaScript saw English duplicates on Indonesian URLs.
+- Landing illustrations were 0.84–0.95 MB JPEGs without responsive sizes or lazy loading (`/id` LCP 11.0 s).
+- `llms.txt` was a build-time snapshot with "Category list is temporarily unavailable".
+- CSP blocked the Cloudflare Web Analytics beacon injected at the edge (console errors).
+- Two inquiry selects and the country select had no associated label.
+
+Changes: `htmlLimitedBots: /.*/`; root layout passes the URL locale to `AppStateProvider`; home page server-renders
+published CMS FAQ and emits FAQPage JSON-LD from those records only; catalogs emit CollectionPage + BreadcrumbList;
+`llms.txt` is per request and lists published resources/FAQ; WebP 480/960/1376 variants plus recompressed JPEG fallback,
+intrinsic size, lazy loading, hero `fetchpriority=high`; CSP allows `static.cloudflareinsights.com` (script) and
+`cloudflareinsights.com` (connect); image cache 30 days; select labels.
+
+Checks run: `tsc --noEmit`, `eslint --quiet`, `next build` OK; local standalone server confirmed metadata in `<head>`,
+Indonesian SSR on `/id`, JSON-LD types. CI on 6940a29: all 6 jobs success. Railway web `24090690` and admin `fce467c7`
+SUCCESS pinned to `6940a290f2cc04035e127716bf3a85215f0b025b`.
+
+Lighthouse after deploy (mobile):
+
+| URL | Performance | Accessibility | Best practices | SEO | LCP |
+|---|---|---|---|---|---|
+| / | 90 | 96 | 96 | 100 | 2.6 s |
+| /id | 99 | 96 | 96 | 100 | 1.4 s |
+| /marketplace/services | 99 | 96 | 96 | 100 | 1.1 s |
+| /id/marketplace/projects | 98 | 96 | 96 | 100 | 0.9 s |
+
+Open items: colour contrast of the brand accent colours (#FC840E, #027F86 on light backgrounds) is below WCAG AA on small
+text; changing them alters the approved visual language, so it needs an owner/design decision. The remaining console
+error in the audit is this container's proxy refusing the Cloudflare beacon host, not a site error. Search Console and
+Bing Webmaster verification/sitemap submission are owner actions and are UNVERIFIED.
