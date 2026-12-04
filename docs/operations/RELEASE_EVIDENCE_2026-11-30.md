@@ -543,3 +543,17 @@ the remaining inline-styled disabled buttons.
 Checks: `tsc --noEmit`, `eslint --quiet`, `next build` OK; CI 6/6 success; Railway web `31521678` and admin `f8d85579`
 SUCCESS pinned to `e4fa76a9dc205d27241d6dac36ee037643a730f7`. Not verified with a signed-in production session (no
 real-user testing); the owner is asked to re-check on the device that reported the issue.
+
+### Fix 2026-12-04: reminder email failed (commit 9b6cb1e)
+
+First production reminder recorded `failed / provider_delivery_failed`. Railway DNS logs at the send time show the API
+resolving `smtp_resend.com` (underscore; NXDOMAIN) — the `SMTP_HOST` value has a typo; Resend's host is
+`smtp.resend.com`. Railway documentation also states outbound SMTP is only available on the Pro plan and above.
+Change: delivery uses the Resend HTTPS API (port 443) when `RESEND_API_KEY` is set, or when Resend SMTP credentials are
+configured (`SMTP_USERNAME=resend`, password = Resend API key); otherwise SMTP. Failure codes are now
+`provider_unreachable` / `provider_auth_failed` / `provider_rejected_message` / `provider_delivery_failed`; provider
+responses are never stored. Release readiness reports either transport.
+Checks: backend pytest 280 passed (new `test_email_transport.py`), ruff F OK; CI 6/6 success; Railway api `01363a45`
+SUCCESS pinned to `9b6cb1eef36d33beeccdf4688efe064860462cad`. Owner action: correct `SMTP_HOST` and, unless
+`SMTP_USERNAME` is `resend`, set `RESEND_API_KEY`; then send one reminder and check its recorded email status.
+End-to-end delivery from the API remains UNVERIFIED until then.
