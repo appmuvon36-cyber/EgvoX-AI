@@ -527,3 +527,19 @@ domain `egvox.com` is verified with sending enabled, and Supabase Auth confirmat
 No API-originated email (invitation or reminder) has been attempted yet, so end-to-end delivery from the API remains
 UNVERIFIED until the first real reminder/invitation; its outcome will be recorded in `admin_reminders` /
 `organization_invitation_deliveries`.
+
+### Fix 2026-12-04: verification upload, signed-in navbar, disabled controls (commit e4fa76a)
+
+Owner report (mobile): the "Upload document" button on `/id/account/verification` could not be tapped, and the navbar
+still offered "Sign in"/"Join" after signing in. Causes: the upload button was disabled until a file was chosen but had
+no disabled styling, and the native file input rendered as plain text; `SiteHeader` never checked the session.
+Changes: visible file-picker control with the chosen file name, the only open case preselected, only draft/submitted
+cases listed (the states the API accepts), a hint explaining why the button is disabled, progress state; `SiteHeader`
+reads `/api/auth/session` (one refresh attempt when a session cookie exists) and shows "My Workspace"/"Sign out" when
+signed in; global base styles make every disabled button look disabled and give native file pickers a visible button.
+Button audit: 150 web/admin files scanned; no `href="#"` dead links; buttons without handlers were false positives
+(handlers after an arrow function); shared button classes already style the disabled state, and the global rule covers
+the remaining inline-styled disabled buttons.
+Checks: `tsc --noEmit`, `eslint --quiet`, `next build` OK; CI 6/6 success; Railway web `31521678` and admin `f8d85579`
+SUCCESS pinned to `e4fa76a9dc205d27241d6dac36ee037643a730f7`. Not verified with a signed-in production session (no
+real-user testing); the owner is asked to re-check on the device that reported the issue.
