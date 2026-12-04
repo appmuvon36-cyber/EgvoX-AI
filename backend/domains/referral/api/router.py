@@ -35,6 +35,7 @@ MESSAGES: dict[str, tuple[int, str]] = {
     "a referral code must be applied before your first approved work": (422, "A referral code must be applied before your first approved work"),
     "account is not active": (403, "Account is not active"),
     "IDR amounts must be whole rupiah": (422, "IDR amounts must be whole rupiah"),
+    "referral bonuses are paid in USD under the global program": (422, "Referral bonuses are paid in USD under the global program"),
     "milestone thresholds must increase": (422, "Milestone thresholds must increase"),
     "add at least one milestone": (422, "Add at least one milestone"),
     "only draft referral programs can be edited": (409, "Only draft referral programs can be edited"),
@@ -125,7 +126,8 @@ class MilestoneInput(BaseModel):
 class ProgramInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: UUID | None = None
-    region: Literal["indonesia", "international"]
+    # One global USD program (ADR-0004 revision 1): Indonesian freelancers earn the same USD bonuses.
+    region: Literal["international"] = "international"
     attribution_window_days: int = Field(ge=1, le=365)
     terms_summary: str = Field(default="", max_length=2000)
     milestones: list[MilestoneInput] = Field(min_length=1, max_length=10)

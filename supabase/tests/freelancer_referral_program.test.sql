@@ -25,7 +25,8 @@ select ok(not has_function_privilege('authenticated','public.referral_claim(text
   and has_function_privilege('egvox_api','public.referral_overview()','EXECUTE'),'Referral functions are server-only; evaluation is internal');
 select is((select count(*)::int from public.referral_programs),0,'No referral program is seeded');
 
--- Fixtures: A refers B (both Indonesia), C is international, F already has approved work, D is Super Admin.
+-- Fixtures: A refers B (both Indonesia), C is in the US, F already has approved work, D is Super Admin.
+-- One global USD program applies to every freelancer (Atlas Capture parity, ADR-0004 revision 1).
 insert into auth.users(id,email) values('24000000-0000-0000-0000-00000000000a','a@ref.test'),('24000000-0000-0000-0000-00000000000b','b@ref.test'),
  ('24000000-0000-0000-0000-00000000000c','c@ref.test'),('24000000-0000-0000-0000-00000000000d','d@ref.test'),('24000000-0000-0000-0000-00000000000f','f@ref.test');
 update public.profiles set display_name='Ayu Lestari' where id='24000000-0000-0000-0000-00000000000a';
@@ -57,8 +58,8 @@ select pg_temp.accept('24000000-0000-0000-0000-0000000000f1','24000000-0000-0000
 select pg_temp.as_user('24000000-0000-0000-0000-00000000000a'); set local role egvox_api;
 insert into r values('a_code',pg_temp.try($$select to_jsonb(public.referral_my_code())$$)),
  ('a_code_again',pg_temp.try($$select to_jsonb(public.referral_my_code())$$)),
- ('a_save',pg_temp.try($$select to_jsonb(public.referral_program_save(null,'indonesia',30,'',
-    '[{"approved_minutes":60,"referrer_reward_minor":5000000,"referee_reward_minor":5000000}]'::jsonb))$$));
+ ('a_save',pg_temp.try($$select to_jsonb(public.referral_program_save(null,'international',30,'',
+    '[{"approved_minutes":60,"referrer_reward_minor":1000,"referee_reward_minor":1000}]'::jsonb))$$));
 reset role;
 select pg_temp.as_user('24000000-0000-0000-0000-00000000000b'); set local role egvox_api;
 insert into r values('b_claim_noprog',pg_temp.try(format('select public.referral_claim(%L)',(select v#>>'{}' from r where k='a_code'))));
@@ -68,17 +69,17 @@ select ok((select v#>>'{}' ~ '^[A-HJ-NP-Z2-9]{8}$' from r where k='a_code') and 
 select is((select v from r where k='a_save'),'"42501"'::jsonb,'Freelancers cannot configure referral programs');
 select is((select v from r where k='b_claim_noprog'),'"55000"'::jsonb,'Codes cannot be applied while no program is active in the region');
 
--- Super Admin configures and activates the program (Atlas template thresholds, IDR amounts set by the owner).
+-- Super Admin configures and activates the program (Atlas Capture: 1/20/50 approved hours, USD 10/50/100 each side).
 select pg_temp.as_user('24000000-0000-0000-0000-00000000000d'); set local role egvox_api;
 insert into r values('bad_idr',pg_temp.try($$select to_jsonb(public.referral_program_save(null,'indonesia',30,'',
-    '[{"approved_minutes":60,"referrer_reward_minor":150,"referee_reward_minor":0}]'::jsonb))$$));
-insert into r values('prog',pg_temp.try($$select to_jsonb(public.referral_program_save(null,'indonesia',30,'Owner terms summary',
-    '[{"approved_minutes":60,"referrer_reward_minor":15000000,"referee_reward_minor":15000000},
-      {"approved_minutes":1200,"referrer_reward_minor":75000000,"referee_reward_minor":75000000},
-      {"approved_minutes":3000,"referrer_reward_minor":150000000,"referee_reward_minor":0}]'::jsonb))$$));
+    '[{"approved_minutes":60,"referrer_reward_minor":16500000,"referee_reward_minor":16500000}]'::jsonb))$$));
+insert into r values('prog',pg_temp.try($$select to_jsonb(public.referral_program_save(null,'international',30,'Owner terms summary',
+    '[{"approved_minutes":60,"referrer_reward_minor":1000,"referee_reward_minor":1000},
+      {"approved_minutes":1200,"referrer_reward_minor":5000,"referee_reward_minor":5000},
+      {"approved_minutes":3000,"referrer_reward_minor":10000,"referee_reward_minor":10000}]'::jsonb))$$));
 insert into r values('activate',pg_temp.try(format('select public.referral_program_activate(%L)',(select v#>>'{}' from r where k='prog'))));
 reset role;
-select is((select v from r where k='bad_idr'),'"23514"'::jsonb,'IDR bonuses must be whole rupiah');
+select is((select v from r where k='bad_idr'),'"23514"'::jsonb,'Programs are USD only (no separate rupiah program)');
 select is((select status from public.referral_programs where id=(select (v#>>'{}')::uuid from r where k='prog')),'active','The owner activates the program');
 select throws_ok(format($$update public.referral_program_milestones set referrer_reward_minor=1 where program_id=%L$$,(select v#>>'{}' from r where k='prog')),
   '55000',null,'An activated program is immutable');
@@ -102,7 +103,8 @@ select pg_temp.as_user('24000000-0000-0000-0000-00000000000a'); set local role e
 insert into r values('a_mutual',pg_temp.try(format('select public.referral_claim(%L)',(select v#>>'{}' from r where k='b_code'))));
 reset role;
 select is((select v from r where k='a_own'),'"23514"'::jsonb,'Self-referral is rejected');
-select is((select v from r where k='c_region'),'"23514"'::jsonb,'Codes apply only within the same payment region');
+select ok((select v->>'currency'='USD' and v->>'region'='international' from r where k='c_region'),
+  'Indonesian and other freelancers share the global USD program');
 select is((select v from r where k='f_worked'),'"23514"'::jsonb,'Codes must be applied before the first approved work');
 select ok((select v ? 'id' from r where k='b_claim') and (select v from r where k='b_claim_again')='"23505"'::jsonb,
   'A freelancer applies one code once (case-insensitive)');
@@ -112,9 +114,9 @@ select is((select v from r where k='a_mutual'),'"23514"'::jsonb,'Mutual referral
 select pg_temp.accept('24000000-0000-0000-0000-0000000000b1','24000000-0000-0000-0000-00000000000b',30);
 select is((select count(*)::int from public.referral_rewards),0,'No bonus below the first milestone');
 select pg_temp.accept('24000000-0000-0000-0000-0000000000b2','24000000-0000-0000-0000-00000000000b',40);
-select ok((select count(*)=2 and sum(amount_minor)=30000000 from public.referral_rewards where milestone_sequence=1)
-  and (select balance_minor from public.ledger_account_balances where owner_id='24000000-0000-0000-0000-00000000000a' and account_type='freelancer_payable')=15000000
-  and (select balance_minor from public.ledger_account_balances where owner_id='24000000-0000-0000-0000-00000000000b' and account_type='freelancer_payable')=15000000,
+select ok((select count(*)=2 and sum(amount_minor)=2000 from public.referral_rewards where milestone_sequence=1)
+  and (select balance_minor from public.ledger_account_balances where owner_id='24000000-0000-0000-0000-00000000000a' and account_type='freelancer_payable' and region='international')=1000
+  and (select balance_minor from public.ledger_account_balances where owner_id='24000000-0000-0000-0000-00000000000b' and account_type='freelancer_payable' and region='international')=1000,
   'At the first milestone both referrer and referred freelancer are credited');
 select ok((select count(*)=1 from public.notifications where recipient_user_id='24000000-0000-0000-0000-00000000000a' and event_type='referral.reward.earned'),
   'The referrer is notified');
@@ -126,8 +128,9 @@ select is((select count(*)::int from public.referral_rewards),2,'Reversed items 
 select pg_temp.as_user('24000000-0000-0000-0000-00000000000a'); set local role egvox_api;
 insert into r values('a_over',pg_temp.try('select public.referral_overview()'));
 reset role;
-select ok((select v->'friends'->0->>'first_name'='Budi' and (v->'friends'->0->>'approved_ms')::bigint=65*60000
-   and (v->'friends'->0->>'earned_minor')::bigint=15000000 and v->'friends'->0->'email' is null from r where k='a_over'),
+select ok((select jsonb_array_length(v->'friends')=2 and f->>'first_name'='Budi' and (f->>'approved_ms')::bigint=65*60000
+   and (f->>'earned_minor')::bigint=1000 and f->'email' is null
+   from r, jsonb_array_elements(r.v->'friends') f where r.k='a_over' and f->>'first_name'='Budi'),
   'The referrer sees the friend''s first name and approved-hour progress');
 select pg_temp.as_user('24000000-0000-0000-0000-00000000000d'); set local role egvox_api;
 insert into r values('void',pg_temp.try(format('select public.referral_reward_void(%L,%L)',

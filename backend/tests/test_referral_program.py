@@ -39,6 +39,12 @@ def test_program_validation():
                      milestones=[{"approved_minutes": 60, "referrer_reward_minor": 0, "referee_reward_minor": 0}])
     with pytest.raises(ValidationError):
         ProgramInput(region="mars", attribution_window_days=30, milestones=ATLAS)
+    # One global USD program: a separate rupiah program is rejected, and the region defaults to international.
+    with pytest.raises(ValidationError):
+        ProgramInput(region="indonesia", attribution_window_days=30, milestones=ATLAS)
+    assert ProgramInput(attribution_window_days=30, milestones=ATLAS).region == "international"
+    err = _db_error(Exception("referral bonuses are paid in USD under the global program"))
+    assert err.status_code == 422
 
 
 def test_claim_code_format():

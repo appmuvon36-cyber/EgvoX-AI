@@ -942,4 +942,5 @@ MESSAGES_ID: dict[str, str] = {
     "You do not have authority for this referral action": "Anda tidak memiliki wewenang untuk aksi referral ini",
     "Referral record not found": "Data referral tidak ditemukan",
     "The referral action violates a program rule": "Aksi referral melanggar aturan program",
+    "Referral bonuses are paid in USD under the global program": "Bonus referral dibayar dalam USD melalui program global",
 }

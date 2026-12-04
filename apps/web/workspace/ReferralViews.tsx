@@ -103,7 +103,7 @@ export const FreelancerReferralView: React.FC<{ compact?: boolean; onOpen?: () =
 
   if (!data) return <section className={card}><h2 className="font-bold">{t('Refer a friend', 'Ajak teman')}</h2><div className="mt-3"><Notice error={error} />{!error && <LoadingBlock />}</div></section>;
   const program = data.program;
-  const currency = program?.currency || data.totals[0]?.currency || (data.region === 'indonesia' ? 'IDR' : 'USD');
+  const currency = program?.currency || data.totals[0]?.currency || 'USD';
   const earned = data.totals.reduce((s, x) => s + (x.currency === currency ? x.earned_minor : 0), 0);
   const maxEach = program ? program.milestones.reduce((s, m) => s + m.referrer_reward_minor, 0) : 0;
 
@@ -141,13 +141,14 @@ export const FreelancerReferralView: React.FC<{ compact?: boolean; onOpen?: () =
         <div className="rounded-xl bg-[var(--egvox-bg-subtle)] p-3"><p className="text-[11px] text-[var(--egvox-text-muted)]">{t('Friends referred', 'Teman diajak')}</p><p className="text-xl font-bold tabular-nums">{data.friends.length}</p></div>
         <div className="rounded-xl bg-[var(--egvox-bg-subtle)] p-3"><p className="text-[11px] text-[var(--egvox-text-muted)]">{t('Max per friend (you)', 'Maks. per teman (Anda)')}</p><p className="text-xl font-bold tabular-nums">{program ? formatMinor(maxEach, currency, locale) : '—'}</p></div>
       </div>
+      <p className="mt-3 rounded-xl bg-[var(--egvox-bg-subtle)] px-3 py-2 text-xs text-[var(--egvox-text-secondary)]">{t('Referral bonuses are paid in USD for every freelancer, including Indonesia. They appear in Earnings under International · Stripe · USD and are withdrawn through a Stripe payout account.', 'Bonus referral dibayar dalam USD untuk semua freelancer, termasuk Indonesia. Bonus tampil di Pendapatan pada tab International · Stripe · USD dan ditarik melalui akun payout Stripe.')}</p>
       <div className="mt-3 flex flex-wrap gap-3 text-xs"><Link href="/workspace?tab=earnings" className="font-semibold text-[#027F86] underline">{t('Open earnings & payouts', 'Buka pendapatan & payout')}</Link>
         <button type="button" disabled={busy} className="font-semibold text-[#027F86] underline disabled:opacity-50" onClick={() => void refresh()}>{t('Check for new milestones', 'Periksa milestone baru')}</button></div>
     </section>
 
     <section className={card}><h3 className="font-bold">{t('How it works', 'Cara kerjanya')}</h3>
       <ol className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-        <li className="rounded-xl border p-3"><p className="font-semibold">1. {t('Share your code', 'Bagikan kode Anda')}</p><p className="mt-1 text-xs text-[var(--egvox-text-secondary)]">{t('Send your link or code to friends in your payment region.', 'Kirim tautan atau kode ke teman di wilayah pembayaran yang sama.')}</p></li>
+        <li className="rounded-xl border p-3"><p className="font-semibold">1. {t('Share your code', 'Bagikan kode Anda')}</p><p className="mt-1 text-xs text-[var(--egvox-text-secondary)]">{t('Send your link or code to friends who want to record egocentric video.', 'Kirim tautan atau kode ke teman yang ingin merekam video egosentris.')}</p></li>
         <li className="rounded-xl border p-3"><p className="font-semibold">2. {t('They join and record', 'Teman bergabung dan merekam')}</p><p className="mt-1 text-xs text-[var(--egvox-text-secondary)]">{program ? t(`They apply your code within ${program.attribution_window_days} days of signing up, before their first approved work.`, `Teman memasukkan kode Anda dalam ${program.attribution_window_days} hari sejak mendaftar, sebelum pekerjaan pertamanya disetujui.`) : t('They apply your code after completing their profile.', 'Teman memasukkan kode Anda setelah melengkapi profil.')}</p></li>
         <li className="rounded-xl border p-3"><p className="font-semibold">3. {t('You both get paid', 'Kalian berdua dibayar')}</p><p className="mt-1 text-xs text-[var(--egvox-text-secondary)]">{t('Only video hours accepted by independent QA count. Each milestone pays once.', 'Hanya jam video yang diterima QA independen yang dihitung. Setiap milestone dibayar satu kali.')}</p></li>
       </ol>
@@ -197,14 +198,13 @@ export const ReferralAdminView: React.FC = () => {
   const { t, locale } = useT();
   const [data, setData] = useState<AdminData | null>(null);
   const [error, setError] = useState(''); const [notice, setNotice] = useState(''); const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState<{ id: string | null; region: string; window: string; terms: string; rows: Row[] }>({ id: null, region: 'indonesia', window: '30', terms: '', rows: [{ hours: '', referrer: '', referee: '' }] });
+  const [form, setForm] = useState<{ id: string | null; region: string; window: string; terms: string; rows: Row[] }>({ id: null, region: 'international', window: '30', terms: '', rows: [{ hours: '', referrer: '', referee: '' }] });
   const [reason, setReason] = useState('');
   const load = useCallback(async () => { try { setData(await egvoxApi<AdminData>('/admin/referrals?limit=100')); } catch (e) { setError(errorText(e, t('Unable to load referrals', 'Tidak dapat memuat referral'))); setData(null); } }, [t]);
   useEffect(() => { let active = true; void (async () => { if (active) await load(); })(); return () => { active = false; }; }, [load]);
   const act = async (fn: () => Promise<unknown>, ok: string) => { setBusy(true); setError(''); setNotice(''); try { await fn(); setNotice(ok); await load(); } catch (e) { setError(errorText(e, t('Action failed', 'Aksi gagal'))); } finally { setBusy(false); } };
   const currency = REGION_CURRENCY[form.region];
-  const atlasTemplate = () => setForm({ ...form, rows: [1, 20, 50].map((h, i) => ({ hours: String(h),
-    referrer: form.region === 'international' ? ['10', '50', '100'][i] : '', referee: form.region === 'international' ? ['10', '50', '100'][i] : '' })) });
+  const atlasTemplate = () => setForm({ ...form, rows: [1, 20, 50].map((h, i) => ({ hours: String(h), referrer: ['10', '50', '100'][i], referee: ['10', '50', '100'][i] })) });
   const edit = (p: AdminProgram) => setForm({ id: p.id, region: p.region, window: String(p.attribution_window_days), terms: p.terms_summary,
     rows: p.milestones.map((m) => ({ hours: String(m.approved_minutes / 60), referrer: String(m.referrer_reward_minor / 10 ** minorExponent(p.currency)), referee: String(m.referee_reward_minor / 10 ** minorExponent(p.currency)) })) });
   const save = () => {
@@ -218,7 +218,7 @@ export const ReferralAdminView: React.FC = () => {
   if (!data) return <section className={card}><h2 className="font-bold">{t('Referral program', 'Program referral')}</h2><div className="mt-3"><Notice error={error} />{!error && <LoadingBlock />}</div></section>;
   return <div className="space-y-4">
     <section className={card}><h2 className="font-bold">{t('Referral program (Atlas Capture model)', 'Program referral (model Atlas Capture)')}</h2>
-      <p className="mt-1 text-xs text-[var(--egvox-text-muted)]">{t('Both the referrer and the referred freelancer earn a fixed bonus each time the referred freelancer\'s QA-approved video hours reach a milestone. Bonuses are posted to the ledger and paid out through the normal payout workflow. Programs are not seeded: configure, review and activate one per payment region. Activation and changes require Super Admin with MFA.', 'Pengajak dan freelancer yang diajak sama-sama mendapat bonus tetap setiap kali jam video yang disetujui QA milik freelancer yang diajak mencapai milestone. Bonus diposting ke ledger dan dibayar lewat alur payout biasa. Program tidak diisi otomatis: atur, tinjau, dan aktifkan satu program per wilayah pembayaran. Aktivasi dan perubahan memerlukan Super Admin dengan MFA.')}</p>
+      <p className="mt-1 text-xs text-[var(--egvox-text-muted)]">{t('Both the referrer and the referred freelancer earn a fixed bonus each time the referred freelancer\'s QA-approved video hours reach a milestone. Bonuses are posted to the ledger and paid out through the normal payout workflow. Programs are not seeded: configure, review and activate the global USD program. Activation and changes require Super Admin with MFA.', 'Pengajak dan freelancer yang diajak sama-sama mendapat bonus tetap setiap kali jam video yang disetujui QA milik freelancer yang diajak mencapai milestone. Bonus diposting ke ledger dan dibayar lewat alur payout biasa. Program tidak diisi otomatis: atur, tinjau, dan aktifkan program global USD. Aktivasi dan perubahan memerlukan Super Admin dengan MFA.')}</p>
       <Notice error={error} notice={notice} />
       <div className="mt-3 grid gap-3 sm:grid-cols-4">
         <div className="rounded-xl bg-[var(--egvox-bg-subtle)] p-3"><p className="text-[11px] text-[var(--egvox-text-muted)]">{t('Referrals', 'Referral')}</p><p className="text-xl font-bold tabular-nums">{data.referral_count}</p></div>
@@ -229,11 +229,11 @@ export const ReferralAdminView: React.FC = () => {
 
     <section className={card}><h3 className="font-bold">{form.id ? t('Edit draft program', 'Ubah draf program') : t('New program', 'Program baru')}</h3>
       <div className="mt-2 grid gap-3 sm:grid-cols-3">
-        <label className="text-xs font-semibold">{t('Payment region', 'Wilayah pembayaran')}<select value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} className={input}><option value="indonesia">Indonesia (IDR)</option><option value="international">International (USD)</option></select></label>
+        <div className="text-xs font-semibold">{t('Program scope', 'Cakupan program')}<p className="mt-1 rounded-xl border border-[var(--egvox-border-default)] px-3 py-2.5 font-normal">{t('Global · all freelancers · USD', 'Global · semua freelancer · USD')}</p></div>
         <label className="text-xs font-semibold">{t('Days to apply a code after sign-up', 'Batas hari memasukkan kode setelah daftar')}<input value={form.window} onChange={(e) => setForm({ ...form, window: e.target.value.replace(/\D/g, '').slice(0, 3) })} className={input} inputMode="numeric" /></label>
         <div className="flex items-end"><button type="button" className={secondaryBtn} onClick={atlasTemplate}>{t('Fill Atlas Capture template', 'Isi template Atlas Capture')}</button></div>
       </div>
-      <p className="mt-2 text-[11px] text-[var(--egvox-text-muted)]">{t('Atlas Capture template: 1 / 20 / 50 approved hours, USD 10 / 50 / 100 to each side. For IDR, enter the rupiah amounts yourself.', 'Template Atlas Capture: 1 / 20 / 50 jam disetujui, USD 10 / 50 / 100 untuk masing-masing pihak. Untuk IDR, isi sendiri nominal rupiahnya.')}</p>
+      <p className="mt-2 text-[11px] text-[var(--egvox-text-muted)]">{t('Atlas Capture template: 1 / 20 / 50 approved hours, USD 10 / 50 / 100 to each side. One USD program applies to every freelancer, including Indonesia; bonuses go to the USD earnings balance (Stripe payout).', 'Template Atlas Capture: 1 / 20 / 50 jam disetujui, USD 10 / 50 / 100 untuk masing-masing pihak. Satu program USD berlaku untuk semua freelancer, termasuk Indonesia; bonus masuk ke saldo pendapatan USD (payout Stripe).')}</p>
       <div className="mt-3 space-y-2">{form.rows.map((r, i) => <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
         <label className="text-xs">{t('Approved hours', 'Jam disetujui')}<input value={r.hours} onChange={(e) => setForm({ ...form, rows: form.rows.map((x, j) => j === i ? { ...x, hours: e.target.value } : x) })} className={input} inputMode="decimal" /></label>
         <label className="text-xs">{t('Referrer bonus', 'Bonus pengajak')} ({currency})<input value={r.referrer} onChange={(e) => setForm({ ...form, rows: form.rows.map((x, j) => j === i ? { ...x, referrer: e.target.value } : x) })} className={input} inputMode="decimal" /></label>
@@ -242,7 +242,7 @@ export const ReferralAdminView: React.FC = () => {
       <div className="mt-2 flex flex-wrap gap-2"><button type="button" disabled={form.rows.length >= 10} className={secondaryBtn} onClick={() => setForm({ ...form, rows: [...form.rows, { hours: '', referrer: '', referee: '' }] })}>{t('+ Milestone', '+ Milestone')}</button></div>
       <label className="mt-3 block text-xs font-semibold">{t('Program terms summary shown to freelancers (owner-approved text)', 'Ringkasan syarat program untuk freelancer (teks yang disetujui pemilik)')}<textarea value={form.terms} onChange={(e) => setForm({ ...form, terms: e.target.value.slice(0, 2000) })} className={input + ' min-h-20'} /></label>
       <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={busy || !form.rows.length || !Number(form.window)} className={primaryBtn} onClick={save}>{t('Save draft', 'Simpan draf')}</button>
-        {form.id && <button type="button" className={secondaryBtn} onClick={() => setForm({ id: null, region: form.region, window: '30', terms: '', rows: [{ hours: '', referrer: '', referee: '' }] })}>{t('New program', 'Program baru')}</button>}</div>
+        {form.id && <button type="button" className={secondaryBtn} onClick={() => setForm({ id: null, region: 'international', window: '30', terms: '', rows: [{ hours: '', referrer: '', referee: '' }] })}>{t('New program', 'Program baru')}</button>}</div>
     </section>
 
     <section className={card}><h3 className="font-bold">{t('Programs', 'Program')}</h3>

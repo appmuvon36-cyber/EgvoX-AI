@@ -64,3 +64,20 @@ administrator.
   documented follow-up.
 - Referral bonuses are platform marketing spend paid to freelancers' earnings. Tax treatment and public program terms
   are owner and legal decisions. EgvoX shows the owner's terms summary and does not invent legal text.
+
+## Revision 1 (owner decision, 2026-12-04): one global USD program
+
+The owner chose to match Atlas Capture exactly, including the currency: one referral program in USD for every
+freelancer. Indonesian freelancers earn the same USD 10 / 50 / 100 bonuses (at 1 / 20 / 50 approved hours, each side)
+instead of a separate rupiah program.
+
+- Migration `20261220000100_referral_global_usd`: every freelancer belongs to the `international` referral region, and
+  programs can only be configured for that region. The "same payment region" rule therefore no longer limits who can
+  refer whom.
+- Bonuses are credited to the freelancer's USD (`international`) earnings balance. An Indonesian freelancer keeps
+  rupiah earnings from work in the `indonesia` balance and withdraws USD referral bonuses through a Stripe payout account
+  (Stripe USD payouts are enabled for all countries in the provider capability matrix). Whether Stripe can onboard a
+  given country's account is decided by Stripe at onboarding; this was not tested with a real account.
+- The owner instructed activation of the program with the Atlas Capture values: milestones 60 / 1,200 / 3,000 approved
+  minutes, USD 10 / 50 / 100 to the referrer and to the referred freelancer, and a 30-day window to apply a code after
+  sign-up. The owner has not yet provided program terms text, so the terms summary is left empty.
