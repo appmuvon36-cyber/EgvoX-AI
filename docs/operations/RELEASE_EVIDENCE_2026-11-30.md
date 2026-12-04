@@ -599,3 +599,24 @@ real-user invitation was sent (no real-user testing).
 - Railway deployments pinned to `436d0fc…`, all SUCCESS: api `cdaa7a18-f68b-422a-a05c-f7c0c35b772f`, web `7583df40-b72d-4e7a-9891-5f5152c62a00`, admin `7a3f1539-fc22-4d35-b483-51b1506c77c5`.
 - Email transport re-check (read-only): api service has `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_SSL` and `SMTP_USE_STARTTLS` set (names only). Resend domain `egvox.com` is verified with sending enabled. The 10 most recent Resend messages (sign-up confirmations and API onboarding reminders, 2026-12-04) are all `delivered`. The earlier "email pending" note is withdrawn.
 - Not verified: no real referral, bonus or Stripe payout for an Indonesian account was exercised (AGENTS.md §9). Whether Stripe onboards an account for a given country is decided by Stripe at onboarding.
+
+## Landing page platform statistics (2026-12-04)
+
+- Request: a landing-page section of counter cards taken from the database, counting registered records only (nothing awaiting validation).
+- Commits: `ca3eea44afd746669fb2c5c29d05cd04a4175896` (migration, API, section, referral eligibility fix) and `c335934d046c228c8800c14207502c059dbc93b2` (card labels wrap on narrow screens instead of truncating). CI 6/6 success on both.
+- Definitions (migration `20261221000100_public_platform_stats`):
+  - A registered freelancer has an active profile, completed onboarding, a confirmed email and an active freelancer role.
+  - Vendors and enterprises are counted only when verification is approved and not suspended or expired.
+  - Catalog projects are counted only when they are published, with the vendor approved.
+  - Official Projects are counted when active, paused or completed.
+  - QA-approved video hours are accepted duration minus reversals.
+  - Only aggregates are returned, never identities.
+- Endpoint `GET /api/v1/public/platform-stats`: public, rate-limited (120/min), cached for 60 s. It goes through `public_db_connection` (role `egvox_api`). The SECURITY DEFINER function is executable only by `egvox_api`. The web BFF allowlists it as a public read.
+- Section states: a skeleton while loading, an honest error message if the API fails, and zeros shown as zeros (no invented figures).
+- Referral eligibility fix in the same migration: a code is available to any registered freelancer. The optional capability profile (`freelancer_profiles`, 0 rows in production) is no longer required.
+- Local checks at `ca3eea4`: pgTAP 38 files / 699 tests PASS (new `public_platform_stats.test.sql`, 9; referral 23); pytest 289 passed; e2e 619/619; `tsc`, `eslint` and `next build` passed. At `c335934`: `tsc` and `eslint` passed, and CI ran the full suite.
+- Hosted migration applied through the md5-guarded block (digest `b8fa77ec02c4084c0bfc22dca9183c4b`). Before that it was validated on a fresh local database, where a re-run was refused.
+- Railway: api `a558d791-7524-46bd-a7d3-cb001ceb8cd7` SUCCESS at `ca3eea4`; web `b88114cf-b148-482a-8776-248aa0d3e75a` and admin `68d8ba2c-ea38-432c-bafb-bbcce64eb6d2` pinned to `c335934…`.
+- Read-only probe: the API returned 8 registered freelancers from 4 countries; 8 video contributors, 3 data annotators, 4 QA specialists; 0 vendors, enterprises, projects and approved hours. The landing page renders these figures in ID (desktop) and EN (mobile).
+- After the `c335934` deploy, the mobile (EN) section shows full labels wrapped onto two lines. The counts had risen to 9 freelancers / 9 video contributors / 4 annotators / 5 QA specialists, because another account completed registration (live data, cached for at most 60 s).
+- Not verified: Expo landing parity (the mobile app has no marketing landing screen).
