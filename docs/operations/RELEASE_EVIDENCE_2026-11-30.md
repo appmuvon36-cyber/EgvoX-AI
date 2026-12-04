@@ -579,3 +579,13 @@ refused by the version guard), then applied via SQL; post-check: version recorde
 table or function access, `egvox_api` can execute. Railway api `a6a7b6f3`, web `1f8716d2`, admin `4f3019ff` SUCCESS pinned to the full SHA above.
 Not verified: email delivery end to end (depends on the owner correcting `SMTP_HOST` / setting `RESEND_API_KEY`); no
 real-user invitation was sent (no real-user testing).
+
+## Freelancer referral program (ADR-0004), released 2026-12-04
+
+- Commits: `804f5060668e4d21d0b6b11b30b812bc2a2dcf54` (feature) and `023922fba2b36f834f06d9b95fa875a1910d1f38` (migration header cites ADR-0004). CI 6/6 success on both.
+- Local checks at `804f506`: `tsc --noEmit` passed, `eslint --quiet` passed, `next build` passed; pgTAP 37 files / 689 tests PASS (referral file 22/22); e2e 619/619; pytest 287 passed; ruff F clean; static migration check 39 files passed.
+- Hosted migration `20261219000100_freelancer_referral_program`: applied through the md5-guarded release block (digest `0e6117fbde2a6bb6733306f1ff4f5c4f`). Before that it was validated on a fresh local database, where a re-run was refused ("version already recorded").
+- Post-checks (read-only): version recorded; 6 referral tables with RLS; 0 programs and 0 codes (nothing seeded); acceptance trigger present; `anon`/`authenticated` have no execute or select access; `egvox_api` can execute the public functions but not `_referral_evaluate`. Security advisors: no new findings (only the pre-existing INFO items and the owner-accepted leaked-password setting).
+- Railway deployments pinned to `023922f…`, all SUCCESS: api `f459aa74-eb21-41d7-a4fd-6ac0eafd95a2`, web `ff26a01d-ec38-4fc8-ae89-9a7f7f918240`, admin `fc88ea12-a465-4a26-8aa9-c15ba3489d2c`.
+- Read-only probes: `GET /api/v1/freelancer/referral` without a session returns 401; `POST /api/v1/admin/referral-programs` without a session returns 401; `/register?ref=…` returns 200.
+- Not verified: no real referral, bonus posting or payout was exercised in production (AGENTS.md §9). The program stays inactive until the owner creates and activates one (Super Admin with MFA). Expo screens are a documented follow-up.
