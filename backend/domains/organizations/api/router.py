@@ -9,7 +9,7 @@ from shared.countries import normalize_country
 import httpx
 from shared.config import settings
 from shared.security import Actor,db_connection,require_actor,require_permission,rate_limit
-from shared.email_delivery import SMTPEmailProvider, deliver_with_retry, invitation_email, invitation_link
+from shared.email_delivery import default_email_provider, deliver_with_retry, invitation_email, invitation_link
 from shared.i18n import request_locale
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import Request
@@ -204,7 +204,7 @@ async def _send_invitation_email(db, invitation: dict, organization_id: UUID, ra
         invitation["email"], org_name, invitation["role_id"], url,
         expires.strftime("%Y-%m-%d %H:%M %Z"), locale,
     )
-    status, attempts, error_code = await deliver_with_retry(SMTPEmailProvider(), message, max_attempts=3)
+    status, attempts, error_code = await deliver_with_retry(default_email_provider(), message, max_attempts=3)
     await db.execute(
         """update public.organization_invitation_deliveries
         set status=$2,attempt_count=$3,last_error_code=$4,last_attempt_at=now(),

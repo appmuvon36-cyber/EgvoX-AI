@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     smtp_use_starttls: bool = True
     smtp_use_ssl: bool = False
     smtp_timeout_seconds: int = 10
+    # HTTPS email API (Resend). Preferred where outbound SMTP is blocked (e.g. Railway Free/Trial/Hobby plans).
+    resend_api_key: str | None = None
+    resend_api_url: str = "https://api.resend.com/emails"
     # Phase 07 fail-closed funding: only 'none' exists until a Phase 08 provider adapter is implemented.
     payment_provider: str = "none"
     # Phase 08 regional providers (ADR-0003). Server-side secrets only; missing values disable that region (fail-closed).

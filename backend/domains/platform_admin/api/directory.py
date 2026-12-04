@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from domains.discovery.api.router import _loads
 from domains.production.api.router import DB_ERRORS, _db_error
 from shared.config import settings
-from shared.email_delivery import OutboundEmail, SMTPEmailProvider, deliver_with_retry
+from shared.email_delivery import OutboundEmail, default_email_provider, deliver_with_retry
 from shared.security import Actor, db_connection, rate_limit, require_actor, require_permission
 
 router = APIRouter(tags=["platform administration"])
@@ -111,7 +111,7 @@ async def _send_reminder(db, user_id: UUID, kind: str, organization_id: UUID | N
             result = _loads(await db.fetchval("select public.admin_send_reminder($1::uuid,$2,$3::uuid)", user_id, kind, organization_id), {})
     except ERRORS as exc:
         raise _error(exc, "User not found") from exc
-    status, _attempts, error_code = await deliver_with_retry(SMTPEmailProvider(), _reminder_email(result), max_attempts=2)
+    status, _attempts, error_code = await deliver_with_retry(default_email_provider(), _reminder_email(result), max_attempts=2)
     await db.execute("select public.admin_record_reminder_email($1::uuid,$2,$3)", result["reminder_id"], status, error_code)
     return {"reminder_id": result["reminder_id"], "user_id": str(user_id), "kind": kind, "notification": "sent",
             "email": status, "email_error_code": error_code}

@@ -18,6 +18,7 @@ from domains.discovery.api.router import _loads
 from domains.payments.providers import provider_configured, verify_credentials
 from domains.production.api.router import DB_ERRORS, _db_error, _has
 from shared.config import settings
+from shared.email_delivery import email_transport
 from shared.security import Actor, db_connection, rate_limit, require_actor, require_permission
 
 router = APIRouter(tags=["platform administration"])
@@ -142,7 +143,7 @@ async def system_configuration(actor: Actor = Depends(require_actor), db=Depends
             "payments_indonesia_midtrans": provider_configured("indonesia"),
             "midtrans_production_mode": bool(settings.midtrans_is_production),
             "payouts_indonesia_iris": bool(settings.midtrans_iris_creator_key),
-            "email_delivery_smtp": bool(settings.smtp_host and settings.smtp_from),
+            "email_delivery_smtp": email_transport() is not None,
             "malware_scanner_configured": bool(settings.clamav_host),
             "malware_scanner_reachable": await _clamd_reachable(),
             "media_worker_enabled": bool(settings.media_worker_enabled),
@@ -183,7 +184,7 @@ async def _readiness(db) -> dict:
               "Set MIDTRANS_IRIS_CREATOR_KEY when Iris is approved for the account"),
         _item("payment_capabilities", (data.get("active_payment_capabilities") or 0) > 0, "Enabled provider/country capabilities",
               "Enable provider capabilities in Global operations"),
-        _item("email_smtp", bool(settings.smtp_host and settings.smtp_from), "Transactional email (SMTP)", "Set SMTP_* variables"),
+        _item("email_smtp", email_transport() is not None, "Transactional email (Resend HTTPS API or SMTP)", "Set RESEND_API_KEY or SMTP_* variables, plus SMTP_FROM"),
         _item("storage_service_role", bool(settings.supabase_service_role_key), "Private media storage access (server-side only)",
               "Set SUPABASE_SERVICE_ROLE_KEY on egvox-api"),
         _item("malware_scanner", bool(settings.clamav_host), "Malware scanner for uploads (ClamAV)", "Set CLAMAV_HOST/CLAMAV_PORT"),

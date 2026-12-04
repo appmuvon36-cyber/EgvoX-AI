@@ -9,6 +9,8 @@ from html import escape
 from typing import Protocol
 from urllib.parse import quote
 
+import httpx
+
 from shared.config import settings
 
 
@@ -66,10 +68,66 @@ class SMTPEmailProvider:
                     if cfg.smtp_username:
                         client.login(cfg.smtp_username, cfg.smtp_password or "")
                     client.send_message(mail)
-        except (smtplib.SMTPException, OSError, TimeoutError) as exc:
+        except smtplib.SMTPAuthenticationError as exc:
+            raise EmailDeliveryError("provider_auth_failed") from exc
+        except (OSError, TimeoutError) as exc:
+            # DNS failure, refused or blocked connection (outbound SMTP may be disabled by the hosting plan).
+            raise EmailDeliveryError("provider_unreachable") from exc
+        except smtplib.SMTPException as exc:
             # Never persist provider responses: they may contain addresses or server details.
             raise EmailDeliveryError("provider_delivery_failed") from exc
 
+
+
+class ResendEmailProvider:
+    """Resend HTTPS API transport (port 443). Used where outbound SMTP is unavailable, such as Railway plans below Pro."""
+
+    def __init__(self, api_key: str):
+        self._api_key = api_key
+
+    async def send(self, message: OutboundEmail) -> None:
+        if not settings.smtp_from:
+            raise EmailDeliveryError("provider_not_configured")
+        payload = {"from": settings.smtp_from, "to": [message.recipient], "subject": message.subject,
+                   "text": message.text, "html": message.html}
+        try:
+            async with httpx.AsyncClient(timeout=settings.smtp_timeout_seconds) as client:
+                response = await client.post(settings.resend_api_url, json=payload,
+                                             headers={"Authorization": f"Bearer {self._api_key}"})
+        except httpx.HTTPError as exc:
+            raise EmailDeliveryError("provider_unreachable") from exc
+        # Never persist provider responses: they may contain addresses or account details.
+        if response.status_code in (401, 403):
+            raise EmailDeliveryError("provider_auth_failed")
+        if response.status_code in (400, 422):
+            raise EmailDeliveryError("provider_rejected_message")
+        if response.status_code >= 300:
+            raise EmailDeliveryError("provider_delivery_failed")
+
+
+def email_transport() -> str | None:
+    """Name of the configured transport for readiness reports (never includes credentials)."""
+    cfg = settings
+    if not cfg.smtp_from:
+        return None
+    if cfg.resend_api_key or ((cfg.smtp_username or "").strip().lower() == "resend" and cfg.smtp_password):
+        return "resend_https"
+    return "smtp" if cfg.smtp_host else None
+
+
+def default_email_provider() -> EmailProvider:
+    """Chooses the transport from configuration.
+
+    RESEND_API_KEY selects the Resend HTTPS API. Resend's SMTP credentials are the username "resend" with an API key as
+    the password, so those credentials also select the HTTPS API (which works where outbound SMTP is blocked). Any other
+    configuration uses SMTP.
+    """
+    cfg = settings
+    if cfg.resend_api_key:
+        return ResendEmailProvider(cfg.resend_api_key)
+    if (cfg.smtp_username or "").strip().lower() == "resend" and cfg.smtp_password:
+        return ResendEmailProvider(cfg.smtp_password)
+    return SMTPEmailProvider()
 
 _INVITATION_COPY = {
     "en": {
