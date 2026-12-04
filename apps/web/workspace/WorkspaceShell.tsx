@@ -5,7 +5,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  Activity, BarChart3, Bell, Briefcase, Building2, CheckCircle2, CreditCard, FileCheck2, FileText, FolderKanban, FolderPlus,
+  Activity, BarChart3, Bell, Briefcase, Building2, CheckCircle2, CreditCard, FileCheck2, FileText, FolderKanban, FolderPlus, Gift,
   Globe, Home, LayoutDashboard, Lock, Menu, Moon, Search, Settings, ShieldCheck, Sparkles, Sun, Tag, UploadCloud, UserCheck, Users, Wallet, X,
 } from 'lucide-react';
 import { EgvoXLogo } from '@/packages/design-system';
@@ -30,11 +30,12 @@ import { activeEnterpriseOrg, EnterpriseRequestsView } from './EnterpriseViews';
 import { EnterpriseProjectsView, FreelancerAllocationsView } from './OfficialViews';
 import { EnterpriseInvoicesView } from './ProductionViews';
 import { PrivacyCenter } from './ComplianceViews';
+import { FreelancerReferralView } from './ReferralViews';
 
 type WorkspaceTab = 'overview' | 'browse' | 'services' | 'proposals' | 'offers' | 'tracking' | 'uploads' | 'annotation' | 'delivery'
-  | 'earnings' | 'billing' | 'team' | 'profile' | 'settings' | 'plugins' | 'reports';
+  | 'earnings' | 'referral' | 'billing' | 'team' | 'profile' | 'settings' | 'plugins' | 'reports';
 type Persona = 'freelancer' | 'vendor' | 'enterprise';
-const TABS: WorkspaceTab[] = ['overview', 'browse', 'services', 'proposals', 'offers', 'tracking', 'uploads', 'annotation', 'delivery', 'earnings', 'billing', 'team', 'profile', 'settings', 'plugins', 'reports'];
+const TABS: WorkspaceTab[] = ['overview', 'browse', 'services', 'proposals', 'offers', 'tracking', 'uploads', 'annotation', 'delivery', 'earnings', 'referral', 'billing', 'team', 'profile', 'settings', 'plugins', 'reports'];
 const FREELANCER_ROLES = ['freelancer_contributor', 'freelancer_annotator', 'freelancer_qa_specialist'];
 const ROLE_LABEL_ID: Record<string, string> = { freelancer_contributor: 'Kontributor Video', freelancer_annotator: 'Anotator Data', freelancer_qa_specialist: 'Spesialis QA' };
 const ROLE_LABEL: Record<string, string> = { freelancer_contributor: 'Video Contributor', freelancer_annotator: 'Data Annotator', freelancer_qa_specialist: 'QA Specialist' };
@@ -138,6 +139,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
     { id: 'annotation', label: isId ? 'Tugas Anotasi' : 'Annotation Jobs', icon: Sparkles },
     { id: 'delivery', label: isId ? 'Pengiriman Dataset' : 'Deliveries', icon: FileCheck2 },
     { id: 'earnings', label: isId ? 'Pendapatan / Payout' : 'Earnings / Payouts', icon: Wallet },
+    { id: 'referral', label: isId ? 'Ajak Teman / Referral' : 'Refer a Friend', icon: Gift },
     { id: 'profile', label: isId ? 'Profil & Verifikasi' : 'Profile & Verification', icon: UserCheck },
     { id: 'settings', label: isId ? 'Pengaturan & Keamanan' : 'Settings & Security', icon: Settings },
     { id: 'plugins', label: 'Google Workspace', icon: Globe },
@@ -195,6 +197,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         case 'annotation': return <FreelancerAnnotationView />;
         case 'delivery': return <FreelancerRightsView />;
         case 'earnings': return <FreelancerEarningsView />;
+        case 'referral': return <FreelancerReferralView />;
         case 'profile': case 'settings': case 'team': return accountPanel;
         case 'plugins': return integrationsPanel;
         default: break;
@@ -235,6 +238,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{stats.map((s) => <Link key={s.label} href={s.href || '#'} className="rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-4 hover:bg-[var(--egvox-bg-subtle)]"><p className="text-xs text-[var(--egvox-text-muted)]">{s.label}</p><p className="mt-2 text-2xl font-bold tabular-nums">{s.value ?? '—'}</p></Link>)}
           {!stats.length && <div className="h-24 animate-pulse rounded-2xl bg-[var(--egvox-bg-subtle)] sm:col-span-2 lg:col-span-5" />}</section>}
       {persona === 'freelancer' && <PersonaDashboard scope="freelancer" title={isId ? 'Pendapatan & progres pekerjaan' : 'Earnings & work progress'} />}
+      {persona === 'freelancer' && <FreelancerReferralView compact onOpen={() => setActiveTab('referral')} />}
       {persona === 'vendor' && vendorOrg && <PersonaDashboard scope="vendor" organizationId={vendorOrg.id} title={isId ? 'Keuangan, proyek & progres pekerjaan' : 'Finance, projects & work progress'} />}
       {persona === 'vendor' && <section className={card}><h2 className="font-bold">{isId ? 'Alur rekrutmen' : 'Recruitment flow'}</h2><div className="mt-3 flex flex-wrap gap-2 text-xs">{[['/vendor/portal', isId ? '1. Project & KYB' : '1. Project & KYB'], ['/vendor/discovery', isId ? '2. Discovery & shortlist' : '2. Discovery & shortlist'], ['/vendor/recruitment', isId ? '3. Request & penawaran privat' : '3. Request & private offers'], ['/work-orders?as=vendor', '4. Work Orders']].map(([href, label]) => <Link key={href} href={href} className="rounded-lg border px-3 py-2 font-semibold">{label}</Link>)}</div></section>}
     </div>;
