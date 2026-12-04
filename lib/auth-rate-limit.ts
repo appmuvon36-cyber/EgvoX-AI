@@ -24,4 +24,3 @@ export function hitLimits(limits: Limit[], now = Date.now()): number {
   return retry;
 }
 
-export function resetRateLimits() { buckets.clear(); }

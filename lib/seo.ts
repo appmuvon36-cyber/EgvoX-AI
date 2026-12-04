@@ -36,7 +36,6 @@ export function pageMetadata(o: {
   };
 }
 
-export const noIndex = (title: string): Metadata => ({ title, robots: { index: false, follow: false } });
 
 /** Serialises JSON-LD safely for a <script type="application/ld+json"> tag (no </script> break-out). */
 export function jsonLd(data: unknown): string {

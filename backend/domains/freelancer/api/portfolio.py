@@ -39,26 +39,6 @@ def _sanitize_image(data:bytes,content_type:str):
             return clean.getvalue(),marked.getvalue()
     except (UnidentifiedImageError,OSError,ValueError) as exc: raise HTTPException(415,"Invalid image") from exc
 
-async def _storage_request(method,path,body=None):
-    if not settings.supabase_service_role_key or not settings.supabase_url: raise HTTPException(503,"Private portfolio storage is not configured")
-    base=str(settings.supabase_url).rstrip("/")
-    headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}","Content-Type":"application/json"}
-    async with httpx.AsyncClient(timeout=30) as client:
-        response=await client.request(method,f"{base}/storage/v1/{path}",headers=headers,json=body if isinstance(body,dict) else None,content=body if isinstance(body,bytes) else None)
-    return response
-
-async def _purge_portfolio_objects(paths):
-    if not settings.supabase_url or not settings.supabase_service_role_key:
-        return False
-    base=str(settings.supabase_url).rstrip("/")
-    headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}","Content-Type":"application/json"}
-    try:
-        async with httpx.AsyncClient(timeout=20) as client:
-            response=await client.delete(f"{base}/storage/v1/object/egvox-freelancer-portfolio",headers=headers,json={"prefixes":[p for p in paths if p]})
-        return response.status_code in (200,204)
-    except httpx.HTTPError:
-        return False
-
 @router.get("/freelancer/portfolio")
 async def own_portfolio(actor:Actor=Depends(require_actor),db=Depends(db_connection)):
     await require_permission(db,actor,"freelancer.profile.read")

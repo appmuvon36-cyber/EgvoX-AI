@@ -26,20 +26,6 @@ export const addressLabel = (cfg: CountryConfig, field: AddressField, locale: st
   cfg.address_format.labels?.[field]?.[locale] || DEFAULT_LABELS[field][locale === 'id' ? 'id' : 'en'];
 export const countryName = (c: Pick<CountryConfig, 'name_en' | 'name_id'>, locale: string) => (locale === 'id' ? c.name_id : c.name_en);
 
-/** Configured countries (without the 'ZZ' default row) for pickers. */
-export function useConfiguredCountries() {
-  const [items, setItems] = useState<CountryConfig[] | null>(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    let live = true;
-    egvoxPublicApi<{ items: CountryConfig[] }>('/global/countries')
-      .then((r) => { if (live) setItems(r.items.filter((c) => c.country_code !== 'ZZ')); })
-      .catch((e) => { if (live) setError(e instanceof Error ? e.message : 'Request failed'); });
-    return () => { live = false; };
-  }, []);
-  return { items, error };
-}
-
 /** Effective configuration for one ISO country code (its own row or the default). Results are keyed by the request. */
 export function useCountryConfig(countryCode: string) {
   const cc = countryCode.trim().toUpperCase();

@@ -179,36 +179,6 @@ export interface FreelancerServiceListing {
   reviews: FreelancerReview[];
 }
 
-export interface VendorOrganization {
-  slug: string;
-  name: string;
-  legalName: string;
-  country: string;
-  verified: boolean;
-  rating: number;
-  reviewCount: number;
-  activeProjects: number;
-  completedProjects: number;
-  industry: string;
-  summary: string;
-  summaryEn: string;
-  website: string;
-}
-
-export interface CartOrderItem {
-  id: string;
-  kind: 'project_package' | 'service_order' | 'annotation_addon';
-  title: string;
-  titleEn?: string;
-  subtitle: string;
-  subtitleEn?: string;
-  unitPrice: number;
-  quantity: number;
-  unitLabel: string;
-  unitLabelEn?: string;
-  thumbnail: string;
-}
-
 export interface SavedProposal {
   id: string;
   projectSlug: string;
@@ -256,28 +226,6 @@ export interface WorkspaceNotification {
   timeLabelEn?: string;
   read: boolean;
   href: string;
-}
-
-export interface WorkspaceMessageItem {
-  id: string;
-  sender: string;
-  senderEn?: string;
-  senderRole: 'freelancer' | 'vendor' | 'operations';
-  text: string;
-  textEn?: string;
-  timestamp: string;
-  timestampEn?: string;
-  isOwn?: boolean;
-}
-
-export interface WorkspaceConversation {
-  id: string;
-  partnerName: string;
-  partnerRoleLabelId: string;
-  partnerRoleLabelEn: string;
-  contextTitle: string;
-  unread: number;
-  messages: WorkspaceMessageItem[];
 }
 
 export interface SubmissionFileItem {
@@ -411,43 +359,6 @@ export interface OrderReviewRecord {
   createdAtEn?: string;
 }
 
-export type GoogleWorkspaceServiceId =
-  | 'drive'
-  | 'sheets'
-  | 'gmail'
-  | 'calendar'
-  | 'docs'
-  | 'tasks';
-
-export interface WorkspaceDriveFile {
-  id: string;
-  name: string;
-  mimeType: string;
-  modifiedTime?: string;
-  webViewLink?: string;
-}
-
-export interface WorkspaceCalendarEvent {
-  id: string;
-  summary: string;
-  start?: { dateTime?: string; date?: string };
-  htmlLink?: string;
-}
-
-export interface WorkspaceGmailMessage {
-  id: string;
-  snippet?: string;
-  subject?: string;
-  from?: string;
-}
-
-export interface WorkspaceTaskListItem {
-  id: string;
-  title: string;
-  status?: string;
-  due?: string;
-}
-
 // ================= DATA OPERATIONS WORKSPACE (adm.egvox.com/ops) =================
 
 export type OpsStaffRole =
@@ -525,30 +436,6 @@ export interface OpsQuarantineItem {
   };
   reasonCode?: string;
   thumbnail: string;
-}
-
-export interface AnnotationBoundingBox {
-  id: string;
-  trackId: string;
-  label: string;
-  category: 'object' | 'ingredient' | 'hand';
-  color: string;
-  confidence: number;
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-  note?: string;
-}
-
-export interface AnnotationTemporalSegment {
-  id: string;
-  code: string;
-  label: string;
-  startSec: number;
-  endSec: number;
-  color: string;
-  trackType: 'segment' | 'hand' | 'knife' | 'object';
 }
 
 export interface OpsAnnotationProject {
