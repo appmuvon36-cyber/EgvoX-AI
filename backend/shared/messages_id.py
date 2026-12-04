@@ -393,6 +393,8 @@ MESSAGES_ID: dict[str, str] = {
     "Verification case not found": "Kasus verifikasi tidak ditemukan",
     "Verification document not found": "Dokumen verifikasi tidak ditemukan",
     "Verification draft not found": "Draft verifikasi tidak ditemukan",
+    "A verification case for this subject is already waiting for review": "Pengajuan verifikasi untuk subjek ini sudah menunggu review",
+    "Verification submission conflicted; try again": "Pengajuan verifikasi bertabrakan; silakan coba lagi",
     "Verification submission permission denied": "Izin pengajuan verifikasi ditolak",
     "Video container signature does not match its MIME type": "Signature container video tidak sesuai dengan tipe MIME-nya",
     "Video processing is not in a retryable state": "Pemrosesan video tidak dalam status yang dapat diulang",

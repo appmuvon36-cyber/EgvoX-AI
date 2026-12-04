@@ -351,12 +351,20 @@ async def submit_verification(
     request_json=json.dumps(p.model_dump(mode="json"),sort_keys=True,separators=(",",":"))
     key_hash=hashlib.sha256(idempotency_key.encode()).hexdigest()
     request_hash=hashlib.sha256(request_json.encode()).hexdigest()
-    row=await db.fetchrow("""insert into public.verification_cases(
-        subject_type,subject_id,case_type,status,notes,submitted_by,submitted_at,idempotency_key_hash,request_hash
-        ) values($1,$2::uuid,$3,'submitted',$4,$5::uuid,now(),$6,$7)
-        on conflict(submitted_by,idempotency_key_hash) where idempotency_key_hash is not null do nothing
-        returning id::text,status,created_at,submitted_at,request_hash""",
-        p.subject_type,sid,p.case_type,p.notes,a.user_id,key_hash,request_hash)
+    try:
+        row=await db.fetchrow("""insert into public.verification_cases(
+            subject_type,subject_id,case_type,status,notes,submitted_by,submitted_at,idempotency_key_hash,request_hash
+            ) values($1,$2::uuid,$3,'submitted',$4,$5::uuid,now(),$6,$7)
+            on conflict(submitted_by,idempotency_key_hash) where idempotency_key_hash is not null do nothing
+            returning id::text,status,created_at,submitted_at,request_hash""",
+            p.subject_type,sid,p.case_type,p.notes,a.user_id,key_hash,request_hash)
+    except asyncpg.UniqueViolationError:
+        # A concurrent submit created the open case first (verification_cases_one_open_uidx): return that case.
+        open_case=await db.fetchrow("""select id::text,status,created_at,submitted_at from public.verification_cases
+            where subject_type=$1 and subject_id=$2::uuid and case_type=$3 and status in ('submitted','under_review')
+            limit 1""",p.subject_type,sid,p.case_type)
+        if not open_case: raise HTTPException(409,"Verification submission conflicted; try again") from None
+        return dict(open_case)
     if not row:
         row=await db.fetchrow("""select id::text,status,created_at,submitted_at,request_hash
             from public.verification_cases where submitted_by=$1::uuid and idempotency_key_hash=$2""",
@@ -386,6 +394,7 @@ async def submit_verification_draft(case_id:UUID,_rate=Depends(rate_limit("verif
     except asyncpg.PostgresError as exc:
         if exc.sqlstate=="42501": raise HTTPException(403,"Verification submission permission denied") from exc
         if exc.sqlstate=="P0002": raise HTTPException(404,"Verification draft not found") from exc
+        if exc.sqlstate=="23505": raise HTTPException(409,"A verification case for this subject is already waiting for review") from exc
         raise
     return dict(row)
 
