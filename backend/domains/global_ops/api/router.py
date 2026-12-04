@@ -24,7 +24,7 @@ from shared.security import Actor, db_connection, public_db_connection, public_r
 
 router = APIRouter(tags=["global operations"])
 MANAGE = "platform.global.manage"
-DOC_KINDS = Literal["organization_terms", "freelancer_terms", "recruiter_terms", "privacy_notice"]
+DOC_KINDS = Literal["organization_terms", "freelancer_terms", "recruiter_terms", "privacy_notice", "referral_terms"]
 COUNTRY = r"^[A-Za-z]{2}$"
 LOCALE = r"^[a-z]{2}(-[A-Z]{2})?$"
 DB_ERRORS = (asyncpg.CheckViolationError, asyncpg.RaiseError, asyncpg.InsufficientPrivilegeError, asyncpg.UniqueViolationError,

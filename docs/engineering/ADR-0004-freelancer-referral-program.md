@@ -81,3 +81,24 @@ instead of a separate rupiah program.
 - The owner instructed activation of the program with the Atlas Capture values: milestones 60 / 1,200 / 3,000 approved
   minutes, USD 10 / 50 / 100 to the referrer and to the referred freelancer, and a 30-day window to apply a code after
   sign-up. The owner has not yet provided program terms text, so the terms summary is left empty.
+
+## Revision 2 (owner decision, 2026-12-04): referral terms adopted from Atlas Capture
+
+The owner instructed EgvoX to use the Atlas Capture referral terms, because EgvoX runs the same milestone mechanism with
+the same bonus values.
+
+- Sources read 2026-12-04: Atlas Capture "Bring a friend. You both get paid." (atlascapture.io/blog/new-look) and the
+  Atlas Capture online contributor terms (atlascapture.io/terms): §2.5 (no manipulation of identity, country, device or
+  referral information), §3.3(5) (no referral abuse), §7.1–7.3 (only accepted work is payable; recovery of amounts
+  attributable to fraud; verification before payment), §7.5 (contributor responsible for taxes).
+- Migration `20261224000200_referral_terms_document` adds the legal document kind `referral_terms` and publishes
+  "EgvoX Freelancer Referral Program Terms" version 2026-12-04 for all countries in English and Indonesian, authored by
+  the platform owner account. The text adapts those Atlas rules to EgvoX's implementation (one code, one referrer,
+  attribution window, approved video hours = QA-accepted duration minus reversals, bonus to both sides, payout workflow
+  with verification, fraud voiding with compensating ledger entries, program versioning). It does not copy Atlas's
+  document verbatim and does not write bonus amounts or milestones into the text: those are the active program's values
+  shown on the dashboard, so the terms cannot drift from the configuration.
+- The text is served at `/legal/referral-terms` (EN) and `/id/legal/referral-terms` (ID) and linked from the referral
+  card and the register page when a referral code is present. Later versions are published through the Global
+  operations console like the other legal documents.
+- Not a legal opinion: whether the adapted text is sufficient for each jurisdiction remains an owner and legal decision.

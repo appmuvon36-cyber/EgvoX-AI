@@ -5,6 +5,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { egvoxApi } from '@/lib/egvox-api';
+import { localePath } from '@/lib/locale-path';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { card, formatMinor, input, LoadingBlock, minorExponent, Notice, primaryBtn, secondaryBtn, StatusPill, toMinor } from './recruitment-ui';
 
@@ -155,6 +156,8 @@ export const FreelancerReferralView: React.FC<{ compact?: boolean; onOpen?: () =
       {program ? <><p className="mt-4 text-sm font-semibold">{t('Milestones', 'Milestone')}</p><MilestoneLadder milestones={program.milestones} currency={program.currency} perspective="referrer" /></>
         : <p className="mt-4 rounded-xl border border-dashed p-4 text-center text-sm text-[var(--egvox-text-muted)]">{t('No referral program is active in your region yet. Your code is ready for when it starts.', 'Belum ada program referral yang aktif di wilayah Anda. Kode Anda sudah siap saat program dimulai.')}</p>}
       {program?.terms_summary && <p className="mt-3 whitespace-pre-line text-xs text-[var(--egvox-text-secondary)]">{program.terms_summary}</p>}
+      <p className="mt-3 text-xs text-[var(--egvox-text-secondary)]">{t('By sharing or applying a referral code you agree to the ', 'Dengan membagikan atau menggunakan kode referral, Anda menyetujui ')}
+        <a href={localePath('/legal/referral-terms', locale)} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#027F86] underline">{t('Referral Program Terms', 'Syarat Program Referral')}</a>.</p>
     </section>
 
     {data.referred_by ? <section className={card}><h3 className="font-bold">{t('Your own milestones', 'Milestone Anda sendiri')}</h3>

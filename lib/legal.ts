@@ -7,6 +7,7 @@ export const LEGAL_PAGES = {
   'freelancer-terms': { kind: 'freelancer_terms', en: 'Freelancer Terms', id: 'Ketentuan Freelancer' },
   'recruiter-terms': { kind: 'recruiter_terms', en: 'Recruiter Terms', id: 'Ketentuan Recruiter' },
   'organization-terms': { kind: 'organization_terms', en: 'Organization Terms', id: 'Ketentuan Organisasi' },
+  'referral-terms': { kind: 'referral_terms', en: 'Referral Program Terms', id: 'Syarat Program Referral' },
 } as const;
 export type LegalSlug = keyof typeof LEGAL_PAGES;
 
