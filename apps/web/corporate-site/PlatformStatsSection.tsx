@@ -1,9 +1,9 @@
 'use client';
-// Landing-page counters from the database (GET /public/platform-stats). Registered records only: accounts or
-// organizations still waiting for validation are not counted. No number is invented: while loading a skeleton is shown,
+// Landing-page counters from the database (GET /public/platform-stats). Every signed-up account and organization is
+// counted, including those still in validation (owner decision 2026-12-04). No number is invented: while loading a skeleton is shown,
 // and if the API fails the section says so instead of showing figures. Cards whose count is 0 are hidden.
-import React, { useEffect, useState } from 'react';
-import { BadgeCheck, Building2, Clock3, FolderKanban, ScanEye, ShieldCheck, Users, Video } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Building2, Clock3, FolderKanban, ScanEye, ShieldCheck, Store, Users, Video } from 'lucide-react';
 import { egvoxPublicApi } from '@/lib/egvox-api';
 
 type Stats = {
@@ -15,12 +15,18 @@ export const PlatformStatsSection: React.FC<{ locale: 'id' | 'en' }> = ({ locale
   const id = locale === 'id';
   const [stats, setStats] = useState<Stats | null>(null);
   const [failed, setFailed] = useState(false);
+  const loaded = useRef(false);
   useEffect(() => {
     let active = true;
-    egvoxPublicApi<Stats>('public/platform-stats')
-      .then((s) => { if (active) { setStats(s); setFailed(false); } })
-      .catch(() => { if (active) setFailed(true); });
-    return () => { active = false; };
+    // Refresh while the page stays open and when the visitor returns to the tab; a failed refresh keeps the last figures.
+    const load = () => egvoxPublicApi<Stats>('public/platform-stats')
+      .then((s) => { if (active) { loaded.current = true; setStats(s); setFailed(false); } })
+      .catch(() => { if (active && !loaded.current) setFailed(true); });
+    const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
+    void load();
+    const timer = window.setInterval(onVisible, 30000);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
   const n = (v: number, digits = 0) => new Intl.NumberFormat(id ? 'id-ID' : 'en-US', { maximumFractionDigits: digits }).format(v);
 
@@ -32,8 +38,8 @@ export const PlatformStatsSection: React.FC<{ locale: 'id' | 'en' }> = ({ locale
     { icon: Video, raw: stats.video_contributors, value: n(stats.video_contributors), label: id ? 'Kontributor video' : 'Video contributors', hint: id ? 'Perekaman egocentric' : 'Egocentric capture' },
     { icon: ScanEye, raw: stats.data_annotators, value: n(stats.data_annotators), label: 'Data Annotator', hint: id ? 'Anotasi data' : 'Data annotation' },
     { icon: ShieldCheck, raw: stats.qa_specialists, value: n(stats.qa_specialists), label: 'QA Specialist', hint: id ? 'Review kualitas independen' : 'Independent quality review' },
-    { icon: BadgeCheck, raw: stats.vendors, value: n(stats.vendors), label: id ? 'Vendor dataset terverifikasi' : 'Verified dataset vendors', hint: id ? 'Lolos verifikasi bisnis' : 'Business verification approved' },
-    { icon: Building2, raw: stats.enterprises, value: n(stats.enterprises), label: id ? 'Klien enterprise terverifikasi' : 'Verified enterprise clients', hint: id ? 'Lolos verifikasi bisnis' : 'Business verification approved' },
+    { icon: Store, raw: stats.vendors, value: n(stats.vendors), label: id ? 'Vendor dataset' : 'Dataset vendors', hint: id ? 'Organisasi vendor terdaftar' : 'Registered vendor organizations' },
+    { icon: Building2, raw: stats.enterprises, value: n(stats.enterprises), label: id ? 'Klien enterprise' : 'Enterprise clients', hint: id ? 'Organisasi enterprise terdaftar' : 'Registered enterprise organizations' },
     { icon: Clock3, raw: stats.approved_video_hours, value: n(stats.approved_video_hours, 1), label: id ? 'Jam video disetujui QA' : 'QA-approved video hours', hint: id ? 'Diterima QA independen' : 'Accepted by independent QA' },
   ].filter((c) => c.raw > 0) : [];
 
@@ -51,8 +57,8 @@ export const PlatformStatsSection: React.FC<{ locale: 'id' | 'en' }> = ({ locale
           </h2>
         </div>
         <p className="max-w-md text-xs text-[var(--egvox-text-muted)]">
-          {id ? 'Data langsung dari database EgvoX. Hanya akun dan organisasi yang sudah terdaftar atau terverifikasi; yang masih menunggu validasi tidak dihitung.'
-            : 'Live from the EgvoX database. Only registered or verified accounts and organizations are counted; anything awaiting validation is excluded.'}
+          {id ? 'Data langsung dari database EgvoX. Menghitung semua akun dan organisasi yang sudah mendaftar, termasuk yang masih dalam proses validasi.'
+            : 'Live from the EgvoX database. Counts every account and organization that has signed up, including those still being validated.'}
         </p>
       </div>
       {failed ? (

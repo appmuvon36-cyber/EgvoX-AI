@@ -26,7 +26,7 @@ def test_platform_stats_reads_database_once_per_ttl():
     second = asyncio.run(ops.platform_stats(FakeResponse(), None, db))
     assert first == second == {"freelancers": 8, "vendors": 0, "approved_video_hours": 0}
     assert db.calls == 1
-    assert resp.headers["Cache-Control"] == "public, max-age=60"
+    assert resp.headers["Cache-Control"] == f"public, max-age={ops.STATS_TTL_SECONDS}"
 
 
 def test_platform_stats_route_is_public_get():

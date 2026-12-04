@@ -62,7 +62,7 @@ async def _countries(db) -> list[dict]:
 
 
 # --------------------------------------------------------------------------------------------- public
-STATS_TTL_SECONDS = 60
+STATS_TTL_SECONDS = 15
 _stats_cache: dict[str, Any] = {"at": 0.0, "data": None}
 
 
