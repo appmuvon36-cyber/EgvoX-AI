@@ -29,7 +29,6 @@ SCREENING_DISCLAIMER = (
 )
 DRAFT_NOTICE = ("Recruitment request. Private offers are prepared from this request; an offer is sent only when the "
                 "organization's provider-settled Recruitment Balance covers it, and the amount is then reserved.")
-SHORTLIST_ACTIVE = ("shortlisted", "screening_invited", "screening_responded", "screening_declined", "qualified")
 REQUEST_CANDIDATE_STATES = {"shortlisted", "screening_responded", "qualified"}
 _DECISIONS: dict[tuple[str, str], str] = {
     ("shortlisted", "remove"): "removed", ("shortlisted", "qualify"): "qualified", ("shortlisted", "not_qualify"): "not_qualified",

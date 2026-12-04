@@ -13,7 +13,7 @@ import asyncpg
 import json
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Any, Literal
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
@@ -1017,16 +1017,3 @@ async def decide_change(change_id: UUID, payload: ChangeDecisionInput, request: 
     response = {"id": str(change_id), "status": target}
     await _remember(db, actor, "change_request.decide", str(change_id), key, payload.model_dump(), response)
     return response
-
-
-def offer_terms_example() -> dict[str, Any]:
-    """Documented example used by tests and API docs (synthetic)."""
-    return {"scope": "Record 40 egocentric retail clips following the published capture specification v1.", "deliverables": ["40 clips", "consent evidence"],
-            "volume": 40, "units": "clips", "assumptions": "", "price_basis": "clip", "currency": "IDR", "freelancer_gross_minor": 400000000,
-            "milestones": [{"title": "Pilot batch", "due_at": "2027-01-10T00:00:00Z", "amount_minor": 100000000},
-                           {"title": "Final batch", "due_at": "2027-01-25T00:00:00Z", "amount_minor": 300000000}],
-            "deadline": "2027-01-31T00:00:00Z", "sla_response_hours": 24, "revision_limit": 2, "acceptance_criteria": ["Meets capture spec v1"],
-            "rights": {"license": "Exclusive dataset license to the Vendor", "territory": "Worldwide", "duration": "Perpetual",
-                       "permitted_use": "Model training and evaluation by the Vendor"},
-            "consent_duties": "Contributor collects written participant consent.", "cancellation_terms": "Either party may cancel before the pilot batch.",
-            "dispute_terms": "Disputes follow the EgvoX dispute workflow."}

@@ -3,7 +3,7 @@ from pydantic import ConfigDict, BaseModel, Field
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import field_validator
-from shared.security import Actor, db_connection, require_actor, has_recent_mfa, rate_limit
+from shared.security import SELF_ASSIGNABLE_PERSONA_ROLES, Actor, db_connection, require_actor, has_recent_mfa, rate_limit
 from domains.global_ops.rules import country_config
 from shared.countries import normalize_country
 from shared.onboarding_options import FreelancerCapabilities
@@ -154,9 +154,8 @@ async def roles(actor: Actor = Depends(require_actor), db=Depends(db_connection)
 
 @router.post("/onboarding/freelancer", status_code=201)
 async def freelancer(payload: FreelancerOnboarding, _rate=Depends(rate_limit("identity.freelancer_onboard",5,3600)), actor: Actor = Depends(require_actor), db=Depends(db_connection)):
-    allowed = {"freelancer_contributor", "freelancer_annotator", "freelancer_qa_specialist"}
     roles = set(payload.persona_roles)
-    if not roles or not roles.issubset(allowed):
+    if not roles or not roles.issubset(SELF_ASSIGNABLE_PERSONA_ROLES):
         raise HTTPException(422, "Only freelancer persona roles may self-register")
     status = await db.fetchval("select status from public.profiles where id=$1::uuid", actor.user_id)
     if status != "active":

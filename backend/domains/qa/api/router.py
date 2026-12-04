@@ -31,7 +31,6 @@ router = APIRouter(tags=["data QA and acceptance"])
 FUNDED = ("funding_confirmed", "active")
 OPEN_REVIEW = ("submitted", "in_review")
 ACTIVE_ASSIGNMENT = ("assigned", "reviewing")
-OPEN_DISPUTE = ("opened", "evidence_requested", "under_review", "decision_proposed", "appealed")
 
 
 # --------------------------------------------------------------------------------------------------- contracts

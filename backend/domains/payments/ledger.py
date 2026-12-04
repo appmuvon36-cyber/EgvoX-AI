@@ -31,10 +31,6 @@ def refund_failed_reversal(org_id: str, amount: int) -> list[dict[str, Any]]:
     return [_e("organization", org_id, "refund_pending", "debit", amount), _e("organization", org_id, "recruiter_available", "credit", amount)]
 
 
-def payout_requested(freelancer_id: str, amount: int) -> list[dict[str, Any]]:
-    return [_e("freelancer", freelancer_id, "freelancer_payable", "debit", amount), _e("freelancer", freelancer_id, "payout_pending", "credit", amount)]
-
-
 def payout_paid(freelancer_id: str, amount: int) -> list[dict[str, Any]]:
     return [_e("freelancer", freelancer_id, "payout_pending", "debit", amount), _e("platform", None, "provider_clearing", "credit", amount)]
 

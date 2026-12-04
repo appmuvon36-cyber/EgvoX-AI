@@ -1,4 +1,5 @@
 import asyncio
+from typing import Any
 from pathlib import Path
 
 import pytest
@@ -6,10 +7,23 @@ from pydantic import ValidationError
 
 from domains.contracts.api.router import (
     ChangeRequestInput, CommissionPolicyInput, CounterofferInput, CreateOfferInput, OfferTerms, OpenRequestInput, apply_counter,
-    changed_fields, offer_terms_example, terms_sha256,
+    changed_fields, terms_sha256,
 )
 from domains.contracts.fees import CommissionPolicy, bps_of, compute_waterfall
 from domains.contracts.funding import UnconfiguredFundingGateway, get_funding_gateway
+
+def offer_terms_example() -> dict[str, Any]:
+    """Synthetic offer terms used only by these tests."""
+    return {"scope": "Record 40 egocentric retail clips following the published capture specification v1.", "deliverables": ["40 clips", "consent evidence"],
+            "volume": 40, "units": "clips", "assumptions": "", "price_basis": "clip", "currency": "IDR", "freelancer_gross_minor": 400000000,
+            "milestones": [{"title": "Pilot batch", "due_at": "2027-01-10T00:00:00Z", "amount_minor": 100000000},
+                           {"title": "Final batch", "due_at": "2027-01-25T00:00:00Z", "amount_minor": 300000000}],
+            "deadline": "2027-01-31T00:00:00Z", "sla_response_hours": 24, "revision_limit": 2, "acceptance_criteria": ["Meets capture spec v1"],
+            "rights": {"license": "Exclusive dataset license to the Vendor", "territory": "Worldwide", "duration": "Perpetual",
+                       "permitted_use": "Model training and evaluation by the Vendor"},
+            "consent_duties": "Contributor collects written participant consent.", "cancellation_terms": "Either party may cancel before the pilot batch.",
+            "dispute_terms": "Disputes follow the EgvoX dispute workflow."}
+
 
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATION = (ROOT / "supabase/migrations/20261130000300_phase07_negotiation_work_orders.sql").read_text()

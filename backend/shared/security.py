@@ -168,10 +168,6 @@ async def db_connection(request: Request, actor: Actor = Depends(require_actor))
                 raise HTTPException(403, "Account suspended")
             yield conn
 
-def require_aal2(actor: Actor) -> None:
-    if actor.aal != "aal2":
-        raise HTTPException(403, "Privileged platform sessions require MFA (AAL2)")
-
 def has_recent_mfa(actor: Actor, max_age_seconds: int = 600) -> bool:
     if actor.aal != "aal2":
         return False

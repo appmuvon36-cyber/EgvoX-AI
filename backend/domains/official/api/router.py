@@ -28,7 +28,6 @@ router = APIRouter(tags=["official projects"])
 ROLES = Literal["freelancer_contributor", "freelancer_annotator", "freelancer_qa_specialist"]
 UNITS = Literal["video_hours", "clips", "sessions", "tasks", "frames"]
 JSON_KEYS = ("specification", "cost_plan", "acceptance_criteria", "target_locations", "acceptance_gate", "metadata", "terms")
-OPEN_ALLOCATION = ("invited", "accepted", "active")
 
 
 # --------------------------------------------------------------------------------------------------- contracts

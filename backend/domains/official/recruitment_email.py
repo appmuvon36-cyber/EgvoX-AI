@@ -21,9 +21,6 @@ ROLE = {"freelancer_contributor": ("Video Contributor", "Kontributor Video"),
         "freelancer_qa_specialist": ("QA Specialist", "Spesialis QA")}
 PERIOD = {"day": ("day", "hari"), "week": ("week", "minggu"), "month": ("month", "bulan")}
 FREELANCER_EVENTS = ("invited", "withdrawn", "released")
-STAFF_EVENTS = ("accepted", "declined")
-
-
 def _date(value: Any) -> str:
     return str(value or "")[:10]
 

@@ -63,7 +63,7 @@ def test_regions_are_bound_to_provider_and_currency():
 
 def test_ledger_postings_are_balanced_and_fee_split_must_match_gross():
     for entries in (ledger.topup_settled("o", 100), ledger.reservation("o", 100), ledger.refund_requested("o", 100),
-                    ledger.refund_succeeded("o", 100), ledger.payout_requested("f", 100), ledger.payout_paid("f", 100)):
+                    ledger.refund_succeeded("o", 100), ledger.payout_paid("f", 100)):
         assert ledger.is_balanced(entries)
     fees = {"freelancer_gross_minor": 1000, "freelancer_net_minor": 850, "platform_fee_minor": 100, "admin_fee_minor": 20,
             "transaction_fee_minor": 30, "withholding_minor": 0}
