@@ -150,3 +150,27 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* A disabled control must look disabled; otherwise a tap on a button waiting for required input appears to do nothing. */
+@layer base {
+  button:disabled,
+  input[type="submit"]:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  /* Native file pickers render as plain text on some mobile browsers; give the picker a visible button affordance. */
+  input[type="file"]::file-selector-button {
+    margin-right: 0.75rem;
+    border: 1px solid #027F86;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: #027F86;
+    padding: 0.45rem 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  input[type="file"]:disabled::file-selector-button {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}

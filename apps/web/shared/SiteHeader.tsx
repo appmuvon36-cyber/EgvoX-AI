@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Globe,
   Menu,
@@ -13,6 +13,7 @@ import {
 import { EgvoXLogo, PWAInstallButton } from '@/packages/design-system';
 import { dictionaries } from '@/packages/localization/dictionaries';
 import { useAppState } from '@/lib/hooks/useAppState';
+import { egvoxAuth } from '@/lib/egvox-api';
 
 export const SiteHeader: React.FC = () => {
   const pathname = usePathname();
@@ -31,6 +32,36 @@ export const SiteHeader: React.FC = () => {
     window.history.replaceState(null, '', pathname + '?' + params.toString() + window.location.hash);
   };
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const router = useRouter();
+  // null = unknown (render nothing auth-specific), true/false from the BFF session check (httpOnly cookies are not readable here).
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  useEffect(() => {
+    let active = true;
+    const check = async () => {
+      const read = async () => {
+        const r = await fetch('/api/auth/session', { credentials: 'same-origin', cache: 'no-store' });
+        return Boolean((await r.json())?.authenticated);
+      };
+      let ok = await read();
+      // An expired access token with a live session (the CSRF cookie is set only alongside a session): refresh once.
+      if (!ok && /(?:^|; )egvox_csrf=/.test(document.cookie)) {
+        try { await egvoxAuth('refresh'); ok = await read(); } catch { ok = false; }
+      }
+      return ok;
+    };
+    check().then((ok) => { if (active) setSignedIn(ok); }).catch(() => { if (active) setSignedIn(false); });
+    return () => { active = false; };
+  }, [pathname]);
+  const signOut = async () => {
+    setMobileMenuOpen(false);
+    try { await egvoxAuth('signout'); } catch { /* the session cookie is cleared server-side either way */ }
+    setSignedIn(false);
+    router.replace('/');
+    router.refresh();
+  };
+  const isId = locale === 'id';
+  const workspaceLabel = isId ? 'Workspace Saya' : 'My Workspace';
+  const signOutLabel = isId ? 'Keluar' : 'Sign out';
 
   const isDedicatedPortal =
     pathname.startsWith('/admin') ||
@@ -153,19 +184,39 @@ export const SiteHeader: React.FC = () => {
             <PWAInstallButton compact />
           </div>
 
-          <Link
-            href="/login"
-            className="hidden sm:inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-[var(--egvox-text-secondary)] hover:text-[#027F86] dark:hover:text-[#04B8B4] whitespace-nowrap shrink-0"
-          >
-            {t.nav.signIn}
-          </Link>
+          {signedIn ? (
+            <>
+              <button
+                type="button"
+                onClick={signOut}
+                className="hidden sm:inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-[var(--egvox-text-secondary)] hover:text-[#027F86] dark:hover:text-[#04B8B4] whitespace-nowrap shrink-0"
+              >
+                {signOutLabel}
+              </button>
+              <Link
+                href="/workspace"
+                className="inline-flex h-8 sm:h-9 items-center justify-center rounded-lg bg-[#027F86] px-2.5 sm:px-4 text-xs sm:text-sm font-semibold text-white hover:bg-[#039998] transition-colors whitespace-nowrap shrink-0"
+              >
+                {workspaceLabel}
+              </Link>
+            </>
+          ) : (
+            <>
+            <Link
+              href="/login"
+              className="hidden sm:inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-[var(--egvox-text-secondary)] hover:text-[#027F86] dark:hover:text-[#04B8B4] whitespace-nowrap shrink-0"
+            >
+              {t.nav.signIn}
+            </Link>
 
-          <Link
-            href={isMarketplaceArea ? '/register' : '/marketplace'}
-            className="inline-flex h-8 sm:h-9 items-center justify-center rounded-lg bg-[#027F86] px-2.5 sm:px-4 text-xs sm:text-sm font-semibold text-white hover:bg-[#039998] transition-colors whitespace-nowrap shrink-0"
-          >
-            {isMarketplaceArea ? t.nav.joinEgvox : t.nav.marketplace}
-          </Link>
+            <Link
+              href={isMarketplaceArea ? '/register' : '/marketplace'}
+              className="inline-flex h-8 sm:h-9 items-center justify-center rounded-lg bg-[#027F86] px-2.5 sm:px-4 text-xs sm:text-sm font-semibold text-white hover:bg-[#039998] transition-colors whitespace-nowrap shrink-0"
+            >
+              {isMarketplaceArea ? t.nav.joinEgvox : t.nav.marketplace}
+            </Link>
+            </>
+          )}
 
           <button
             type="button"
@@ -232,6 +283,24 @@ export const SiteHeader: React.FC = () => {
             <PWAInstallButton compact />
           </div>
 
+          {signedIn ? (
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={signOut}
+                className="flex h-11 items-center justify-center rounded-lg border border-[var(--egvox-border-default)] text-sm font-semibold text-[var(--egvox-text-primary)]"
+              >
+                {signOutLabel}
+              </button>
+              <Link
+                href="/workspace"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex h-11 items-center justify-center rounded-lg bg-[#027F86] text-sm font-semibold text-white"
+              >
+                {workspaceLabel}
+              </Link>
+            </div>
+          ) : signedIn === false ? (
           <div className="grid grid-cols-2 gap-2 pt-1">
             <Link
               href="/login"
@@ -248,6 +317,7 @@ export const SiteHeader: React.FC = () => {
               {t.nav.joinEgvox}
             </Link>
           </div>
+          ) : null}
         </div>
       )}
     </header>
