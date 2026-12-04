@@ -1,4 +1,4 @@
--- Freelancer referral program (ADR-0006), modelled on the Atlas Capture "Bring a friend. You both get paid." mechanism:
+-- Freelancer referral program (ADR-0004), modelled on the Atlas Capture "Bring a friend. You both get paid." mechanism:
 -- a freelancer shares a personal referral code; when the referred freelancer's APPROVED video hours reach each milestone
 -- of the program, BOTH the referrer and the referred freelancer receive that milestone's fixed bonus.
 -- * "Approved hours" = total duration of media items accepted by independent QA (Phase 11 acceptance records, including
