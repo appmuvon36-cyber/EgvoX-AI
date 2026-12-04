@@ -652,3 +652,33 @@ real-user invitation was sent (no real-user testing).
 - First production cycle (read-only check): 1 `complete_onboarding` reminder, status `sent`.
 - Gap found and fixed: an account first reminded about 71 h after sign-up would have received the second reminder within about 30 minutes. Migration `20261223000200` closed this before the second reminder became due.
 - Not verified: the Expo screen was type-checked but not run on a device or simulator. `confirm_email` delivery depends on the hosted Auth resend limits and on CAPTCHA settings; a rejection is recorded as `failed` with `auth_<status>`.
+
+## 2026-12-04 — Auth hardening: confirm password, show/hide, password policy, BFF rate limits
+
+- Commits on `main`: `dd113ea26ca23fa15b35274d530dcbd3f5def49d` (auth forms + BFF hardening),
+  `e1f78dc696c09ff17141b36feea0df68ee21fe49` (interim FastAPI cap, superseded),
+  `c5e91ff83a40c7b880179f8d1dc1a4d399638433` (pin `opentelemetry-api<1.46`, FastAPI range restored).
+- Root cause of the CI break on unchanged backend code: `opentelemetry-api` 1.46.0 (released 2026-12-04) changed
+  the logs `get_logger()` signature used by FastAPI's telemetry middleware, so every request returned 500. Pinned
+  below 1.46; the api image rebuilt with this pin.
+- Scope: register and password-reset forms gain a confirmation field, live mismatch message, Eye/EyeOff toggle and
+  policy checklist (EN/ID); shared `lib/password-policy.ts` enforced in browser and auth BFF (12–256 chars, 3 of 4
+  character classes, no runs/sequences, no common or personal passwords); BFF per-address and per-email rate limits
+  with `Retry-After`, JSON content-type + 16 KB body cap, UUID checks for MFA ids, token charset check, name
+  sanitization, generic errors (no account enumeration; recovery always answers ok), upstream timeout -> 502,
+  `Cache-Control: no-store`. No schema change.
+- Existing controls re-verified in production headers: CSP (`frame-ancestors 'none'`, `object-src 'none'`,
+  `base-uri 'self'`, `form-action 'self'`), HSTS preload, X-Frame-Options DENY, nosniff, Referrer-Policy,
+  Permissions-Policy, COOP. Double-submit CSRF and open-redirect guard unchanged. FastAPI dynamic SQL audit: only
+  allowlisted column names/Pydantic fields are interpolated; all values are bound parameters.
+- Local checks: `tsc --noEmit` and `eslint` clean, `next build` OK; BFF checks against a local mock Supabase
+  (403 no origin, 415 non-JSON, 400 array body, 422 bad email / weak / personal password / markup in name, 200 valid
+  signup, generic sign-in error, recovery 200 for unknown address, 403 MFA without CSRF, 404 unknown action, 429 with
+  Retry-After on the 9th sign-in for one email); Playwright iPhone 13 render of /id/register (toggle switches type,
+  mismatch blocks submit).
+- CI on `c5e91ff8…`: 6/6 success.
+- Railway: egvox-api `5bd770f7…`, egvox-web `d6ce4869…`, egvox-admin `61c2140d…` — all SUCCESS, pinned to the full SHA.
+- Production checks (read-only / rejected before action): api health 200, platform stats 200, signup with a weak
+  password 422, non-JSON sign-in 415, MFA verify without CSRF 403. No account created, no sign-in performed.
+- Known limits: rate-limit counters are in-process (single web replica; reset on restart). Leaked-password protection
+  in Supabase Auth stays disabled by owner decision; the hosted password policy remains UNVERIFIED (AGENTS §14).
