@@ -568,6 +568,7 @@ MESSAGES_ID: dict[str, str] = {
     "Unknown project status": "Status project tidak dikenal",
     "Unknown work package status": "Status work package tidak dikenal",
     "Work package not found": "Work package tidak ditemukan",
+    "Official EgvoX invitations are non-binding capacity confirmations; a funded engagement follows separately.": "Undangan Official EgvoX adalah konfirmasi kapasitas yang tidak mengikat; keterlibatan berbayar menyusul secara terpisah.",
     "Restricted EgvoX Official Project invitations are non-binding capacity confirmations; a funded engagement follows separately.": "Undangan Official Project EgvoX yang terbatas adalah konfirmasi kapasitas yang tidak mengikat; keterlibatan berbayar menyusul secara terpisah.",
     "Official Project created": "Official Project dibuat",
     "Official Project updated": "Official Project diperbarui",

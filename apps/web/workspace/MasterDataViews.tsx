@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { egvoxApi } from '@/lib/egvox-api';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { OrganizationDirectory, UserDirectory } from './DirectoryViews';
+import { OfficialProjectsConsole } from './OfficialViews';
 import { card, formatMinor, input, LoadingBlock, Notice, primaryBtn, secondaryBtn, StatusPill, toMinor } from './recruitment-ui';
 
 type Summary = Record<string, number>;
@@ -12,7 +13,7 @@ type TaxNode = { id: string; parent_id: string | null; slug: string; level: numb
 type Reason = { code: string; label_en: string; label_id: string; decisions: string[]; status: string; sort_order: number; layer?: string };
 type ServiceType = { code: string; label_en: string; label_id: string; geometry: string; active: boolean };
 type Policy = { region: string; currency: string; policy: { min_amount_minor: number; dual_control_threshold_minor: number; destination_cooling_off_hours: number; updated_at: string } | null };
-type Tab = 'users' | 'organizations' | 'taxonomy' | 'qa' | 'annotation' | 'service' | 'payout' | 'reference';
+type Tab = 'users' | 'organizations' | 'official' | 'taxonomy' | 'qa' | 'annotation' | 'service' | 'payout' | 'reference';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -37,6 +38,7 @@ export function MasterDataHub({ onOpenModule }: { onOpenModule?: (module: string
   useEffect(() => { void Promise.resolve().then(loadSummary); }, [loadSummary]);
   const tabs: [Tab, string, string][] = [
     ['users', 'Pengguna', 'Users'], ['organizations', 'Organisasi (vendor & enterprise)', 'Organizations (vendors & enterprises)'],
+    ['official', 'Rekrutmen Official EgvoX', 'Official EgvoX recruitment'],
     ['taxonomy', 'Taksonomi aktivitas', 'Activity taxonomy'], ['qa', 'Kode alasan QA', 'QA reason codes'],
     ['annotation', 'Kode alasan anotasi', 'Annotation reason codes'], ['service', 'Jenis layanan anotasi', 'Annotation service types'],
     ['payout', 'Kebijakan payout', 'Payout policy'], ['reference', 'Referensi lainnya', 'Other references']];
@@ -54,6 +56,7 @@ export function MasterDataHub({ onOpenModule }: { onOpenModule?: (module: string
     </section>
     {tab === 'users' && <UserDirectory />}
     {tab === 'organizations' && <OrganizationDirectory onOpenModule={onOpenModule} />}
+    {tab === 'official' && <OfficialProjectsConsole />}
     {tab === 'taxonomy' && <TaxonomyMaster id={id} onChange={loadSummary} />}
     {tab === 'qa' && <ReasonMaster key="qa" id={id} kind="qa" onChange={loadSummary} />}
     {tab === 'annotation' && <ReasonMaster key="annotation" id={id} kind="annotation" onChange={loadSummary} />}

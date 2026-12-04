@@ -13,12 +13,21 @@ import { card, formatMinor, input, LoadingBlock, minorExponent, Notice, primaryB
 type WorkPackage = { id: string; code: string; title: string; scope: string; role_id: string; target_quantity: number; quantity_unit: string; required_capacity: number;
   capacity_period: string; milestone_sequence: number | null; due_date: string | null; status: string; confirmed_capacity: number; pending_capacity?: number; capacity_gap?: number };
 type Milestone = { id?: string; sequence: number; title: string; amount_minor: number; due_date: string | null; status: string; status_reason?: string | null };
-type Allocation = { id: string; work_package_code: string; public_handle: string; capacity_units: number; capacity_period: string; status: string; expires_at: string; response_reason: string | null };
+type Allocation = { id: string; work_package_code: string; public_handle: string; capacity_units: number; capacity_period: string; status: string; expires_at: string; response_reason: string | null; email_status?: 'sent' | 'failed' | 'skipped' | null; email_error_code?: string | null };
 type Project = { id: string; code: string; title: string; status: string; currency: string; budget_minor: number; planned_cost_minor?: number; company_legal_name?: string;
   cost_plan?: { label: string; role_id?: string | null; amount_minor: number }[]; start_date: string | null; end_date: string | null; status_reason?: string | null;
   milestones: Milestone[]; work_packages: WorkPackage[]; allocations?: Allocation[]; events?: { action: string; created_at: string }[]; viewer: { manage: boolean; ops: boolean } };
 type Eligible = { freelancer_user_id: string; listing_id: string; public_handle: string; headline: string; country_code: string; city: string; availability_status: string;
   capacity_units: number; capacity_period: string; listing_title: string; allocated: boolean };
+type Delivery = { email?: { status: 'sent' | 'failed' | 'skipped'; error_code: string | null }[] };
+const EMAIL_LABEL: Record<'sent' | 'failed' | 'skipped', [string, string]> = { sent: ['Email sent', 'Email terkirim'], failed: ['Email failed', 'Email gagal'], skipped: ['Email not sent', 'Email tidak dikirim'] };
+function deliveryText(r: Delivery, t: (en: string, id: string) => string) {
+  const e = r.email?.[0];
+  if (!e) return '';
+  if (e.status === 'sent') return t('Email notification sent.', 'Notifikasi email terkirim.');
+  if (e.status === 'skipped') return t('Email not sent (recipient account inactive or without email); in-app notification created.', 'Email tidak dikirim (akun penerima tidak aktif atau tanpa email); notifikasi di aplikasi dibuat.');
+  return t('Email delivery failed (email service unavailable); in-app notification created.', 'Email gagal terkirim (layanan email belum tersedia); notifikasi di aplikasi dibuat.');
+}
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 const post = <T,>(path: string, body: unknown) => egvoxApi<T>(path, { method: 'POST', body: JSON.stringify(body) });
@@ -40,7 +49,7 @@ const ProjectDetail: React.FC<{ projectId: string; onChanged: () => void }> = ({
   const load = useCallback(async () => { const r = await egvoxApi<Project>('/official/projects/' + projectId); setP(r);
     setCost((r.cost_plan || []).map((c) => ({ label: c.label, amount: String(c.amount_minor / 10 ** minorExponent(r.currency)) }))); }, [projectId]);
   useEffect(() => { let active = true; void (async () => { try { if (active) await load(); } catch (e) { if (active) setError(errorText(e, t('Unable to load project', 'Tidak dapat memuat project'))); } })(); return () => { active = false; }; }, [load, t]);
-  const act = async (fn: () => Promise<unknown>, ok: string) => { setBusy(true); setError(''); setNotice(''); try { await fn(); setNotice(ok); await load(); onChanged(); } catch (e) { setError(errorText(e, t('Action failed', 'Aksi gagal'))); } finally { setBusy(false); } };
+  const act = async <R,>(fn: () => Promise<R>, ok: string | ((r: R) => string)) => { setBusy(true); setError(''); setNotice(''); try { const r = await fn(); setNotice(typeof ok === 'function' ? ok(r) : ok); await load(); onChanged(); } catch (e) { setError(errorText(e, t('Action failed', 'Aksi gagal'))); } finally { setBusy(false); } };
   const loadEligible = async (wpId: string) => { setOpenWp(openWp === wpId ? '' : wpId); if (openWp === wpId) return; try { setEligible((await egvoxApi<{ items: Eligible[] }>(`/official/work-packages/${wpId}/eligible`)).items); } catch (e) { setError(errorText(e, t('Unable to load eligible freelancers', 'Tidak dapat memuat freelancer yang memenuhi syarat'))); } };
   if (!p) return <div className="mt-3"><Notice error={error} /><LoadingBlock /></div>;
   const m = (v: number | undefined) => formatMinor(v ?? 0, p.currency, locale); const manage = p.viewer.manage; const closed = ['completed', 'canceled'].includes(p.status);
@@ -82,7 +91,7 @@ const ProjectDetail: React.FC<{ projectId: string; onChanged: () => void }> = ({
           {eligible.map((e) => <div key={e.freelancer_user_id} className="flex flex-wrap items-center justify-between gap-2">
             <span><span className="font-semibold">@{e.public_handle}</span> · {e.country_code} {e.city} · {e.listing_title} · {e.capacity_units}/{id ? PERIOD_ID[e.capacity_period] : e.capacity_period} · <StatusPill value={e.availability_status} /></span>
             {e.allocated ? <span className="text-[var(--egvox-text-muted)]">{t('invited', 'diundang')}</span> : <span className="flex items-center gap-1"><input value={invite[e.freelancer_user_id] || ''} onChange={(ev) => setInvite({ ...invite, [e.freelancer_user_id]: ev.target.value })} className={input + ' mt-0 w-20'} inputMode="numeric" placeholder={t('units', 'unit')} />
-              <button type="button" disabled={busy || !Number(invite[e.freelancer_user_id])} className={secondaryBtn} onClick={() => void act(async () => { await post(`/official/work-packages/${w.id}/allocations`, { freelancer_user_id: e.freelancer_user_id, listing_id: e.listing_id, capacity_units: Number(invite[e.freelancer_user_id]), capacity_period: w.capacity_period }); setEligible((await egvoxApi<{ items: Eligible[] }>(`/official/work-packages/${w.id}/eligible`)).items); }, t('Invitation sent.', 'Undangan dikirim.'))}>{t('Invite', 'Undang')}</button></span>}</div>)}</div>}
+              <button type="button" disabled={busy || !Number(invite[e.freelancer_user_id])} className={secondaryBtn} onClick={() => void act(async () => { const r = await post<Delivery>(`/official/work-packages/${w.id}/allocations`, { freelancer_user_id: e.freelancer_user_id, listing_id: e.listing_id, capacity_units: Number(invite[e.freelancer_user_id]), capacity_period: w.capacity_period }); setEligible((await egvoxApi<{ items: Eligible[] }>(`/official/work-packages/${w.id}/eligible`)).items); return r; }, (r) => t('Invitation sent.', 'Undangan dikirim.') + ' ' + deliveryText(r, t))}>{t('Invite', 'Undang')}</button></span>}</div>)}</div>}
       </div>)}
       {manage && !closed && <div className="mt-3 grid gap-2 rounded-lg bg-[var(--egvox-bg-subtle)] p-3 sm:grid-cols-3">
         <p className="font-semibold sm:col-span-3">{t('New work package', 'Work package baru')}</p>
@@ -104,7 +113,7 @@ const ProjectDetail: React.FC<{ projectId: string; onChanged: () => void }> = ({
     {p.allocations && <section><p className="font-semibold">{t('Allocations', 'Alokasi')}</p>
       {!p.allocations.length && <p className="text-[var(--egvox-text-muted)]">{t('No allocations yet.', 'Belum ada alokasi.')}</p>}
       {p.allocations.map((a) => <div key={a.id} className="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--egvox-border-default)] p-2">
-        <span>{a.work_package_code} · @{a.public_handle} · {a.capacity_units}/{id ? PERIOD_ID[a.capacity_period] : a.capacity_period}{a.status === 'invited' ? ` · ${t('expires', 'kedaluwarsa')} ${new Date(a.expires_at).toLocaleDateString(locale)}` : ''}{a.response_reason ? ` · ${a.response_reason}` : ''}</span>
+        <span>{a.work_package_code} · @{a.public_handle} · {a.capacity_units}/{id ? PERIOD_ID[a.capacity_period] : a.capacity_period}{a.status === 'invited' ? ` · ${t('expires', 'kedaluwarsa')} ${new Date(a.expires_at).toLocaleDateString(locale)}` : ''}{a.response_reason ? ` · ${a.response_reason}` : ''}{a.email_status ? <span className={'ml-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ' + (a.email_status === 'sent' ? 'bg-[#E6F4EF] text-[#1D6B52]' : 'bg-[#FDECEC] text-[#9B2C2C]')}>{EMAIL_LABEL[a.email_status][id ? 1 : 0]}</span> : null}</span>
         <span className="flex items-center gap-2"><StatusPill value={a.status} />{manage && a.status === 'active' && <button type="button" disabled={busy} className={secondaryBtn} onClick={() => void act(() => post(`/official/allocations/${a.id}/status`, { status: 'released', reason: 'Released by project manager' }), t('Allocation released.', 'Alokasi dilepas.'))}>{t('Release', 'Lepas')}</button>}
           {manage && ['invited', 'accepted'].includes(a.status) && <button type="button" disabled={busy} className={secondaryBtn} onClick={() => void act(() => post(`/official/allocations/${a.id}/status`, { status: 'withdrawn', reason: 'Withdrawn by project manager' }), t('Invitation withdrawn.', 'Undangan ditarik.'))}>{t('Withdraw', 'Tarik')}</button>}</span></div>)}</section>}
 
@@ -134,6 +143,8 @@ export const OfficialProjectsConsole: React.FC = () => {
     catch (e) { setError(errorText(e, t('Generation failed', 'Pembuatan gagal'))); } };
   if (!dash) return <><Notice error={error} /><LoadingBlock /></>;
   return <div className="space-y-4">
+    <section className={card}><h2 className="font-bold">{t('Official EgvoX recruitment', 'Rekrutmen Official EgvoX')}</h2>
+      <p className="mt-1 text-xs text-[var(--egvox-text-muted)]">{t('Official EgvoX is EgvoX\'s internal recruiter for enterprise Official Projects. Generate a project from a signed enterprise contract, add work packages, then invite eligible freelancers. Each invitation is sent to the freelancer in the app and by email; the email outcome is shown per allocation.', 'Official EgvoX adalah perekrut internal EgvoX untuk Official Project enterprise. Buat project dari kontrak enterprise yang sudah ditandatangani, tambahkan work package, lalu undang freelancer yang memenuhi syarat. Setiap undangan dikirim ke freelancer di aplikasi dan lewat email; hasil pengiriman email ditampilkan per alokasi.')}</p></section>
     <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">{[[t('Active projects', 'Project aktif'), dash.projects.active ?? 0], [t('In planning', 'Perencanaan'), dash.projects.planning ?? 0], [t('Contracts ready', 'Kontrak siap'), dash.contracts_ready],
       [t('Pending invitations', 'Undangan tertunda'), dash.pending_invitations], [t('Overdue work packages', 'Work package terlambat'), dash.overdue_work_packages], [t('Blocked gates', 'Gate diblokir'), dash.blocked_milestones]].map(([l, v]) =>
       <div key={String(l)} className={card}><p className="text-xs text-[var(--egvox-text-muted)]">{l}</p><p className="mt-1 text-2xl font-bold tabular-nums">{v}</p></div>)}</section>
@@ -166,7 +177,7 @@ export const FreelancerAllocationsView: React.FC = () => {
     catch (e) { setError(errorText(e, t('Response failed', 'Tanggapan gagal'))); } };
   if (!data) return <LoadingBlock />;
   if (!data.items.length) return null;
-  return <section className={card}><h2 className="font-bold">{t('EgvoX Official Project invitations', 'Undangan Official Project EgvoX')}</h2><p className="mt-1 text-xs text-[var(--egvox-text-muted)]">{data.notice}</p>
+  return <section className={card}><h2 className="font-bold">{t('Official EgvoX — recruitment offers', 'Official EgvoX — penawaran rekrutmen')}</h2><p className="mt-1 text-xs text-[var(--egvox-text-muted)]">{data.notice}</p>
     <Notice error={error} notice={notice} />
     <div className="mt-3 space-y-2">{data.items.map((a) => <div key={a.id} className="rounded-xl border border-[var(--egvox-border-default)] p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{a.project_code} · {a.work_package_code} · {a.work_package_title}</span><StatusPill value={a.status} /></div>

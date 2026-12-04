@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from domains.crm.rules import new_code
 from domains.discovery.api.router import _loads
+from domains.official.recruitment_email import notify_allocation
 from shared.security import Actor, db_connection, rate_limit, require_actor, require_permission
 
 from domains.global_ops.rules import check_timezone  # noqa: E402
@@ -253,7 +254,12 @@ async def get_project(project_id: UUID, actor: Actor = Depends(require_actor), d
     milestones = [_row(m) for m in await db.fetch("select * from public.official_project_milestones where project_id=$1::uuid order by sequence", project_id)]
     packages = await _capacity(db, str(project_id))
     if ops:
-        allocations = [_row(a) for a in await db.fetch("""select a.*,fp.public_handle,w.code work_package_code from public.workforce_allocations a
+        allocations = [_row(a) for a in await db.fetch("""select a.*,fp.public_handle,w.code work_package_code,
+          (select e.status from public.official_recruitment_emails e where e.allocation_id=a.id and e.recipient_user_id=a.freelancer_user_id
+             order by e.created_at desc limit 1) email_status,
+          (select e.error_code from public.official_recruitment_emails e where e.allocation_id=a.id and e.recipient_user_id=a.freelancer_user_id
+             order by e.created_at desc limit 1) email_error_code
+          from public.workforce_allocations a
           join public.freelancer_profiles fp on fp.user_id=a.freelancer_user_id join public.official_project_work_packages w on w.id=a.work_package_id
           where a.project_id=$1::uuid order by a.created_at desc""", project_id)]
         events = [_row(e) for e in await db.fetch("""select action,target_type,target_id,metadata,created_at from public.official_project_events where project_id=$1::uuid
@@ -379,9 +385,9 @@ async def invite(wp_id: UUID, payload: AllocationInput, _rate=Depends(rate_limit
     except (asyncpg.CheckViolationError, asyncpg.RaiseError, asyncpg.InsufficientPrivilegeError, asyncpg.UniqueViolationError) as exc:
         raise _db_error(exc) from exc
     await _event(db, actor, p["id"], "official.allocation.invited", "allocation", aid, {"work_package": w["code"], "capacity": payload.capacity_units})
-    await _notify(db, actor, [str(payload.freelancer_user_id)], "official.allocation.invited", "Restricted project invitation",
-                  f"{p['code']} · {w['title']}: {payload.capacity_units} per {payload.capacity_period}. Non-binding capacity confirmation.", "workforce_allocation", aid)
-    return {"id": aid, "status": "invited", "expires_at": expires}
+    # Official EgvoX: localized in-app notification plus an email to the freelancer; the outcome is recorded, never assumed.
+    delivery = await notify_allocation(db, actor, aid, "invited")
+    return {"id": aid, "status": "invited", "expires_at": expires, **delivery}
 
 
 @router.post("/official/allocations/{allocation_id}/status")
@@ -395,10 +401,10 @@ async def allocation_status(allocation_id: UUID, payload: StatusInput, actor: Ac
     await _update(db, "update public.workforce_allocations set status=$2,response_reason=coalesce(response_reason,$3) where id=$1::uuid", allocation_id, payload.status,
                   payload.reason.strip() or None)
     await _event(db, actor, a["project_id"], f"official.allocation.{payload.status}", "allocation", str(allocation_id), {"reason": payload.reason[:500]})
+    delivery = {"email": []}
     if payload.status in ("released", "withdrawn"):
-        await _notify(db, actor, [a["freelancer_user_id"]], "official.allocation.closed", "Project allocation closed",
-                      f"Your allocation was {payload.status}.", "workforce_allocation", str(allocation_id))
-    return {"id": str(allocation_id), "status": payload.status}
+        delivery = await notify_allocation(db, actor, str(allocation_id), payload.status, payload.reason.strip())
+    return {"id": str(allocation_id), "status": payload.status, **delivery}
 
 
 @router.post("/official/milestones/{milestone_id}/status")
@@ -448,7 +454,7 @@ async def my_allocations(actor: Actor = Depends(require_actor), db=Depends(db_co
       from public.workforce_allocations a join public.official_projects p on p.id=a.project_id join public.official_project_work_packages w on w.id=a.work_package_id
       where a.freelancer_user_id=$1::uuid order by a.created_at desc limit 200""", actor.user_id)
     return {"items": [_row(r) for r in rows],
-            "notice": "Restricted EgvoX Official Project invitations are non-binding capacity confirmations; a funded engagement follows separately."}
+            "notice": "Official EgvoX invitations are non-binding capacity confirmations; a funded engagement follows separately."}
 
 
 @router.post("/freelancer/allocations/{allocation_id}/respond")
@@ -462,10 +468,8 @@ async def respond(allocation_id: UUID, payload: RespondInput, actor: Actor = Dep
         raise HTTPException(409, "This invitation was already answered")
     await _update(db, "update public.workforce_allocations set status=$2,response_reason=$3 where id=$1::uuid", allocation_id, payload.decision, payload.reason.strip() or None)
     await _event(db, actor, a["project_id"], f"official.allocation.{payload.decision}", "allocation", str(allocation_id))
-    await _notify(db, actor, [a["pm"], a["invited_by"]], f"official.allocation.{payload.decision}",
-                  "Capacity invitation accepted" if payload.decision == "accepted" else "Capacity invitation declined",
-                  f"{a['code']}" + (f": {payload.reason.strip()[:300]}" if payload.reason.strip() else ""), "workforce_allocation", str(allocation_id))
-    return {"id": str(allocation_id), "status": payload.decision}
+    delivery = await notify_allocation(db, actor, str(allocation_id), payload.decision, payload.reason.strip())
+    return {"id": str(allocation_id), "status": payload.decision, **delivery}
 
 
 # ------------------------------------------------------------------------------------------------- enterprise

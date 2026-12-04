@@ -35,6 +35,7 @@ import { useAppState } from '@/lib/hooks/useAppState';
 import { AdminHomeView, FinanceAdminView } from './AdminRealModules';
 import { AdminPayoutQueueView } from '@/apps/web/workspace/PaymentsViews';
 import { MasterDataHub } from '@/apps/web/workspace/MasterDataViews';
+import { OfficialProjectsConsole } from '@/apps/web/workspace/OfficialViews';
 import { AdminMediaQueueView } from '@/apps/web/workspace/MediaViews';
 import { AdminCaptureView } from '@/apps/web/workspace/CaptureViews';
 import { DisputesAdminView, PlatformQaView } from '@/apps/web/workspace/QaViews';
@@ -54,7 +55,7 @@ import { ContentManagementView } from './ContentManagementView';
 import { FreelancerModerationView } from './FreelancerModerationView';
 import { VendorProjectModerationView } from './VendorProjectModerationView';
 import { egvoxAuth, egvoxApi } from '@/lib/egvox-api';
-export type AdminModuleId = 'dashboard' | 'content' | 'freelancer_network' | 'vendor_projects' | 'verification' | 'moderation' | 'projects'
+export type AdminModuleId = 'dashboard' | 'content' | 'freelancer_network' | 'vendor_projects' | 'verification' | 'moderation' | 'projects' | 'official'
   | 'orders' | 'ops_monitor' | 'media_qa' | 'annotation_oversight' | 'enterprise' | 'finance' | 'rights' | 'disputes' | 'analytics' | 'audit' | 'config' | 'master_data' | 'security';
 
 // Public site origin (build-time public value); the console itself is served from the internal host.
@@ -72,6 +73,7 @@ const ADMIN_NAV_ITEMS: {
   { id: 'verification', labelId: 'Verifikasi Pengguna', labelEn: 'User Verification', icon: UserCheck },
   { id: 'moderation', labelId: 'Moderasi Listing', labelEn: 'Listing Moderation', icon: CheckCircle2 },
   { id: 'projects', labelId: 'Manajemen Proyek', labelEn: 'Project Management', icon: FolderKanban },
+  { id: 'official', labelId: 'Rekrutmen Official EgvoX', labelEn: 'Official EgvoX Recruitment', icon: UserCheck },
   { id: 'vendor_projects', labelId: 'Moderasi Project Vendor', labelEn: 'Vendor Project Moderation', icon: FolderKanban },
   { id: 'orders', labelId: 'Orders & Work Order', labelEn: 'Orders & Work Orders', icon: FileCheck2 },
   { id: 'ops_monitor', labelId: 'Data Operations (Monitor)', labelEn: 'Data Operations (Monitor)', icon: Activity },
@@ -522,6 +524,8 @@ export const SuperAdminPortal: React.FC<{
             <div className="space-y-4"><SystemConfigurationView /><GlobalOperationsAdmin /><PlatformAccessAdmin /></div>
           ) : activeModule === 'orders' ? (
             <WorkOrderOversight />
+          ) : activeModule === 'official' ? (
+            <OfficialProjectsConsole />
           ) : activeModule === 'projects' ? (
             <ProjectOversight />
           ) : activeModule === 'audit' ? (
