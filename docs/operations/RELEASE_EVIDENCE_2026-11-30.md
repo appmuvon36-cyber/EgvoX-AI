@@ -632,3 +632,23 @@ real-user invitation was sent (no real-user testing).
   - Hosted release: md5-guarded block (digest `31efa0d244dc10bf1a722a523a648f23`), validated first on a fresh local database where a re-run was refused. The first hosted call returned a gateway error. A read-only check showed the version was not recorded and the old definition was still active. The block (atomic, version-guarded) was then run once more and succeeded. Post-check: version recorded; `anon`/`authenticated` cannot execute; `egvox_api` can execute.
   - Railway deployments pinned to `90620d0…`, all SUCCESS: api `5797fa52-fc21-4d5d-a1f2-4e268051d28b`, web `e7126a41-2fc3-4458-8d55-40502f5b89c5`, admin `142e57b7-3c9e-4139-9f75-117f7274a1c2`.
   - Read-only probe: the API returns 13 freelancers (14 accounts minus 1 staff), 10 video contributors, 4 annotators, 5 QA specialists, 4 countries. The `/id` mobile render shows these figures with the new note.
+
+## Automatic onboarding reminders and Expo platform statistics (2026-12-04)
+
+- Owner request: automatic reminders for accounts that have not finished registering, and the landing statistics in the Expo app.
+- Reminders (migrations `20261223000100_onboarding_auto_reminders` and `20261223000200_onboarding_reminder_spacing`):
+  - At most two reminders per kind: the first at 24 h after sign-up, the second at 72 h and at least 48 h after the first. Only accounts younger than 30 days are reminded.
+  - `confirm_email`: Supabase Auth resends its own signup confirmation (`/auth/v1/resend`, fresh link, localized verify-email redirect).
+  - `complete_onboarding`: the fixed localized in-app notification (the Super Admin reminder template) plus a templated email linking to the Workspace.
+  - Skipped: suspended or deleted accounts, platform staff, organization members (onboarding kind), and accounts that got a manual reminder of the same kind in the last 24 h.
+  - Outcomes are recorded per reminder (sent / failed / skipped + short code). No addresses or provider responses are logged.
+  - Claimed and recorded only by `egvox_worker` through SECURITY DEFINER functions. RLS is on, and the API role can read the rows only with `platform.identity.manage`.
+  - The worker runs in the API process (`ONBOARDING_REMINDER_WORKER_ENABLED`, default on; 15-minute poll).
+- Expo: the sign-in screen shows the same "EgvoX in numbers" cards as the Web landing page: same public endpoint, labels, hide-zero rule, 30 s refresh while active and refresh on app return. Documented platform deviation: the Web card icons (lucide) are omitted because the app ships no icon library.
+- Commits: `53d886ec38a5c5d180a3b9ab831f03263a60d9f4` (feature) and `2f654036a31dff5cce54996ac93a7f0143c8ec58` (48-hour spacing). CI 6/6 success on both.
+- Local checks: pgTAP 39 files / 712 tests PASS (`onboarding_auto_reminders` 11); pytest 292 passed (`test_onboarding_reminders` 3); e2e 619/619; ruff F clean; static migration check 44 files passed; `tsc` (web and mobile) and `eslint` passed.
+- Hosted releases: md5-guarded blocks `699fbf4624c140976593bc370d411898` and `69895ba46591ccdf762202ef0df835d9`, each validated first on a fresh local database where a re-run was refused. Post-checks: versions recorded; RLS on; `anon`/`authenticated`/`egvox_api` cannot execute the claim; `egvox_worker` can; spacing rule present in the live function.
+- Railway deployments pinned to `53d886e…`, all SUCCESS: api `1f4ff2ef-a82f-4d9e-b872-c8887d0ace79`, web `50fdbf17-c1c4-4325-b9fd-a2c2f2807b50`, admin `3fe8b0b8-ba2b-48dc-b9a7-2572526ab3f2`. The spacing fix is database-only, so no redeploy was needed.
+- First production cycle (read-only check): 1 `complete_onboarding` reminder, status `sent`.
+- Gap found and fixed: an account first reminded about 71 h after sign-up would have received the second reminder within about 30 minutes. Migration `20261223000200` closed this before the second reminder became due.
+- Not verified: the Expo screen was type-checked but not run on a device or simulator. `confirm_email` delivery depends on the hosted Auth resend limits and on CAPTCHA settings; a rejection is recorded as `failed` with `auth_<status>`.
