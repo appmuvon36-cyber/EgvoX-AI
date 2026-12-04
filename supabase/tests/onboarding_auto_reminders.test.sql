@@ -1,6 +1,6 @@
 -- Automatic onboarding reminders: who is reminded, when, how often, and who may run them.
 begin;
-select plan(10);
+select plan(11);
 
 select ok(not has_function_privilege('anon','public.onboarding_reminders_claim(integer)','EXECUTE')
   and not has_function_privilege('authenticated','public.onboarding_reminders_claim(integer)','EXECUTE')
@@ -51,6 +51,9 @@ select is((select count(*)::int from jsonb_array_elements(public.onboarding_remi
   'A second run in the same window sends nothing (idempotent)');
 
 update auth.users set created_at=now()-interval '80 hours' where id='26000000-0000-0000-0000-000000000002';
+select is((select count(*)::int from jsonb_array_elements(public.onboarding_reminders_claim(100)) x where x->>'email'='r2@remind.test'),0,
+  'The second reminder waits at least 48 hours after the first');
+update public.onboarding_auto_reminders set created_at=now()-interval '49 hours' where user_id='26000000-0000-0000-0000-000000000002';
 select is((select count(*)::int from jsonb_array_elements(public.onboarding_reminders_claim(100)) x where x->>'email'='r2@remind.test' and (x->>'step')::int=2),1,
   'The second reminder follows after 72 hours');
 select is((select count(*)::int from jsonb_array_elements(public.onboarding_reminders_claim(100)) x where x->>'email' like '%@remind.test'),0,
