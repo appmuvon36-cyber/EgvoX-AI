@@ -143,4 +143,4 @@ def test_all_invitation_accept_paths_are_rate_limited():
 def test_optional_organization_website_is_normalized_before_fastapi_validation():
     onboarding = (ROOT / "apps/web/marketplace/IdentityOnboardingViews.tsx").read_text()
     assert "website:v.website.trim()||null" in onboarding
-    assert "trading_name:v.trading_name.trim()||null" in onboarding
+    assert "trading_name:plainText(v.trading_name)||null" in onboarding

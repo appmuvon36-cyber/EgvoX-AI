@@ -31,6 +31,7 @@ import { EnterpriseProjectsView, FreelancerAllocationsView } from './OfficialVie
 import { EnterpriseInvoicesView } from './ProductionViews';
 import { PrivacyCenter } from './ComplianceViews';
 import { FreelancerReferralView } from './ReferralViews';
+import { GettingStartedBanner } from './GettingStartedBanner';
 
 type WorkspaceTab = 'overview' | 'browse' | 'services' | 'proposals' | 'offers' | 'tracking' | 'uploads' | 'annotation' | 'delivery'
   | 'earnings' | 'referral' | 'billing' | 'team' | 'profile' | 'settings' | 'plugins' | 'reports';
@@ -64,7 +65,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
     void (async () => {
       try {
         const [meResp, roleResp, orgResp] = await Promise.all([
-          egvoxApi<Me>('/me'),
+          egvoxApi<{ user_id: string; email?: string; profile: { id: string; display_name: string | null } }>('/me'),
           egvoxApi<{ items: { id: string }[] }>('/me/roles'),
           egvoxApi<{ items: Org[] }>('/organizations').catch(() => ({ items: [] as Org[] })),
         ]);
@@ -74,7 +75,8 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
         if (ids.some((r) => r.startsWith('vendor_'))) available.push('vendor');
         if (ids.some((r) => r.startsWith('enterprise_'))) available.push('enterprise');
         if (!active) return;
-        setMe(meResp); setRoles(ids); setOrgs(orgResp.items || []); setPersonas(available);
+        // /me returns the profile nested under `profile`; the name used to be read from the top level and always fell back to "EgvoX user".
+        setMe({ id: meResp.profile.id, display_name: meResp.profile.display_name, email: meResp.email }); setRoles(ids); setOrgs(orgResp.items || []); setPersonas(available);
         setPersona(available.includes(initialRole as Persona) ? initialRole as Persona : available[0] || 'freelancer');
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : (isId?'Tidak dapat memuat workspace':'Unable to load workspace'));
@@ -231,6 +233,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
     }
     // Overview
     return <div className="space-y-5">
+      {me ? <GettingStartedBanner key={persona + (persona === 'vendor' ? vendorOrg?.id || '' : persona === 'enterprise' ? enterpriseOrg?.id || '' : '')} persona={persona} isId={isId} hasName={Boolean(me.display_name)} organizationId={persona === 'vendor' ? vendorOrg?.id : persona === 'enterprise' ? enterpriseOrg?.id : null} /> : null}
       <section className={card}><p className="text-xs font-semibold uppercase tracking-wide text-[#027F86]">{isId ? 'Selamat datang' : 'Welcome'}</p>
         <h1 className="mt-1 text-xl font-bold">{me?.display_name || (isId ? 'Pengguna EgvoX' : 'EgvoX user')}</h1>
         <p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">{persona === 'vendor' ? vendorOrg?.legal_name : persona === 'enterprise' ? enterpriseOrg?.legal_name : roles.filter((r) => ROLE_LABEL[r]).map((r) => (isId ? ROLE_LABEL_ID : ROLE_LABEL)[r]).join(' · ')}</p></section>

@@ -1,5 +1,7 @@
 'use client';
-import React,{useRef,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
+import Link from 'next/link';
+import type {MeDTO} from '@/packages/api-contracts';
 import {useRouter} from 'next/navigation';
 import {egvoxApi} from '@/lib/egvox-api';
 import {useAppState} from '@/lib/hooks/useAppState';
@@ -18,6 +20,14 @@ function ClosedNotice({cfg,locale}:{cfg:CountryConfig|null;locale:string}){
  return <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">{id?'Pendaftaran untuk negara ini belum dibuka. Silakan hubungi tim EgvoX.':'Onboarding for this country is not open yet. Please contact the EgvoX team.'}</p>;
 }
 
+// Error and success banners are focused and scrolled into view: on a phone the submit button sits at the end of a long form,
+// so an inline message below the fold looked like "nothing happened".
+function revealFeedback(ref:React.RefObject<HTMLParagraphElement|null>){requestAnimationFrame(()=>{ref.current?.scrollIntoView({behavior:'smooth',block:'center'});ref.current?.focus();});}
+const plainText=(v:string)=>v.trim().replace(/\s+/g,' ');
+const unsafeText=(v:string)=>/[\u0000-\u001f\u007f<>{}]/.test(v);
+function workspaceUrl(id:boolean){return (id?'/id':'')+'/workspace?onboarded=1';}
+function DoneCard({id,kind}:{id:boolean;kind:'freelancer'|'organization'}){return <div role="status" className="space-y-3 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"><p className="font-semibold">{id?'Onboarding Anda sudah tersimpan dan verifikasi sedang menunggu review.':'Your onboarding is saved and verification is awaiting review.'}</p><p className="text-xs">{kind==='freelancer'?(id?'Lanjutkan dengan melengkapi profil katalog layanan Anda dari Workspace. Anda tidak perlu mengirim formulir ini lagi.':'Continue by completing your service catalog profile in the Workspace. You do not need to submit this form again.'):(id?'Lanjutkan dari Workspace organisasi Anda. Anda tidak perlu mengirim formulir ini lagi.':'Continue from your organization Workspace. You do not need to submit this form again.')}</p><div className="flex flex-wrap gap-2"><Link href={workspaceUrl(id)} className="inline-flex h-10 items-center rounded-xl bg-[#027F86] px-4 text-xs font-semibold text-white">{id?'Buka Workspace':'Open Workspace'}</Link>{kind==='freelancer'?<Link href={(id?'/id':'')+'/workspace?tab=services'} className="inline-flex h-10 items-center rounded-xl border border-[#027F86] px-4 text-xs font-semibold text-[#027F86]">{id?'Lengkapi profil katalog':'Complete catalog profile'}</Link>:null}</div></div>;}
+
 function Section({title,children}:{title:string;children:React.ReactNode}){return <section className="space-y-3 rounded-xl border border-[var(--egvox-border-default)] p-4"><h2 className="text-sm font-bold">{title}</h2>{children}</section>;}
 const intOrNull=(v:string)=>{const n=parseInt(v,10);return Number.isFinite(n)?n:null;};
 const PERSONAS:[string,string,string][]=[['freelancer_contributor','Egocentric Video Contributor','Kontributor Video Egosentris'],['freelancer_annotator','Data Annotator','Data Annotator'],['freelancer_qa_specialist','QA Specialist','QA Specialist']];
@@ -28,6 +38,10 @@ export const FreelancerIdentityOnboarding:React.FC=()=>{
  const [devices,setDevices]=useState<string[]>([]);const [models,setModels]=useState('');const [phone,setPhone]=useState('');const [mounts,setMounts]=useState<string[]>([]);const [res,setRes]=useState('');const [fps,setFps]=useState('');const [features,setFeatures]=useState<string[]>([]);const [envs,setEnvs]=useState<string[]>([]);
  const [annTypes,setAnnTypes]=useState<string[]>([]);const [tools,setTools]=useState<string[]>([]);const [annYears,setAnnYears]=useState('');
  const [qaTypes,setQaTypes]=useState<string[]>([]);const [qaYears,setQaYears]=useState('');
+ const [fullName,setFullName]=useState('');const [needsName,setNeedsName]=useState(false);const [already,setAlready]=useState(false);const [success,setSuccess]=useState('');const fbRef=useRef<HTMLParagraphElement>(null);
+ useEffect(()=>{egvoxApi<MeDTO>('/me').then(me=>{if(me.profile.onboarding_completed_at)setAlready(true);if(!me.profile.display_name)setNeedsName(true);if(me.profile.country_code&&!country)setCountry(me.profile.country_code);if(me.profile.city&&!city)setCity(me.profile.city);}).catch(()=>{});
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
  const {cfg}=useCountryConfig(country);
  const reset=()=>setVerificationKey(undefined);
  const ch=<T,>(f:(v:T)=>void)=>(v:T)=>{reset();f(v);};
@@ -37,10 +51,28 @@ export const FreelancerIdentityOnboarding:React.FC=()=>{
   capture:isC?{device_types:devices,device_models:models.split(',').map(m=>m.trim()).filter(Boolean).slice(0,6),phone_platform:devices.includes('smartphone')&&phone?phone:null,mounts,max_resolution:res||null,max_frame_rate:fps||null,features,environments:envs}:{},
   annotation:isA?{annotation_types:annTypes,tools,experience_years:intOrNull(annYears)}:{},
   qa:isQ?{review_types:qaTypes,experience_years:intOrNull(qaYears)}:{}});
- const submit=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError('');const key=verificationKey||crypto.randomUUID();setVerificationKey(key);try{await egvoxApi('/onboarding/freelancer',{method:'POST',body:JSON.stringify({persona_roles:roles,country_code:country,city,bio,capabilities:capabilities()})});await egvoxApi('/verification/submissions',{method:'POST',headers:{'Idempotency-Key':key},body:JSON.stringify({subject_type:'freelancer',case_type:'identity_and_capability',notes:bio})});router.replace('/workspace');}catch(e){setError(e instanceof Error?e.message:'Onboarding failed');}finally{setBusy(false);}};
+ const fail=(m:string)=>{setError(m);setSuccess('');revealFeedback(fbRef);};
+ const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy)return;setError('');
+  const name=plainText(fullName);const c=plainText(city);
+  if(needsName&&(name.length<2||name.length>120||unsafeText(name)))return fail(id?'Nama lengkap wajib diisi (2–120 karakter, tanpa < > { }).':'Full name is required (2–120 characters, no < > { }).');
+  if(roles.length===0)return fail(id?'Pilih minimal satu persona.':'Choose at least one persona.');
+  if(country.length!==2)return fail(id?'Pilih negara Anda.':'Choose your country.');
+  if(c.length<2||c.length>120||unsafeText(c))return fail(id?'Kota wajib diisi (2–120 karakter, tanpa < > { }).':'City is required (2–120 characters, no < > { }).');
+  if(unsafeText(bio.replace(/[\n\r\t]/g,' ')))return fail(id?'Ringkasan profil tidak boleh memuat < > { } atau karakter kontrol.':'Profile summary must not contain < > { } or control characters.');
+  setBusy(true);const key=verificationKey||crypto.randomUUID();setVerificationKey(key);
+  try{
+   if(needsName)await egvoxApi('/me',{method:'PATCH',body:JSON.stringify({display_name:name})});
+   await egvoxApi('/onboarding/freelancer',{method:'POST',body:JSON.stringify({persona_roles:roles,country_code:country,city:c,bio:bio.trim(),capabilities:capabilities()})});
+   await egvoxApi('/verification/submissions',{method:'POST',headers:{'Idempotency-Key':key},body:JSON.stringify({subject_type:'freelancer',case_type:'identity_and_capability',notes:bio.trim()||null})});
+   setSuccess(id?'Berhasil disimpan. Verifikasi Anda sedang menunggu review. Mengalihkan ke Workspace…':'Saved. Your verification is awaiting review. Redirecting to your Workspace…');revealFeedback(fbRef);
+   // Full navigation so the server-side guard re-reads the newly granted persona roles.
+   window.setTimeout(()=>window.location.assign(workspaceUrl(id)),1200);
+  }catch(e){fail((id?'Gagal menyimpan: ':'Could not save: ')+(e instanceof Error?e.message:'Onboarding failed'));setBusy(false);}
+ };
  const closed=cfg?.onboarding_status==='closed';
  const numCls="mt-1 w-full rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] px-3 py-2.5 text-sm";
- return <Frame title={id?'Onboarding Freelancer':'Freelancer onboarding'} description={id?'Pilih persona dan lengkapi kapabilitas Anda. Verifikasi tetap menunggu review.':'Choose your persona and describe your capabilities. Verification remains pending review.'}><form onSubmit={submit} className="space-y-4">
+ return <Frame title={id?'Onboarding Freelancer':'Freelancer onboarding'} description={id?'Pilih persona dan lengkapi kapabilitas Anda. Verifikasi tetap menunggu review.':'Choose your persona and describe your capabilities. Verification remains pending review.'}>{already&&!success?<DoneCard id={id} kind="freelancer"/>:<form onSubmit={submit} noValidate className="space-y-4">
+  {needsName?<Section title={id?'Identitas':'Identity'}><Field label={id?'Nama lengkap (sesuai identitas)':'Full name (as on your ID)'} value={fullName} onChange={ch(setFullName)}/></Section>:null}
   <Section title={id?'Persona':'Persona'}><div className="space-y-2 text-sm">{PERSONAS.map(([v,en,idl])=><label key={v} className="flex items-center gap-2"><input type="checkbox" checked={roles.includes(v)} onChange={()=>toggle(v)}/>{id?idl:en}</label>)}</div></Section>
   <Section title={id?'Lokasi & profil':'Location & profile'}>
    <CountrySelect locale={locale} label={id?'Negara':'Country'} value={country} onChange={ch(setCountry)}/><ClosedNotice cfg={cfg} locale={locale}/>
@@ -68,7 +100,9 @@ export const FreelancerIdentityOnboarding:React.FC=()=>{
    <ChipGroup locale={locale} title={id?'Jenis review QA':'QA review types'} options={O.QA_TYPES} value={qaTypes} onChange={ch(setQaTypes)}/>
    <label className="block text-xs font-semibold">{id?'Pengalaman QA (tahun)':'QA experience (years)'}<input type="number" min={0} max={40} value={qaYears} onChange={e=>{reset();setQaYears(e.target.value);}} className={numCls}/></label>
   </Section>:null}
-  {error&&<p role="alert" className="text-xs text-red-600">{error}</p>}<button disabled={busy||roles.length===0||closed||country.length!==2} className="h-11 w-full rounded-xl bg-[#027F86] text-sm font-semibold text-white disabled:opacity-50">{busy?'...':id?'Simpan & ajukan verifikasi':'Save and submit verification'}</button></form></Frame>;
+  {error?<p ref={fbRef} tabIndex={-1} role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">{error}</p>:null}
+  {success?<p ref={fbRef} tabIndex={-1} role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">{success}</p>:null}
+  <button disabled={busy||closed} className="h-11 w-full rounded-xl bg-[#027F86] text-sm font-semibold text-white disabled:opacity-50">{busy?(id?'Menyimpan…':'Saving…'):id?'Simpan & ajukan verifikasi':'Save and submit verification'}</button>{closed?<p className="text-center text-[11px] text-[var(--egvox-text-muted)]">{id?'Tombol nonaktif karena pendaftaran untuk negara ini belum dibuka.':'The button is disabled because onboarding for this country is not open yet.'}</p>:null}</form>}</Frame>;
 };
 
 export const OrganizationIdentityOnboarding:React.FC<{kind:'vendor'|'enterprise'}>=({kind})=>{
@@ -81,9 +115,27 @@ export const OrganizationIdentityOnboarding:React.FC<{kind:'vendor'|'enterprise'
  const regLabel=cfg?(id?cfg.registration_label_id:cfg.registration_label_en):(id?'Nomor registrasi / pajak':'Registration / tax identifier');
  const fields:[keyof typeof v,string][]=[['legal_name',id?'Nama legal perusahaan':'Legal company name'],['trading_name',id?'Nama dagang':'Trading name'],['registration_identifier',regLabel],['website','Website'],['business_email',id?'Email bisnis':'Business email'],['industry',id?'Industri':'Industry'],['contact_person',id?'Contact person':'Contact person'],['authorized_representative',id?'Perwakilan berwenang':'Authorized representative']];
  const addressPayload=()=>{const out:Record<string,string>={};for(const f of cfg?.address_format.fields||[]){const val=(address[f]||'').trim();if(val)out[f]=val;}return out;};
- const submit=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError('');try{const result=await egvoxApi<{id:string}>('/onboarding/organizations',{method:'POST',body:JSON.stringify({...v,trading_name:v.trading_name.trim()||null,website:v.website.trim()||null,address:addressPayload(),kind,terms_accepted:termsAccepted,terms_version:termsVersion})});await egvoxApi('/organizations/'+result.id+'/context',{method:'POST'});await egvoxApi('/verification/submissions',{method:'POST',headers:{'Idempotency-Key':verificationKey.current||(verificationKey.current=crypto.randomUUID())},body:JSON.stringify({subject_type:'organization',subject_id:result.id,case_type:'organization_legal_identity',notes:v.business_purpose})});router.replace('/account/organizations');}catch(e){setError(e instanceof Error?e.message:'Organization onboarding failed');}finally{setBusy(false);}};
+ const fbRef=useRef<HTMLParagraphElement>(null);const [success,setSuccess]=useState('');const createdOrg=useRef<string|null>(null);
+ const fail=(m:string)=>{setError(m);setSuccess('');revealFeedback(fbRef);};
+ const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy)return;setError('');
+  for(const [k,label] of fields){const val=plainText(v[k]);const optional=k==='trading_name'||k==='website';if(!optional&&val.length<2)return fail((id?'Wajib diisi: ':'Required: ')+label);if(val.length>200||unsafeText(val))return fail((id?'Isian tidak valid (maks. 200 karakter, tanpa < > { }): ':'Invalid value (max 200 characters, no < > { }): ')+label);}
+  if(!/^[^\s@<>]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(v.business_email.trim()))return fail(id?'Email bisnis tidak valid.':'Business email is not valid.');
+  if(v.website.trim()&&!/^https:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(\/[^\s<>]*)?$/.test(v.website.trim()))return fail(id?'Website harus berupa alamat https:// yang valid.':'Website must be a valid https:// address.');
+  if(plainText(v.business_purpose).length<10)return fail(id?'Tujuan bisnis minimal 10 karakter.':'Business purpose must be at least 10 characters.');
+  for(const f of cfg?.address_format.required||[])if(!(address[f]||'').trim())return fail((id?'Alamat wajib diisi: ':'Address required: ')+(cfg?addressLabel(cfg,f,locale):f));
+  if(!termsAccepted)return fail(id?'Anda harus menyetujui ketentuan organisasi.':'You must accept the organization terms.');
+  setBusy(true);
+  try{
+   // A retry after a partial failure reuses the organization created by the first attempt instead of creating another one.
+   if(!createdOrg.current){const result=await egvoxApi<{id:string}>('/onboarding/organizations',{method:'POST',body:JSON.stringify({...v,legal_name:plainText(v.legal_name),business_email:v.business_email.trim(),trading_name:plainText(v.trading_name)||null,website:v.website.trim()||null,address:addressPayload(),kind,terms_accepted:termsAccepted,terms_version:termsVersion})});createdOrg.current=result.id;}
+   await egvoxApi('/organizations/'+createdOrg.current+'/context',{method:'POST'});
+   await egvoxApi('/verification/submissions',{method:'POST',headers:{'Idempotency-Key':verificationKey.current||(verificationKey.current=crypto.randomUUID())},body:JSON.stringify({subject_type:'organization',subject_id:createdOrg.current,case_type:'organization_legal_identity',notes:v.business_purpose})});
+   setSuccess(id?'Pengajuan organisasi berhasil dikirim dan menunggu review. Mengalihkan…':'Organization application submitted and awaiting review. Redirecting…');revealFeedback(fbRef);
+   window.setTimeout(()=>window.location.assign((id?'/id':'')+'/account/organizations'),1200);
+  }catch(e){fail((id?'Gagal mengirim: ':'Could not submit: ')+(e instanceof Error?e.message:'Organization onboarding failed'));setBusy(false);}
+ };
  const closed=cfg?.onboarding_status==='closed';
- return <Frame title={kind==='vendor'?(id?'Onboarding Vendor':'Vendor onboarding'):(id?'Onboarding Enterprise':'Enterprise onboarding')} description={id?'Pengajuan organisasi belum berarti terverifikasi atau boleh mempublikasikan katalog.':'Submission does not mean verified status or public catalog publishing access.'}><form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+ return <Frame title={kind==='vendor'?(id?'Onboarding Vendor':'Vendor onboarding'):(id?'Onboarding Enterprise':'Enterprise onboarding')} description={id?'Pengajuan organisasi belum berarti terverifikasi atau boleh mempublikasikan katalog.':'Submission does not mean verified status or public catalog publishing access.'}><form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
   <div className="sm:col-span-2"><CountrySelect locale={locale} label={id?'Negara':'Country'} value={v.country_code} onChange={x=>{set('country_code',x);setAddress({});}}/></div>
   <div className="sm:col-span-2"><ClosedNotice cfg={cfg} locale={locale}/>{cfgError?<p role="alert" className="text-xs text-red-600">{cfgError}</p>:null}</div>
   {fields.map(([k,label])=><Field key={k} label={label} value={v[k]} onChange={x=>set(k,x)} required={k!=='trading_name'&&k!=='website'}/>)}
@@ -91,6 +143,7 @@ export const OrganizationIdentityOnboarding:React.FC<{kind:'vendor'|'enterprise'
   <label className="sm:col-span-2 block text-xs font-semibold">{id?'Tujuan bisnis':'Business purpose'}<textarea required minLength={10} value={v.business_purpose} onChange={e=>set('business_purpose',e.target.value)} rows={4} className="mt-1 w-full rounded-xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-canvas)] p-3 text-sm"/></label>
   {terms?<details className="sm:col-span-2 rounded-xl border border-[var(--egvox-border-default)] p-3 text-xs"><summary className="cursor-pointer font-semibold">{terms.title} · {id?'versi':'version'} {terms.version}</summary><div className="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap text-[var(--egvox-text-secondary)]" dir="auto">{terms.body}</div></details>:null}
   <label className="sm:col-span-2 flex items-start gap-2 text-xs"><input type="checkbox" required checked={termsAccepted} onChange={e=>{verificationKey.current=undefined;setTermsAccepted(e.target.checked);}} className="mt-0.5"/><span>{terms?(id?`Saya menyetujui ${terms.title} (versi ${terms.version}) dan menyatakan informasi yang diberikan benar.`:`I accept the ${terms.title} (version ${terms.version}) and confirm the information provided is accurate.`):(id?'Saya menyetujui ketentuan organisasi EgvoX dan menyatakan informasi yang diberikan benar.':'I accept the EgvoX organization terms and confirm the information provided is accurate.')}</span></label>
-  {error&&<p role="alert" className="sm:col-span-2 text-xs text-red-600">{error}</p>}
-  <button disabled={busy||closed||!cfg||terms===undefined} className="sm:col-span-2 h-11 rounded-xl bg-[#027F86] text-sm font-semibold text-white disabled:opacity-50">{busy?'...':id?'Kirim pengajuan organisasi':'Submit organization application'}</button></form></Frame>;
+  {error?<p ref={fbRef} tabIndex={-1} role="alert" className="sm:col-span-2 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">{error}</p>:null}
+  {success?<p ref={fbRef} tabIndex={-1} role="status" className="sm:col-span-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">{success}</p>:null}
+  <button disabled={busy||closed||!cfg||terms===undefined} className="sm:col-span-2 h-11 rounded-xl bg-[#027F86] text-sm font-semibold text-white disabled:opacity-50">{busy?(id?'Mengirim…':'Submitting…'):id?'Kirim pengajuan organisasi':'Submit organization application'}</button></form></Frame>;
 };

@@ -342,6 +342,12 @@ async def submit_verification(
     if not sid: raise HTTPException(422,"Organization subject_id is required")
     if p.subject_type=="freelancer" and p.subject_id and str(p.subject_id)!=a.user_id: raise HTTPException(403,"Cannot submit for another user")
     if p.subject_type=="organization": await require_permission(db,a,"verification.submit",str(sid))
+    # One open case per subject and case type: a repeated submit (double click, page reload, revisit of the onboarding
+    # form) returns the case already waiting for review instead of queuing a duplicate for the reviewers.
+    open_case=await db.fetchrow("""select id::text,status,created_at,submitted_at from public.verification_cases
+        where subject_type=$1 and subject_id=$2::uuid and case_type=$3 and status in ('submitted','under_review')
+        order by created_at desc limit 1""",p.subject_type,sid,p.case_type)
+    if open_case: return dict(open_case)
     request_json=json.dumps(p.model_dump(mode="json"),sort_keys=True,separators=(",",":"))
     key_hash=hashlib.sha256(idempotency_key.encode()).hexdigest()
     request_hash=hashlib.sha256(request_json.encode()).hexdigest()

@@ -8,6 +8,7 @@ from domains.global_ops.rules import country_config
 from shared.countries import normalize_country
 from shared.onboarding_options import FreelancerCapabilities
 import json
+import re
 import asyncpg
 
 router = APIRouter(tags=["identity"])
@@ -23,6 +24,26 @@ class ProfilePatch(BaseModel):
     @classmethod
     def _country(cls, value: str | None):
         return normalize_country(value) if value is not None else None
+
+    @field_validator("display_name", "city")
+    @classmethod
+    def _plain_text(cls, value: str | None):
+        if value is None:
+            return None
+        value = " ".join(value.split())
+        if not value or re.search(r"[\x00-\x1f\x7f<>{}]", value):
+            raise ValueError("must be plain text without control characters or < > { }")
+        return value
+
+    @field_validator("phone")
+    @classmethod
+    def _phone(cls, value: str | None):
+        if value is None or value.strip() == "":
+            return None
+        value = value.strip()
+        if not re.fullmatch(r"\+?[0-9 ()-]{6,40}", value):
+            raise ValueError("must contain only digits, spaces, +, ( ) or -")
+        return value
     bio: str | None = Field(default=None, max_length=2000)
     locale: str | None = Field(default=None, pattern=r"^[a-z]{2}(-[A-Z]{2})?$")
     timezone: str | None = Field(default=None, max_length=64)
