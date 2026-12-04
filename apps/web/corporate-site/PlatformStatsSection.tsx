@@ -1,7 +1,7 @@
 'use client';
 // Landing-page counters from the database (GET /public/platform-stats). Registered records only: accounts or
 // organizations still waiting for validation are not counted. No number is invented: while loading a skeleton is shown,
-// and if the API fails the section says so instead of showing figures.
+// and if the API fails the section says so instead of showing figures. Cards whose count is 0 are hidden.
 import React, { useEffect, useState } from 'react';
 import { BadgeCheck, Building2, Clock3, FolderKanban, ScanEye, ShieldCheck, Users, Video } from 'lucide-react';
 import { egvoxPublicApi } from '@/lib/egvox-api';
@@ -25,17 +25,21 @@ export const PlatformStatsSection: React.FC<{ locale: 'id' | 'en' }> = ({ locale
   const n = (v: number, digits = 0) => new Intl.NumberFormat(id ? 'id-ID' : 'en-US', { maximumFractionDigits: digits }).format(v);
 
   const cards = stats ? [
-    { icon: FolderKanban, value: n(stats.catalog_projects + stats.official_projects), label: id ? 'Proyek' : 'Projects',
+    { icon: FolderKanban, raw: stats.catalog_projects + stats.official_projects, value: n(stats.catalog_projects + stats.official_projects), label: id ? 'Proyek' : 'Projects',
       hint: id ? `${n(stats.catalog_projects)} katalog · ${n(stats.official_projects)} Official EgvoX` : `${n(stats.catalog_projects)} catalog · ${n(stats.official_projects)} Official EgvoX` },
-    { icon: Users, value: n(stats.freelancers), label: id ? 'Freelancer terdaftar' : 'Registered freelancers',
+    { icon: Users, raw: stats.freelancers, value: n(stats.freelancers), label: id ? 'Freelancer terdaftar' : 'Registered freelancers',
       hint: id ? `dari ${n(stats.freelancer_countries)} negara` : `from ${n(stats.freelancer_countries)} countries` },
-    { icon: Video, value: n(stats.video_contributors), label: id ? 'Kontributor video' : 'Video contributors', hint: id ? 'Perekaman egocentric' : 'Egocentric capture' },
-    { icon: ScanEye, value: n(stats.data_annotators), label: 'Data Annotator', hint: id ? 'Anotasi data' : 'Data annotation' },
-    { icon: ShieldCheck, value: n(stats.qa_specialists), label: 'QA Specialist', hint: id ? 'Review kualitas independen' : 'Independent quality review' },
-    { icon: BadgeCheck, value: n(stats.vendors), label: id ? 'Vendor dataset terverifikasi' : 'Verified dataset vendors', hint: id ? 'Lolos verifikasi bisnis' : 'Business verification approved' },
-    { icon: Building2, value: n(stats.enterprises), label: id ? 'Klien enterprise terverifikasi' : 'Verified enterprise clients', hint: id ? 'Lolos verifikasi bisnis' : 'Business verification approved' },
-    { icon: Clock3, value: n(stats.approved_video_hours, 1), label: id ? 'Jam video disetujui QA' : 'QA-approved video hours', hint: id ? 'Diterima QA independen' : 'Accepted by independent QA' },
-  ] : [];
+    { icon: Video, raw: stats.video_contributors, value: n(stats.video_contributors), label: id ? 'Kontributor video' : 'Video contributors', hint: id ? 'Perekaman egocentric' : 'Egocentric capture' },
+    { icon: ScanEye, raw: stats.data_annotators, value: n(stats.data_annotators), label: 'Data Annotator', hint: id ? 'Anotasi data' : 'Data annotation' },
+    { icon: ShieldCheck, raw: stats.qa_specialists, value: n(stats.qa_specialists), label: 'QA Specialist', hint: id ? 'Review kualitas independen' : 'Independent quality review' },
+    { icon: BadgeCheck, raw: stats.vendors, value: n(stats.vendors), label: id ? 'Vendor dataset terverifikasi' : 'Verified dataset vendors', hint: id ? 'Lolos verifikasi bisnis' : 'Business verification approved' },
+    { icon: Building2, raw: stats.enterprises, value: n(stats.enterprises), label: id ? 'Klien enterprise terverifikasi' : 'Verified enterprise clients', hint: id ? 'Lolos verifikasi bisnis' : 'Business verification approved' },
+    { icon: Clock3, raw: stats.approved_video_hours, value: n(stats.approved_video_hours, 1), label: id ? 'Jam video disetujui QA' : 'QA-approved video hours', hint: id ? 'Diterima QA independen' : 'Accepted by independent QA' },
+  ].filter((c) => c.raw > 0) : [];
+
+  // Owner decision (2026-12-04): a card with no registered records yet is hidden rather than shown as 0; it appears on
+  // its own once real data exists. With nothing to show at all, the section is omitted.
+  if (stats && cards.length === 0) return null;
 
   return (
     <section aria-labelledby="platform-stats-title" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -56,7 +60,7 @@ export const PlatformStatsSection: React.FC<{ locale: 'id' | 'en' }> = ({ locale
           {id ? 'Statistik platform belum dapat dimuat. Coba muat ulang halaman.' : 'Platform statistics could not be loaded. Please reload the page.'}
         </p>
       ) : (
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className={`mt-6 grid grid-cols-2 gap-3 sm:gap-4 ${cards.length % 3 === 0 && cards.length % 4 !== 0 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
           {stats ? cards.map(({ icon: Icon, value, label, hint }) => (
             <div key={label} className="min-w-0 rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-4 sm:p-5">
               <div className="flex items-start gap-2 text-[#027F86] dark:text-[#04B8B4]"><Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
