@@ -4,6 +4,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { egvoxApi } from '@/lib/egvox-api';
 import { useAppState } from '@/lib/hooks/useAppState';
+import { OrganizationDirectory, UserDirectory } from './DirectoryViews';
 import { card, formatMinor, input, LoadingBlock, Notice, primaryBtn, secondaryBtn, StatusPill, toMinor } from './recruitment-ui';
 
 type Summary = Record<string, number>;
@@ -11,7 +12,7 @@ type TaxNode = { id: string; parent_id: string | null; slug: string; level: numb
 type Reason = { code: string; label_en: string; label_id: string; decisions: string[]; status: string; sort_order: number; layer?: string };
 type ServiceType = { code: string; label_en: string; label_id: string; geometry: string; active: boolean };
 type Policy = { region: string; currency: string; policy: { min_amount_minor: number; dual_control_threshold_minor: number; destination_cooling_off_hours: number; updated_at: string } | null };
-type Tab = 'taxonomy' | 'qa' | 'annotation' | 'service' | 'payout' | 'reference';
+type Tab = 'users' | 'organizations' | 'taxonomy' | 'qa' | 'annotation' | 'service' | 'payout' | 'reference';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -28,13 +29,14 @@ const json = (method: string, body?: unknown) => ({ method, body: body === undef
 
 export function MasterDataHub({ onOpenModule }: { onOpenModule?: (module: string) => void }) {
   const { locale } = useAppState(); const id = locale === 'id';
-  const [tab, setTab] = useState<Tab>('taxonomy');
+  const [tab, setTab] = useState<Tab>('users');
   const [summary, setSummary] = useState<Summary | null>(null); const [summaryError, setSummaryError] = useState('');
   const loadSummary = useCallback(async () => {
     try { setSummary(await egvoxApi<Summary>('/admin/master-data/summary')); setSummaryError(''); } catch (e) { setSummaryError(errText(e)); }
   }, []);
   useEffect(() => { void Promise.resolve().then(loadSummary); }, [loadSummary]);
   const tabs: [Tab, string, string][] = [
+    ['users', 'Pengguna', 'Users'], ['organizations', 'Organisasi (vendor & enterprise)', 'Organizations (vendors & enterprises)'],
     ['taxonomy', 'Taksonomi aktivitas', 'Activity taxonomy'], ['qa', 'Kode alasan QA', 'QA reason codes'],
     ['annotation', 'Kode alasan anotasi', 'Annotation reason codes'], ['service', 'Jenis layanan anotasi', 'Annotation service types'],
     ['payout', 'Kebijakan payout', 'Payout policy'], ['reference', 'Referensi lainnya', 'Other references']];
@@ -45,11 +47,13 @@ export function MasterDataHub({ onOpenModule }: { onOpenModule?: (module: string
   return <div className="space-y-4">
     <section className={card}>
       <h2 className="text-lg font-bold">{id ? 'Data master' : 'Master data'}</h2>
-      <p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">{id ? 'Kelola data referensi platform. Setiap perubahan tercatat di audit log. Entri yang sudah dipakai tidak dapat dihapus, hanya dinonaktifkan. Aksi ini memerlukan sesi MFA yang baru.' : 'Manage platform reference data. Every change is written to the audit log. Entries in use cannot be deleted, only deactivated. These actions need a recent MFA session.'}</p>
+      <p className="mt-1 text-sm text-[var(--egvox-text-secondary)]">{id ? 'Kelola pengguna, organisasi, dan data referensi platform. Setiap perubahan tercatat di audit log. Entri yang sudah dipakai tidak dapat dihapus, hanya dinonaktifkan. Aksi ini memerlukan sesi MFA yang baru.' : 'Manage users, organizations and platform reference data. Every change is written to the audit log. Entries in use cannot be deleted, only deactivated. These actions need a recent MFA session.'}</p>
       <Notice error={summaryError} />
       {summary && <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-6">{tiles.map(([k, i, e]) => <div key={k} className="rounded-xl border border-[var(--egvox-border-default)] p-3"><p className="text-xs text-[var(--egvox-text-secondary)]">{id ? i : e}</p><p className="mt-1 text-xl font-bold tabular-nums">{summary[k] ?? 0}</p></div>)}</div>}
       <div className="mt-4 flex flex-wrap gap-2" role="tablist">{tabs.map(([k, i, e]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={tab === k ? primaryBtn : secondaryBtn}>{id ? i : e}</button>)}</div>
     </section>
+    {tab === 'users' && <UserDirectory />}
+    {tab === 'organizations' && <OrganizationDirectory onOpenModule={onOpenModule} />}
     {tab === 'taxonomy' && <TaxonomyMaster id={id} onChange={loadSummary} />}
     {tab === 'qa' && <ReasonMaster key="qa" id={id} kind="qa" onChange={loadSummary} />}
     {tab === 'annotation' && <ReasonMaster key="annotation" id={id} kind="annotation" onChange={loadSummary} />}
