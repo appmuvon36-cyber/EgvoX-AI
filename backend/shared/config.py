@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     lifecycle_worker_enabled: bool = True
     push_worker_enabled: bool = True
     push_worker_poll_seconds: int = 5
+    # Automatic reminders for unfinished registrations (migration 20261223000100): 24 h and 72 h after sign-up.
+    onboarding_reminder_worker_enabled: bool = True
+    onboarding_reminder_poll_seconds: int = 900
     expo_push_access_token: str | None = None  # optional; enables Expo enhanced push security when set
     lifecycle_worker_poll_seconds: int = 3
     lifecycle_worker_lease_seconds: int = 600

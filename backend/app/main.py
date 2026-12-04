@@ -95,10 +95,25 @@ async def lifespan(app: FastAPI):
                     await asyncio.sleep(max(10, settings.push_worker_poll_seconds * 5))
 
         push_task = asyncio.create_task(supervise_push_worker(), name="egvox-push-worker")
+    reminder_task = None
+    if settings.onboarding_reminder_worker_enabled:
+        from workers.onboarding_reminders import run_onboarding_reminder_worker
+
+        async def supervise_reminder_worker():
+            while True:
+                try:
+                    await run_onboarding_reminder_worker()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    logger.exception("onboarding_reminder_worker_start_failed; retrying")
+                    await asyncio.sleep(300)
+
+        reminder_task = asyncio.create_task(supervise_reminder_worker(), name="egvox-onboarding-reminder-worker")
     try:
         yield
     finally:
-        for task in (worker_task, media_task, push_task):
+        for task in (worker_task, media_task, push_task, reminder_task):
             if task:
                 task.cancel()
                 try:

@@ -5,6 +5,7 @@ import { useAuth } from '../src/auth';
 import { useI18n } from '../src/i18n';
 import { Body, Button, Card, Field, Notice, Screen } from '../src/ui';
 import { colors } from '../src/theme';
+import { PlatformStats } from '../src/PlatformStats';
 
 export default function Login() {
   const { signIn } = useAuth(); const { t, locale, setLocale } = useI18n();
@@ -17,6 +18,7 @@ export default function Login() {
       <Button label={busy ? t('Signing in…', 'Sedang masuk…') : t('Sign in', 'Masuk')} onPress={submit} disabled={busy || !email || !password} />
       <Body muted>{t('Accounts with platform roles must use the Web control plane with MFA.', 'Akun dengan peran platform harus memakai control plane Web dengan MFA.')}</Body>
     </Card>
+    <PlatformStats />
     <Link href="/register"><Text style={{ color: colors.brand, fontWeight: '600' }}>{t('Create an account →', 'Buat akun →')}</Text></Link>
     <View style={{ marginTop: 16 }}><Button variant="secondary" label={locale === 'id' ? 'English' : 'Bahasa Indonesia'} onPress={() => setLocale(locale === 'id' ? 'en' : 'id')} /></View>
   </Screen>;
