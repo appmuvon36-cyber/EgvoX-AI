@@ -557,3 +557,25 @@ Checks: backend pytest 280 passed (new `test_email_transport.py`), ruff F OK; CI
 SUCCESS pinned to `9b6cb1eef36d33beeccdf4688efe064860462cad`. Owner action: correct `SMTP_HOST` and, unless
 `SMTP_USERNAME` is `resend`, set `RESEND_API_KEY`; then send one reminder and check its recorded email status.
 End-to-end delivery from the API remains UNVERIFIED until then.
+
+### Release 2026-12-04: Official EgvoX recruitment email (commit cabd822, migration 20261218000100)
+
+Scope: Super Admin / platform project manager recruits through "Official EgvoX" (EgvoX's internal recruiter for enterprise
+Official Projects, Phase 15 flow: signed enterprise contract → Official Project → work package → invite eligible
+freelancer). Each invitation, withdrawal/release and freelancer accept/decline now creates a localized (EN/ID by the
+recipient's language) in-app notification and sends an email through the configured transport (Resend HTTPS API or SMTP).
+Every email attempt is recorded in `official_recruitment_emails` (sent / failed / skipped + short code; no provider
+responses, no message content). Consoles: Super Admin module "Official EgvoX Recruitment" and Master Data tab
+"Official EgvoX recruitment"; per-allocation email status; freelancer view "Official EgvoX — recruitment offers"
+(`/workspace?tab=offers`, linked from the email). Acceptance stays a non-binding capacity confirmation (Phase 15);
+the funded binding engagement remains a separate step.
+Migration: table with RLS (read only with `official_project.manage`), no browser grants, no direct API writes; two
+SECURITY DEFINER helpers revoked from public/anon/authenticated and granted only to `egvox_api`.
+Checks: pgTAP 36 files / 667 tests PASS (new `official_recruitment_email.test.sql`, 11); e2e 619/619; backend pytest 283
+passed (new `test_official_recruitment_email.py`), ruff F OK, migration static validation OK (38 files); `tsc`, `eslint`,
+`next build` OK; CI 6/6 success on `cabd82258e53fb1de2dab80444cd044fe20e239c`.
+Hosted release: md5-guarded payload (`2e24400f517ee07a4ddad2d869ff8fde`) validated on a fresh local database (applied, re-run
+refused by the version guard), then applied via SQL; post-check: version recorded, RLS on, `authenticated`/`anon` have no
+table or function access, `egvox_api` can execute. Railway api/web/admin pinned to the full SHA above.
+Not verified: email delivery end to end (depends on the owner correcting `SMTP_HOST` / setting `RESEND_API_KEY`); no
+real-user invitation was sent (no real-user testing).
