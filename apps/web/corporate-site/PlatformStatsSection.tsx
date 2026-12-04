@@ -59,10 +59,10 @@ export const PlatformStatsSection: React.FC<{ locale: 'id' | 'en' }> = ({ locale
         <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {stats ? cards.map(({ icon: Icon, value, label, hint }) => (
             <div key={label} className="min-w-0 rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-4 sm:p-5">
-              <div className="flex items-center gap-2 text-[#027F86] dark:text-[#04B8B4]"><Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span className="truncate text-xs font-semibold text-[var(--egvox-text-secondary)]">{label}</span></div>
+              <div className="flex items-start gap-2 text-[#027F86] dark:text-[#04B8B4]"><Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 break-words text-xs font-semibold leading-5 text-[var(--egvox-text-secondary)]">{label}</span></div>
               <p className="mt-3 text-2xl font-bold tabular-nums text-[var(--egvox-text-primary)] sm:text-3xl">{value}</p>
-              <p className="mt-1 truncate text-[11px] text-[var(--egvox-text-muted)]">{hint}</p>
+              <p className="mt-1 break-words text-[11px] leading-snug text-[var(--egvox-text-muted)]">{hint}</p>
             </div>
           )) : Array.from({ length: 8 }, (_, i) => (
             <div key={i} className="h-[118px] animate-pulse rounded-2xl bg-[var(--egvox-bg-subtle)]" aria-hidden="true" />
