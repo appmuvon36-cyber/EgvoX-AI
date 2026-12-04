@@ -6,6 +6,7 @@ import { useI18n } from '../src/i18n';
 import { Body, Button, Card, Field, Notice, Screen } from '../src/ui';
 import { colors } from '../src/theme';
 import { PlatformStats } from '../src/PlatformStats';
+import { PasswordField } from '../src/PasswordFields';
 
 export default function Login() {
   const { signIn } = useAuth(); const { t, locale, setLocale } = useI18n();
@@ -14,7 +15,7 @@ export default function Login() {
   return <Screen title={t('Sign in to EgvoX', 'Masuk ke EgvoX')} subtitle={t('Marketplace & managed data operations — egocentric video, annotation and QA.', 'Marketplace & operasi data terkelola — video egosentris, anotasi, dan QA.')}>
     <Card><Notice error={error} />
       <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
-      <Field label={t('Password', 'Kata sandi')} value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" />
+      <PasswordField label={t('Password', 'Kata sandi')} value={password} onChangeText={setPassword} autoComplete="password" />
       <Button label={busy ? t('Signing in…', 'Sedang masuk…') : t('Sign in', 'Masuk')} onPress={submit} disabled={busy || !email || !password} />
       <Body muted>{t('Accounts with platform roles must use the Web control plane with MFA.', 'Akun dengan peran platform harus memakai control plane Web dengan MFA.')}</Body>
     </Card>

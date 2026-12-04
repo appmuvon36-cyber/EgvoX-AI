@@ -6,11 +6,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity, BarChart3, Bell, Briefcase, Building2, CheckCircle2, CreditCard, FileCheck2, FileText, FolderKanban, FolderPlus, Gift,
-  Globe, Home, LayoutDashboard, Lock, Menu, Moon, Search, Settings, ShieldCheck, Sparkles, Sun, Tag, UploadCloud, UserCheck, Users, Wallet, X,
+  Globe, Home, LayoutDashboard, Lock, LogOut, Menu, Moon, Search, Settings, ShieldCheck, Sparkles, Sun, Tag, UploadCloud, UserCheck, Users, Wallet, X,
 } from 'lucide-react';
 import { EgvoXLogo } from '@/packages/design-system';
 import { useAppState } from '@/lib/hooks/useAppState';
-import { egvoxApi } from '@/lib/egvox-api';
+import { egvoxApi, egvoxAuth } from '@/lib/egvox-api';
 import { FreelancerCapabilityManagementView } from './FreelancerCapabilityManagementView';
 import { VendorPortalView } from './VendorPortalView';
 import { VendorDiscoveryView } from './VendorDiscoveryView';
@@ -50,6 +50,7 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
   const isId = locale === 'id';
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(TABS.includes(initialTab as WorkspaceTab) ? initialTab as WorkspaceTab : 'overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [personas, setPersonas] = useState<Persona[]>([]);
   const [persona, setPersona] = useState<Persona>('freelancer');
   const [roles, setRoles] = useState<string[]>([]);
@@ -259,6 +260,15 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
     ? [{ id: 'overview', label: isId ? 'Beranda' : 'Home', icon: Home }, { id: 'browse', label: isId ? 'Proyek' : 'Projects', icon: FolderKanban }, { id: 'offers', label: isId ? 'Rekrut' : 'Recruit', icon: Tag }, { id: 'tracking', label: isId ? 'Order' : 'Orders', icon: Briefcase }, { id: 'settings', label: isId ? 'Akun' : 'Account', icon: Settings }]
     : [{ id: 'overview', label: isId ? 'Beranda' : 'Home', icon: Home }, { id: 'tracking', label: isId ? 'Proyek' : 'Projects', icon: ShieldCheck }, { id: 'proposals', label: isId ? 'Permintaan' : 'Requests', icon: FileText }, { id: 'reports', label: isId ? 'Laporan' : 'Reports', icon: BarChart3 }, { id: 'team', label: isId ? 'Akun' : 'Account', icon: Users }];
 
+  const signOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    // The auth BFF revokes the Supabase session and clears the httpOnly cookies; a full navigation then drops all
+    // client state, so the next person on this device cannot see the previous workspace.
+    try { await egvoxAuth('signout'); } catch { /* cookies are cleared server-side even when the upstream revoke fails */ }
+    window.location.assign(isId ? '/id/login' : '/login');
+  };
+
   return (
     <div className="min-h-screen flex bg-[var(--egvox-bg-canvas)] text-[var(--egvox-text-primary)] pb-16 lg:pb-0">
       {mobileMenuOpen && <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setMobileMenuOpen(false)} />}
@@ -294,6 +304,10 @@ export const WorkspaceShell: React.FC<{ initialTab?: string; initialRole?: strin
             <Link href="/marketplace" className="rounded-lg border border-[var(--egvox-border-default)] px-2 py-1.5 text-center font-semibold hover:bg-[var(--egvox-bg-subtle)]">Marketplace</Link>
             <Link href="/notifications" className="rounded-lg border border-[var(--egvox-border-default)] px-2 py-1.5 text-center font-semibold hover:bg-[var(--egvox-bg-subtle)]">{isId ? 'Notifikasi' : 'Notifications'}</Link>
           </div>
+          <button type="button" onClick={() => void signOut()} disabled={signingOut}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#C43D3D]/40 px-3 py-2 text-xs font-semibold text-[#C43D3D] hover:bg-[#C43D3D]/10 disabled:opacity-60">
+            <LogOut className="h-4 w-4" aria-hidden />{signingOut ? (isId ? 'Keluar…' : 'Signing out…') : (isId ? 'Keluar' : 'Sign out')}
+          </button>
         </div>
       </aside>
 
