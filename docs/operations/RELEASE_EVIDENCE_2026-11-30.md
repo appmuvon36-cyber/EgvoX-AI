@@ -682,3 +682,35 @@ real-user invitation was sent (no real-user testing).
   password 422, non-JSON sign-in 415, MFA verify without CSRF 403. No account created, no sign-in performed.
 - Known limits: rate-limit counters are in-process (single web replica; reset on restart). Leaked-password protection
   in Supabase Auth stays disabled by owner decision; the hosted password policy remains UNVERIFIED (AGENTS §14).
+
+## 2026-12-04 — Onboarding feedback, dashboard next-steps banner, profile validation, audit
+
+- Commit on `main`: `c825911d9bbab62c04ea85515a8b3aed48a9c067`. No schema migration.
+- Root causes found in production logs: onboarding POSTs returned 201 but the page gave no visible feedback, so
+  users clicked repeatedly (8 subjects hold duplicate open verification cases, max 4 per subject, all `submitted`);
+  the account profile form sent an empty `display_name` (repeated 422s); the Workspace read `/me` at the wrong level
+  and showed every user as "EgvoX user".
+- Scope: freelancer and organization onboarding show success/error banners that scroll into view, client validation
+  with field messages, redirect after success, status card for already-onboarded users, full-name capture, retry
+  reuses the organization created on the first attempt; FastAPI returns the existing open verification case instead
+  of inserting a duplicate; yellow next-steps banner on the Workspace overview (name, identity verification, catalog
+  profile) driven only by `/verification/status` and listing statuses, hidden automatically when all steps are done;
+  profile name/city/phone validation in browser and Pydantic; API validation errors name the field; route error
+  boundary; postcss / postcss-selector-parser overrides.
+- Local checks: `tsc`, `eslint` clean, `next build` OK; ruff OK; pytest 292 passed; pgTAP 39 files / 712 PASS;
+  isolated e2e 619/619; Playwright (Pixel 7) onboarding flow against local API: empty submit -> name error, missing
+  country -> "Pilih negara Anda.", success -> status + redirect to `/id/workspace?onboarded=1`, banner shows identity
+  pending + catalog todo, revisit -> status card; duplicate submit with a new idempotency key returns the same case.
+- Audit: gitleaks (history) 1 finding — a Google/Firebase browser API key in `firebase-applet-config.json`
+  (added b91a5fa6, removed 8731345); history not rewritten (AGENTS §10), owner to delete/restrict the key in Google
+  Cloud. detect-secrets: false positives only; no secrets in the client bundle; only `.env.example` files tracked.
+  pip-audit 0; `bun audit` 0 after overrides; mobile npm audit 3 moderate (minimatch, build-time Expo tooling).
+  bandit: B104 only (expected bind in serve.py). Supabase advisors: 3 INFO + leaked-password protection (owner
+  decision). External probes: `.env`, `.git`, `/docs`, `/openapi.json`, source maps 404.
+- CI on `c825911d…`: 6/6 success.
+- Railway: egvox-api `05ed21f1…`, egvox-web `b6096d20…`, egvox-admin `db5017cb…` — all SUCCESS, pinned to the full SHA.
+- Production checks (read-only / rejected before action): api health 200, platform stats 200, unauthenticated
+  verification status 401, unauthenticated `PATCH /me` 401, `/id/onboarding/freelancer` and `/id/workspace` redirect
+  to login (307). No account created, no submission made.
+- Known gaps: existing duplicate verification cases not cleaned (needs owner approval); Expo parity for the banner
+  and onboarding feedback not built (needs EAS build authorization); rate-limit counters remain in-process.
