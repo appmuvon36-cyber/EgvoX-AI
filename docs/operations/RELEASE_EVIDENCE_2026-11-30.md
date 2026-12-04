@@ -490,3 +490,32 @@ every route under `/api/v1/content`, `/api/v1/global/` and `/api/v1/public/` use
 only; admin routes live under `/api/v1/admin/...`). robots.txt now allows those three prefixes; all other `/api/` paths
 remain disallowed; `/api/*` responses send `X-Robots-Tag: noindex, nofollow`. CI 6/6 success; Railway web `fa7475e0` and
 admin `de3b6a68` SUCCESS pinned to `ad8d94c47bfbf4098b3fa173fd8c8f5d0ba85dc9`; live robots.txt and header verified.
+
+### Release 2026-12-04: Super Admin user and organization directory with reminders (commit 74c9627)
+
+Scope: Master Data gains "Users" and "Organizations (vendor & enterprise)" tabs. Super Admin can list users with email,
+email confirmation, personas, account status and completeness gaps (onboarding, freelancer profile, recruitment catalog
+listing, organization verification, project listing); filter by gap/persona/status; edit contact fields with a reason
+(audited); suspend/reactivate through the existing access endpoint; and send structured reminders. Organizations show
+members (email), projects, verification cases and audited contact edits; KYB legal identity (legal name, registration
+identifier, country) stays read-only. Reminders are fixed EN/ID templates delivered as system notifications (no
+free-form messaging), limited to one per user and kind per 24 hours, plus a best-effort email whose outcome
+(sent/failed/skipped) is recorded. No account creation or hard delete: users self-register; removal goes through
+suspension or the privacy (DSR) erasure workflow. All functions require `platform.identity.manage` with a recent TOTP
+session (enforced in `has_permission`).
+
+Checks run (local): pgTAP 35 files / 656 tests PASS (new `admin_user_org_directory.test.sql`, 19 tests); e2e 619/619;
+backend pytest 272 passed; ruff F OK; validate_migration OK; `tsc --noEmit`, `eslint --quiet`, `next build` OK.
+CI on `74c96272f244e8c789af95246be7fe05c600f3cd`: all 6 jobs success.
+
+Hosted migration `20261217000100_admin_user_org_directory` applied via md5-guarded release block (digest
+`f18db8462978b2edbd19aa4ffee0ac7e`). Post-checks: version recorded; 10 functions present; `authenticated`/`anon` cannot
+execute directory or reminder functions; `egvox_api` can execute the public functions but not the internal helpers;
+`admin_reminders` has RLS enabled, no client grants and one select policy for `egvox_api`.
+
+Railway pinned to `74c96272f244e8c789af95246be7fe05c600f3cd`: api `eabac980`, web `c1125207`, admin `708a4989` SUCCESS.
+Read-only probe: `/api/v1/admin/directory/users`, `/organizations` and the reminder POST return 401 without a session.
+
+Unverified: reminder email delivery depends on hosted SMTP configuration (deployment-only item, AGENTS.md §14); until it
+is configured the email outcome is recorded as failed/skipped while the in-app notification is still created. The
+authenticated directory view was not exercised against production (no real-user testing).
