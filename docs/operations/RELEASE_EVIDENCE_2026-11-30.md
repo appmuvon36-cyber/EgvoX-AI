@@ -519,3 +519,11 @@ Read-only probe: `/api/v1/admin/directory/users`, `/organizations` and the remin
 Unverified: reminder email delivery depends on hosted SMTP configuration (deployment-only item, AGENTS.md §14); until it
 is configured the email outcome is recorded as failed/skipped while the in-app notification is still created. The
 authenticated directory view was not exercised against production (no real-user testing).
+
+Follow-up 2026-12-04 (SMTP check, read-only, no secret values read): `egvox-api` has `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_SSL` and `SMTP_USE_STARTTLS` set (names only, via service
+description); the service passes startup validation (fail-closed SMTP transport check) and is healthy. Resend sender
+domain `egvox.com` is verified with sending enabled, and Supabase Auth confirmation emails show status delivered.
+No API-originated email (invitation or reminder) has been attempted yet, so end-to-end delivery from the API remains
+UNVERIFIED until the first real reminder/invitation; its outcome will be recorded in `admin_reminders` /
+`organization_invitation_deliveries`.
