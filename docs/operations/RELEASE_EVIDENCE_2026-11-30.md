@@ -576,6 +576,6 @@ passed (new `test_official_recruitment_email.py`), ruff F OK, migration static v
 `next build` OK; CI 6/6 success on `cabd82258e53fb1de2dab80444cd044fe20e239c`.
 Hosted release: md5-guarded payload (`2e24400f517ee07a4ddad2d869ff8fde`) validated on a fresh local database (applied, re-run
 refused by the version guard), then applied via SQL; post-check: version recorded, RLS on, `authenticated`/`anon` have no
-table or function access, `egvox_api` can execute. Railway api/web/admin pinned to the full SHA above.
+table or function access, `egvox_api` can execute. Railway api `a6a7b6f3`, web `1f8716d2`, admin `4f3019ff` SUCCESS pinned to the full SHA above.
 Not verified: email delivery end to end (depends on the owner correcting `SMTP_HOST` / setting `RESEND_API_KEY`); no
 real-user invitation was sent (no real-user testing).
