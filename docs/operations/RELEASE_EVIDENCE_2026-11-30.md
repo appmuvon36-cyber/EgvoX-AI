@@ -589,3 +589,13 @@ real-user invitation was sent (no real-user testing).
 - Railway deployments pinned to `023922f…`, all SUCCESS: api `f459aa74-eb21-41d7-a4fd-6ac0eafd95a2`, web `ff26a01d-ec38-4fc8-ae89-9a7f7f918240`, admin `fc88ea12-a465-4a26-8aa9-c15ba3489d2c`.
 - Read-only probes: `GET /api/v1/freelancer/referral` without a session returns 401; `POST /api/v1/admin/referral-programs` without a session returns 401; `/register?ref=…` returns 200.
 - Not verified: no real referral, bonus posting or payout was exercised in production (AGENTS.md §9). The program stays inactive until the owner creates and activates one (Super Admin with MFA). Expo screens are a documented follow-up.
+
+## Referral revision 1: one global USD program, activated (2026-12-04)
+
+- Owner decisions (2026-12-04): Indonesian freelancers earn the same USD bonuses as everyone else (Atlas Capture parity), and the program is activated now. Recorded in ADR-0004 revision 1.
+- Commit `436d0fc4a0944f7c87ad19345fb7d221c6576831`, CI 6/6 success. Local checks: tsc and eslint passed, next build compiled; pgTAP 37 files / 689 tests PASS; e2e 619/619; pytest 287 passed; ruff F clean; static migration check 40 files passed.
+- Hosted migration `20261220000100_referral_global_usd` applied through the md5-guarded block (digest `df69246e39324e21b8a22800bee57802`). Before that it was validated locally, where a re-run was refused.
+- Program activated on owner instruction: id `ee2b2a94-40cf-4e10-a9d1-423cb24d7ab7`, region international, USD, 30-day code window. Milestones: 60 / 1,200 / 3,000 approved minutes, USD 10 / 50 / 100 to the referrer and to the referred freelancer. Recorded under the Super Admin profile, with an `audit_events` entry naming the owner instruction. Terms summary is empty until the owner provides text.
+- Railway deployments pinned to `436d0fc…`, all SUCCESS: api `cdaa7a18-f68b-422a-a05c-f7c0c35b772f`, web `7583df40-b72d-4e7a-9891-5f5152c62a00`, admin `7a3f1539-fc22-4d35-b483-51b1506c77c5`.
+- Email transport re-check (read-only): api service has `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_SSL` and `SMTP_USE_STARTTLS` set (names only). Resend domain `egvox.com` is verified with sending enabled. The 10 most recent Resend messages (sign-up confirmations and API onboarding reminders, 2026-12-04) are all `delivered`. The earlier "email pending" note is withdrawn.
+- Not verified: no real referral, bonus or Stripe payout for an Indonesian account was exercised (AGENTS.md §9). Whether Stripe onboards an account for a given country is decided by Stripe at onboarding.
