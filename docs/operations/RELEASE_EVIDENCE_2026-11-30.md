@@ -714,3 +714,40 @@ real-user invitation was sent (no real-user testing).
   to login (307). No account created, no submission made.
 - Known gaps: existing duplicate verification cases not cleaned (needs owner approval); Expo parity for the banner
   and onboarding feedback not built (needs EAS build authorization); rate-limit counters remain in-process.
+
+## 2026-12-04 — Verification duplicate cleanup, referral terms, sidebar sign-out, Expo parity, dead-code removal
+
+- Commits on `main`: `bf443c2` (one open verification case per subject), `7f22ff8` (referral terms, ADR-0004 rev. 2),
+  `53a4304` (sidebar sign-out, shared password policy, Expo parity), `dcb987c9bf76803830038853cc2d9a1b1df2e04c`
+  (dead code and unused dependencies). CI 6/6 success on `dcb987c…`.
+- Hosted migrations (owner-approved), each applied through the md5-guarded block after validation on a fresh local
+  database where a re-run was refused ("version already recorded"):
+  - `20261224000100_verification_open_case_unique` (digest `5ed0f2814351c6b568408bf9a5ce9f9d`): pre-checks showed only
+    `verification_documents` references the table and no triggers on it; 8 subjects held duplicate open cases with no
+    documents. Result: 28 → 12 cases, 16 duplicates removed (each recorded as `verification.duplicate_removed` in
+    `audit_events` with the kept case id), 0 duplicate groups left, partial unique index
+    `verification_cases_one_open_uidx` present.
+  - `20261224000200_referral_terms_document` (digest `baba738522f6431dacb101be80ac97c0`): document kind `referral_terms`
+    added; "EgvoX Freelancer Referral Program Terms" v2026-12-04 published for ZZ in `en` and `id`.
+- Code: API returns the open case when a concurrent submit hits the unique index (409 on draft submit); referral terms
+  served at `/legal/referral-terms` and linked from the referral card and register page; Workspace sidebar Sign out;
+  password policy moved to `packages/security` and used by the Expo register/login (show/hide, confirmation,
+  checklist); Expo Home shows the yellow next-steps notice; dead `/onboarding` web link in the app replaced by
+  `/workspace`. Removed: two unrendered onboarding views (~1,170 lines), unused hook/helpers/types/validators, two
+  uncalled portfolio storage helpers, 7 unused npm packages.
+- Local checks: pgTAP 41 files / 719 PASS; pytest 294 passed (new `test_verification_open_case.py`); ruff F clean; `tsc`,
+  `eslint`, `next build` OK; Expo `tsc` OK; isolated e2e 619/619; Playwright (desktop, local API): sidebar "Keluar"
+  signs out to `/id/login`, session cookies cleared, `/id/workspace` then redirects to login; `/id/legal/referral-terms`
+  renders.
+- Exposure audit: gitleaks on the working tree found only Next.js build output (`.next`, git-ignored, not deployed); a
+  stale local webpack cache was deleted. The 21 JavaScript chunks served by egvox.com contain no Google API key,
+  service-role key, live Stripe key or private key. Tracked files contain no personal email addresses. The Firebase
+  browser key in git history (b91a5fa6) remains until the owner deletes or restricts it in Google Cloud; history is not
+  rewritten (AGENTS §10).
+- Railway: egvox-api `ac4060b1…`, egvox-web `8989e29e…`, egvox-admin `74416091…` — all SUCCESS, pinned to the full SHA.
+- Production checks (read-only): api health 200, platform stats 200, `GET /global/legal/referral_terms` 200 (en and id,
+  v2026-12-04, ZZ), unauthenticated verification status 401, `/id/workspace` → login (307), `/legal/referral-terms` and
+  `/id/legal/referral-terms` render the published titles. Supabase security advisors: no new findings.
+- Known gaps: the Expo app signs up directly with Supabase Auth, so for mobile sign-ups the password policy is enforced
+  in the app and by the hosted Supabase password policy (UNVERIFIED, AGENTS §14), not by the web BFF. The adapted
+  referral terms are not a legal opinion. No EAS build was run.
