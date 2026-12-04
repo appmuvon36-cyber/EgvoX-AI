@@ -44,7 +44,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const access = request.cookies.get(ACCESS)?.value;
   const route = path.join('/');
   const publicRead = request.method === 'GET' &&
-    (route === 'content' || /^content\/(landing_section|faq|resource)\/[a-z0-9-]+$/.test(route) || route === 'public/services' || /^public\/services\/[a-z0-9-]+$/.test(route) || route === 'public/projects' || /^public\/projects\/[a-z0-9-]+$/.test(route) || route === 'global/locales' || route === 'global/countries' || route === 'global/activity-taxonomy' || /^global\/countries\/[A-Za-z]{2}$/.test(route) || /^global\/legal\/[a-z_]+$/.test(route) || /^public\/freelancers\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/portfolio\/[0-9a-f-]{36}\/(preview|thumbnail)$/.test(route));
+    (route === 'content' || /^content\/(landing_section|faq|resource)\/[a-z0-9-]+$/.test(route) || route === 'public/services' || route === 'public/platform-stats' || /^public\/services\/[a-z0-9-]+$/.test(route) || route === 'public/projects' || /^public\/projects\/[a-z0-9-]+$/.test(route) || route === 'global/locales' || route === 'global/countries' || route === 'global/activity-taxonomy' || /^global\/countries\/[A-Za-z]{2}$/.test(route) || /^global\/legal\/[a-z_]+$/.test(route) || /^public\/freelancers\/[a-z0-9-]+$/.test(route) || /^public\/freelancers\/portfolio\/[0-9a-f-]{36}\/(preview|thumbnail)$/.test(route));
   const publicInquiry = request.method === 'POST' && route === 'public/enterprise-inquiries';
   const isPublicRoute = publicRead || publicInquiry;
   if (!isPublicRoute && !access) return NextResponse.json({ error: { code: 'UNAUTHENTICATED', message: 'Authentication required' } }, { status: 401 });

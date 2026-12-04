@@ -44,6 +44,7 @@ import { validateEnterpriseInquiry } from '@/packages/validation-schemas';
 import { CountrySelect, DomainCategorySelect, InquirySpecificationFields, emptyInquirySpec } from '@/apps/web/shared/OnboardingFields';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { LandingImage } from './LandingImage';
+import { PlatformStatsSection } from './PlatformStatsSection';
 
 const ANNOTATION_EXAMPLES = [
   {
@@ -542,6 +543,9 @@ export const CorporateLandingView: React.FC<{ initialFaq?: PublicContentDTO[] }>
 
         </div>
       </section>
+
+      {/* PLATFORM STATS: registered counts from the database */}
+      <PlatformStatsSection locale={locale === 'id' ? 'id' : 'en'} />
 
       {/* 2. APA ITU EGVOX & MANFAAT KEUNGGULAN */}
       <section id="apa-itu-egvox" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">

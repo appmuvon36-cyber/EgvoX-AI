@@ -9,17 +9,18 @@ No legal text is generated here: documents are authored and published by the own
 from __future__ import annotations
 
 import json
-from typing import Literal
+import time
+from typing import Any, Literal
 from uuid import UUID
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from domains.global_ops.rules import ADDRESS_FIELDS, country_config, legal_document
 from domains.payments.providers import provider_configured
 from shared.i18n import CATALOGUES
-from shared.security import Actor, db_connection, public_db_connection, rate_limit, require_actor, require_permission
+from shared.security import Actor, db_connection, public_db_connection, public_rate_limit, rate_limit, require_actor, require_permission
 
 router = APIRouter(tags=["global operations"])
 MANAGE = "platform.global.manage"
@@ -61,6 +62,24 @@ async def _countries(db) -> list[dict]:
 
 
 # --------------------------------------------------------------------------------------------- public
+STATS_TTL_SECONDS = 60
+_stats_cache: dict[str, Any] = {"at": 0.0, "data": None}
+
+
+@router.get("/public/platform-stats")
+async def platform_stats(response: Response, _rate=Depends(public_rate_limit("public.platform_stats", 120, 60)),
+                         db=Depends(public_db_connection)):
+    """Landing-page counters. Registered records only (anything waiting for validation is excluded); aggregates only.
+    Cached briefly in-process so landing traffic does not hit the database on every request."""
+    now = time.monotonic()
+    if _stats_cache["data"] is None or now - _stats_cache["at"] > STATS_TTL_SECONDS:
+        raw = await db.fetchval("select public.public_platform_stats()")
+        data = json.loads(raw) if isinstance(raw, str) else dict(raw or {})
+        _stats_cache.update(at=now, data=data)
+    response.headers["Cache-Control"] = f"public, max-age={STATS_TTL_SECONDS}"
+    return _stats_cache["data"]
+
+
 @router.get("/global/locales")
 async def locales(db=Depends(public_db_connection)):
     rows = await db.fetch("""select code,english_name,native_name,direction,fallback_locale,translation_status from public.supported_locales

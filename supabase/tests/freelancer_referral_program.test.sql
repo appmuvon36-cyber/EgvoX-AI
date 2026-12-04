@@ -4,7 +4,7 @@
 -- QA item guard are relaxed inside the transaction so approved durations can be set up directly.
 begin;
 create extension if not exists pgtap;
-select plan(22);
+select plan(23);
 
 create function pg_temp.as_user(u text, aal text default 'aal2') returns void language sql as $$
  select set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated','aal',aal,
@@ -31,8 +31,13 @@ insert into auth.users(id,email) values('24000000-0000-0000-0000-00000000000a','
  ('24000000-0000-0000-0000-00000000000c','c@ref.test'),('24000000-0000-0000-0000-00000000000d','d@ref.test'),('24000000-0000-0000-0000-00000000000f','f@ref.test');
 update public.profiles set display_name='Ayu Lestari' where id='24000000-0000-0000-0000-00000000000a';
 update public.profiles set display_name='Budi Santoso' where id='24000000-0000-0000-0000-00000000000b';
+insert into auth.users(id,email) values('24000000-0000-0000-0000-00000000000e','e@ref.test');
+update auth.users set email_confirmed_at=now() where id::text like '24000000-0000-0000-0000-00000000000%';
+update public.profiles set onboarding_completed_at=now() where id::text like '24000000-0000-0000-0000-00000000000%';
 insert into public.user_role_assignments(user_id,role_id,organization_id,status) values('24000000-0000-0000-0000-00000000000d','super_admin',null,'active'),
- ('24000000-0000-0000-0000-00000000000a','freelancer_contributor',null,'active'),('24000000-0000-0000-0000-00000000000b','freelancer_contributor',null,'active');
+ ('24000000-0000-0000-0000-00000000000a','freelancer_contributor',null,'active'),('24000000-0000-0000-0000-00000000000b','freelancer_contributor',null,'active'),
+ ('24000000-0000-0000-0000-00000000000c','freelancer_annotator',null,'active'),('24000000-0000-0000-0000-00000000000f','freelancer_contributor',null,'active'),
+ ('24000000-0000-0000-0000-00000000000e','freelancer_contributor',null,'active');
 insert into public.freelancer_profiles(user_id,public_handle,headline,biography,country_code,city,service_scope,profile_status)
  select u,h,'Referral synthetic freelancer','Synthetic biography for isolated tests only.',cc,'Jakarta','Synthetic scope','approved'
  from (values ('24000000-0000-0000-0000-00000000000a'::uuid,'ref-a','ID'),('24000000-0000-0000-0000-00000000000b'::uuid,'ref-b','ID'),
@@ -61,6 +66,14 @@ insert into r values('a_code',pg_temp.try($$select to_jsonb(public.referral_my_c
  ('a_save',pg_temp.try($$select to_jsonb(public.referral_program_save(null,'international',30,'',
     '[{"approved_minutes":60,"referrer_reward_minor":1000,"referee_reward_minor":1000}]'::jsonb))$$));
 reset role;
+select pg_temp.as_user('24000000-0000-0000-0000-00000000000e'); set local role egvox_api;
+insert into r values('e_code',pg_temp.try($$select to_jsonb(public.referral_my_code())$$));
+reset role;
+select pg_temp.as_user('24000000-0000-0000-0000-00000000000d'); set local role egvox_api;
+insert into r values('d_code',pg_temp.try($$select to_jsonb(public.referral_my_code())$$));
+reset role;
+select ok((select v#>>'{}' ~ '^[A-HJ-NP-Z2-9]{8}$' from r where k='e_code') and (select v from r where k='d_code')='"55000"'::jsonb,
+  'Registered freelancers get a code without the optional capability profile; non-freelancers do not');
 select pg_temp.as_user('24000000-0000-0000-0000-00000000000b'); set local role egvox_api;
 insert into r values('b_claim_noprog',pg_temp.try(format('select public.referral_claim(%L)',(select v#>>'{}' from r where k='a_code'))));
 reset role;
