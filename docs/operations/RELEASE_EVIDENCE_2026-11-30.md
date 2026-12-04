@@ -751,3 +751,25 @@ real-user invitation was sent (no real-user testing).
 - Known gaps: the Expo app signs up directly with Supabase Auth, so for mobile sign-ups the password policy is enforced
   in the app and by the hosted Supabase password policy (UNVERIFIED, AGENTS §14), not by the web BFF. The adapted
   referral terms are not a legal opinion. No EAS build was run.
+
+## 2026-12-04 — Identity document guidance, backend dead-code removal, exposure re-audit
+
+Commits: `831c2a1` (verification guidance), `adca9fc` (backend dead code). Railway api/web/admin pinned to
+`adca9fc0027766dc286bd654852f1e4e0c051dd8`. No schema change.
+
+- Verification page explains which identity document to upload, based on the profile country: local national ID
+  (e.g. KTP-el for Indonesia) or licence/state ID where there is no national card, plus passport; generic national-ID
+  examples when the country is not in the guide. Photo/scan requirements listed. Organization (KYB) cases show business
+  evidence examples (NIB, akta + SK Kemenkumham, NPWP badan for Indonesia). Case types shown with readable labels.
+  Static explanatory copy only; reviewers still decide acceptance.
+- Web and Expo next-steps notice name KTP-el/passport explicitly.
+- Backend: synthetic `offer_terms_example` moved from the production contracts router into its test module (AGENTS §4);
+  unused constants, `payout_requested` ledger helper and `require_aal2` removed; persona self-registration now uses the
+  shared `SELF_ASSIGNABLE_PERSONA_ROLES` constant.
+- Exposure re-audit (read-only): `/.env`, `/.git/config`, source maps, `package.json`, API `/docs` `/openapi.json`
+  `/redoc` all 404 in production; security headers present. gitleaks on the working tree: findings only in the
+  untracked local `.next` build manifests (per-build keys, not committed, not served). Tracked files: only
+  `.env.example` placeholders. Frontend unused-file/export scan: none outside API contract DTOs.
+- Checks: ruff F clean; pytest 293 passed; pgTAP 41 files / 719 PASS; e2e 619/619; tsc (web, Expo), eslint
+  (0 errors), next build OK; Playwright render of `/id/account/verification` for ID, US and an unlisted country.
+- Unchanged open item: the Firebase key in public git history must be deleted/restricted by the owner in Google Cloud.
