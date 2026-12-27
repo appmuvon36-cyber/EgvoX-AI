@@ -1,0 +1,83 @@
+EGVOX CAPTURE: CONTRIBUTOR CONSENT
+Country: Malaysia
+
+Please read this before you record. It explains what you record, what happens to the recording, who receives it and how you can change your mind. Taking part is your choice. If you do not agree, do not start the task. Refusing does not affect the rest of your EgvoX account.
+
+1. WHO IS RESPONSIBLE
+[[LEGAL_ENTITY_NAME]], [[REGISTERED_ADDRESS]] ("EgvoX") is responsible for your personal data in EgvoX Capture.
+Privacy contact: [[PRIVACY_CONTACT]].
+
+2. WHAT YOU WILL DO
+You wear your phone in a mount, such as a head strap, and record yourself carrying out the task shown in the app. The video shows what is in front of you, including your hands and the place where you are. Each task screen states its purpose, steps, required objects, length, deadline and sound rule. Those details are part of what you agree to for that task.
+
+3. WHO MAY TAKE PART
+You must have reached the minimum age shown in the app for your country. You confirm this yourself before recording. Do not let anyone else record with your account.
+
+4. WHAT WE COLLECT
+- The video you record, and sound only if the task screen says that sound is on.
+- Your hands, voice, reflection, tattoos or other features if they appear in the recording.
+- Recording details: date and time, task and instruction version, phone orientation, and motion sensor data if the task needs it.
+- A log of the recording: start, pause, stop, spoken prompts, and quality hints given by the app.
+- Phone details: model, system version, app version, camera abilities, and security check results from Google or Apple.
+- Your account, the texts you accepted and when, quality results and payment records.
+We do not collect GPS coordinates in EgvoX Capture. What the video shows can still reveal where you are.
+
+5. WHY WE USE IT
+- To deliver the task to the client that ordered it, for the purpose stated on the task screen.
+- To check quality, prevent fraud, pay you and handle disputes.
+- To protect your account, our systems and other people.
+- To meet legal duties.
+The recording is used to train artificial intelligence only if the terms of your Work Order or project say so. Read those terms before you agree. If they do not allow it, the recording is not used for training.
+We do not use your recording to identify you or anyone else by face or voice.
+
+6. HOW IT IS CHECKED
+Computer checks can point out possible problems, such as blur or a missing object. Hints on your phone are only advice. People who work on quality review can watch your recording. A person, not only a computer, takes the decision to refuse your work, and you can dispute it in EgvoX.
+
+7. WHO RECEIVES IT
+- EgvoX staff and reviewers who need it for their work.
+- The client or project named in your Work Order or project terms, within the delivery scope stated there.
+- Service providers that host our systems or process payments for us.
+- Authorities, when the law requires it.
+We do not sell your contact details.
+
+8. WHERE IT IS KEPT
+EgvoX database and server systems are hosted in Singapore. The recording storage location is [[MEDIA_STORAGE_LOCATION]]. A client may be in another country; see your Work Order or project terms.
+You agree that your personal data is transferred from Malaysia to Singapore and to the client's country, for the purposes in section 5 and to the recipients in section 7.
+
+9. HOW LONG IT IS KEPT
+- On your phone: encrypted until the server confirms that the upload is complete, then deleted.
+- Recordings that were refused or replaced: 30 days, then deleted. This period allows for disputes.
+- Accepted recordings: for as long as the client's rights to them last. After that they are reviewed for deletion once 1 year has passed.
+- Proof of your consent and rights: 5 years after the consent or right ends.
+- Payment records: 10 years. Security and audit records: 7 years.
+A legal claim or a legal duty can require a longer period for the data concerned.
+
+10. OTHER PEOPLE
+You are the person holding the camera, so other people depend on your care. Before you record, tell the people present that you are recording, why, and that the recording goes to EgvoX and its client. Record someone who can be recognised only if that person has agreed. Stop if anyone objects. Follow the list "What you must not record".
+
+11. SAFETY
+Your safety comes before the task. Stop if the mount blocks your view, if you feel unwell or if the place becomes unsafe.
+
+12. IF YOU CHANGE YOUR MIND
+You can withdraw this consent at any time and free of charge. Open "Privacy & my data" in your EgvoX account or write to the privacy contact above.
+We stop processing based on this consent as soon as we reasonably can after we receive your request, and tell you when this is done.
+After withdrawal you cannot record new tasks that need this consent. Use that took place before withdrawal stays lawful. We will tell the client to stop using recordings covered by your withdrawal. A copy that was already used to train a model may not be removable from that model. We may keep data that the law requires, or that we need for a legal claim.
+Withdrawal does not cancel payment you have already earned for accepted work.
+
+13. YOUR RIGHTS
+Under the Personal Data Protection Act 2010 you can ask for access to your data and for its correction, withdraw your consent, and ask us to limit processing. You can ask us to send your data to another organisation where this is technically possible and the formats are compatible. You can complain to the Personal Data Protection Commissioner. Giving the data is voluntary, but without it you cannot take part in the task.
+
+14. IF SOMETHING GOES WRONG WITH YOUR DATA
+If a personal data breach must be reported, we notify the Personal Data Protection Commissioner no later than 72 hours after it occurs. If it is likely to cause you significant harm, we notify you no later than 7 days after that first notification.
+
+15. CHANGES
+If this text changes, the app shows the new version and asks you again before you record. The version you accepted is stored with your acceptance.
+
+16. YOUR AGREEMENT
+[[MY_MALAY_VERSION: this notice must also be available in Bahasa Malaysia]]
+By choosing "Agree and continue", you confirm that:
+- you have read and understood this text and the details of the task;
+- you have reached the minimum age shown in the app;
+- you freely agree to be recorded and to the use of your personal data described above;
+- you explicitly agree to the processing of images of your face and body, and of your voice when sound is on, which can include sensitive personal data;
+- you will follow the list "What you must not record".

@@ -10,6 +10,7 @@ EgvoX platform as the Marketplace: one account, one Supabase database, one FastA
 | [CAPTURE_IMPLEMENTATION_PHASES.md](CAPTURE_IMPLEMENTATION_PHASES.md) | Phases C0–C13 with gates and evidence |
 | [CAPTURE_EXECUTION_PLAN.md](CAPTURE_EXECUTION_PLAN.md) | Ringkasan, konflik, dan rencana C0–C12 dengan file, tes, dan gate (ID) |
 | [CAPTURE_RIGHTS_CHECKLIST.md](CAPTURE_RIGHTS_CHECKLIST.md) | Consent and rights checklist before a task is released |
+| [legal/](legal/README.md) | Draf teks persetujuan dan larangan rekam untuk ID, MY, SG, PH (belum diterbitkan, menunggu tinjauan owner dan pengacara) |
 | [../../packages/json-schemas/capture](../../packages/json-schemas/capture/README.md) | JSON Schemas, canonical JSON and signing contract |
 | [../../packages/api-contracts/capture](../../packages/api-contracts/capture/openapi-c2-c5.draft.yaml) | OpenAPI draft for C2–C5 |
 | [CAPTURE_UI_UX_SPEC.md](CAPTURE_UI_UX_SPEC.md) | Visual language, anti-AI-slop rules, gradient rules, screens A–L |
