@@ -43,7 +43,7 @@ final class ContributorFlowTests: XCTestCase {
 
     private func see(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let element = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "Not shown: \(text)", file: file, line: line)
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "Not shown: \(text)\n\(app.debugDescription.prefix(6000))", file: file, line: line)
     }
 
     private func capture(_ name: String) {
@@ -59,7 +59,8 @@ final class ContributorFlowTests: XCTestCase {
         see("Under review")
         capture("2-home")
         for (tab, name) in [("Tasks", "3-tasks"), ("Record", "4-record"), ("Production", "5-production"), ("Earnings", "6-earnings")] {
-            XCTAssertEqual(app.buttons.matching(identifier: tab).count, 1, "One element per tab")
+            let matches = app.buttons.matching(identifier: tab)
+            XCTAssertEqual(matches.count, 1, "One element per tab\n\(matches.debugDescription.prefix(3000))")
             app.buttons[tab].tap()
             see("Not available in this version")
             capture(name)
@@ -144,5 +145,24 @@ final class ContributorFlowTests: XCTestCase {
         app.buttons["Close"].tap()
         signOut()
         XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
+    }
+
+    /// Screenshots for design review, and proof that the main actions stay reachable at a large text size.
+    func testDarkModeAndLargeText() throws {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launch()
+        XCTAssertTrue(app.textFields["signin.email"].waitForExistence(timeout: 20))
+        capture("12-sign-in-dark-large")
+        signIn()
+        see("Under review")
+        capture("13-home-dark-large")
+        app.buttons["Open profile and settings"].tap()
+        see("Other phone")
+        capture("14-account-dark-large")
+        app.buttons["Close"].tap()
+        signOut()
     }
 }

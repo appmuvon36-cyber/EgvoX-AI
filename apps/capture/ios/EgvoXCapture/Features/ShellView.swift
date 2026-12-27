@@ -111,8 +111,10 @@ private struct TabBar: View {
                         Image(tab.icon.rawValue)
                         Text(text(tab.title))
                     }
-                    // The viewer wraps the button in a second element; combining leaves one per tab.
-                    .accessibilityElement(children: .combine)
+                    // The viewer wraps the button in a second element, so the tab is described as a single one here.
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { selection = tab }
                     .accessibilityLabel(text(tab.title))
                     .accessibilityAddTraits(selection == tab ? .isSelected : [])
             }
