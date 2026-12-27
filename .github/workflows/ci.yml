@@ -32,6 +32,9 @@ jobs:
       - name: ESLint
         run: bun run lint
 
+      - name: Capture tokens and EN/ID strings
+        run: node --test packages/design-system/capture/generate.test.mjs
+
       - name: TypeScript
         run: bunx tsc --noEmit
 
