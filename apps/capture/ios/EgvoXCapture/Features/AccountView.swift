@@ -1,0 +1,138 @@
+import CaptureCore
+import SwiftUI
+
+struct AccountView: View {
+    let onClose: () -> Void
+
+    @State private var confirmsSignOut = false
+    @Environment(AppModel.self) private var model
+    @Environment(LanguageSettings.self) private var text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        @Bindable var language = text
+        VStack(spacing: 0) {
+            ScreenHeader(title: .profileTitle) { HeaderButton(icon: .close, label: .actionClose, action: onClose) }
+            ScrollView {
+                VStack(spacing: Space.md) {
+                    Card {
+                        Text(model.email).textStyle(.bodyStrong).foregroundStyle(palette.textPrimary)
+                    }
+                    Card {
+                        SectionTitle(.settingsLanguage)
+                        Picker(text(.settingsLanguage), selection: $language.current) {
+                            ForEach(AppLanguage.allCases, id: \.self) { Text(text($0.nameKey)).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    DevicesCard()
+                    Card {
+                        WebLink(key: .settingsLegal, path: "legal")
+                        WebLink(key: .settingsHelp, path: "resources")
+                    }
+                    Button(text(.signoutAction)) { confirmsSignOut = true }
+                        .buttonStyle(.danger)
+                        .accessibilityIdentifier("account.signout")
+                    Text(text(.settingsVersion, DeviceProfile.appVersion)).textStyle(.caption).foregroundStyle(palette.textSecondary)
+                }
+                .padding(Space.lg)
+            }
+        }
+        .background(palette.surfaceBase)
+        .accessibilityAction(.escape, onClose)
+        .alert(text(.signoutTitle), isPresented: $confirmsSignOut) {
+            Button(text(.signoutAction), role: .destructive) { Task { await model.signOut() } }
+            Button(text(.actionCancel), role: .cancel) {}
+        }
+    }
+}
+
+private struct SectionTitle: View {
+    private let key: CaptureStringKey
+    @Environment(LanguageSettings.self) private var text
+    @Environment(\.palette) private var palette
+
+    init(_ key: CaptureStringKey) { self.key = key }
+
+    var body: some View {
+        Text(text(key)).textStyle(.title).foregroundStyle(palette.textPrimary).accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct DevicesCard: View {
+    @State private var devices: [CaptureDevice]?
+    @State private var error: ErrorMessage?
+    @State private var revoking: CaptureDevice?
+    @State private var isBusy = false
+    @Environment(AppModel.self) private var model
+    @Environment(LanguageSettings.self) private var text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Card {
+            SectionTitle(.settingsDevices)
+            if let error {
+                ErrorNotice(message: error)
+                Button(text(.actionRetry)) { Task { await load() } }.buttonStyle(.secondary)
+            }
+            if let devices {
+                ForEach(devices) { row($0) }
+            } else if error == nil {
+                ProgressLabel(key: .statusLoading)
+            }
+        }
+        .task { await load() }
+        .alert(text(.settingsDeviceRevokeTitle, revoking?.model ?? ""), isPresented: isConfirming, presenting: revoking) { device in
+            Button(text(.settingsDeviceRevoke), role: .destructive) { Task { await revoke(device) } }
+            Button(text(.actionCancel), role: .cancel) {}
+        } message: { _ in Text(text(.settingsDeviceRevokeBody)) }
+    }
+
+    private var isConfirming: Binding<Bool> {
+        Binding { revoking != nil } set: { if !$0 { revoking = nil } }
+    }
+
+    /// This phone has no revoke button: signing out is the way to stop using it.
+    @ViewBuilder
+    private func row(_ device: CaptureDevice) -> some View {
+        let isCurrent = model.phase == .ready(deviceID: device.id)
+        VStack(alignment: .leading, spacing: Space.sm) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text(device.model).textStyle(.bodyStrong).foregroundStyle(palette.textPrimary)
+                Text(isCurrent ? text(.settingsDeviceThis) : text(.settingsDeviceLastActive, lastActive(device)))
+                    .textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
+            }
+            .accessibilityElement(children: .combine)
+            if !isCurrent {
+                Button(text(.settingsDeviceRevoke)) { revoking = device }.buttonStyle(.danger).disabled(isBusy)
+            }
+        }
+    }
+
+    private func lastActive(_ device: CaptureDevice) -> String {
+        device.lastSeenAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: text.current.locale))
+    }
+
+    private func load() async {
+        await perform { api in devices = try await api.devices() }
+    }
+
+    private func revoke(_ device: CaptureDevice) async {
+        await perform { api in
+            try await api.revokeDevice(device.id)
+            devices?.removeAll { $0.id == device.id }
+        }
+    }
+
+    private func perform(_ work: (APIClient) async throws -> Void) async {
+        guard let api = model.services?.api, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        error = nil
+        do { try await work(api) } catch {
+            guard !Task.isCancelled else { return }
+            if let error = error as? APIError { model.report(error) }
+            self.error = ErrorMessage(error)
+        }
+    }
+}

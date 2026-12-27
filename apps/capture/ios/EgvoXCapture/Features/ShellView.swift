@@ -1,0 +1,147 @@
+import SwiftUI
+
+enum Tab: CaseIterable {
+    case home, tasks, record, production, earnings
+
+    var title: CaptureStringKey {
+        switch self {
+        case .home: .navHome
+        case .tasks: .navTasks
+        case .record: .navRecord
+        case .production: .navProduction
+        case .earnings: .navEarnings
+        }
+    }
+
+    var icon: Icon.Name {
+        switch self {
+        case .home: .home
+        case .tasks: .tasks
+        case .record: .record
+        case .production: .production
+        case .earnings: .earnings
+        }
+    }
+}
+
+struct ShellView: View {
+    @State private var tab = Tab.home
+    @State private var showsAccount = false
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Group {
+            // The account screen is part of this tree, not a sheet, so the app-switcher cover also hides it.
+            if showsAccount { AccountView { showsAccount = false } } else { sections }
+        }
+        .onChange(of: showsAccount) { AccessibilityNotification.ScreenChanged().post() }
+    }
+
+    private var sections: some View {
+        VStack(spacing: 0) {
+            ScreenHeader(title: tab.title) {
+                if tab == .home { HeaderButton(icon: .account, label: .navAccount) { showsAccount = true } }
+            }
+            Group {
+                if tab == .home { HomeView() } else { UnavailableView(icon: tab.icon) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            TabBar(selection: $tab)
+        }
+        .background(palette.surfaceBase)
+    }
+}
+
+/// Sections whose API belongs to a later phase. The app does not know their data yet, so it does not claim they are empty.
+private struct UnavailableView: View {
+    let icon: Icon.Name
+    @Environment(LanguageSettings.self) private var text
+
+    var body: some View {
+        StatusScreen(icon: icon, title: text(.featureUnavailableTitle), message: text(.featureUnavailableBody)) {}
+    }
+}
+
+struct ScreenHeader<Trailing: View>: View {
+    let title: CaptureStringKey
+    @ViewBuilder let trailing: Trailing
+    @Environment(LanguageSettings.self) private var text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack {
+            Text(text(title)).textStyle(.headline).foregroundStyle(palette.textPrimary).accessibilityAddTraits(.isHeader)
+            Spacer()
+            trailing
+        }
+        .padding(.horizontal, Space.lg)
+        .padding(.vertical, Space.xs)
+        .frame(minHeight: CaptureTokens.Size.touchTarget + Space.sm)
+    }
+}
+
+struct HeaderButton: View {
+    let icon: Icon.Name
+    let label: CaptureStringKey
+    let action: () -> Void
+    @Environment(LanguageSettings.self) private var text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button(action: action) {
+            Icon(icon)
+                .foregroundStyle(palette.textPrimary)
+                .frame(minWidth: CaptureTokens.Size.touchTarget, minHeight: CaptureTokens.Size.touchTarget)
+        }
+        .accessibilityLabel(text(label))
+    }
+}
+
+private struct TabBar: View {
+    @Binding var selection: Tab
+    @Environment(LanguageSettings.self) private var text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            ForEach(Tab.allCases, id: \.self) { tab in
+                Button { selection = tab } label: { label(tab) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(text(tab.title))
+                    .accessibilityAddTraits(selection == tab ? .isSelected : [])
+                    .accessibilityShowsLargeContentViewer {
+                        Image(tab.icon.rawValue)
+                        Text(text(tab.title))
+                    }
+            }
+        }
+        .padding(.vertical, Space.xs)
+        .frame(minHeight: CaptureTokens.Size.navBar)
+        .background(alignment: .top) {
+            palette.surfaceCard
+                .overlay(alignment: .top) { palette.borderSubtle.frame(height: 1) }
+                .ignoresSafeArea(edges: .bottom)
+        }
+        // Tab labels stop growing here; larger sizes get the large content viewer on long press.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isTabBar)
+    }
+
+    private func label(_ tab: Tab) -> some View {
+        VStack(spacing: Space.xs) {
+            if tab == .record {
+                Icon(tab.icon)
+                    .foregroundStyle(palette.onAccent)
+                    .frame(width: CaptureTokens.Size.touchTarget, height: CaptureTokens.Size.touchTarget)
+                    .background(palette.accent, in: Circle())
+            } else {
+                Icon(tab.icon)
+            }
+            Text(text(tab.title)).textStyle(.caption).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(selection == tab ? palette.textLink : palette.textSecondary)
+        .frame(maxWidth: .infinity, minHeight: CaptureTokens.Size.touchTarget)
+        .contentShape(Rectangle())
+    }
+}

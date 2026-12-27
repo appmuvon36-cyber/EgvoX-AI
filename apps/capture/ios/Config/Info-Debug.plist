@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleAllowMixedLocalizations</key>
+	<true/>
+	<key>EGVOX_API_URL</key>
+	<string>$(EGVOX_API_URL)</string>
+	<key>EGVOX_SUPABASE_URL</key>
+	<string>$(EGVOX_SUPABASE_URL)</string>
+	<key>EGVOX_SUPABASE_PUBLISHABLE_KEY</key>
+	<string>$(EGVOX_SUPABASE_PUBLISHABLE_KEY)</string>
+	<key>EGVOX_WEB_URL</key>
+	<string>$(EGVOX_WEB_URL)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+		<key>UIImageName</key>
+		<string>LaunchMark</string>
+	</dict>
+</dict>
+</plist>

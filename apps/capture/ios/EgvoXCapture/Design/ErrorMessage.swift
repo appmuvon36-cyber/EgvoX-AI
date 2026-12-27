@@ -1,0 +1,51 @@
+import CaptureCore
+
+/// Maps failures to approved copy. Unknown codes show the request reference, never the raw code or server text.
+enum ErrorMessage: Equatable {
+    case text(CaptureStringKey)
+    case network
+    case server(requestID: String?)
+
+    init(_ error: any Error) {
+        switch error {
+        case let error as AuthError:
+            self = switch error {
+            case .invalidCredentials: .text(.signinErrorCredentials)
+            case .emailNotConfirmed: .text(.signinErrorEmailUnconfirmed)
+            case .invalidCode: .text(.mfaError)
+            case .rateLimited: .text(.errorRateLimitedWait)
+            case .sessionExpired: .text(.sessionExpiredTitle)
+            case .offline: .network
+            case .server: .server(requestID: nil)
+            }
+        case let error as APIError:
+            self = switch error {
+            case .unauthenticated: .text(.sessionExpiredTitle)
+            case .deviceRevoked: .text(.errorDeviceRevoked)
+            case .offline: .network
+            case .rejected(status: 429, _, _, _): .text(.errorRateLimitedWait)
+            case .rejected(_, _, _, let requestID), .invalidResponse(let requestID): .server(requestID: requestID)
+            }
+        default:
+            self = .server(requestID: nil)
+        }
+    }
+
+    @MainActor
+    func title(_ text: LanguageSettings) -> String {
+        switch self {
+        case .text(let key): text(key)
+        case .network: text(.errorNetworkTitle)
+        case .server: text(.errorServerTitle)
+        }
+    }
+
+    @MainActor
+    func body(_ text: LanguageSettings) -> String? {
+        switch self {
+        case .network: text(.errorNetworkBody)
+        case .server(let requestID?): text(.errorServerBody, requestID)
+        case .text, .server: nil
+        }
+    }
+}

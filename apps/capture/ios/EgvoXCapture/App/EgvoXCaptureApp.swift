@@ -1,0 +1,17 @@
+import SwiftUI
+
+@main
+struct EgvoXCaptureApp: App {
+    @State private var model = AppModel()
+    @State private var language = LanguageSettings()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(model)
+                .environment(language)
+                .environment(\.locale, language.current.locale)
+                .task { await model.start() }
+        }
+    }
+}

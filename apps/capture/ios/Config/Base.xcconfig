@@ -1,0 +1,14 @@
+// Shared by all configurations. Values here are public.
+// Bundle ID is a placeholder until owner decision OD-C2 (store account and app identifier).
+CAPTURE_BUNDLE_ID = ai.egvox.capture
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+
+// Runtime endpoints. Empty values fail closed with a configuration screen.
+// Set them in Config/Local.xcconfig (git-ignored) or on the xcodebuild command line.
+EGVOX_API_URL =
+EGVOX_SUPABASE_URL =
+EGVOX_SUPABASE_PUBLISHABLE_KEY =
+EGVOX_WEB_URL = https:/$()/egvox.com
+
+#include? "Local.xcconfig"

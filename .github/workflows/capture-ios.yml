@@ -1,0 +1,75 @@
+name: EgvoX Capture iOS
+
+# macOS minutes cost more than Linux minutes, so this runs only for changes that can affect the iOS app, and the Linux job
+# has to pass first.
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/capture/ios/**
+      - packages/design-system/**
+      - packages/json-schemas/capture/test-vectors/**
+      - .github/workflows/capture-ios.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capture-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: CaptureCore tests (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: swift test --package-path apps/capture/ios/CaptureCore
+
+  app:
+    name: Xcode build and simulator tests
+    needs: core
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/capture/ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generated tokens and strings are current
+        run: node ../../../packages/design-system/capture/generate.mjs --phase C2 --platform ios --check
+      - name: CaptureCore tests with CryptoKit (signature vectors)
+        run: swift test --package-path CaptureCore
+      - name: App and UI tests
+        run: >-
+          xcodebuild test -project EgvoXCapture.xcodeproj -scheme EgvoXCapture
+          -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build
+          -resultBundlePath "$RUNNER_TEMP/capture.xcresult" -quiet
+          EGVOX_API_URL=http://localhost:8099 EGVOX_SUPABASE_URL=http://localhost:8099
+          EGVOX_SUPABASE_PUBLISHABLE_KEY=ci-placeholder-not-a-secret
+      - name: Export screenshots
+        if: always()
+        run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/capture.xcresult" --output-path "$RUNNER_TEMP/screenshots" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capture-ios-screenshots
+          path: ${{ runner.temp }}/screenshots
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Release build (unsigned)
+        run: >-
+          xcodebuild build -project EgvoXCapture.xcodeproj -scheme EgvoXCapture -configuration Release
+          -destination 'generic/platform=iOS' -derivedDataPath build -quiet CODE_SIGNING_ALLOWED=NO
+          EGVOX_API_URL=https://api.example.invalid EGVOX_SUPABASE_URL=https://auth.example.invalid
+          EGVOX_SUPABASE_PUBLISHABLE_KEY=ci-placeholder-not-a-secret
+      - name: Release bundle holds no secrets, test keys or transport exceptions
+        run: |
+          app=build/Build/Products/Release-iphoneos/EgvoXCapture.app
+          test -f "$app/EgvoXCapture"
+          if grep -raqE 'service_role|BEGIN [A-Z ]*PRIVATE KEY|sb_secret_[A-Za-z0-9]|cap-000000-00|d75a980182b10ab7' "$app"; then echo "Forbidden content in the bundle"; exit 1; fi
+          if plutil -extract NSAppTransportSecurity xml1 -o - "$app/Info.plist" >/dev/null 2>&1; then echo "Transport security exception in a release build"; exit 1; fi

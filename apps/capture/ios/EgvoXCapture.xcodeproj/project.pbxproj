@@ -1,0 +1,208 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		C9F9D7DD806CF4122041837A /* CaptureCore in Frameworks */ = {isa = PBXBuildFile; productRef = 2254342BECCEAFBD04538E0A /* CaptureCore */; };
+		CDA2762F16E369D664EE7348 /* CaptureCore in Frameworks */ = {isa = PBXBuildFile; productRef = DB64E03C5087C62D5682CBFF /* CaptureCore */; };
+		3180DA7BE115D40223EF83F6 = {isa = PBXContainerItemProxy; containerPortal = 46F86FAA6BBF9AC94A7E4595; proxyType = 1; remoteGlobalIDString = B8FB25E7543F91E8233B9E19; remoteInfo = EgvoXCapture; };
+		A431A42F0FF578E894C04D68 = {isa = PBXTargetDependency; target = B8FB25E7543F91E8233B9E19; targetProxy = 3180DA7BE115D40223EF83F6; };
+		9AE417E828820A6C2C3FD271 = {isa = PBXContainerItemProxy; containerPortal = 46F86FAA6BBF9AC94A7E4595; proxyType = 1; remoteGlobalIDString = B8FB25E7543F91E8233B9E19; remoteInfo = EgvoXCapture; };
+		2039A440E8BDA8251B7F2EE8 = {isa = PBXTargetDependency; target = B8FB25E7543F91E8233B9E19; targetProxy = 9AE417E828820A6C2C3FD271; };
+		3609562B63BC020253022E86 /* EgvoXCapture.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EgvoXCapture.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7739F617960B4ACB61009A57 /* EgvoXCapture */ = {isa = PBXFileSystemSynchronizedRootGroup; path = EgvoXCapture; sourceTree = "<group>"; };
+		F7DFC81F031BC6B3329C5930 /* EgvoXCaptureTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EgvoXCaptureTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		DBA9C12DDB2CEE17AD5A75A7 /* EgvoXCaptureTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = EgvoXCaptureTests; sourceTree = "<group>"; };
+		2562E5CE13ABF254A2442793 /* EgvoXCaptureUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EgvoXCaptureUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0250DE597394DE7669A4DAD0 /* EgvoXCaptureUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = EgvoXCaptureUITests; sourceTree = "<group>"; };
+		593616DE15330C0FB2D55E55 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		2245023265AE4CF87D02C8B6 /* Config */ = {isa = PBXGroup; children = (593616DE15330C0FB2D55E55 /* Base.xcconfig */, ); path = Config; sourceTree = "<group>"; };
+		86024CAD1E83101D97359D73 /* Products */ = {isa = PBXGroup; children = (3609562B63BC020253022E86, F7DFC81F031BC6B3329C5930, 2562E5CE13ABF254A2442793, ); name = Products; sourceTree = "<group>"; };
+		FAD58DE7366495DB4650CFEF = {isa = PBXGroup; children = (2245023265AE4CF87D02C8B6, 7739F617960B4ACB61009A57, DBA9C12DDB2CEE17AD5A75A7, 0250DE597394DE7669A4DAD0, 86024CAD1E83101D97359D73, ); sourceTree = "<group>"; };
+		F13F7DDE04FD7479804A6F84 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		076A6BB9CD10281FE680A89C = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (C9F9D7DD806CF4122041837A, ); runOnlyForDeploymentPostprocessing = 0; };
+		44C0D68CF7BE15721F04CA9B = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B8FB25E7543F91E8233B9E19 /* EgvoXCapture */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9ED690FC21C97A8DAAB4D702;
+			buildPhases = (F13F7DDE04FD7479804A6F84, 076A6BB9CD10281FE680A89C, 44C0D68CF7BE15721F04CA9B, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (7739F617960B4ACB61009A57, );
+			name = EgvoXCapture;
+			packageProductDependencies = (2254342BECCEAFBD04538E0A, );
+			productName = EgvoXCapture;
+			productReference = 3609562B63BC020253022E86;
+			productType = "com.apple.product-type.application";
+		};
+		7E1C8D3AFBBBECBA78D993B0 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		E0B30F94842BF53442973D3E = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (CDA2762F16E369D664EE7348, ); runOnlyForDeploymentPostprocessing = 0; };
+		F2F516FC24BBCBD48B30C205 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		551B4995E36729882C936957 /* EgvoXCaptureTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F2D02173AD39CA065FBFA717;
+			buildPhases = (7E1C8D3AFBBBECBA78D993B0, E0B30F94842BF53442973D3E, F2F516FC24BBCBD48B30C205, );
+			buildRules = ();
+			dependencies = (A431A42F0FF578E894C04D68, );
+			fileSystemSynchronizedGroups = (DBA9C12DDB2CEE17AD5A75A7, );
+			name = EgvoXCaptureTests;
+			packageProductDependencies = (DB64E03C5087C62D5682CBFF, );
+			productName = EgvoXCaptureTests;
+			productReference = F7DFC81F031BC6B3329C5930;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A8859BEBA0EF22F968E99E45 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A0AE3C391B73DC90A1BC3107 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		2E4EF049EE44885918F458AA = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		BF9C3B7033357EFC854EAF65 /* EgvoXCaptureUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6DD2916FE4D0C2AEA3209F41;
+			buildPhases = (A8859BEBA0EF22F968E99E45, A0AE3C391B73DC90A1BC3107, 2E4EF049EE44885918F458AA, );
+			buildRules = ();
+			dependencies = (2039A440E8BDA8251B7F2EE8, );
+			fileSystemSynchronizedGroups = (0250DE597394DE7669A4DAD0, );
+			name = EgvoXCaptureUITests;
+			packageProductDependencies = ();
+			productName = EgvoXCaptureUITests;
+			productReference = 2562E5CE13ABF254A2442793;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2660; TargetAttributes = {551B4995E36729882C936957 = {TestTargetID = B8FB25E7543F91E8233B9E19; }; BF9C3B7033357EFC854EAF65 = {TestTargetID = B8FB25E7543F91E8233B9E19; }; }; };
+			buildConfigurationList = 98C1156068B397C264379016;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, id, Base, );
+			mainGroup = FAD58DE7366495DB4650CFEF;
+			packageReferences = (A46A1BCE0B67C45BEC8F435B, );
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 86024CAD1E83101D97359D73;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (B8FB25E7543F91E8233B9E19, 551B4995E36729882C936957, BF9C3B7033357EFC854EAF65, );
+		};
+		A46A1BCE0B67C45BEC8F435B /* CaptureCore */ = {isa = XCLocalSwiftPackageReference; relativePath = CaptureCore; };
+		2254342BECCEAFBD04538E0A /* CaptureCore */ = {isa = XCSwiftPackageProductDependency; package = A46A1BCE0B67C45BEC8F435B; productName = CaptureCore; };
+		DB64E03C5087C62D5682CBFF /* CaptureCore */ = {isa = XCSwiftPackageProductDependency; package = A46A1BCE0B67C45BEC8F435B; productName = CaptureCore; };
+		59233E4D684FB5A1A72525B8 /* Debug */ = {
+			isa = XCBuildConfiguration; baseConfigurationReference = 593616DE15330C0FB2D55E55;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = NO;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		8D5ED1041709BB7FC1DE2B10 /* Release */ = {
+			isa = XCBuildConfiguration; baseConfigurationReference = 593616DE15330C0FB2D55E55;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = NO;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		98C1156068B397C264379016 = {isa = XCConfigurationList; buildConfigurations = (59233E4D684FB5A1A72525B8, 8D5ED1041709BB7FC1DE2B10, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		1217E2C57B5CA164E78C599B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Info-Debug.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "EgvoX Capture";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CAPTURE_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		2C78194506C9DEF0AED18345 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "EgvoX Capture";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CAPTURE_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		9ED690FC21C97A8DAAB4D702 = {isa = XCConfigurationList; buildConfigurations = (1217E2C57B5CA164E78C599B, 2C78194506C9DEF0AED18345, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		9C9228F729435B08E0CFF52A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CAPTURE_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/EgvoXCapture.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/EgvoXCapture";
+			};
+			name = Debug;
+		};
+		3A28B51BBF044F57341126F8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CAPTURE_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/EgvoXCapture.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/EgvoXCapture";
+			};
+			name = Release;
+		};
+		F2D02173AD39CA065FBFA717 = {isa = XCConfigurationList; buildConfigurations = (9C9228F729435B08E0CFF52A, 3A28B51BBF044F57341126F8, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		B30460939B725490844E3D86 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CAPTURE_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = EgvoXCapture;
+			};
+			name = Debug;
+		};
+		2D4A573CB259807DA4980856 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CAPTURE_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = EgvoXCapture;
+			};
+			name = Release;
+		};
+		6DD2916FE4D0C2AEA3209F41 = {isa = XCConfigurationList; buildConfigurations = (B30460939B725490844E3D86, 2D4A573CB259807DA4980856, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}

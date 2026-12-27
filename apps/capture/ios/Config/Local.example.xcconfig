@@ -1,0 +1,5 @@
+// Copy to Config/Local.xcconfig. Publishable values only; the app refuses a service-role or secret key.
+// xcconfig treats // as a comment, so write URLs as https:/$()/host
+EGVOX_API_URL =
+EGVOX_SUPABASE_URL =
+EGVOX_SUPABASE_PUBLISHABLE_KEY =
