@@ -163,7 +163,7 @@ Every request ends in exactly one event, `prompt_shown` or `prompt_suppressed`:
 | Rule 3 | `prompt_suppressed` | `higher_priority_active` |
 | User turned prompts off | `prompt_suppressed` | `muted_by_user` |
 | Rule 6, and no other channel is available | `prompt_suppressed` | `audio_policy` |
-| Rule 4 | `prompt_suppressed` | **Not in the C1 schema yet.** `condition_cleared` is requested. |
+| Rule 4 | `prompt_suppressed` | `condition_cleared` |
 
 Without the suppressed events, the false-prompt rate in PRD §9 cannot be measured.
 
@@ -391,7 +391,7 @@ results, with a canonical hash. The same inputs must give the same class. A test
 
 | Phase | Engine work | Blocked by |
 |---|---|---|
-| C1 | Delivered in `90d9fbb`: integers only, confidence in permille, event types, policy gates. Open request: suppression cause `condition_cleared` | — |
+| C1 | Delivered in `90d9fbb` and `a06bbcf`: integers only, confidence in permille, event types, policy gates. | — |
 | C5 | Queue fixes §5.4 (E-3, E-4, E-5). E-4 and E-5 can be fixed now, as they affect the running worker | — |
 | C6 | §3, model registry, shared test vectors | OD-C1 for thresholds and enablement |
 | C7 | §4 | OD-C1, OD-C6 |
