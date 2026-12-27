@@ -21,6 +21,8 @@ from domains.payments.api.router import router as payments_router
 from domains.media.api.router import router as media_router
 from domains.capture.api.router import router as capture_router
 from domains.capture.api.devices import router as capture_devices_router
+from domains.capture.api.tasks import router as capture_tasks_router
+from domains.capture.api.admin_tasks import router as capture_admin_tasks_router
 from domains.qa.api.router import router as qa_router
 from domains.annotation.api.router import router as annotation_router
 from domains.delivery.api.router import router as delivery_router
@@ -155,9 +157,9 @@ async def _localized_response(response):
 # Phase 20 hardening: body size ceiling (media goes directly to Storage via resumable uploads; the largest API body is a
 # verification document) and security headers on every API response.
 MAX_BODY_BYTES = 26 * 1024 * 1024
-# Capture device and telemetry bodies are small and sent often, so they get their own ceiling.
+# Capture bodies from phones are small and sent often, so they get their own ceiling.
 SMALL_BODY_BYTES = 64 * 1024
-SMALL_BODY_PREFIXES = ("/api/v1/capture/devices", "/api/v1/capture/telemetry")
+SMALL_BODY_PREFIXES = ("/api/v1/capture/devices", "/api/v1/capture/telemetry", "/api/v1/capture/tasks", "/api/v1/capture/reservations")
 API_SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -183,6 +185,9 @@ class BodyLimitMiddleware:
         limit = min(self.limit, SMALL_BODY_BYTES) if scope.get("path", "").startswith(SMALL_BODY_PREFIXES) else self.limit
         declared = dict(scope.get("headers") or []).get(b"content-length")
         if declared is not None and (not declared.isdigit() or int(declared) > limit):
+            # A proxy that is still sending turns an early answer into a 502, so a moderate body is read and dropped first.
+            if declared.isdigit() and int(declared) <= self.limit:
+                await self._drain(receive)
             return await self._reject(send)
         received = 0
         started = False
@@ -207,6 +212,14 @@ class BodyLimitMiddleware:
         except _BodyTooLarge:
             if not started:
                 await self._reject(send)
+
+    async def _drain(self, receive):
+        dropped = 0
+        while dropped <= self.limit:
+            message = await receive()
+            dropped += len(message.get("body", b""))
+            if message["type"] != "http.request" or not message.get("more_body"):
+                return
 
     @staticmethod
     async def _reject(send):
@@ -260,7 +273,7 @@ async def http_error(request: Request, exc: HTTPException):
         message = "Request rejected"
     return JSONResponse(status_code=exc.status_code, content={"error": {
         "code": getattr(exc, "code", "HTTP_ERROR"), "message": message,
-        "details": exc.detail if isinstance(exc.detail, dict) else {}},
+        "details": getattr(exc, "details", None) or (exc.detail if isinstance(exc.detail, dict) else {})},
         "request_id": getattr(request.state, "request_id", None)})
 
 @app.exception_handler(RequestValidationError)
@@ -292,6 +305,8 @@ app.include_router(payments_router, prefix="/api/v1")
 app.include_router(media_router, prefix="/api/v1")
 app.include_router(capture_router, prefix="/api/v1")
 app.include_router(capture_devices_router, prefix="/api/v1")
+app.include_router(capture_tasks_router, prefix="/api/v1")
+app.include_router(capture_admin_tasks_router, prefix="/api/v1")
 app.include_router(qa_router, prefix="/api/v1")
 app.include_router(annotation_router, prefix="/api/v1")
 app.include_router(delivery_router, prefix="/api/v1")

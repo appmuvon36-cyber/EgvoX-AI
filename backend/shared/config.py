@@ -60,6 +60,10 @@ class Settings(BaseSettings):
     play_integrity_service_account_json: str | None = None
     app_attest_app_id: str | None = None  # "<App ID prefix>.<bundle id>"
     app_attest_environment: Literal["production", "development"] = "production"
+    # Capture C3 signing: key id "cap-YYYYMM-NN" and the 32-byte Ed25519 seed in hex. Unset means publish and bundle answer 503.
+    capture_signing_key_id: str | None = None
+    capture_signing_private_key: str | None = None
+    capture_revoked_key_ids: str = ""  # comma-separated; artefacts signed with these keys are no longer served
     lifecycle_worker_poll_seconds: int = 3
     lifecycle_worker_lease_seconds: int = 600
     # Interactive docs and the live OpenAPI document are off unless explicitly enabled (local development). The contract

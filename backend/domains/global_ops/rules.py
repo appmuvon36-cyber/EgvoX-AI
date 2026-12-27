@@ -92,6 +92,9 @@ async def legal_document(db, kind: str, country_code: str | None, locale: str) -
         return None
     d = dict(row)
     d["country_code"] = d["country_code"].strip()
+    # Capture consent and scene rules are country-specific: the ZZ default never stands in for a country (OD-C5).
+    if kind.startswith("capture_") and d["country_code"] != (country_code or "").strip().upper():
+        return None
     return d
 
 

@@ -24,7 +24,7 @@ def test_every_static_api_message_has_an_indonesian_translation():
     for p in ROOT.glob("**/*.py"):
         if "tests" in p.parts:
             continue
-        for m in re.finditer(r'HTTPException\(\s*\d+\s*,\s*(f?)"((?:[^"\\]|\\.)+)"', p.read_text()):
+        for m in re.finditer(r'(?:HTTPException\(\s*\d+\s*,|CaptureError\(\s*\d+\s*,\s*"\w+"\s*,|_invalid\()\s*(f?)"((?:[^"\\]|\\.)+)"', p.read_text()):
             if not m.group(1) and m.group(2) not in MESSAGES_ID:
                 missing.add(m.group(2))
     assert not missing, sorted(missing)[:20]

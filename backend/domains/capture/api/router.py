@@ -402,6 +402,19 @@ async def bind_capture_spec(work_order_id: UUID, payload: BindingInput, actor: A
     return {"work_order_id": str(work_order_id), "binding_version": current + 1}
 
 
+async def record_acknowledgement(db, actor: Actor, w: dict, b: dict) -> dict:
+    """Store the contributor's acknowledgement of binding `b` of Work Order `w` ({id, code}); repeating it changes nothing."""
+    existing = await db.fetchval("""select acknowledged_at from public.capture_acknowledgements where work_order_id=$1::uuid and binding_version=$2
+      and contributor_user_id=$3::uuid""", w["id"], b["binding_version"], actor.user_id)
+    if existing:
+        return {"acknowledged": True, "acknowledged_at": existing, "replayed": True}
+    statement = acknowledgement_statement(w["code"], b["spec_version_id"], b["fields_sha256"], b["sop_version_id"], b["sop_sha256"])
+    at = await db.fetchval("""insert into public.capture_acknowledgements(work_order_id,binding_version,spec_version_id,sop_version_id,contributor_user_id,statement_sha256)
+      values($1::uuid,$2,$3::uuid,$4::uuid,$5::uuid,$6) returning acknowledged_at""", w["id"], b["binding_version"], b["spec_version_id"],
+      b["sop_version_id"], actor.user_id, hashlib.sha256(statement.encode()).hexdigest())
+    return {"acknowledged": True, "acknowledged_at": at}
+
+
 @router.post("/work-orders/{work_order_id}/capture-acknowledgement", status_code=201)
 async def acknowledge_capture_spec(work_order_id: UUID, payload: AckInput, actor: Actor = Depends(require_actor), db=Depends(db_connection)):
     w = await _wo(db, work_order_id)
@@ -413,15 +426,7 @@ async def acknowledge_capture_spec(work_order_id: UUID, payload: AckInput, actor
         raise HTTPException(409, "No capture specification is bound to this Work Order yet")
     if payload.binding_version != b["binding_version"]:
         raise HTTPException(409, "A newer specification version is bound; review it before acknowledging")
-    existing = await db.fetchval("""select acknowledged_at from public.capture_acknowledgements where work_order_id=$1::uuid and binding_version=$2
-      and contributor_user_id=$3::uuid""", work_order_id, b["binding_version"], actor.user_id)
-    if existing:
-        return {"acknowledged": True, "acknowledged_at": existing, "replayed": True}
-    statement = acknowledgement_statement(w["code"], b["spec_version_id"], b["fields_sha256"], b["sop_version_id"], b["sop_sha256"])
-    at = await db.fetchval("""insert into public.capture_acknowledgements(work_order_id,binding_version,spec_version_id,sop_version_id,contributor_user_id,statement_sha256)
-      values($1::uuid,$2,$3::uuid,$4::uuid,$5::uuid,$6) returning acknowledged_at""", work_order_id, b["binding_version"], b["spec_version_id"],
-      b["sop_version_id"], actor.user_id, hashlib.sha256(statement.encode()).hexdigest())
-    return {"acknowledged": True, "acknowledged_at": at}
+    return await record_acknowledgement(db, actor, w, b)
 
 
 # ----------------------------------------------------------------------------------------------- capture sessions

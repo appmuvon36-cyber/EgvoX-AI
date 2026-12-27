@@ -33,17 +33,18 @@ needs_db = pytest.mark.skipif(not LOCAL, reason="CAPTURE_TEST_DATABASE_URL is no
 SECRET = "test-only-hs256-secret-of-sufficient-length"
 PACKAGES = Path(__file__).resolve().parents[2] / "packages"
 SPEC = yaml.safe_load((PACKAGES / "api-contracts/capture/openapi-c2-c5.draft.yaml").read_text())
-COMMON = json.loads((PACKAGES / "json-schemas/capture/common.schema.json").read_text())
+SCHEMAS = {p.name: json.loads(p.read_text()) for p in sorted((PACKAGES / "json-schemas/capture").glob("*.schema.json"))}
 
 
 def conforms(name, value):
     def refs(node):
         if isinstance(node, dict):
-            return {k: ("urn:common#" + v.split("#")[1] if k == "$ref" and "common.schema.json" in v
-                        else "urn:api" + v if k == "$ref" else refs(v)) for k, v in node.items()}
+            return {k: refs(v) if k != "$ref" else "urn:api" + v if v.startswith("#") else v.replace(
+                "../../json-schemas/capture/", "https://schemas.egvox.com/capture/1.0/") for k, v in node.items()}
         return [refs(x) for x in node] if isinstance(node, list) else node
     api = {"$schema": "https://json-schema.org/draft/2020-12/schema", "components": refs(SPEC["components"])}
-    registry = Registry().with_resources([("urn:api", Resource.from_contents(api)), ("urn:common", Resource.from_contents({**COMMON, "$id": "urn:common"}))])
+    registry = Registry().with_resources([("urn:api", Resource.from_contents(api)),
+                                          *((s["$id"], Resource.from_contents(s)) for s in SCHEMAS.values())])
     Draft202012Validator({"$ref": f"urn:api#/components/schemas/{name}"}, registry=registry).validate(value)
     return value
 
@@ -73,8 +74,8 @@ class Session:
     def __init__(self, world, user, sid, token):
         self.world, self.user, self.sid, self.token, self.device = world, user, sid, token, None
 
-    async def call(self, method, path, body=None, device=None):
-        headers = {"Authorization": f"Bearer {self.token}"}
+    async def call(self, method, path, body=None, device=None, key=None):
+        headers = {"Authorization": f"Bearer {self.token}", **({"Idempotency-Key": key} if key else {})}
         if device or self.device:
             headers["X-Egvox-Device-Id"] = device or self.device
         return await self.world.client.request(method, "/api/v1" + path, json=body, headers=headers)
@@ -101,6 +102,7 @@ def code(r):
 
 @pytest_asyncio.fixture
 async def world(monkeypatch):
+    monkeypatch.setattr(settings, "supabase_url", "http://local.test")  # another module may have loaded the settings first
     monkeypatch.setattr(settings, "supabase_jwt_secret", SECRET)
     monkeypatch.setattr(settings, "capture_android_package_name", None)
     monkeypatch.setattr(settings, "app_attest_app_id", None)
@@ -110,7 +112,7 @@ async def world(monkeypatch):
       if not exists(select 1 from pg_roles where rolname='egvox_app') then create role egvox_app login noinherit; end if; end $$;
       grant egvox_api,egvox_worker,egvox_payments to egvox_app;
       alter role egvox_app password 'local-test-only'""")
-    app.state.pool = await asyncpg.create_pool(URL, user="egvox_app", password="local-test-only", min_size=1, max_size=5)
+    app.state.pool = await asyncpg.create_pool(URL, user="egvox_app", password="local-test-only", min_size=1, max_size=10)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api.test") as client:
         yield World(pool, client)
     await app.state.pool.close()

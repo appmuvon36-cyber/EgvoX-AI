@@ -147,7 +147,8 @@ const LegalSection: React.FC<{ items: Doc[]; locales: Locale[]; busy: boolean; a
   const { t, id } = useT();
   const [draft, setDraft] = useState({ document_kind: 'organization_terms', country_code: 'ZZ', locale: 'en', version: '', title: '', body: '' });
   const kinds: Record<string, [string, string]> = { organization_terms: ['Organization terms', 'Ketentuan organisasi'], freelancer_terms: ['Freelancer terms', 'Ketentuan freelancer'],
-    recruiter_terms: ['Recruiter terms', 'Ketentuan perekrut'], privacy_notice: ['Privacy notice', 'Pemberitahuan privasi'], referral_terms: ['Referral program terms', 'Syarat program referral'] };
+    recruiter_terms: ['Recruiter terms', 'Ketentuan perekrut'], privacy_notice: ['Privacy notice', 'Pemberitahuan privasi'], referral_terms: ['Referral program terms', 'Syarat program referral'],
+    capture_consent: ['Capture consent', 'Persetujuan Capture'], capture_prohibited_scenes: ['Capture prohibited scenes', 'Adegan terlarang Capture'] };
   const k = (v: string) => (kinds[v] || [v, v])[id ? 1 : 0];
   return <section className={card}><h3 className="font-bold">{t('Legal documents', 'Dokumen legal')}</h3>
     <p className="text-xs text-[var(--egvox-text-muted)]">{t('Documents are written and approved by EgvoX legal. Publishing a version replaces the previous published version for the same country and language; published text cannot be edited. Once organization terms are published, new organizations must accept the published version.',

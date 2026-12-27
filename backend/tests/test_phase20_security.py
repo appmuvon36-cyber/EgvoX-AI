@@ -48,6 +48,21 @@ def test_oversized_bodies_are_rejected_even_without_content_length():
     assert mc.post("/echo", content=iter([b"{}"])).json() == {"size": 2}
 
 
+async def test_a_moderate_oversized_body_is_read_before_the_413():
+    from app.main import BodyLimitMiddleware
+    left, sent = [b"x" * 40_000] * 3, []
+
+    async def receive():
+        return {"type": "http.request", "body": left.pop(), "more_body": bool(left)}
+
+    async def send(message):
+        assert not left  # answering while the client still sends makes the proxy report 502
+        sent.append(message)
+    scope = {"type": "http", "path": "/api/v1/capture/telemetry", "headers": [(b"content-length", b"120000")]}
+    await BodyLimitMiddleware(None, limit=1_000_000)(scope, receive, send)
+    assert sent[0]["status"] == 413
+
+
 def test_client_address_ignores_forged_values_and_trusts_cloudflare_only_from_cloudflare():
     req = SimpleNamespace(headers={"x-forwarded-for": "6.6.6.6, 203.0.113.9"}, client=SimpleNamespace(host="10.0.0.1"))
     assert client_address(req) == "203.0.113.9"

@@ -24,7 +24,8 @@ from shared.security import Actor, db_connection, public_db_connection, public_r
 
 router = APIRouter(tags=["global operations"])
 MANAGE = "platform.global.manage"
-DOC_KINDS = Literal["organization_terms", "freelancer_terms", "recruiter_terms", "privacy_notice", "referral_terms"]
+DOC_KINDS = Literal["organization_terms", "freelancer_terms", "recruiter_terms", "privacy_notice", "referral_terms",
+                    "capture_consent", "capture_prohibited_scenes"]
 COUNTRY = r"^[A-Za-z]{2}$"
 LOCALE = r"^[a-z]{2}(-[A-Z]{2})?$"
 DB_ERRORS = (asyncpg.CheckViolationError, asyncpg.RaiseError, asyncpg.InsufficientPrivilegeError, asyncpg.UniqueViolationError,
@@ -47,7 +48,7 @@ def _country_out(d: dict) -> dict:
             "default_timezone": d["default_timezone"], "address_format": {"fields": fmt.get("fields", []), "required": fmt.get("required", []),
             "postal_code_pattern": fmt.get("postal_code_pattern"), "labels": fmt.get("labels", {})},
             "registration_label_en": d["registration_label_en"], "registration_label_id": d["registration_label_id"],
-            "registration_pattern": d["registration_pattern"], "config_version": d["config_version"], "updated_at": d.get("updated_at")}
+            "registration_pattern": d["registration_pattern"], "capture_minimum_age": d["capture_minimum_age"], "config_version": d["config_version"], "updated_at": d.get("updated_at")}
 
 
 async def _countries(db) -> list[dict]:
@@ -159,6 +160,7 @@ class CountryInput(BaseModel):
     registration_label_en: str = Field(min_length=2, max_length=80)
     registration_label_id: str = Field(min_length=2, max_length=80)
     registration_pattern: str | None = Field(default=None, min_length=2, max_length=200)
+    capture_minimum_age: int | None = Field(default=None, ge=1, le=120)  # owner decision OD-C5; omitted means unchanged
 
 
 class CapabilityInput(BaseModel):
@@ -247,12 +249,14 @@ async def put_country(country_code: str, payload: CountryInput, _rate=Depends(ra
     if not cc.isalpha() or len(cc) != 2:
         raise HTTPException(422, "Country code must be two letters (ISO 3166-1 alpha-2)")
     row = await _write(db, """insert into public.country_configurations(country_code,name_en,name_id,onboarding_status,payment_region,default_locale,default_timezone,
-      address_format,registration_label_en,registration_label_id,registration_pattern) values($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11)
+      address_format,registration_label_en,registration_label_id,registration_pattern,capture_minimum_age) values($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12)
       on conflict(country_code) do update set name_en=excluded.name_en,name_id=excluded.name_id,onboarding_status=excluded.onboarding_status,
       payment_region=excluded.payment_region,default_locale=excluded.default_locale,default_timezone=excluded.default_timezone,address_format=excluded.address_format,
-      registration_label_en=excluded.registration_label_en,registration_label_id=excluded.registration_label_id,registration_pattern=excluded.registration_pattern
+      registration_label_en=excluded.registration_label_en,registration_label_id=excluded.registration_label_id,registration_pattern=excluded.registration_pattern,
+      capture_minimum_age=case when $13 then excluded.capture_minimum_age else country_configurations.capture_minimum_age end
       returning country_code,config_version""", cc, payload.name_en, payload.name_id, payload.onboarding_status, payload.payment_region, payload.default_locale,
-      payload.default_timezone, payload.address_format.model_dump_json(), payload.registration_label_en, payload.registration_label_id, payload.registration_pattern)
+      payload.default_timezone, payload.address_format.model_dump_json(), payload.registration_label_en, payload.registration_label_id, payload.registration_pattern,
+      payload.capture_minimum_age, "capture_minimum_age" in payload.model_fields_set)
     return {"country_code": row["country_code"].strip(), "config_version": row["config_version"]}
 
 

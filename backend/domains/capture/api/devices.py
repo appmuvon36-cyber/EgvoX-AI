@@ -90,7 +90,7 @@ class TelemetryInput(Strict):
 
 
 class RevokeInput(Strict):
-    reason: str = Field(min_length=5, max_length=500)
+    reason: str = Field(min_length=5, max_length=500, pattern=r"^[^\x00]+$")
 
     @model_validator(mode="after")
     def meaningful_reason(self):
@@ -115,11 +115,11 @@ def _admin_device(row) -> dict[str, Any]:
     return {**_device(row), "user_id": str(row["user_id"]), "review_required": row["review_required"], "revoke_reason": row["revoke_reason"]}
 
 
-def _cursor(row) -> str:
-    return base64.urlsafe_b64encode(f"{row['registered_at'].isoformat()}|{row['id']}".encode()).decode().rstrip("=")
+def page_cursor(at: datetime, row_id: UUID) -> str:
+    return base64.urlsafe_b64encode(f"{at.isoformat()}|{row_id}".encode()).decode().rstrip("=")
 
 
-def _parse_cursor(value: str | None) -> tuple[datetime | None, UUID | None]:
+def parse_cursor(value: str | None) -> tuple[datetime | None, UUID | None]:
     if value is None:
         return None, None
     try:
@@ -133,11 +133,11 @@ def _parse_cursor(value: str | None) -> tuple[datetime | None, UUID | None]:
 
 
 async def _page(db, columns: str, user_id: str | None, cursor: str | None, limit: int, shape) -> dict[str, Any]:
-    at, last_id = _parse_cursor(cursor)
+    at, last_id = parse_cursor(cursor)
     rows = await db.fetch(f"""select {columns} from public.capture_devices
       where ($1::uuid is null or user_id=$1::uuid) and ($2::timestamptz is null or (registered_at,id)<($2::timestamptz,$3::uuid))
       order by registered_at desc,id desc limit $4""", user_id, at, last_id, limit + 1)
-    return {"items": [shape(r) for r in rows[:limit]], "next_cursor": _cursor(rows[limit - 1]) if len(rows) > limit else None}
+    return {"items": [shape(r) for r in rows[:limit]], "next_cursor": page_cursor(rows[limit - 1]["registered_at"], rows[limit - 1]["id"]) if len(rows) > limit else None}
 
 
 async def check_device(db, device_id: UUID) -> None:
