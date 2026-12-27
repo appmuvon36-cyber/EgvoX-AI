@@ -945,4 +945,11 @@ MESSAGES_ID: dict[str, str] = {
     "Referral record not found": "Data referral tidak ditemukan",
     "The referral action violates a program rule": "Aksi referral melanggar aturan program",
     "Referral bonuses are paid in USD under the global program": "Bonus referral dibayar dalam USD melalui program global",
+    "This device has been revoked": "Perangkat ini telah dicabut",
+    "Register this device for the current session first": "Daftarkan perangkat ini untuk sesi saat ini terlebih dahulu",
+    "Capture device not found": "Perangkat Capture tidak ditemukan",
+    "The attestation challenge is invalid, expired or already used": "Challenge attestation tidak valid, kedaluwarsa, atau sudah dipakai",
+    "The attestation provider does not match this device's platform": "Penyedia attestation tidak sesuai dengan platform perangkat ini",
+    "The attestation provider is temporarily unavailable": "Penyedia attestation sedang tidak tersedia",
+    "The page cursor is invalid": "Kursor halaman tidak valid",
 }

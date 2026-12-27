@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 from pydantic import AnyHttpUrl, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -54,6 +55,11 @@ class Settings(BaseSettings):
     onboarding_reminder_worker_enabled: bool = True
     onboarding_reminder_poll_seconds: int = 900
     expo_push_access_token: str | None = None  # optional; enables Expo enhanced push security when set
+    # Capture C2 attestation. Unset values (owner decision OD-C2) make the result 'unavailable'; nothing is assumed.
+    capture_android_package_name: str | None = None
+    play_integrity_service_account_json: str | None = None
+    app_attest_app_id: str | None = None  # "<App ID prefix>.<bundle id>"
+    app_attest_environment: Literal["production", "development"] = "production"
     lifecycle_worker_poll_seconds: int = 3
     lifecycle_worker_lease_seconds: int = 600
     # Interactive docs and the live OpenAPI document are off unless explicitly enabled (local development). The contract

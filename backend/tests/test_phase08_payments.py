@@ -170,4 +170,4 @@ def test_migration_controls():
 
 def test_registration_and_ci():
     assert "payments_router" in MAIN
-    assert "phase08_regional_payments_ledger.test.sql" in CI
+    assert "supabase test db supabase/tests\n" in CI

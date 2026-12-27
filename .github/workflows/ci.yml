@@ -158,60 +158,8 @@ jobs:
           fi
       - name: Apply repository migrations to disposable local database
         run: supabase db reset
-      - name: Run Phase 02 pgTAP security tests
-        run: supabase test db supabase/tests/phase02_identity_rls.test.sql
-      - name: Run Phase 02 invitation delivery pgTAP tests
-        run: supabase test db supabase/tests/phase02_invitation_delivery.test.sql
-      - name: Run Phase 02 verification idempotency pgTAP tests
-        run: supabase test db supabase/tests/phase02_verification_idempotency.test.sql
-      - name: Run Phase 03 CMS and inquiry pgTAP tests
-        run: supabase test db supabase/tests/phase03_content_cms.test.sql
-      - name: Run Phase 04 freelancer network pgTAP tests
-        run: supabase test db supabase/tests/phase04_freelancer_network.test.sql
-      - name: Run Phase 04 portfolio media and lifecycle pgTAP tests
-        run: supabase test db supabase/tests/phase04_portfolio_lifecycle.test.sql
-      - name: Run Phase 05 Vendor Project Catalog pgTAP tests
-        run: supabase test db supabase/tests/phase05_vendor_project_catalog.test.sql
-      - name: Run Phase 06 Discovery, Matching and Screening pgTAP tests
-        run: supabase test db supabase/tests/phase06_discovery_matching.test.sql
-      - name: Run Phase 07 Negotiation, Work Order and Contract pgTAP tests
-        run: supabase test db supabase/tests/phase07_negotiation_work_orders.test.sql
-      - name: Run Phase 08 regional payments and ledger pgTAP tests
-        run: supabase test db supabase/tests/phase08_regional_payments_ledger.test.sql
-      - name: Run Phase 09 private media storage pgTAP tests
-        run: supabase test db supabase/tests/phase09_private_media_storage.test.sql
-      - name: Run Phase 10 capture specification and collection pgTAP tests
-        run: supabase test db supabase/tests/phase10_capture_specification.test.sql
-      - name: Run Phase 11 data QA and acceptance pgTAP tests
-        run: supabase test db supabase/tests/phase11_data_qa_acceptance.test.sql
-      - name: Run Phase 12 annotation workspace pgTAP tests
-        run: supabase test db supabase/tests/phase12_annotation_workspace.test.sql
-      - name: Run Phase 13 dataset packaging and delivery pgTAP tests
-        run: supabase test db supabase/tests/phase13_dataset_delivery.test.sql
-      - name: Run Phase 14 enterprise partnership and CRM pgTAP tests
-        run: supabase test db supabase/tests/phase14_enterprise_crm.test.sql
-      - name: Run identity context switch regression pgTAP tests
-        run: supabase test db supabase/tests/identity_context_switch.test.sql
-      - name: Run Phase 15 Official Project and workforce pgTAP tests
-        run: supabase test db supabase/tests/phase15_official_projects.test.sql
-      - name: Run Phase 16 enterprise dataset production pgTAP tests
-        run: supabase test db supabase/tests/phase16_enterprise_production.test.sql
-      - name: Run Phase 17 compliance pgTAP tests
-        run: supabase test db supabase/tests/phase17_compliance.test.sql
-      - name: Run Phase 17 finance pgTAP tests
-        run: supabase test db supabase/tests/phase17_finance.test.sql
-      - name: Run Phase 17 oversight pgTAP tests
-        run: supabase test db supabase/tests/phase17_oversight.test.sql
-      - name: Run Phase 17 platform administration pgTAP tests
-        run: supabase test db supabase/tests/phase17_platform_admin.test.sql
-      - name: Run Phase 18 mobile push pgTAP tests
-        run: supabase test db supabase/tests/phase18_mobile_push.test.sql
-      - name: Run Phase 19 global operations pgTAP tests
-        run: supabase test db supabase/tests/phase19_global_operations.test.sql
-      - name: Run Phase 20 security audit pgTAP tests
-        run: supabase test db supabase/tests/phase20_security_audit.test.sql
-      - name: Run cross-phase browser access security pgTAP tests
-        run: supabase test db supabase/tests/security_browser_access.test.sql
+      - name: Run every pgTAP file in supabase/tests
+        run: supabase test db supabase/tests
       - name: Install FFmpeg for isolated media pipeline validation
         run: |
           sudo apt-get update
@@ -234,6 +182,9 @@ jobs:
           python -m compileall -q app shared domains workers tests
       - name: Isolated identity and invitation tests
         working-directory: backend
+        env:
+          # Default credentials of the disposable local Supabase stack, not a secret.
+          CAPTURE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: pytest -q
       - name: Static migration validation
         working-directory: backend
