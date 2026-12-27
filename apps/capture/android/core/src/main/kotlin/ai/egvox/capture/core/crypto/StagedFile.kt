@@ -14,7 +14,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Encrypted media written front to back, so no plain copy ever reaches the storage. The content is split into chunks of
- * [CHUNK_BYTES], each sealed with AES-256-GCM. A nonce is the chunk number and a mark on the last chunk. That is safe
+ * equal size, each sealed with AES-256-GCM. A nonce is the chunk number and a mark on the last chunk. That is safe
  * only because every file has its own key, which must never be used for a second file.
  *
  * Moving, dropping or altering chunks is detected. A file without its last chunk is one that was cut short: its complete
@@ -23,7 +23,6 @@ import javax.crypto.spec.GCMParameterSpec
 object StagedFile {
     const val CHUNK_BYTES = 64 * 1024
     private const val TAG_BYTES = 16
-    private const val SEALED_BYTES = CHUNK_BYTES + TAG_BYTES
     private const val NONCE_BYTES = 12
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
 
@@ -33,9 +32,13 @@ object StagedFile {
             init(mode, key, GCMParameterSpec(TAG_BYTES * 8, nonce))
         }
 
-    /** Writes to a new file. Not thread-safe. Content is complete only after [close]. */
-    class Writer(private val out: OutputStream, private val key: SecretKey) : WritableByteChannel {
-        private val pending = ByteBuffer.allocate(CHUNK_BYTES)
+    /** Writes to a new file. A crash loses at most the last [chunkBytes]. Not thread-safe. Content is complete only after [close]. */
+    class Writer(
+        private val out: OutputStream,
+        private val key: SecretKey,
+        chunkBytes: Int = CHUNK_BYTES,
+    ) : WritableByteChannel {
+        private val pending = ByteBuffer.allocate(chunkBytes)
         private var chunk = 0L
         private var open = true
 
@@ -73,7 +76,8 @@ object StagedFile {
     }
 
     /** Random access to the plain content. Not thread-safe. */
-    class Reader(file: File, private val key: SecretKey) : AutoCloseable {
+    class Reader(file: File, private val key: SecretKey, private val chunkBytes: Int = CHUNK_BYTES) : AutoCloseable {
+        private val sealedBytes = chunkBytes + TAG_BYTES
         private val input = RandomAccessFile(file, "r")
         private var cachedChunk = -1L
         private var cached = ByteArray(0)
@@ -89,14 +93,14 @@ object StagedFile {
         init {
             try {
                 val length = input.length()
-                val whole = length / SEALED_BYTES
-                val rest = (length % SEALED_BYTES).toInt()
+                val whole = length / sealedBytes
+                val rest = (length % sealedBytes).toInt()
                 val candidate = if (rest == 0) whole - 1 else whole
-                val end = if (rest == 0) SEALED_BYTES else rest
+                val end = if (rest == 0) sealedBytes else rest
                 val closing = if (candidate >= 0 && end >= TAG_BYTES) open(candidate, end, last = true) else null
                 complete = closing != null
                 lastChunk = if (complete) candidate else -1
-                size = if (closing != null) candidate * CHUNK_BYTES + closing.size else whole * CHUNK_BYTES
+                size = if (closing != null) candidate * chunkBytes + closing.size else whole * chunkBytes
                 if (closing != null) {
                     cachedChunk = candidate
                     cached = closing
@@ -107,9 +111,9 @@ object StagedFile {
             }
         }
 
-        private fun open(chunk: Long, sealedBytes: Int, last: Boolean): ByteArray? {
-            val sealed = ByteArray(sealedBytes)
-            input.seek(chunk * SEALED_BYTES)
+        private fun open(chunk: Long, length: Int, last: Boolean): ByteArray? {
+            val sealed = ByteArray(length)
+            input.seek(chunk * sealedBytes)
             input.readFully(sealed)
             return try {
                 cipher(Cipher.DECRYPT_MODE, key, chunk, last).doFinal(sealed)
@@ -121,18 +125,18 @@ object StagedFile {
         /** Copies up to [length] bytes from [position]. Returns -1 at the end. Throws [IOException] for altered content. */
         fun read(position: Long, target: ByteArray, offset: Int, length: Int): Int {
             if (position >= size) return -1
-            val chunk = position / CHUNK_BYTES
+            val chunk = position / chunkBytes
             if (chunk != cachedChunk) {
                 cached = try {
                     // The closing chunk was opened and cached first; read again it still needs its own mark.
-                    val end = if (chunk == lastChunk) (size - chunk * CHUNK_BYTES).toInt() + TAG_BYTES else SEALED_BYTES
+                    val end = if (chunk == lastChunk) (size - chunk * chunkBytes).toInt() + TAG_BYTES else sealedBytes
                     open(chunk, end, last = chunk == lastChunk)
                 } catch (e: EOFException) {
                     throw IOException("The staged file changed while it was read", e)
                 } ?: throw IOException("The staged file was altered")
                 cachedChunk = chunk
             }
-            val from = (position % CHUNK_BYTES).toInt()
+            val from = (position % chunkBytes).toInt()
             val count = minOf(length, cached.size - from)
             cached.copyInto(target, offset, from, from + count)
             return count

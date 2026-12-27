@@ -8,16 +8,19 @@ on:
       - packages/design-system/**
       - '!packages/design-system/capture/assets/**'
       - '!packages/design-system/**/*.md'
-      - packages/json-schemas/capture/**
+      - packages/json-schemas/capture/examples/**
+      - packages/json-schemas/capture/test-vectors/**
+      - packages/json-schemas/capture/signing-keys.json
       - .github/workflows/capture-android.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Everyone pushes to main, so a running check finishes; only the newest waiting one follows it.
 concurrency:
   group: capture-android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 defaults:
   run:

@@ -3,14 +3,18 @@ package ai.egvox.capture.core.record
 import ai.egvox.capture.core.record.RecordingState.*
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecordingLogTest {
     private class FakeClock : Clock {
         var elapsed = 50_000L
+        var boot = 7
         var wall: Instant = Instant.parse("2027-01-01T00:00:00Z")
-        override fun elapsedMs() = elapsed
+        override fun elapsedUs() = elapsed * 1_000
+        override fun bootCount() = boot
         override fun now() = wall
         fun pass(ms: Long) { elapsed += ms; wall = wall.plusMillis(ms) }
     }
@@ -45,12 +49,12 @@ class RecordingLogTest {
 
     @Test
     fun `an interruption leaves a gap that the log names`() {
-        var log = ready.begin(clock)
+        var log = ready.begin(clock.elapsedUs(), clock)
         clock.pass(60_000)
         log = log.interrupt(Interruption.INCOMING_CALL, 59_900, clock)
         assertEquals(Interruption.INCOMING_CALL, log.interruption)
         clock.pass(15_000)
-        log = log.resume(clock)
+        log = log.resume(clock.elapsedUs(), clock)
         clock.pass(30_000)
         log = log.finish(29_950, clock)
 
@@ -69,21 +73,30 @@ class RecordingLogTest {
     }
 
     @Test
-    fun `offsets survive a restart of the phone and a changed clock`() {
-        var log = ready.begin(clock)
+    fun `a restart of the phone ends the recording clock`() {
+        var log = ready.begin(clock.elapsedUs(), clock)
         clock.pass(10_000)
         log = log.interrupt(Interruption.PROCESS_KILLED, 9_000, clock)
-        clock.elapsed = 100
-        clock.wall = clock.wall.plusSeconds(20)
-        assertEquals(30_000, log.offset(clock))
-        clock.wall = clock.wall.minusSeconds(3_600)
-        assertEquals(10_000, log.offset(clock))
-        assertEquals(0, log.resume(clock).events.last().data["gap_ms"].toString().toLong())
+        assertTrue(log.canResume(clock))
+        clock.elapsed = 900_000
+        clock.boot++
+        assertFalse(log.canResume(clock))
+        assertThrows(IllegalStateException::class.java) { log.resume(clock.elapsedUs(), clock) }
+        assertEquals(10_000, log.finish(null, clock).events.last().offsetMs)
+    }
+
+    @Test
+    fun `the start is the capture time of the first frame, not of the callback`() {
+        val firstFrame = clock.elapsedUs()
+        clock.pass(120)
+        val log = ready.begin(firstFrame, clock)
+        assertEquals("2027-01-01T00:00:00.000Z", log.events.single().at)
+        assertEquals(120, log.offset(clock))
     }
 
     @Test
     fun `a paused recording can be finished without a running segment`() {
-        var log = ready.begin(clock)
+        var log = ready.begin(clock.elapsedUs(), clock)
         clock.pass(5_000)
         log = log.interrupt(Interruption.STORAGE_FULL, 4_800, clock).finish(null, clock)
         assertEquals(FINALIZING, log.state)
