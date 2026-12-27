@@ -70,12 +70,12 @@ enum TaskFixture {
 
     // MARK: Signed bundle
 
-    private static let key: Curve25519.Signing.PrivateKey = {
+    private static let signer: Curve25519.Signing.PrivateKey = {
         let hex = Array("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
         return try! .init(rawRepresentation: Data(stride(from: 0, to: 64, by: 2).map { UInt8(String(hex[$0...$0 + 1]), radix: 16)! }))
     }()
 
-    static var signingKeys: String { text(["keys": ["cap-000000-00": hex(key.publicKey.rawRepresentation)]]) }
+    static var signingKeys: String { text(["keys": ["cap-000000-00": hex(signer.publicKey.rawRepresentation)]]) }
 
     private static func hex(_ data: some Sequence<UInt8>) -> String { data.map { String(format: "%02x", $0) }.joined() }
 
@@ -85,7 +85,7 @@ enum TaskFixture {
 
     private static func envelope(_ object: [String: Any]) -> [String: String] {
         let payload = canonical(object), type = object["artifact_type"] as! String
-        let signature = try! key.signature(for: Data("egvox-capture-signature-v1\n\(type)\ncap-000000-00\n".utf8) + payload)
+        let signature = try! signer.signature(for: Data("egvox-capture-signature-v1\n\(type)\ncap-000000-00\n".utf8) + payload)
         return ["schema_version": "1.0", "artifact_type": type, "alg": "Ed25519", "key_id": "cap-000000-00", "payload": base64URL(payload),
                 "sha256": hex(SHA256.hash(data: payload)), "signature": base64URL(signature)]
     }

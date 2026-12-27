@@ -317,11 +317,11 @@ final class TaskTests: XCTestCase {
     // MARK: Signed bundle
 
     /// The published RFC 8032 test key. It is never pinned in the app.
-    private static let privateKey: Curve25519.Signing.PrivateKey = {
+    private static let signer: Curve25519.Signing.PrivateKey = {
         let hex = Array("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
         return try! .init(rawRepresentation: Data(stride(from: 0, to: 64, by: 2).map { UInt8(String(hex[$0...$0 + 1]), radix: 16)! }))
     }()
-    private static let verifier = SignedArtifactVerifier(trustedKeys: ["cap-000000-00": privateKey.publicKey.rawRepresentation])
+    private static let verifier = SignedArtifactVerifier(trustedKeys: ["cap-000000-00": signer.publicKey.rawRepresentation])
 
     private static func hash(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
     private static func base64URL(_ data: Data) -> String {
@@ -331,7 +331,7 @@ final class TaskTests: XCTestCase {
     private static func envelope(_ object: [String: Any]) throws -> [String: String] {
         let payload = try Fixture.canonical(object)
         let type = object["artifact_type"] as! String
-        let signature = try privateKey.signature(for: Data("egvox-capture-signature-v1\n\(type)\ncap-000000-00\n".utf8) + payload)
+        let signature = try signer.signature(for: Data("egvox-capture-signature-v1\n\(type)\ncap-000000-00\n".utf8) + payload)
         return ["schema_version": "1.0", "artifact_type": type, "alg": "Ed25519", "key_id": "cap-000000-00", "payload": base64URL(payload),
                 "sha256": hash(payload), "signature": base64URL(signature)]
     }

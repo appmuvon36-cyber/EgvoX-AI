@@ -34,14 +34,16 @@ enum PhoneState {
         }
     }
 
-    /// The label of the current connection, or nil when there is none to name.
-    static func networks() -> AsyncStream<CaptureStringKey?> {
+    /// The label of the current connection.
+    static func networks() -> AsyncStream<CaptureStringKey> {
         AsyncStream { continuation in
             let monitor = NWPathMonitor()
             monitor.pathUpdateHandler = { path in
-                let isOnline = path.status == .satisfied
-                continuation.yield(isOnline && path.usesInterfaceType(.wifi) ? .networkWifi
-                    : isOnline && path.usesInterfaceType(.cellular) ? .networkMobile : nil)
+                guard path.status == .satisfied else {
+                    continuation.yield(.networkNone)
+                    return
+                }
+                continuation.yield(path.usesInterfaceType(.wifi) ? .networkWifi : path.usesInterfaceType(.cellular) ? .networkMobile : .networkOther)
             }
             continuation.onTermination = { _ in monitor.cancel() }
             monitor.start(queue: DispatchQueue(label: "network-path"))
