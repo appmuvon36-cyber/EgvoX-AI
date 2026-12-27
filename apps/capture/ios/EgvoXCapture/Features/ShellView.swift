@@ -1,3 +1,4 @@
+import CaptureCore
 import SwiftUI
 
 enum Tab: CaseIterable {
