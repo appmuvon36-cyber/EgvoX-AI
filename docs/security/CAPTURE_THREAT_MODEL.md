@@ -142,7 +142,7 @@ Two corrections to `CAPTURE_ENGINEERING_SPEC.md`:
 | SEC-APP-6 | The app adds no location to video or metadata and does not request location permission | C4 | Manifest/Info.plist check; probe test on output |
 | SEC-APP-7 | HTTPS only, with no exceptions in release builds. Certificate pinning only with a written rotation plan | C2 | Configuration check |
 | SEC-APP-8 | Screens with task details, recordings or earnings are hidden from the app switcher. Logs and crash reports hold no tokens, URLs or personal data | C2 | UI and log tests |
-| SEC-APP-9 | On sign-out, delete tokens, cached tasks and keys. Warn first if recordings are not uploaded, and never show them to the next account | C2, C5 | Two-account test |
+| SEC-APP-9 | Sign-out always deletes tokens and cached tasks. Recordings that are not uploaded, and their keys, are deleted only when the user chooses sign-out and confirms the deletion on a warning screen that offers the upload queue first. When the session ends any other way (expiry, remote sign-out, device revocation, suspension), keep them encrypted and locked to that account ID: no preview or upload until the same account signs in and the server allows it. They are never shown to another account | C2, C5 | Two-account test; expiry and revocation test with pending recordings |
 | SEC-APP-10 | Push messages contain only an event type and reference ID; links open only known in-app routes and refetch from the API | C2+ | Deep-link tests |
 
 `device_push_tokens` currently accepts only Expo tokens. Native Capture needs an additive change for FCM and APNs.
