@@ -257,7 +257,9 @@ Worker → on match: media_file_versions status uploaded→quarantined→technic
 | Object/hand detection, tracking, blur and exposure | Device | Advisory overlay and prompts | C6 |
 | Annotation proposals (objects, hands, interactions, actions, temporal segments) | Server inference worker | Proposal; a human verifies in the Phase 12 workspace | C9 |
 | Automated QA stages A–F | Server | Evidence plus routing class; the decision stays in the QA domain with independent human QA | C10 |
-| LLM/VLM, agents, vector memory | — | **Not authorized** (ADR-0006 required) | — |
+| Model router | FastAPI backend, pure function | Chooses among approved models (ADR-0006 A) | C9 or later, once a purpose has two approved models |
+| LLM, text only: explain QA evaluations; draft task specifications | Operations console, staff only | Suggestion; staff decide (ADR-0006 C) | C13 |
+| VLM, agents, vector memory | — | **Not authorized** (new ADR required) | — |
 
 Model registry rules:
 

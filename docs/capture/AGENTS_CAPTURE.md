@@ -9,7 +9,7 @@ Mandatory for every contributor, coding agent and automation working on EgvoX Ca
 READ → UNDERSTAND → INSPECT → RECONCILE REPOSITORY AND DATABASE → IDENTIFY EXISTING DOMAIN SERVICES → PLAN → IMPLEMENT →
 MIGRATE → TEST → SECURITY REVIEW → PERFORMANCE REVIEW → REPORT.
 
-- Implement only the active, owner-authorized Capture phase (C0–C12) and its listed deliverables.
+- Implement only the active, owner-authorized Capture phase (C0–C13) and its listed deliverables.
 - Start each phase by listing its in-scope requirements (FR-C IDs), dependencies, files and tables to touch, and evidence.
 - Record evidence in `docs/engineering/CAPTURE_PHASE_Cxx.md`. Never claim a check passed unless it was run.
 
@@ -73,7 +73,9 @@ MIGRATE → TEST → SECURITY REVIEW → PERFORMANCE REVIEW → REPORT.
 
 - Allowed: on-device advisory detection (C6), server annotation proposals verified by humans (C9), automated QA evidence and
   routing (C10).
-- Not allowed without a new ADR: LLM/VLM features, agents, vector memory, model-generated text shown as instructions,
+- Allowed by ADR-0006, within its limits: a deterministic model router, once a purpose has two approved models; structured
+  context from existing tables; and two text-only LLM uses for staff in the operations console (C13, after C10).
+- Not allowed without a new ADR: any other LLM use, VLM, agents, vector memory, model-generated text shown as instructions,
   training on contributor data.
 - Every model: registry entry, artefact hash, rights reference for training data, evaluation report, rollback target.
   Activation requires AAL2 + recent TOTP and an audit event.

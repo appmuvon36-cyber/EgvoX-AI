@@ -1,6 +1,7 @@
 # ADR-0006: Model router, memory and LLM for EgvoX Capture
 
-- Status: **Proposed** (2026-12-27). Not accepted. Nothing here may be implemented until the owner accepts it.
+- Status: **Accepted** by the owner on 2026-12-27, as the staged option: A, B and C accepted, D rejected; VLM and pgvector
+  excluded. Acceptance does not start any work. Each phase still needs its own authorization.
 - Requested by the owner on 2026-12-27 as part of the Capture work split.
 - Scope: Capture only. The Marketplace keeps the AGENTS §1 rule of no AI features.
 - Depends on: ADR-0005, `docs/capture/CAPTURE_ENGINE_DESIGN.md`.
@@ -121,12 +122,12 @@ Thresholds are owner decisions, set before the evaluation runs, so that results 
 Synthetic inputs are used only in tests (AGENTS §4). No contributor or customer data is used for evaluation without
 recorded rights.
 
-## Effect on phases and documents if accepted
+## Effect on phases and documents
 
 - No change to C1 through C10. Decision A starts inside C9 or later. Decision C is a new phase, **C13**, after C10. The number
   avoids renumbering C11 and C12.
-- AGENTS §15, AGENTS_CAPTURE §7, the Capture PRD (§1.3) and the Engineering Spec (§8) are updated in the same commit that marks
-  this ADR as accepted.
+- AGENTS §15, AGENTS_CAPTURE §7, the Capture PRD (§1.3), the Engineering Spec (§8) and the phase plan were updated in the commit
+  that marked this ADR as accepted.
 
 ## Options considered
 
@@ -138,5 +139,5 @@ recorded rights.
 
 ## Open owner decisions
 
-1. Accept A, B, C and D as proposed, or choose another option.
-2. If C is accepted: the provider and its contract, before C13 starts.
+1. The LLM provider and its contract, before C13 starts.
+2. The evaluation thresholds, before the C13 evaluation runs.

@@ -1,4 +1,4 @@
-# EgvoX Capture: Implementation Phases (C0–C12)
+# EgvoX Capture: Implementation Phases (C0–C13)
 
 This plan adapts architecture §27 to the EgvoX repository. Rules for every phase:
 
@@ -201,6 +201,17 @@ Legend: **Dep** = dependency, **Gate** = exit criterion, **Ev** = required evide
   release only with owner authorization.
 - **Ev:** the release evidence document.
 
+## C13: Staff LLM assistance (ADR-0006)
+
+- **Scope:**
+  - explanation of QA evaluations for reviewers;
+  - draft task specifications from a staff brief;
+  - text only, in the operations console, with a switch to turn it off.
+- **Dep:** C10; the owner's choice of LLM provider and evaluation thresholds. C13 does not block C11, C12 or a release.
+- **Gate:** the ADR-0006 evaluation plan passes, including the injection tests; QA, payment and publishing work with the
+  feature off.
+- **Ev:** the evaluation report, test runs, the provider's data terms.
+
 ---
 
 ## Dependency graph
@@ -208,6 +219,7 @@ Legend: **Dep** = dependency, **Gate** = exit criterion, **Ev** = required evide
 ```text
 C0 → C1 → C2 → C3 → C4 → C5 ─┬→ C6 → C7
                               └→ C8 → C9 → C10 → C11 → C12
+                                             └→ C13
 ```
 
 C6 and C7 can proceed in parallel with C8, but both wait on OD-C1 before anything is enabled.

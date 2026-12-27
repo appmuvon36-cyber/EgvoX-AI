@@ -82,7 +82,8 @@ konfigurasi berversi.
 - Aplikasi Capture berbasis PWA atau Expo.
 - Upload video bebas tanpa task.
 - Penjualan video mentah di katalog publik.
-- Asisten LLM/VLM, agent otomatis, dan memori vektor. Semuanya butuh ADR-0006 terpisah.
+- VLM, agent otomatis, dan memori vektor. Semuanya butuh ADR baru. LLM hanya untuk dua fungsi teks bagi staf menurut
+  ADR-0006 (fase C13, setelah C10), bukan untuk kontributor.
 - Pemakaian rekaman sebagai data latih EgvoX tanpa hak eksplisit.
 - Chat antara kontributor dan reviewer. Pengganti yang disediakan: structured clarification yang sudah ada.
 

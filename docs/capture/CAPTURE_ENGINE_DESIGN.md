@@ -3,7 +3,7 @@
 - Version 0.1, 2026-12-27. Status: **design for review**. Nothing here is implemented or enabled.
 - Scope: the AI that ADR-0005 already authorizes, plus the workflow that runs it. That is on-device advisory detection
   (C6), voice guidance (C7), the media pipeline (C8), annotation proposals (C9) and automated QA evidence (C10).
-- Out of scope: model router, LLM/VLM, agents and vector memory. See the proposal in
+- Out of scope: model router and LLM, which are covered by the accepted
   [ADR-0006](../engineering/ADR-0006-capture-model-router-memory-llm.md).
 - This document details `CAPTURE_ENGINEERING_SPEC.md` §7 and §8. Where it proposes something different, §1 says so. Each
   phase still starts only when the owner authorizes it.
