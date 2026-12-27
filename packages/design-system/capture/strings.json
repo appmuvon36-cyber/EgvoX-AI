@@ -54,6 +54,7 @@
     "error_server_title": {"phase": "C2", "en": "EgvoX could not finish this request", "id": "EgvoX belum dapat menyelesaikan permintaan ini"},
     "error_server_body": {"phase": "C2", "en": "Try again in a moment. Reference: {request_id}", "id": "Coba lagi sebentar lagi. Referensi: {request_id}"},
     "error_rate_limited": {"phase": "C2", "en": "Too many attempts. Try again in {duration}.", "id": "Terlalu banyak percobaan. Coba lagi dalam {duration}."},
+    "error_rate_limited_wait": {"phase":"C2","en":"Too many attempts. Wait a moment, then try again.","id":"Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi."},
     "error_device_revoked": {"phase": "C2", "en": "This phone no longer has access. Sign in again to register it.", "id": "Ponsel ini tidak lagi memiliki akses. Masuk lagi untuk mendaftarkannya."},
     "app_update_required_title": {"phase": "C2", "en": "Update the app to continue", "id": "Perbarui aplikasi untuk melanjutkan"},
     "app_update_required_body": {"phase": "C2", "en": "This version is no longer supported. Recordings on this phone stay saved.", "id": "Versi ini tidak lagi didukung. Rekaman di ponsel ini tetap tersimpan."},
