@@ -58,7 +58,7 @@ The architecture document proposes the following. Each item conflicts with AGENT
    - Rust never authorizes users, never exposes a public API and never writes ledger rows.
 5. **No staging.** Environments are local/dev, CI (disposable), and production.
    - Mobile builds use local and CI builds plus store internal tracks for owner-only install checks. These run against no customer data.
-   - Detection and prompt thresholds stay **unset** until owner decision OD-C1 below is resolved. Until then, voice and detection warnings ship disabled by default.
+   - Detection and prompt thresholds stay **unset** until results from the OD-C1 evaluation exist. Until then, voice and detection warnings ship disabled by default.
 6. **Invariants carried over unchanged.**
    - No price in public listings.
    - No free-form chat: only structured clarification and system notifications.
@@ -69,11 +69,11 @@ The architecture document proposes the following. Each item conflicts with AGENT
    - Recruitment Balance is not e-money, and no flow is called escrow.
    - Contributor rates come from Work Order terms or Official Project terms. They are never hardcoded and never copied from Atlas Capture.
 
-## Owner decisions still open
+## Owner decisions
 
 | ID | Decision needed | Blocks |
 |---|---|---|
-| OD-C1 | Allow an owner-authorized **internal evaluation protocol**: consenting team members record on physical devices to build the ground-truth set and the device matrix, with no customer data and no public pilot. AGENTS §9 needs an explicit amendment for this. | C6 and C7 thresholds; C4 device matrix gate |
+| OD-C1 | **Decided 2026-12-27: allowed.** Consenting team members record on physical devices to build the ground-truth set and the device matrix, with no customer data, no transactions and no public pilot. The recordings measure and set thresholds and never train models. See `docs/capture/CAPTURE_EVALUATION_PROTOCOL.md` and AGENTS §15. | Still blocks: C6 and C7 thresholds and the C4 device matrix gate, until results exist |
 | OD-C2 | Apple Developer and Google Play accounts for a second app (`ai.egvox.capture`), App Attest and Play Integrity enrolment | C2 store builds |
 | OD-C3 | Production-unit basis per project type: accepted minutes or hours, accepted clips, or accepted tasks | C11 |
 | OD-C4 | GPU inference host for C9 and C10. A new Railway service or an external provider needs a cost and data-processing review. | C9, C10 |

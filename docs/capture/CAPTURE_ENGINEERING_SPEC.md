@@ -44,7 +44,7 @@ Rules:
 
 - **No staging** (AGENTS §9).
 - Store internal tracks are used only for owner-authorized install checks against production with no customer data.
-- Device evaluation needs OD-C1.
+- Device evaluation follows `CAPTURE_EVALUATION_PROTOCOL.md` (OD-C1, allowed 2026-12-27).
 
 ---
 
@@ -333,7 +333,7 @@ The full threat model extends `docs/security` in C1.
 | Android | JUnit, Robolectric, Compose UI tests, instrumented tests on CI emulators | State machine, interruption, staging encryption, upload resume (fake TUS server in-process) |
 | iOS | XCTest, XCUITest on simulators | Same as Android |
 | E2E | Existing local e2e harness extended with capture flows against a local stack | The 18 scenarios in PRD §10 that do not need a physical camera |
-| Device / AI evaluation | Physical devices | Blocked on OD-C1 |
+| Device / AI evaluation | Physical devices | Allowed under `CAPTURE_EVALUATION_PROTOCOL.md`; no results yet |
 
 ---
 

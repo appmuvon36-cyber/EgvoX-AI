@@ -620,7 +620,7 @@ All additive. Each belongs to the phase that uses it, and none is made here.
 
 | Decision | Why | Needed before |
 |---|---|---|
-| OD-C1 (open): evaluation recordings by consenting team members | Without them no threshold can be set and no accuracy can be claimed | C6; the C4 device check |
+| OD-C1 (**allowed 2026-12-27**, see `CAPTURE_EVALUATION_PROTOCOL.md`): evaluation recordings by consenting team members | Without them no threshold can be set and no accuracy can be claimed | C6; the C4 device check |
 | OD-C4 (open): inference host | The dense pass is the largest inference cost | C9 |
 | Budget for the blind second annotation | It is paid work for a share of recordings | C10 |
 | Keypoint tool in the annotation workspace | Needed only if a customer buys finger-level annotation. New Phase 12 scope | — |
