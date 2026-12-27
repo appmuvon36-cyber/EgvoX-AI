@@ -16,7 +16,6 @@ import ai.egvox.capture.ui.components.Notice
 import ai.egvox.capture.ui.components.PrimaryButton
 import ai.egvox.capture.ui.components.ProgressRow
 import ai.egvox.capture.ui.components.ScreenWithActions
-import ai.egvox.capture.ui.components.SecondaryButton
 import ai.egvox.capture.ui.components.StatusBadge
 import ai.egvox.capture.ui.tasks.RefreshOnExpiry
 import ai.egvox.capture.ui.tasks.ReleaseButton
@@ -25,7 +24,6 @@ import ai.egvox.capture.ui.tasks.rememberNow
 import ai.egvox.capture.ui.theme.CaptureIcons
 import ai.egvox.capture.ui.theme.CaptureTheme
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -140,7 +138,7 @@ private fun PhoneCheckStep(
         if (check.passed) {
             PrimaryButton(stringResource(R.string.action_continue), model::phoneCheckSeen)
         } else {
-            SecondaryButton(stringResource(R.string.record_no_task_action), onChooseTask, Modifier.fillMaxWidth())
+            PrimaryButton(stringResource(R.string.record_no_task_action), onChooseTask)
             if (task.reservation?.state == "HELD") ReleaseButton(state.confirmed && state.action == null, model::release)
         }
     },

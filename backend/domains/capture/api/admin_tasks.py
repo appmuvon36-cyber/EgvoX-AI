@@ -233,6 +233,7 @@ async def _admin_task(db, row) -> dict[str, Any]:
                       "slots_total": row["slots_total"], "slots_per_contributor": row["slots_per_contributor"],
                       "window_start": _utc(row["window_start"]), "window_end": _utc(row["window_end"]),
                       "allowed_countries": row["allowed_countries"], "reservation_ttl_seconds": row["reservation_ttl_seconds"]},
+            "source_summary": _json(await db.fetchval("select public.capture_task_source_summary($1::uuid)", row["id"])),
             "slots_held": row["held"], "created_at": _utc(row["created_at"])}
 
 
@@ -260,6 +261,25 @@ async def list_tasks(cursor: str | None = Query(None, min_length=1, max_length=4
       at, last_id, limit + 1)
     return {"items": [await _admin_task(db, r) for r in rows[:limit]],
             "next_cursor": page_cursor(rows[limit - 1]["created_at"], rows[limit - 1]["id"]) if len(rows) > limit else None}
+
+
+@router.get("/admin/capture/task-sources")
+async def list_task_sources(kind: Literal["work_order_binding", "official_work_package"],
+                            q: str | None = Query(None, min_length=1, max_length=120, pattern=r"^[^\x00]+$"), limit: int = Query(50, ge=1, le=100),
+                            _rate=Depends(rate_limit("capture.admin.read", 120, 60)), actor: Actor = Depends(require_actor), db=Depends(db_connection)):
+    """Work Orders or work packages that a task can use, newest first. `source` can be sent as the source of a new task."""
+    await require_permission(db, actor, TASKS)
+    def source(r):
+        if r["outcome"] != "ok":
+            return None
+        if kind == "work_order_binding":
+            return {"kind": kind, "work_order_id": str(r["id"]), "binding_version": r["binding_version"]}
+        return {"kind": kind, "work_package_id": str(r["id"])}
+    rows = await db.fetch("select * from public.capture_task_source_options($1,$2,$3)", kind, q, limit)
+    return {"items": [{"source": source(r), "kind": kind, "code": r["code"], "title": r["title"], "organization_name": r["organization_name"],
+                       "status": r["status"], "outcome": r["outcome"], "has_sop": r["has_sop"],
+                       "specification": {"title": r["spec_title"], "version": r["spec_version"], "fields": _json(r["spec_fields"])}
+                       if r["spec_fields"] else None} for r in rows]}
 
 
 @router.post("/admin/capture/tasks", status_code=201)

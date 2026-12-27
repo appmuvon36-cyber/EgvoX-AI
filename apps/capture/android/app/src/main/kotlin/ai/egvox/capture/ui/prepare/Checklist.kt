@@ -72,7 +72,7 @@ private fun Item(
     last: Boolean = false,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Xs)) {
-        LabelledRow(stringResource(label)) {
+        LabelledRow(stringResource(label), detail = value?.let { { SecondaryText(it) } }) {
             when (state) {
                 Preflight.Item.READY ->
                     StatusBadge(stringResource(R.string.preflight_state_ok), CaptureTheme.colors.success, CaptureIcons.Check)
@@ -82,7 +82,6 @@ private fun Item(
                     StatusBadge(stringResource(R.string.preflight_state_info), CaptureTheme.colors.info, CaptureIcons.Info)
             }
         }
-        if (value != null) SecondaryText(value)
         if (state == Preflight.Item.BLOCKED && blockedHelp != null) {
             Text(
                 blockedHelp,

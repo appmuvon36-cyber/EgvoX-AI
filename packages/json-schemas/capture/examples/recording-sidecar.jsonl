@@ -1,0 +1,8 @@
+{"type":"header","schema_version":"1.0","artifact_type":"recording_sidecar","client_recording_id":"00000000-0000-4000-8000-000000000004","profile_version_id":"00000000-0000-4000-8000-000000000001","source":"device_advisory","started_at":"2026-01-01T00:00:00.000Z","clock_aligned":true,"imu":true}
+{"type":"frame","n":0,"t_us":0,"pts_us":0,"exposure_us":8000}
+{"type":"imu","sensor":"accelerometer","samples":[[1200,12000,-4000,9806650],[11200,11000,-3000,9801000]]}
+{"type":"imu","sensor":"gyroscope","samples":[[1200,150,-20,0],[11200,140,-10,5]]}
+{"type":"frame","n":1,"t_us":33333,"pts_us":33333,"exposure_us":null}
+{"type":"drop","t_us":66666,"count":1,"reason":"late"}
+{"type":"frame","n":2,"t_us":100000,"pts_us":100000,"exposure_us":8000}
+{"type":"end","frames":3,"duration_ms":133,"closed":"normal"}

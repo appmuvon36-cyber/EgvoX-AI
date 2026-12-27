@@ -326,6 +326,10 @@ async def legal_transition(document_id: UUID, action: Literal["publish", "retire
                            _rate=Depends(rate_limit("global.config", 60, 3600)), actor: Actor = Depends(require_actor), db=Depends(db_connection)):
     await _manage(db, actor)
     expected, target = ("draft", "published") if action == "publish" else ("published", "retired")
+    # Capture drafts mark undecided points with [[...]]; the table has the same rule.
+    if action == "publish" and await db.fetchval("""select position('[[' in title||body)>0 from public.country_legal_documents
+      where id=$1::uuid and status='draft' and document_kind like 'capture%'""", document_id):
+        raise HTTPException(409, "This Capture document still contains undecided points marked with [[ ]]")
     row = await _write(db, "update public.country_legal_documents set status=$2 where id=$1::uuid and status=$3 returning id::text,status,version",
                        document_id, target, expected)
     if not row:

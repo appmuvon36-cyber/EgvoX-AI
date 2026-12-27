@@ -2,7 +2,7 @@
 -- (SEC-DB-1, SEC-DB-2, SEC-OPS-1, FR-C-12, FR-C-16, FR-C-90, FR-C-91). Synthetic rows, rolled back.
 begin;
 create extension if not exists pgtap;
-select plan(33);
+select plan(34);
 
 -- Access ---------------------------------------------------------------------------------------------------------------
 create temp table t(n text); insert into t values('public.capture_profile_versions'),('public.capture_tasks'),('public.capture_task_reservations'),('public.capture_consents');
@@ -27,6 +27,8 @@ insert into public.user_role_assignments(user_id,role_id,status) values(pg_temp.
   (pg_temp.u('b'),'freelancer_contributor','active'),(pg_temp.u('c'),'data_operations','active');
 update public.profiles set country_code='QQ' where id in (pg_temp.u('a'),pg_temp.u('b'));
 set local session_replication_role=replica;
+select throws_ok($$insert into public.country_legal_documents(document_kind,country_code,locale,version,title,body,created_by,status,published_at)
+  values('capture_consent','QQ','en','2026-12-02','Unfinished text','[[Undecided]] '||repeat('synthetic text ',5),pg_temp.u('c'),'published',now())$$,'23514',null,'A text with undecided points cannot be published');
 insert into public.verification_cases(subject_type,subject_id,case_type,status,submitted_by) values('freelancer',pg_temp.u('a'),'identity','approved',pg_temp.u('a'));
 insert into public.capture_specification_versions(id,specification_id,version,fields,fields_sha256,created_by) values(pg_temp.u('d1'),pg_temp.u('d0'),1,'{}',repeat('a',64),pg_temp.u('c'));
 insert into public.capture_sop_versions(id,specification_id,version,title,body,body_sha256,created_by) values(pg_temp.u('d2'),pg_temp.u('d0'),1,'Test SOP','Synthetic text for this test',repeat('b',64),pg_temp.u('c'));

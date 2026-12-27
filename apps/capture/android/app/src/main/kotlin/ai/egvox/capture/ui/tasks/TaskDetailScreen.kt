@@ -95,13 +95,20 @@ fun TaskDetailScreen(
         if (task == null) {
             if (state.refreshing) repeat(3) { LoadingCard() }
         } else {
-            TaskContent(task, state, holding, now, onVerification)
+            TaskContent(task, state, holding, now, model, onVerification)
         }
     }
 }
 
 @Composable
-private fun TaskContent(task: Task, state: TaskModel.State, holding: Holding, now: Instant, onVerification: () -> Unit) {
+private fun TaskContent(
+    task: Task,
+    state: TaskModel.State,
+    holding: Holding,
+    now: Instant,
+    model: TaskModel,
+    onVerification: () -> Unit,
+) {
     Text(task.title, style = MaterialTheme.typography.headlineSmall)
     SecondaryText(
         listOfNotNull(
@@ -159,6 +166,7 @@ private fun TaskContent(task: Task, state: TaskModel.State, holding: Holding, no
                 Text("${it.minWidth} × ${it.minHeight}, ${it.fps} fps")
             }
         }
+        Section(R.string.task_section_prohibited) { ProhibitedScenes(task, state.legal) { model.loadLegal(task) } }
         Section(R.string.task_section_audio) {
             Text(stringResource(if (task.audio == "off") R.string.task_audio_off else R.string.task_audio_on))
         }
@@ -172,6 +180,24 @@ private fun TaskContent(task: Task, state: TaskModel.State, holding: Holding, no
                 Text(sop.body)
             }
         }
+    }
+}
+
+/** The published text, loaded when the section opens, so it can be read before a slot is taken. */
+@Composable
+private fun ProhibitedScenes(task: Task, legal: TaskModel.Legal, onLoad: () -> Unit) {
+    LaunchedEffect(task.consent) { onLoad() }
+    when (legal) {
+        is TaskModel.Legal.Ready -> {
+            Text(legal.scenes.title, style = MaterialTheme.typography.titleSmall)
+            task.consent.prohibitedScenesDocument?.let {
+                SecondaryText(stringResource(R.string.consent_document_version, it.version))
+            }
+            Text(legal.scenes.body)
+        }
+        TaskModel.Legal.Missing -> CountryRulesMissing(task)
+        is TaskModel.Legal.Failed -> ErrorNotice(legal.error, onLoad)
+        TaskModel.Legal.Loading -> ProgressRow(stringResource(R.string.status_loading))
     }
 }
 
@@ -255,9 +281,7 @@ private fun TaskActions(
             if (task.reservation?.state == "HELD") ReleaseButton(idle, model::release)
         }
         Holding.OTHER_PHONE -> if (task.reservation?.state == "HELD") ReleaseButton(idle, model::release)
-        Holding.STOPPED -> SecondaryButton(
-            stringResource(R.string.record_no_task_action), onChooseTask, Modifier.fillMaxWidth(),
-        )
+        Holding.STOPPED -> PrimaryButton(stringResource(R.string.record_no_task_action), onChooseTask)
         Holding.NONE, Holding.EXPIRED -> {
             SecondaryText(
                 stringResource(R.string.task_slots_left, task.slotsRemaining.toString()) + " · " +

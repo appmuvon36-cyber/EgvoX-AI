@@ -218,7 +218,7 @@ Existing endpoints that are reused: `/capture/spec-versions/{id}`, `/work-orders
 ## 6. Upload path
 
 ```text
-App → POST /capture/recordings/{id}/upload-session
+App → POST /capture/recordings/{id}/upload-session {kind: video | sidecar}, once per file
 FastAPI → creates media_upload_sessions (bucket media-raw-private, server-chosen object key, short-lived signed TUS token)
 App → TUS PATCH chunks directly to Supabase Storage (resumable; background transfer)
 App → POST /capture/recordings/{id}/complete {sha256, size_bytes}
@@ -227,6 +227,8 @@ Worker → on match: media_file_versions status uploaded→quarantined→technic
 ```
 
 - A second `complete` call with the same key returns the first result.
+- `SERVER_REGISTERED` needs both files: the video and its sidecar (`packages/json-schemas/capture/RECORDING_SIDECAR.md`).
+- `POST /capture/recordings` finds or creates the one `capture_sessions` row of the reservation. The app never sends a session id.
 - Staged local files are deleted only after the server reports `SERVER_REGISTERED` with a matching hash.
 
 ---

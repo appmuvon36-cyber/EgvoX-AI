@@ -20,7 +20,10 @@ Teks yang masih memuat `[[` tidak boleh diterbitkan.
 
 ## Usia minimum (OD-C5, keputusan owner)
 
-Teks tidak menyebut angka untuk kontributor; aplikasi menampilkan nilai dari konfigurasi negara. Rekomendasi: **18 tahun di keempat negara.**
+**Indonesia: 18 tahun, diputuskan owner 2026-12-28.** Usia cakap membuat kontrak masih perlu dipastikan pengacara.
+
+Teks tidak menyebut angka untuk kontributor; aplikasi menampilkan nilai dari konfigurasi negara. Untuk Malaysia, Singapura, dan
+Filipina belum ada keputusan; rekomendasinya juga 18 tahun.
 
 | Negara | Dasar yang dibaca |
 |---|---|

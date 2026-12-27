@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
@@ -45,3 +45,55 @@ def document_issues(name: str, document: Any) -> list[dict[str, str]]:
     if issues:
         return issues
     return [{"path": "/", "rule": code} for code in semantic_issues(document)]
+
+
+def sidecar_issues(lines: Iterable[bytes]) -> list[dict[str, str]]:
+    """[{path, rule}] for a recording sidecar read line by line (RECORDING_SIDECAR.md). Stops at the first bad line.
+
+    The path starts with the line number. A last line without a newline was cut off by a crash and is ignored.
+    """
+    header: dict[str, Any] | None = None
+    ended = False
+    frames, last_frame = 0, (-1, -1)
+    last_sample = {"accelerometer": -1, "gyroscope": -1}
+    number = 0
+    for number, raw in enumerate(lines, 1):
+        if not raw.endswith(b"\n"):
+            break
+        try:
+            line = json.loads(raw)
+        except (ValueError, RecursionError):
+            return [{"path": f"/{number}", "rule": "json"}]
+        issues = document_issues("recording-sidecar", line)
+        if issues:
+            return [{"path": f"/{number}{issue['path']}", "rule": issue["rule"]} for issue in issues]
+        kind, rule = line["type"], None
+        if ended:
+            rule = "line_after_end"
+        elif (kind == "header") != (header is None):
+            rule = "header_not_first"
+        elif kind == "header":
+            header = line
+        elif kind == "frame":
+            times = (line["t_us"], line["pts_us"])
+            if line["n"] != frames:
+                rule = "frame_index_gap"
+            elif frames == 0 and times != (0, 0):
+                rule = "first_frame_not_zero"
+            elif times[0] <= last_frame[0] or times[1] <= last_frame[1]:
+                rule = "time_not_increasing"
+            frames, last_frame = frames + 1, times
+        elif kind == "imu":
+            if not header["imu"]:
+                rule = "imu_not_declared"
+            for sample in line["samples"]:
+                if sample[0] <= last_sample[line["sensor"]]:
+                    rule = rule or "time_not_increasing"
+                last_sample[line["sensor"]] = sample[0]
+        elif kind == "end":
+            ended = True
+            if line["frames"] != frames:
+                rule = "frame_count_mismatch"
+        if rule:
+            return [{"path": f"/{number}", "rule": rule}]
+    return [] if header else [{"path": "/1", "rule": "header_not_first"}]
