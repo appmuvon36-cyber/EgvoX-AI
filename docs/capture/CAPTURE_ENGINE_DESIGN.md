@@ -7,8 +7,8 @@
   [ADR-0006](../engineering/ADR-0006-capture-model-router-memory-llm.md).
 - This document details `CAPTURE_ENGINEERING_SPEC.md` §7 and §8. Where it proposes something different, §1 says so. Each
   phase still starts only when the owner authorizes it.
-- Reconciled against commit `8f8b5ca`. JSON Schemas belong to C1 (`packages/json-schemas/capture`). Field names here are
-  requirements for those schemas, not a second definition.
+- Reconciled against commit `8f8b5ca` and the C1 contracts of commit `90d9fbb` (`packages/json-schemas/capture`). The schemas
+  define all field and event names. If this document differs, the schemas win.
 
 ---
 
@@ -83,16 +83,19 @@ healthy.
 
 | From | Condition | To | Effect |
 |---|---|---|---|
-| UNKNOWN | object detected | VISIBLE | log |
-| UNKNOWN | absent for ≥ `missing_threshold_ms` since recording start | MISSING | log with reason `never_seen`; request prompt |
+| UNKNOWN | object detected | VISIBLE | — |
+| UNKNOWN | absent for ≥ `missing_threshold_ms` since the recording or segment began | MISSING | `object_missing`, cause `never_seen`; request prompt |
 | VISIBLE | object not detected | GRACE | start absence timer; no UI change |
 | GRACE | object detected | VISIBLE | clear timer |
 | GRACE | absent for ≥ `grace_ms` | GRACE | overlay shows "searching"; no prompt |
-| GRACE | absent for ≥ `missing_threshold_ms` | MISSING | log with reason `lost`; request prompt |
+| GRACE | absent for ≥ `missing_threshold_ms` | MISSING | `object_missing`, cause `lost`; request prompt |
 | MISSING | still absent and the prompt cooldown has passed | MISSING | request prompt again |
 | MISSING | object detected | RECOVERING | start presence timer |
 | RECOVERING | object not detected | MISSING | clear presence timer; no new prompt unless the cooldown has passed |
-| RECOVERING | present for ≥ `recovery_ms` | VISIBLE | log recovery; clear the warning |
+| RECOVERING | present for ≥ `recovery_ms` | VISIBLE | `object_recovered`; clear the warning |
+
+Only MISSING and stable recovery are logged. The other transitions are not evidence and are not uploaded. Falling back from
+RECOVERING to MISSING logs nothing, because the object never counted as recovered.
 
 **Detector unavailable.** "No result" is different from "object not there". When inference is stale, throttled or stopped, the
 engine:
@@ -142,7 +145,7 @@ with separate evaluations.
 
 The resolver turns warnings into at most one prompt at a time. Rules, applied in order:
 
-1. Drop the request if guidance is disabled by the profile or by the user, or if the detector is degraded.
+1. The state machine makes no request while guidance is disabled by the profile or the detector is degraded.
 2. Drop it if the same prompt key is inside its own cooldown, or the global cooldown is active.
 3. A higher priority replaces a waiting lower one. A prompt that is already speaking is interrupted only by a critical
    recording failure.
@@ -151,9 +154,18 @@ The resolver turns warnings into at most one prompt at a time. Rules, applied in
    warning and log it. Text is never generated.
 6. If audio is muted, routed elsewhere or not allowed by the audio policy (OD-C6), use the banner and haptic only.
 
-Every request ends in exactly one event: `prompt_emitted`, or `prompt_suppressed` with one of the reasons `disabled`,
-`degraded`, `cooldown`, `lower_priority`, `recovered`, `catalog_missing`, `audio_policy`. Without the suppressed events, the
-false-prompt rate in PRD §9 cannot be measured.
+Every request ends in exactly one event, `prompt_shown` or `prompt_suppressed`:
+
+| Situation | Event | Cause or channels |
+|---|---|---|
+| Spoken or shown | `prompt_shown` | `voice`, `visual`, `haptic` as actually used |
+| Rule 2 | `prompt_suppressed` | `cooldown` |
+| Rule 3 | `prompt_suppressed` | `higher_priority_active` |
+| User turned prompts off | `prompt_suppressed` | `muted_by_user` |
+| Rule 6, and no other channel is available | `prompt_suppressed` | `audio_policy` |
+| Rule 4 | `prompt_suppressed` | **Not in the C1 schema yet.** `condition_cleared` is requested. |
+
+Without the suppressed events, the false-prompt rate in PRD §9 cannot be measured.
 
 ---
 
@@ -247,13 +259,12 @@ compete with user requests, so frame extraction needs its own process.
 Recommendation, following the owner's guidance on 2026-12-27 that a new backend service may use Rust:
 
 - `validate` and `purge` stay in the existing Python worker, with the §5.4 fixes.
-- C8 adds one Railway service, `egvox-media-worker`, in Rust, with FFmpeg run as an isolated subprocess. It owns `frames`,
+- If the C8 benchmark supports it and the owner approves, C8 adds one Railway service, `egvox-media-worker`, in Rust, with FFmpeg run as an isolated subprocess. It owns `frames`,
   `normalize`, `temporal`, and later the dispatch of `infer`.
 - It connects with its own restricted database role, and has no public endpoint. It claims jobs from the same queue.
 - The `auto_qa` rules stay in Python next to `backend/domains/qa/rules.py`, so technical checks have one implementation.
 
-ADR-0005 §4 asks for benchmark evidence before Rust. The C8 benchmark still runs, and its result is recorded. The backend
-thread owns the final service decision.
+This matches the Rust decision in `docs/engineering/CAPTURE_PHASE_C0.md` §2.
 
 ---
 
@@ -274,8 +285,10 @@ it at the grant level.
 
 ### 6.2 Proposal contract
 
-- The payload uses the existing Phase 12 data format and must pass `validate_data()` against the task's schema version. The
+- The payload uses the Phase 12 item structure and, after conversion, must pass `validate_data()` against the task's schema version. The
   schema's labels are the only labels allowed.
+- The proposal envelope uses integers only: confidence in permille, as in C1, and box coordinates in parts per million. They
+  are converted to the 0..1 values of Phase 12 when a draft is created. C9 adds the schema.
 - Side data that Phase 12 does not have goes next to the payload: confidence per item, evidence frame times, model version,
   runtime, input hash, frame sampling parameters.
 - Supported geometries: segment, box, classification. Captions need an LLM/VLM and are out of scope. Keypoints wait for a
@@ -319,7 +332,8 @@ The device event log is context for the reviewer. No stage may use it as proof t
 
 ### 7.2 Evidence timing
 
-When a recording passes `validate`, an evidence deadline starts. The QA Policy sets its length. The contributor can submit
+When a recording passes `validate`, an evidence deadline starts. Its length comes from the QA Policy; the C1
+schema has no field for it yet, so C10 adds one. The contributor can submit
 the recording when the evaluation is finished or the deadline has passed. With a passed deadline the class is
 `REVIEW_REQUIRED` with reason `evidence_unavailable`. So a slow or broken pipeline never blocks a contributor's payment and
 never lets a recording skip review.
@@ -334,19 +348,21 @@ the component version. The class is the **first match** in this order:
 
 | Order | Condition | Class |
 |---|---|---|
-| 1 | A rights, consent or policy gate fails | `POLICY_BLOCKED` |
-| 2 | The pipeline failed, so the file could not be evaluated | `PROCESSING_FAILED` |
-| 3 | A hard gate fails and re-recording cannot fix it | `REJECTED` (recommendation; a human decides) |
-| 4 | A hard gate fails and re-recording can fix it | `REVISION_REQUIRED` (recommendation; a human decides) |
-| 5 | Any mandatory rule is `not_evaluated`, near its threshold as defined by the policy, or fails without being a hard gate | `REVIEW_REQUIRED` |
-| 6 | Everything mandatory passed | `ACCEPTED` (fast review) |
+| 1 | A hard gate with `on_fail: POLICY_BLOCKED` fails | `POLICY_BLOCKED` |
+| 2 | A hard gate with `on_fail: PROCESSING_FAILED` fails, or the pipeline could not evaluate the file | `PROCESSING_FAILED` |
+| 3 | A gate with `on_fail: REJECTED` fails | `REJECTED` (recommendation; a human decides) |
+| 4 | A gate with `on_fail: REVISION_REQUIRED` fails | `REVISION_REQUIRED` (recommendation; a human decides) |
+| 5 | A gate with `on_fail: REVIEW_REQUIRED` fails, or any enabled gate is `not_evaluated` (`routing.inconclusive`) | `REVIEW_REQUIRED` |
+| 6 | Every enabled gate passed | `ACCEPTED` (fast review) |
 
+- In the C1 schema a `hard` gate can only give `POLICY_BLOCKED` or `PROCESSING_FAILED`. Failures of the content itself, such as
+  a missing required object, are `soft` gates. They still decide the class on their own and are never averaged.
 - There is no overall score. If one is added later for sorting the queue, it cannot change the class.
 - `PROCESSING_FAILED` is our failure, not the contributor's. It uses no revision allowance.
-- `REJECTED` and `REVISION_REQUIRED` map to the existing active `qa_reason_codes`. A rule without a mapped code cannot be
-  published.
-- "Fast review" means the reviewer sees the evidence summary first and may decide a batch at once. The policy sets the
-  share that gets a full review. That share and all thresholds stay unset until OD-C1.
+- `REJECTED` and `REVISION_REQUIRED` map to the existing active `qa_reason_codes`. The schema checks
+  only the format of a code, so the server must check it against the table when a policy is published (C10).
+- "Fast review" means the reviewer sees the evidence summary first and may decide a batch at once. A
+  policy field, to be added in C10, sets the share that gets a full review. That share and all thresholds stay unset until OD-C1.
 - Reviewers of a random sample do not see the automated class before they decide. Otherwise the false-acceptance rate would
   measure agreement with the machine.
 
@@ -375,7 +391,7 @@ results, with a canonical hash. The same inputs must give the same class. A test
 
 | Phase | Engine work | Blocked by |
 |---|---|---|
-| C1 | Schema requirements: integer-only numbers in signed or hashed documents (confidence and coordinates in parts per million), event types in §3 and §4, policy rules in §7.3 | — |
+| C1 | Delivered in `90d9fbb`: integers only, confidence in permille, event types, policy gates. Open request: suppression cause `condition_cleared` | — |
 | C5 | Queue fixes §5.4 (E-3, E-4, E-5). E-4 and E-5 can be fixed now, as they affect the running worker | — |
 | C6 | §3, model registry, shared test vectors | OD-C1 for thresholds and enablement |
 | C7 | §4 | OD-C1, OD-C6 |
