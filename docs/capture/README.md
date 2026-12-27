@@ -13,6 +13,7 @@ EgvoX platform as the Marketplace: one account, one Supabase database, one FastA
 | [../../packages/json-schemas/capture](../../packages/json-schemas/capture/README.md) | JSON Schemas, canonical JSON and signing contract |
 | [../../packages/api-contracts/capture](../../packages/api-contracts/capture/openapi-c2-c5.draft.yaml) | OpenAPI draft for C2–C5 |
 | [CAPTURE_UI_UX_SPEC.md](CAPTURE_UI_UX_SPEC.md) | Visual language, anti-AI-slop rules, gradient rules, screens A–L |
+| [CAPTURE_SCREEN_STATES.md](CAPTURE_SCREEN_STATES.md) | Screen flow, states, copy keys, contract-to-text mapping, findings on the UI spec |
 | [CAPTURE_ENGINE_DESIGN.md](CAPTURE_ENGINE_DESIGN.md) | Design for review: on-device engine, workflow, annotation proposals, automated QA evidence (C6–C10) |
 | [AGENTS_CAPTURE.md](AGENTS_CAPTURE.md) | Implementation rules for Capture (adds to root AGENTS.md) |
 | [../security/CAPTURE_THREAT_MODEL.md](../security/CAPTURE_THREAT_MODEL.md) | Threat model, findings in shared code, security requirements per layer and phase |

@@ -1,0 +1,185 @@
+# EgvoX Capture: alur layar dan state
+
+- Versi 1.0, 27 Desember 2026. Turunan `CAPTURE_UI_UX_SPEC.md`; bila berbeda, spesifikasi itu yang berlaku kecuali pada §2.
+- Acuan bersama Android dan iOS. Teks: `packages/design-system/capture/strings.json`. Token: `packages/design-system/capture/tokens.json`.
+- Rancangan visual 34 layar (privat milik owner): <https://claude.ai/artifact/39tjTx95pMsZn91gfTUtqx>. Datanya contoh.
+- Kolom **Fase** adalah fase paling awal layar boleh dibangun. Dokumen ini tidak mengotorisasi fase apa pun.
+
+---
+
+## 1. Alur utama
+
+```text
+Splash → Masuk → (Kode MFA) → Registrasi perangkat → Beranda
+Beranda → Task → Detail task → Ambil task (reservasi) → Consent/SOP → Unduh bundle → Pemeriksaan ponsel
+  → Izin kamera (mikrofon bila task merekam audio) → Tutorial headstrap (pertama kali) → Persiapan rekam → Rekam
+Rekam → Simpan dan enkripsi → Tinjau → Kirim → Produksi/Upload → Produksi/Status → Diterima | Revisi | Ditolak
+Diterima → Pendapatan → Tarik dana (workflow payout yang sudah ada)
+Revisi → Detail status → Persiapan rekam
+```
+
+- Consent berada **setelah** reservasi, karena `GET /capture/tasks/{id}/bundle` menolak dengan `capture_acknowledgement_required`.
+- Tab **Rekam** membuka Persiapan bila ada reservasi `HELD` atau `ACTIVE`. Tanpa reservasi, tampilkan `record_no_task_*`; jangan membuka kamera.
+- Izin diminta tepat sebelum dibutuhkan. Notifikasi diminta setelah rekaman pertama terkirim, bukan saat login.
+- Tombol kembali saat merekam memunculkan konfirmasi stop. Rekaman tidak pernah berhenti atau berjalan diam-diam.
+
+---
+
+## 2. Temuan pada spesifikasi dan penyelesaiannya
+
+| # | Temuan | Penyelesaian di rancangan |
+|---|---|---|
+| U1 | §2.3 meminta teks putih ≥ 4,5:1 di kedua ujung gradasi. Putih di `teal700` 4,79:1, tetapi di `teal500` hanya 2,46:1 | `teal700` ditahan sampai 70%, baru menuju `teal500`. Teks dan ikon tidak boleh melewati 70%. Skrip token menolak pelanggaran |
+| U2 | Merah rekam di atas `neutral.950` hanya 2,50:1, di bawah 3:1 untuk indikator | Titik REC diberi cincin putih dan selalu disertai teks REC serta timer |
+| U3 | Putih di atas `orange600` 2,49:1 | Ikon dan teks di atas oranye memakai `neutral.950` (6,55:1) |
+| U4 | `teal700` di atas `neutral.100` 4,48:1, sedikit di bawah 4,5:1 | Tautan dan label tab diletakkan di permukaan putih |
+| U5 | §4.A meminta logo di atas gradasi. PRD §14.3 melarang artwork teal di latar gelap, dan varian putih belum ada di repo | Logo resmi di atas bidang putih. Dapat diganti bila owner menyediakan master monokrom putih |
+| U6 | Wireframe menampilkan "Langkah 2/5", tetapi tidak ada sumber yang mengetahui langkah saat ini selama deteksi nonaktif | Layar bawaan menampilkan durasi dan target. Langkah tidak ditampilkan sampai ada sumber yang sah |
+| U7 | Kartu task di spesifikasi menampilkan imbalan per unit dan sisa slot. Kontrak C1 mengirim nilai kotor untuk seluruh volume, dan slot berarti sisa rekaman kontributor itu sendiri | Tampilkan nilai, basis, dan volume dengan label "Estimasi sebelum biaya". Slot ditulis "Sisa rekaman". Klien tidak menghitung tarif per unit |
+| U8 | Ponsel terpasang di kepala saat merekam, sehingga layar tidak terlihat dan suara belum boleh aktif (OD-C1) | Layar rekam mendatar. **Usulan:** hitung mundur dengan haptik sebelum rekam. Belum ada di PRD; menunggu persetujuan owner |
+
+---
+
+## 3. Aturan umum semua layar
+
+| State | Tampilan | Larangan |
+|---|---|---|
+| Memuat | Di bawah 300 ms tanpa indikator; setelah itu skeleton sesuai bentuk isi dan `status_loading` untuk pembaca layar | Spinner tanpa label |
+| Kosong | Judul, satu kalimat, dan aksi bila ada. Hanya setelah server menjawab daftar kosong | Menyatakan "belum ada data" ketika permintaan gagal atau API belum ada |
+| Belum ada API | `feature_unavailable_*` (tab Task, Produksi, Pendapatan pada C2) | Angka nol, kartu kosong |
+| Offline dengan cache | Banner `status_offline_*` berisi waktu data; isi tetap terbaca | Saldo lama tanpa waktu |
+| Gagal | `error_network_*` atau `error_server_*` dengan `request_id`, tombol `action_retry` | Kode teknis mentah |
+| Sesi berakhir | `session_expired_*`, lalu kembali ke layar asal setelah masuk | Menghapus rekaman lokal |
+| Perangkat dicabut | `device_revoked_*`, hanya aksi masuk dan Bantuan | Menampilkan data cache |
+
+- Isi layar Task, rekaman, dan Pendapatan disembunyikan dari pengalih aplikasi (SEC-APP-8).
+- Teks task, SOP, dan alasan dari server ditampilkan sebagai teks biasa (SEC-API-9).
+- Waktu ditampilkan dalam zona waktu pengguna; uang diformat dari minor unit dan kode mata uang.
+- Satu gradasi per layar. Mode gelap mengikuti sistem; layar rekam selalu gelap.
+
+---
+
+## 4. Inventaris layar
+
+### 4.1 Masuk dan akun
+
+| Layar | Fase | Data | State khusus |
+|---|---|---|---|
+| Splash | C2 | Lokal | Konfigurasi hilang: `config_missing_*`. Versi lama: `app_update_required_*` |
+| Masuk | C2 | Supabase Auth | Kosong, format email, tidak cocok, email belum dikonfirmasi, terlalu banyak percobaan, tanpa koneksi |
+| Kode MFA | C2 | Supabase Auth | Hanya bila akun memiliki faktor MFA. Kode salah mengosongkan kolom dan mengembalikan fokus |
+| Registrasi perangkat | C2 | `POST /capture/devices` | Berjalan, gagal dengan coba lagi, dicabut. Hasil integritas tidak ditampilkan sebagai tuduhan |
+| Edukasi izin | C3 | OS | Belum ditanya, ditolak (`permission_denied_body` + buka pengaturan), dibatasi |
+| Tutorial headstrap | C3 | Aset aplikasi | 3 langkah, dapat dilewati, dapat dibuka lagi dari Bantuan. **Foto asli belum tersedia** |
+| Pemeriksaan ponsel | C3 | Bundle + kapabilitas | Lulus atau tidak per butir; satu gagal menahan task itu saja |
+| Verifikasi identitas | C2 | `GET /verification/status` | Delapan status `verification_*`. Unggah dokumen dilanjutkan di Web |
+| Profil dan pengaturan | C2 | Profil + lokal | Baris jaringan dan penyimpanan mulai C5, panduan suara mulai C7 |
+| Perangkat | C2 | `/capture/devices` | Perangkat ini ditandai; pencabutan memakai konfirmasi bernama |
+| Keluar | C2 | Lokal | Mulai C5, bila ada rekaman tertunda: `signout_open_uploads` sebagai aksi utama, `signout_delete` sebagai aksi merah |
+
+### 4.2 Beranda dan task
+
+| Layar | Fase | Data | State khusus |
+|---|---|---|---|
+| Beranda | C3, bertambah C5/C10/C11 | `/capture/tasks`, `/capture/recordings`, `/capture/earnings/summary` | Setiap kartu hanya muncul bila datanya ada. Ringkasan saldo baru muncul di C11 |
+| Daftar task | C3 | `GET /capture/tasks` | 3 skeleton, kosong, kosong karena filter (`tasks_filtered_empty_title` + hapus filter), gagal |
+| Detail task | C3 | `GET /capture/tasks/{id}` | Belum diambil, mereservasi, sudah direservasi (timer), kedaluwarsa, dicabut |
+| Consent | C3 | SOP + `GET /global/legal/{kind}` | Tombol aktif setelah kotak dicentang. Dokumen legal belum terbit: rekaman tertahan, jangan menulis teks pengganti |
+
+### 4.3 Persiapan dan rekam
+
+| Layar | Fase | Data | State khusus |
+|---|---|---|---|
+| Persiapan | C3 (checklist), C4 (rekam uji) | Capture Profile + sensor | Batas `preflight` yang tidak dikirim profil hanya informasi dan **tidak pernah menahan**. Posisi headstrap dikonfirmasi pengguna selama deteksi nonaktif |
+| Hitung mundur | C4 | Lokal | Usulan (U8). Dapat dibatalkan atau dilewati |
+| Rekam | C4 | Lokal | Bawaan tanpa kotak objek dan suara, menampilkan `record_guidance_off` |
+| Rekam dengan panduan | C6/C7 | Profil + katalog prompt | Terkunci sampai OD-C1. Teks peringatan berasal dari katalog, bukan `strings.json` |
+| Terjeda | C4 | Lokal | Satu teks per `reason`: lihat §6. Selalu menyebut durasi yang tersimpan |
+| Tinjau | C4 | Lokal | Menyimpan, siap, berkas rusak, buang dengan konfirmasi. Rekaman yang sudah terkirim tidak dapat dibuang |
+
+### 4.4 Produksi dan pendapatan
+
+| Layar | Fase | Data | State khusus |
+|---|---|---|---|
+| Upload | C5 | Antrean lokal + `/capture/recordings` | Tujuh status spesifikasi §4.H |
+| Status | C10 | `GET /capture/recordings` | Lihat §5 |
+| Detail status | C10 | `GET /capture/recordings/{id}` | Alasan memakai `label_en`/`label_id` dari `GET /qa/reason-codes`; kode tak dikenal memakai label server, bukan kode mentah |
+| Pendapatan | C11 | `/capture/earnings/summary` | Alasan tidak bisa menarik dana berasal dari server. Pending selalu diberi "Estimasi, belum final" |
+| Tarik dana | C11 | `/payments/{region}/payouts` (sudah ada) | Meminta, menunggu tinjauan, dibayar, gagal |
+
+---
+
+## 5. Pemetaan status rekaman ke teks
+
+| State kontrak | Teks | Aksi |
+|---|---|---|
+| `CREATED` | `upload_state_waiting` + alasan | Ubah jaringan bila menunggu Wi-Fi |
+| `UPLOADING` | `upload_state_uploading` | Jeda |
+| `UPLOADED` | `upload_state_verifying` | Tidak ada |
+| `SERVER_REGISTERED` | `upload_state_uploaded`; "salinan dihapus" hanya bila `sha256_verified` = true dan berkas lokal memang sudah dihapus | Tidak ada |
+| `CHECKSUM_MISMATCH` | `error_checksum_mismatch` | Ulangi upload |
+| `SERVER_PROCESSING` | `production_step_processing` | Tidak ada |
+| `QA_PENDING` | `production_step_qa` | Tidak ada |
+| `REVIEW_REQUIRED` | `production_result_review` | Tidak ada |
+| `ACCEPTED` | `production_result_accepted` atau `production_result_partial` | Lihat keputusan |
+| `REVISION_REQUIRED` | `production_result_revision` | Rekam ulang bila sisa revisi > 0 |
+| `REJECTED` | `production_result_rejected` | Ajukan sengketa |
+| `POLICY_BLOCKED` | `production_result_policy` | Ajukan sengketa |
+| `PROCESSING_FAILED` | `production_result_failed` | Tidak menyalahkan pengguna; EgvoX yang mengulang |
+
+State yang tidak dikenal menampilkan `production_step_active`, bukan galat.
+
+## 6. Pemetaan kode galat dan interupsi
+
+| Kode | Teks |
+|---|---|
+| `device_revoked` | `device_revoked_*` satu layar penuh |
+| `task_not_eligible`, `reservation_expired`, `slots_exhausted`, `task_expired`, `rights_gate_incomplete`, `capture_acknowledgement_required` | `error_<kode>` |
+| `profile_signature_invalid` | `error_profile_signature_invalid`. Tidak ada pilihan "tetap lanjut" (SEC-APP-3) |
+| `checksum_mismatch`, `upload_incomplete` | `error_<kode>` |
+| `upload_session_expired`, `event_sequence_conflict`, `attestation_challenge_invalid` | Ditangani otomatis; bila tetap gagal, `error_server_*` |
+| Kode lain | `error_server_*` dengan `request_id` |
+
+| `reason` interupsi | Teks |
+|---|---|
+| `incoming_call` | `record_interrupted_call` |
+| `app_backgrounded` | `record_interrupted_background` |
+| `permission_revoked` | `record_interrupted_permission` |
+| `storage_full` | `record_interrupted_storage` |
+| `thermal_critical` | `record_interrupted_thermal` |
+| `camera_unavailable` | `record_interrupted_camera` |
+| `process_killed` | `record_interrupted_process`, ditampilkan saat aplikasi dibuka lagi |
+
+---
+
+## 7. Interaksi layar rekam
+
+- **Stop:** tahan 1 detik (`motionMs.stopHold`) dengan progres pada tombol dan haptik saat selesai.
+- **Stop tanpa menahan:** ketuk sekali membuka konfirmasi `record_stop_title`; rekaman tetap berjalan. Ini juga jalur TalkBack dan VoiceOver, serta "stop darurat" dari spesifikasi §4.F.
+- **Urutan peringatan:** suhu, penyimpanan, baterai, lalu panduan objek. Satu banner saja, di tepi atas dan tidak pernah di tengah.
+- **Ambang:** semua dari profil. Aplikasi tidak menulis angka sendiri; bila profil tidak mengirimnya, gunakan sinyal OS.
+- **Teks besar (≥ 150%):** bilah atas menjadi dua baris; bilah bawah hanya memuat baterai, suhu, dan penyimpanan. Timer dan stop tidak pernah hilang.
+- **Reduce motion:** titik REC statis, sheet muncul tanpa geser.
+
+## 8. Aksesibilitas yang harus dibuktikan per platform
+
+1. Setiap kontrol punya nama; ikon dekoratif disembunyikan dari pembaca layar.
+2. `record_started_a11y`, `record_stopped_a11y`, dan peringatan diumumkan; timer tidak diumumkan setiap detik.
+3. Fokus pindah ke judul layar baru, dan kembali ke pemicu setelah sheet ditutup.
+4. Target sentuh minimal 48 dp / 44 pt.
+5. Skala teks 200% tanpa teks terpotong di semua layar C2.
+6. Status selalu berupa ikon dan teks, bukan warna saja.
+
+## 9. Belum terselesaikan
+
+| Hal | Menunggu |
+|---|---|
+| Hitung mundur sebelum rekam dan lamanya | Persetujuan owner (U8) |
+| Foto asli tutorial headstrap | Aset dari owner |
+| Logo monokrom putih | Master artwork dari owner (U5) |
+| Deteksi, kotak objek, dan suara | OD-C1 |
+| Basis unit yang ditampilkan di Pendapatan | OD-C3 |
+| Adegan terlarang dan dokumen per negara | OD-C5 |
+| Kebijakan audio per jenis task | OD-C6 |
+| Clarification untuk task | `structured_clarifications` yang ada hanya berlaku pada penawaran yang sedang dinegosiasikan. Perlu rancangan backend sebelum tombolnya ditampilkan |
+| Rekaman tertunda saat keluar | Teks mengikuti SEC-APP-9 (kunci dihapus). PRD §8 meminta tidak ada rekaman yang hilang; jalur keamanan perlu memastikan perilakunya sebelum C5 |
