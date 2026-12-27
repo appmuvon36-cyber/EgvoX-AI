@@ -528,6 +528,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      description: A task with an own HELD or ACTIVE reservation stays in the list even when slots_remaining is 0.
   /capture/tasks/{id}:
     get:
       operationId: getCaptureTask
@@ -2429,6 +2430,7 @@ components:
       - window_end
       - slots_remaining
       - reward
+      - reservation
       properties:
         id:
           $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
@@ -2488,74 +2490,150 @@ components:
           minimum: 0
         reward:
           $ref: '#/components/schemas/Reward'
+        reservation:
+          anyOf:
+          - $ref: '#/components/schemas/Reservation'
+          - type: 'null'
+          description: The actor's own reservation in state HELD or ACTIVE, otherwise null.
       description: slots counts recordings the contributor may still submit; a Work Order has exactly one contributor.
     Task:
-      allOf:
-      - type: object
-        required:
-        - purpose
-        - steps
-        - required_objects
-        - sop
-        - consent
-        - audio
-        - acceptance_criteria
-        - binding_version
-        - profile_version_id
-        - reservation
-        - ineligible_reasons
-        properties:
-          purpose:
-            $ref: '#/components/schemas/LocalizedText'
-          steps:
-            type: array
-            items:
-              $ref: '#/components/schemas/LocalizedText'
-          required_objects:
-            type: array
-            items:
-              type: object
-              additionalProperties: false
-              required:
-              - key
-              - label
-              properties:
-                key:
-                  $ref: ../../json-schemas/capture/common.schema.json#/$defs/key
-                label:
-                  $ref: '#/components/schemas/LocalizedText'
-          sop:
-            anyOf:
-            - $ref: '#/components/schemas/Sop'
-            - type: 'null'
-          consent:
-            $ref: '#/components/schemas/TaskConsent'
-          audio:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - category
+      - work_order_id
+      - mounting
+      - min_duration_ms
+      - max_duration_ms
+      - allowed_countries
+      - window_start
+      - window_end
+      - slots_remaining
+      - reward
+      - reservation
+      - purpose
+      - steps
+      - required_objects
+      - sop
+      - consent
+      - audio
+      - acceptance_criteria
+      - binding_version
+      - profile_version_id
+      - ineligible_reasons
+      properties:
+        id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        title:
+          type: string
+          minLength: 3
+          maxLength: 180
+        category:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - slug
+            - label_en
+            - label_id
+            properties:
+              slug:
+                $ref: ../../json-schemas/capture/common.schema.json#/$defs/slug
+              label_en:
+                type: string
+                minLength: 2
+                maxLength: 120
+              label_id:
+                type: string
+                minLength: 2
+                maxLength: 120
+          - type: 'null'
+        work_order_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        mounting:
+          type: array
+          items:
             type: string
             enum:
-            - 'off'
-            - 'on'
-          acceptance_criteria:
-            type: array
-            items:
-              $ref: '#/components/schemas/LocalizedText'
-          binding_version:
-            type: integer
-            minimum: 1
-            maximum: 100
-          profile_version_id:
-            $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
-          reservation:
-            anyOf:
-            - $ref: '#/components/schemas/Reservation'
-            - type: 'null'
-          ineligible_reasons:
-            type: array
-            uniqueItems: true
-            items:
-              $ref: '#/components/schemas/IneligibleReason'
-            description: Empty when the contributor may reserve now.
-      - $ref: '#/components/schemas/TaskSummary'
+            - head
+            - chest
+            - glasses
+            - handheld
+            - other
+        min_duration_ms:
+          type: integer
+          minimum: 1
+        max_duration_ms:
+          type: integer
+          minimum: 1
+        allowed_countries:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Z]{2}$
+        window_start:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+        window_end:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+        slots_remaining:
+          type: integer
+          minimum: 0
+        reward:
+          $ref: '#/components/schemas/Reward'
+        reservation:
+          anyOf:
+          - $ref: '#/components/schemas/Reservation'
+          - type: 'null'
+          description: The actor's own reservation in state HELD or ACTIVE, otherwise null.
+        purpose:
+          $ref: '#/components/schemas/LocalizedText'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocalizedText'
+        required_objects:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - key
+            - label
+            properties:
+              key:
+                $ref: ../../json-schemas/capture/common.schema.json#/$defs/key
+              label:
+                $ref: '#/components/schemas/LocalizedText'
+        sop:
+          anyOf:
+          - $ref: '#/components/schemas/Sop'
+          - type: 'null'
+        consent:
+          $ref: '#/components/schemas/TaskConsent'
+        audio:
+          type: string
+          enum:
+          - 'off'
+          - 'on'
+        acceptance_criteria:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocalizedText'
+        binding_version:
+          type: integer
+          minimum: 1
+          maximum: 100
+        profile_version_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        ineligible_reasons:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/IneligibleReason'
+          description: Empty when the contributor may reserve now.
+      description: Every TaskSummary field plus the detail.
     LocalizedText:
       type: object
       additionalProperties: false
