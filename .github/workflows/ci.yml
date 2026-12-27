@@ -35,6 +35,9 @@ jobs:
       - name: Capture tokens and EN/ID strings
         run: node --test packages/design-system/capture/generate.test.mjs
 
+      - name: Capture console rules
+        run: node --test lib/capture-admin.test.mjs
+
       - name: TypeScript
         run: bunx tsc --noEmit
 

@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { egvoxApi } from '@/lib/egvox-api';
 import { useAppState } from '@/lib/hooks/useAppState';
 import type { AddressField, CountryConfig } from '@/lib/global-config';
+import { ConfirmDialog } from './capture-admin-ui';
 import { card, input, LoadingBlock, Notice, primaryBtn, secondaryBtn, StatusPill } from './recruitment-ui';
 
 const useT = () => { const { locale } = useAppState(); const id = locale === 'id'; const t = useMemo(() => (en: string, idn: string) => (id ? idn : en), [id]); return { id, locale, t }; };
@@ -31,7 +32,7 @@ export const GlobalOperationsAdmin: React.FC = () => {
   const load = useCallback(async () => setC(await egvoxApi<Config>('/admin/global/configuration')), []);
   useEffect(() => { let active = true; void (async () => { try { if (active) await load(); } catch (e) { if (active) setError(errorText(e, t('Unable to load global configuration', 'Tidak dapat memuat konfigurasi global'))); } })(); return () => { active = false; }; }, [load, t]);
   const act = async (fn: () => Promise<unknown>, ok: string) => { setBusy(true); setError(''); setNotice('');
-    try { await fn(); setNotice(ok); await load(); } catch (e) { setError(errorText(e, t('The change was rejected', 'Perubahan ditolak'))); } finally { setBusy(false); } };
+    try { await fn(); setNotice(ok); await load(); return true; } catch (e) { setError(errorText(e, t('The change was rejected', 'Perubahan ditolak'))); return false; } finally { setBusy(false); } };
   if (!c) return error ? <section className={card}><Notice error={error} /></section> : <LoadingBlock />;
   return <div className="space-y-4">
     <section className={card}><h2 className="font-bold">{t('Global operations', 'Operasi global')}</h2>
@@ -46,7 +47,8 @@ export const GlobalOperationsAdmin: React.FC = () => {
   </div>;
 };
 
-type Act = (fn: () => Promise<unknown>, ok: string) => Promise<void>;
+/** Resolves to true when the change was saved. */
+type Act = (fn: () => Promise<unknown>, ok: string) => Promise<boolean>;
 
 const LocalesSection: React.FC<{ items: Locale[]; busy: boolean; act: Act }> = ({ items, busy, act }) => {
   const { t } = useT();
@@ -72,17 +74,21 @@ const LocalesSection: React.FC<{ items: Locale[]; busy: boolean; act: Act }> = (
 
 const CountriesSection: React.FC<{ items: CountryConfig[]; locales: Locale[]; busy: boolean; act: Act }> = ({ items, locales, busy, act }) => {
   const { t, locale } = useT();
-  const [edit, setEdit] = useState<CountryConfig | null>(null);
+  const [edit, setEdit] = useState<CountryConfig | null>(null); const [confirmClear, setConfirmClear] = useState(false);
+  const closeConfirm = useCallback(() => setConfirmClear(false), []);
+  const hasCaptureAge = items.some((c) => c.capture_minimum_age !== undefined);
+  const savedAge = items.find((c) => c.country_code === edit?.country_code)?.capture_minimum_age ?? null; const age = edit?.capture_minimum_age ?? null;
   const toggle = (list: AddressField[], f: AddressField) => (list.includes(f) ? list.filter((x) => x !== f) : [...list, f]);
-  const save = () => { if (!edit) return; const { country_code, name_en, name_id, onboarding_status, payment_region, default_locale, default_timezone, address_format, registration_label_en, registration_label_id, registration_pattern } = edit;
+  const save = (cleared = false) => { if (!edit) return; if (savedAge !== null && age === null && !cleared) { setConfirmClear(true); return; } setConfirmClear(false); const { country_code, name_en, name_id, onboarding_status, payment_region, default_locale, default_timezone, address_format, registration_label_en, registration_label_id, registration_pattern } = edit;
     void act(() => send('PUT', `/admin/global/countries/${country_code}`, { name_en, name_id, onboarding_status, payment_region, default_locale, default_timezone,
       address_format: { ...address_format, fields: FIELDS.filter((f) => address_format.fields.includes(f)), required: FIELDS.filter((f) => address_format.required.includes(f) && address_format.fields.includes(f)),
-        postal_code_pattern: address_format.postal_code_pattern || null }, registration_label_en, registration_label_id, registration_pattern: registration_pattern || null }), t('Country saved.', 'Negara disimpan.')).then(() => setEdit(null)); };
+        postal_code_pattern: address_format.postal_code_pattern || null }, registration_label_en, registration_label_id, registration_pattern: registration_pattern || null,
+        ...(age !== savedAge ? { capture_minimum_age: age } : {}) }), t('Country saved.', 'Negara disimpan.')).then((saved) => { if (saved) setEdit(null); }); };
   return <section className={card}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">{t('Countries', 'Negara')}</h3>
     <button className={secondaryBtn} onClick={() => setEdit(emptyCountry())}>{t('Add country', 'Tambah negara')}</button></div>
     <ul className="mt-2 divide-y text-sm">{items.map((c) => <li key={c.country_code} className="flex flex-wrap items-center justify-between gap-2 py-2">
       <span><b className="font-mono">{c.country_code}</b> · {locale === 'id' ? c.name_id : c.name_en}
-        <span className="block text-xs text-[var(--egvox-text-muted)]">{c.payment_region ? `${t('billing', 'penagihan')}: ${c.payment_region}` : t('billing unavailable', 'penagihan tidak tersedia')} · {c.default_locale} · {c.default_timezone} · v{c.config_version}</span></span>
+        <span className="block text-xs text-[var(--egvox-text-muted)]">{c.payment_region ? `${t('billing', 'penagihan')}: ${c.payment_region}` : t('billing unavailable', 'penagihan tidak tersedia')} · {c.default_locale} · {c.default_timezone} · v{c.config_version}{c.capture_minimum_age === undefined || c.country_code === 'ZZ' ? '' : ` · ${c.capture_minimum_age === null ? t('Capture age: not set', 'Usia Capture: belum diisi') : t(`Capture age: ${c.capture_minimum_age}`, `Usia Capture: ${c.capture_minimum_age}`)}`}</span></span>
       <span className="flex items-center gap-2"><StatusPill value={c.onboarding_status} /><button className={secondaryBtn} onClick={() => setEdit(JSON.parse(JSON.stringify(c)))}>{t('Edit', 'Ubah')}</button></span></li>)}</ul>
     <p className="mt-1 text-xs text-[var(--egvox-text-muted)]">{t('ZZ is the default for every country without its own entry. Changing a billing region affects new billing profiles only; existing profiles stay immutable.', 'ZZ adalah default untuk setiap negara tanpa entri sendiri. Perubahan region penagihan hanya berlaku untuk profil penagihan baru; profil yang ada tidak berubah.')}</p>
     {edit ? <div className="mt-4 grid gap-3 rounded-xl border p-4 text-sm sm:grid-cols-2">
@@ -98,12 +104,17 @@ const CountriesSection: React.FC<{ items: CountryConfig[]; locales: Locale[]; bu
       <label className="text-xs">{t('Registration label (English)', 'Label registrasi (Inggris)')}<input className={input} value={edit.registration_label_en} onChange={(e) => setEdit({ ...edit, registration_label_en: e.target.value })} /></label>
       <label className="text-xs">{t('Registration label (Indonesian)', 'Label registrasi (Indonesia)')}<input className={input} value={edit.registration_label_id} onChange={(e) => setEdit({ ...edit, registration_label_id: e.target.value })} /></label>
       <label className="text-xs sm:col-span-2">{t('Registration identifier pattern (regex, optional)', 'Pola nomor registrasi (regex, opsional)')}<input className={input} value={edit.registration_pattern || ''} onChange={(e) => setEdit({ ...edit, registration_pattern: e.target.value })} /></label>
+      {hasCaptureAge && edit.country_code !== 'ZZ' ? <label className="text-xs sm:col-span-2">{t('Minimum age for Capture contributors', 'Usia minimum kontributor Capture')}
+        <input type="number" inputMode="numeric" min={1} max={120} step={1} className={input} value={age ?? ''} onChange={(e) => setEdit({ ...edit, capture_minimum_age: e.target.value === '' ? null : Number(e.target.value) })} />
+        <span className="mt-1 block text-[var(--egvox-text-muted)]">{t('Empty means not decided. Tasks for this country cannot be released.', 'Kosong berarti belum diputuskan. Task untuk negara ini tidak dapat dirilis.')}</span></label> : null}
       <div className="sm:col-span-2"><p className="text-xs font-semibold">{t('Address fields (used / required)', 'Kolom alamat (dipakai / wajib)')}</p>
         <div className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3">{FIELDS.map((f) => <div key={f} className="flex items-center gap-3 text-xs"><span className="w-24 font-mono">{f}</span>
           <label className="flex items-center gap-1"><input type="checkbox" checked={edit.address_format.fields.includes(f)} disabled={f === 'line1'} onChange={() => setEdit({ ...edit, address_format: { ...edit.address_format, fields: toggle(edit.address_format.fields, f) } })} />{t('used', 'dipakai')}</label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={edit.address_format.required.includes(f)} onChange={() => setEdit({ ...edit, address_format: { ...edit.address_format, required: toggle(edit.address_format.required, f) } })} />{t('required', 'wajib')}</label></div>)}</div></div>
-      <div className="flex gap-2 sm:col-span-2"><button className={primaryBtn} disabled={busy || !/^[A-Z]{2}$/.test(edit.country_code) || edit.name_en.length < 2 || edit.name_id.length < 2} onClick={save}>{t('Save country', 'Simpan negara')}</button>
-        <button className={secondaryBtn} onClick={() => setEdit(null)}>{t('Cancel', 'Batal')}</button></div></div> : null}</section>;
+      <div className="flex gap-2 sm:col-span-2"><button className={primaryBtn} disabled={busy || !/^[A-Z]{2}$/.test(edit.country_code) || edit.name_en.length < 2 || edit.name_id.length < 2 || (age !== null && !(Number.isInteger(age) && age >= 1 && age <= 120))} onClick={() => save()}>{t('Save country', 'Simpan negara')}</button>
+        <button className={secondaryBtn} onClick={() => setEdit(null)}>{t('Cancel', 'Batal')}</button></div></div> : null}
+    <ConfirmDialog open={confirmClear} title={t('Clear the minimum age', 'Kosongkan usia minimum')} confirmLabel={t('Clear and save', 'Kosongkan dan simpan')} busy={busy} onClose={closeConfirm} onConfirm={() => save(true)}>
+      <p>{edit ? t(`Clear the minimum age for ${edit.name_en}? New tasks for this country cannot be released.`, `Kosongkan usia minimum untuk ${edit.name_id}? Task baru untuk negara ini tidak dapat dirilis.`) : ''}</p></ConfirmDialog></section>;
 };
 
 const CapabilitiesSection: React.FC<{ items: Capability[]; busy: boolean; act: Act }> = ({ items, busy, act }) => {

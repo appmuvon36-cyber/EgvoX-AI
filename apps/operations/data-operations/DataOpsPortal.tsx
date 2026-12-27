@@ -26,6 +26,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   Sun,
   Tag,
   UploadCloud,
@@ -39,15 +40,16 @@ import { PhaseUnavailable } from '@/apps/web/workspace/recruitment-ui';
 import { OpsHelpSopModal } from './DataOpsModals';
 import { AdminMediaQueueView } from '@/apps/web/workspace/MediaViews';
 import { AdminCaptureView } from '@/apps/web/workspace/CaptureViews';
+import { CaptureAdminView } from '@/apps/web/workspace/CaptureAdminViews';
 import { PlatformQaView } from '@/apps/web/workspace/QaViews';
 import { AdminAnnotationView } from '@/apps/web/workspace/AnnotationViews';
 import { RightsReviewView } from '@/apps/web/workspace/DeliveryViews';
 import { CrmPipelineView } from '@/apps/web/workspace/EnterpriseViews';
 import { OfficialProjectsConsole } from '@/apps/web/workspace/OfficialViews';
 import { ComplianceConsole } from '@/apps/web/workspace/ComplianceViews';
-export type OpsModuleId = 'dashboard' | 'crm' | 'compliance' | 'projects' | 'capture' | 'uploads' | 'quarantine' | 'technical' | 'review' | 'annotation' | 'qa' | 'packaging' | 'sla' | 'audit' | 'settings';
+export type OpsModuleId = 'dashboard' | 'crm' | 'compliance' | 'projects' | 'capture' | 'capture_tasks' | 'uploads' | 'quarantine' | 'technical' | 'review' | 'annotation' | 'qa' | 'packaging' | 'sla' | 'audit' | 'settings';
 
-const OPS_MODULES_LABEL: Record<string, string> = { dashboard: 'Data Operations', crm: 'Enterprise Partnership & CRM', compliance: 'Compliance & Privacy', projects: 'Work Orders & Projects', capture: 'Capture & Collection', uploads: 'Media & Upload', quarantine: 'Quarantine Queue',
+const OPS_MODULES_LABEL: Record<string, string> = { dashboard: 'Data Operations', crm: 'Enterprise Partnership & CRM', compliance: 'Compliance & Privacy', projects: 'Work Orders & Projects', capture: 'Capture & Collection', capture_tasks: 'Capture Tasks & Profiles', uploads: 'Media & Upload', quarantine: 'Quarantine Queue',
   technical: 'Technical Validation', review: 'Content & Consent Review', annotation: 'Annotation Workspace', qa: 'Quality Assurance', packaging: 'Packaging & Delivery', sla: 'Monitoring & SLA', audit: 'Audit & Activity', settings: 'Ops Settings' };
 import { egvoxAuth, egvoxApi } from '@/lib/egvox-api';
 import { PersonaDashboard } from '@/apps/web/workspace/DashboardViews';
@@ -62,6 +64,7 @@ const OPS_NAV_ITEMS: {
   { id: 'dashboard', labelId: 'Dashboard', labelEn: 'Dashboard', icon: LayoutDashboard },
   { id: 'projects', labelId: 'Work Order & Proyek', labelEn: 'Work Orders & Projects', icon: FolderKanban },
   { id: 'capture', labelId: 'Capture & Collection', labelEn: 'Capture & Collection', icon: Camera },
+  { id: 'capture_tasks', labelId: 'Task & Profil Capture', labelEn: 'Capture Tasks & Profiles', icon: Smartphone },
   { id: 'uploads', labelId: 'Media & Upload', labelEn: 'Media & Upload', icon: UploadCloud },
   { id: 'quarantine', labelId: 'Quarantine', labelEn: 'Quarantine Queue', icon: ShieldAlert },
   { id: 'technical', labelId: 'Validasi Teknis', labelEn: 'Technical Validation', icon: CheckCircle2 },
@@ -435,7 +438,7 @@ export const DataOpsPortal: React.FC<{
 
         {/* WORKSPACE BODY */}
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
-          {activeModule === 'dashboard' ? <div className="space-y-4"><PersonaDashboard scope="dataops" title={isId ? 'KPI Data Operations' : 'Data Operations KPIs'} /><UnifiedReviewQueue onOpen={(m) => { const target = ({ media_qa: 'quarantine', rights: 'review', finance: 'sla', disputes: 'qa' } as Record<string, OpsModuleId>)[m]; if (target) setActiveModule(target); }} /><OperationsReport /></div> : activeModule === 'technical' ? <AdminMediaQueueView initialStatus="technical_validation" /> : activeModule === 'settings' ? <SystemConfigurationView /> : activeModule === 'uploads' || activeModule === 'quarantine' ? <AdminMediaQueueView initialStatus={activeModule === 'quarantine' ? 'quarantined' : 'human_review'} /> : activeModule === 'capture' ? <AdminCaptureView /> : activeModule === 'qa' ? <PlatformQaView /> : activeModule === 'annotation' ? <AdminAnnotationView /> : activeModule === 'packaging' || activeModule === 'review' ? <RightsReviewView /> : activeModule === 'crm' ? <CrmPipelineView /> : activeModule === 'compliance' ? <ComplianceConsole /> : activeModule === 'projects' ? <OfficialProjectsConsole /> : activeModule === 'sla' ? <div className="space-y-4"><OperationsReport /><WorkOrderOversight /></div> : activeModule === 'audit' ? <AuditLogViewer /> : <PhaseUnavailable locale={locale} title={(OPS_MODULES_LABEL[activeModule] || activeModule)}
+          {activeModule === 'dashboard' ? <div className="space-y-4"><PersonaDashboard scope="dataops" title={isId ? 'KPI Data Operations' : 'Data Operations KPIs'} /><UnifiedReviewQueue onOpen={(m) => { const target = ({ media_qa: 'quarantine', rights: 'review', finance: 'sla', disputes: 'qa' } as Record<string, OpsModuleId>)[m]; if (target) setActiveModule(target); }} /><OperationsReport /></div> : activeModule === 'technical' ? <AdminMediaQueueView initialStatus="technical_validation" /> : activeModule === 'settings' ? <SystemConfigurationView /> : activeModule === 'uploads' || activeModule === 'quarantine' ? <AdminMediaQueueView initialStatus={activeModule === 'quarantine' ? 'quarantined' : 'human_review'} /> : activeModule === 'capture' ? <AdminCaptureView /> : activeModule === 'capture_tasks' ? <CaptureAdminView /> : activeModule === 'qa' ? <PlatformQaView /> : activeModule === 'annotation' ? <AdminAnnotationView /> : activeModule === 'packaging' || activeModule === 'review' ? <RightsReviewView /> : activeModule === 'crm' ? <CrmPipelineView /> : activeModule === 'compliance' ? <ComplianceConsole /> : activeModule === 'projects' ? <OfficialProjectsConsole /> : activeModule === 'sla' ? <div className="space-y-4"><OperationsReport /><WorkOrderOversight /></div> : activeModule === 'audit' ? <AuditLogViewer /> : <PhaseUnavailable locale={locale} title={(OPS_MODULES_LABEL[activeModule] || activeModule)}
             description={locale === 'id' ? 'Modul ini belum tersedia. Tidak ada data contoh yang ditampilkan.' : 'This module is not available yet. No sample data is shown.'} />}
         </main>
       </div>

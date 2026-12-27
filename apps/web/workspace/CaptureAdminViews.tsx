@@ -1,0 +1,27 @@
+'use client';
+// Capture C3 — console module for tasks and recording profiles (docs/capture/CAPTURE_ADMIN_CONSOLE.md). FastAPI checks every permission again.
+import React, { useCallback, useEffect, useState } from 'react';
+import type { AdminProfile } from '@/lib/capture-admin';
+import { egvoxApi } from '@/lib/egvox-api';
+import { ActionNotice, fetchAll, useCaptureAction, useT } from './capture-admin-ui';
+import { CaptureProfilesView } from './CaptureProfileViews';
+import { CaptureTasksView } from './CaptureTaskViews';
+import { card, LoadingBlock, secondaryBtn } from './recruitment-ui';
+
+const STAFF_ROLES = ['super_admin', 'data_operations'];
+
+export const CaptureAdminView: React.FC = () => {
+  const { t } = useT(); const action = useCaptureAction(); const { fail } = action;
+  const [allowed, setAllowed] = useState<boolean | null>(null); const [profiles, setProfiles] = useState<AdminProfile[] | null>(null); const [failed, setFailed] = useState(false); const [tab, setTab] = useState<'tasks' | 'profiles'>('tasks');
+  const reload = useCallback(async () => { setProfiles(await fetchAll<AdminProfile>('/admin/capture/profiles')); }, []);
+  const load = useCallback(async () => {
+    try { const { items } = await egvoxApi<{ items: { id: string }[] }>('/me/roles'); const ok = items.some((r) => STAFF_ROLES.includes(r.id));
+      if (ok) await reload(); setAllowed(ok); setFailed(false); } catch (e) { setFailed(true); await fail(e); } }, [reload, fail]);
+  useEffect(() => { const timer = window.setTimeout(() => void load(), 0); return () => window.clearTimeout(timer); }, [load]);
+  if (allowed === false) return <section className={card}><p className="text-sm">{t('Capture tasks and profiles are managed by Data Operations and Super Admin.', 'Task dan profil Capture dikelola oleh Data Operations dan Super Admin.')}</p></section>;
+  if (!allowed) return failed ? <section className={card + ' space-y-3'}><ActionNotice action={action} onVerified={load} />{action.needsMfa ? null : <button type="button" className={secondaryBtn} onClick={() => void load()}>{t('Try again', 'Coba lagi')}</button>}</section> : <LoadingBlock />;
+  return <div className="space-y-4"><div className="flex gap-2" role="group" aria-label={t('Capture tasks and profiles', 'Task & Profil Capture')}>{([['tasks', t('Tasks', 'Task')], ['profiles', t('Recording profiles', 'Profil rekam')]] as const).map(([key, label]) =>
+    <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={'rounded-xl px-4 py-2 text-sm font-semibold ' + (tab === key ? 'bg-[#027F86] text-white' : 'border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)]')}>{label}</button>)}</div>
+    {/* Both stay mounted, so switching tabs keeps an unfinished form. */}
+    <div hidden={tab !== 'tasks'}><CaptureTasksView profiles={profiles} /></div><div hidden={tab !== 'profiles'}><CaptureProfilesView profiles={profiles} reload={reload} /></div></div>;
+};

@@ -24,6 +24,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   Sun,
   Tag,
   UserCheck,
@@ -38,6 +39,7 @@ import { MasterDataHub } from '@/apps/web/workspace/MasterDataViews';
 import { OfficialProjectsConsole } from '@/apps/web/workspace/OfficialViews';
 import { AdminMediaQueueView } from '@/apps/web/workspace/MediaViews';
 import { AdminCaptureView } from '@/apps/web/workspace/CaptureViews';
+import { CaptureAdminView } from '@/apps/web/workspace/CaptureAdminViews';
 import { DisputesAdminView, PlatformQaView } from '@/apps/web/workspace/QaViews';
 import { AdminAnnotationView } from '@/apps/web/workspace/AnnotationViews';
 import { RightsReviewView } from '@/apps/web/workspace/DeliveryViews';
@@ -56,7 +58,7 @@ import { FreelancerModerationView } from './FreelancerModerationView';
 import { VendorProjectModerationView } from './VendorProjectModerationView';
 import { egvoxAuth, egvoxApi } from '@/lib/egvox-api';
 export type AdminModuleId = 'dashboard' | 'content' | 'freelancer_network' | 'vendor_projects' | 'verification' | 'moderation' | 'projects' | 'official'
-  | 'orders' | 'ops_monitor' | 'media_qa' | 'annotation_oversight' | 'enterprise' | 'finance' | 'rights' | 'disputes' | 'analytics' | 'audit' | 'config' | 'master_data' | 'security';
+  | 'orders' | 'ops_monitor' | 'capture_tasks' | 'media_qa' | 'annotation_oversight' | 'enterprise' | 'finance' | 'rights' | 'disputes' | 'analytics' | 'audit' | 'config' | 'master_data' | 'security';
 
 // Public site origin (build-time public value); the console itself is served from the internal host.
 const PUBLIC_SITE = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '');
@@ -77,6 +79,7 @@ const ADMIN_NAV_ITEMS: {
   { id: 'vendor_projects', labelId: 'Moderasi Project Vendor', labelEn: 'Vendor Project Moderation', icon: FolderKanban },
   { id: 'orders', labelId: 'Orders & Work Order', labelEn: 'Orders & Work Orders', icon: FileCheck2 },
   { id: 'ops_monitor', labelId: 'Data Operations (Monitor)', labelEn: 'Data Operations (Monitor)', icon: Activity },
+  { id: 'capture_tasks', labelId: 'Task & Profil Capture', labelEn: 'Capture Tasks & Profiles', icon: Smartphone },
   { id: 'media_qa', labelId: 'Media & QA Review', labelEn: 'Media & QA Review', icon: Eye },
   { id: 'annotation_oversight', labelId: 'Annotation Oversight', labelEn: 'Annotation Oversight', icon: Tag },
   { id: 'enterprise', labelId: 'Enterprise & CRM', labelEn: 'Enterprise & CRM', icon: Building2 },
@@ -508,6 +511,8 @@ export const SuperAdminPortal: React.FC<{
             <ContentManagementView />
           ) : activeModule === 'ops_monitor' ? (
             <AdminCaptureView />
+          ) : activeModule === 'capture_tasks' ? (
+            <CaptureAdminView />
           ) : activeModule === 'media_qa' ? (
             <><PlatformQaView /><AdminMediaQueueView /></>
           ) : activeModule === 'annotation_oversight' ? (

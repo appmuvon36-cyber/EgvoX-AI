@@ -8,16 +8,19 @@ on:
       - packages/design-system/**
       - '!packages/design-system/capture/assets/**'
       - '!packages/design-system/**/*.md'
-      - packages/json-schemas/capture/**
+      - packages/json-schemas/capture/examples/**
+      - packages/json-schemas/capture/test-vectors/**
+      - packages/json-schemas/capture/signing-keys.json
       - .github/workflows/capture-android.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Everyone pushes to main, so a running check finishes; only the newest waiting one follows it.
 concurrency:
   group: capture-android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 defaults:
   run:
@@ -38,7 +41,7 @@ jobs:
       - name: Generated tokens and strings are current
         run: node ../../../packages/design-system/capture/generate.mjs --phase C3 --platform android --check
       - name: Unit tests, including the shared signature vectors
-        run: ./gradlew :core:test :app:testDebugUnitTest --console=plain
+        run: ./ci-gradle.sh :core:test :app:testDebugUnitTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -49,9 +52,9 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: Lint
-        run: ./gradlew :app:lintDebug --console=plain
+        run: ./ci-gradle.sh :app:lintDebug
       - name: Release build (unsigned)
-        run: ./gradlew :app:assembleRelease --console=plain
+        run: ./ci-gradle.sh :app:assembleRelease
         env:
           EGVOX_API_URL: https://api.example.invalid
           EGVOX_SUPABASE_URL: https://auth.example.invalid
@@ -95,4 +98,4 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-animations: true
           working-directory: apps/capture/android
-          script: ./gradlew :app:connectedDebugAndroidTest --console=plain
+          script: ./ci-gradle.sh :app:connectedDebugAndroidTest

@@ -80,7 +80,7 @@ GitHub Actions and production: see section 6.
 | Releasing a real task | Blocked by OD-C5, OD-C6 and by retention policies that are not approved |
 | Production signing key and `signing-keys.json` | Not set. The owner creates the seed and stores it in Railway; the public half is then added to the repository |
 | Training permission as data | The contract has no field for it, so it is a staff confirmation in the audit event |
-| Console screens for profiles, tasks and the minimum age | Not built. Handed to the UI/UX work |
+| Console screens for profiles, tasks and the minimum age | Built: `CAPTURE_PHASE_C3_CONSOLE.md` |
 | Active reservations: start, expiry and submission | C4 |
 | Signed-in requests in production | UNVERIFIED |
 
@@ -89,6 +89,7 @@ GitHub Actions and production: see section 6.
 - First run, 52188806234 on `e2c965e`: failed. One C3 pgTAP file printed a function result that the runner read as a test line; fixed in
   the next commit. The secret scan flagged two iOS test variables of a key type, false positives that the iOS
   thread renamed in `5cc6da0`.
+- Run 52190536299 on `c996edc`, which holds the final migration and code: all six jobs passed.
 - Production database: not applied yet. Railway: not deployed.
 
 ## 7. Next
