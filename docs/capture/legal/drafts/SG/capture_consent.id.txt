@@ -1,0 +1,83 @@
+EGVOX CAPTURE: PERSETUJUAN KONTRIBUTOR
+Negara: Singapura
+
+Baca teks ini sebelum merekam. Teks ini menjelaskan apa yang Anda rekam, apa yang terjadi pada rekaman, siapa yang menerimanya, dan cara berubah pikiran. Keikutsertaan adalah pilihan Anda. Jika tidak setuju, jangan memulai task. Penolakan tidak memengaruhi bagian lain dari akun EgvoX Anda.
+
+1. SIAPA YANG BERTANGGUNG JAWAB
+[[LEGAL_ENTITY_NAME]], [[REGISTERED_ADDRESS]] ("EgvoX") bertanggung jawab atas data pribadi Anda di EgvoX Capture.
+Kontak privasi: [[PRIVACY_CONTACT]].
+
+2. APA YANG ANDA LAKUKAN
+Anda memakai ponsel di dudukan, misalnya headstrap di kepala, lalu merekam diri sendiri saat mengerjakan task yang tampil di aplikasi. Video menampilkan apa yang ada di depan Anda, termasuk tangan dan tempat Anda berada. Layar task memuat tujuan, langkah, objek wajib, durasi, tenggat, dan aturan suara. Rincian itu menjadi bagian dari hal yang Anda setujui untuk task tersebut.
+
+3. SIAPA YANG BOLEH IKUT
+Anda harus sudah mencapai usia minimum yang tampil di aplikasi untuk negara Anda. Anda sendiri yang menyatakannya sebelum merekam. Jangan biarkan orang lain merekam dengan akun Anda.
+
+4. DATA YANG KAMI KUMPULKAN
+- Video yang Anda rekam, dan suara hanya jika layar task menyatakan bahwa suara aktif.
+- Tangan, suara, pantulan, tato, atau ciri lain Anda bila muncul dalam rekaman.
+- Rincian rekaman: tanggal dan waktu, versi task dan instruksi, orientasi ponsel, serta data sensor gerak jika task memerlukannya.
+- Catatan rekaman: mulai, jeda, berhenti, panduan suara, dan saran kualitas dari aplikasi.
+- Rincian ponsel: model, versi sistem, versi aplikasi, kemampuan kamera, dan hasil pemeriksaan keamanan dari Google atau Apple.
+- Akun Anda, teks yang Anda setujui beserta waktunya, hasil pemeriksaan kualitas, dan catatan pembayaran.
+Kami tidak mengumpulkan koordinat GPS di EgvoX Capture. Isi video tetap dapat menunjukkan tempat Anda berada.
+
+5. UNTUK APA DATA DIGUNAKAN
+- Menyerahkan hasil task kepada klien yang memesannya, untuk tujuan yang tertulis di layar task.
+- Memeriksa kualitas, mencegah kecurangan, membayar Anda, dan menangani sengketa.
+- Melindungi akun Anda, sistem kami, dan orang lain.
+- Memenuhi kewajiban hukum.
+Rekaman dipakai untuk melatih kecerdasan artifisial hanya jika ketentuan Work Order atau proyek Anda menyatakannya. Baca ketentuan itu sebelum setuju. Jika tidak diizinkan di sana, rekaman tidak dipakai untuk pelatihan.
+Kami tidak memakai rekaman untuk mengenali Anda atau orang lain dari wajah atau suara.
+
+6. BAGAIMANA REKAMAN DIPERIKSA
+Pemeriksaan komputer dapat menunjukkan kemungkinan masalah, seperti gambar buram atau objek yang tidak terlihat. Saran di ponsel hanya bersifat anjuran. Petugas pemeriksa kualitas dapat menonton rekaman Anda. Keputusan menolak pekerjaan Anda diambil oleh manusia, bukan hanya oleh komputer, dan Anda dapat mengajukan sengketa di EgvoX.
+
+7. SIAPA YANG MENERIMA DATA
+- Staf dan pemeriksa EgvoX yang memerlukannya untuk bekerja.
+- Klien atau proyek yang disebut dalam ketentuan Work Order atau proyek Anda, sebatas lingkup penyerahan yang tertulis di sana.
+- Penyedia layanan yang menjalankan sistem atau memproses pembayaran untuk kami.
+- Pihak berwenang, jika diwajibkan oleh hukum.
+Kami tidak menjual data kontak Anda.
+
+8. DI MANA DATA DISIMPAN
+Database dan server EgvoX berada di Singapura. Lokasi penyimpanan rekaman adalah [[MEDIA_STORAGE_LOCATION]]. Klien dapat berada di negara lain; lihat ketentuan Work Order atau proyek Anda.
+Jika data pribadi Anda dikirim ke luar Singapura, kami mewajibkan penerima melindunginya dengan standar yang sebanding dengan hukum Singapura.
+
+9. BERAPA LAMA DATA DISIMPAN
+- Di ponsel Anda: terenkripsi sampai server memastikan unggahan lengkap, lalu dihapus.
+- Rekaman yang ditolak atau diganti: 30 hari, lalu dihapus. Jangka waktu ini memberi ruang untuk sengketa.
+- Rekaman yang diterima: selama hak klien atas rekaman itu berlaku. Sesudahnya, rekaman ditinjau untuk dihapus setelah lewat 1 tahun.
+- Bukti persetujuan dan hak: 5 tahun setelah persetujuan atau hak berakhir.
+- Catatan pembayaran: 10 tahun. Catatan keamanan dan audit: 7 tahun.
+Tuntutan atau kewajiban hukum dapat mengharuskan data terkait disimpan lebih lama.
+
+10. ORANG LAIN
+Anda yang membawa kamera, jadi orang lain bergantung pada kehati-hatian Anda. Sebelum merekam, beri tahu orang yang hadir bahwa Anda merekam, untuk apa, dan bahwa rekaman dikirim ke EgvoX dan kliennya. Rekam orang yang dapat dikenali hanya jika orang itu sudah setuju. Berhentilah jika ada yang keberatan. Ikuti daftar "Yang dilarang direkam".
+
+11. KESELAMATAN
+Keselamatan Anda lebih penting daripada task. Berhentilah jika dudukan ponsel menghalangi pandangan, jika Anda merasa tidak sehat, atau jika tempatnya menjadi tidak aman.
+
+12. JIKA ANDA BERUBAH PIKIRAN
+Anda dapat menarik persetujuan ini kapan saja tanpa biaya. Buka "Privasi & data saya" di akun EgvoX Anda atau hubungi kontak privasi di atas.
+Mohon beri kami pemberitahuan yang wajar. Kami kemudian menjelaskan akibat yang mungkin timbul, berhenti memakai dan mengungkapkan data yang tercakup dalam penarikan Anda, dan meminta penyedia layanan kami melakukan hal yang sama, kecuali hukum mengizinkan atau mewajibkan hal lain.
+Setelah penarikan, Anda tidak dapat merekam task baru yang memerlukan persetujuan ini. Penggunaan sebelum penarikan tetap sah. Kami akan memberi tahu klien agar berhenti memakai rekaman yang tercakup dalam penarikan Anda. Salinan yang sudah dipakai untuk melatih model mungkin tidak dapat dikeluarkan dari model itu. Kami dapat menyimpan data yang diwajibkan hukum atau yang diperlukan untuk tuntutan hukum.
+Penarikan tidak membatalkan pembayaran yang sudah menjadi hak Anda atas pekerjaan yang diterima.
+
+13. HAK ANDA
+Berdasarkan Personal Data Protection Act 2012, Anda dapat meminta akses ke data Anda, menanyakan cara data dipakai atau diungkapkan, meminta perbaikan, dan menarik persetujuan. Anda juga dapat meminta kami menghapus rekaman; kami melakukannya bila rekaman tidak lagi diperlukan untuk keperluan hukum atau usaha. Anda dapat mengadu kepada Personal Data Protection Commission.
+
+14. JIKA TERJADI MASALAH PADA DATA ANDA
+Jika terjadi pelanggaran data yang wajib dilaporkan menurut hukum Singapura, kami memberi tahu Personal Data Protection Commission dan, bila diwajibkan, Anda, dalam jangka waktu yang ditetapkan hukum.
+
+15. PERUBAHAN
+Jika teks ini berubah, aplikasi menampilkan versi baru dan meminta persetujuan Anda lagi sebelum merekam. Versi yang Anda setujui disimpan bersama persetujuan Anda.
+
+16. PERNYATAAN PERSETUJUAN
+Teks ini tersedia dalam Bahasa Inggris dan Bahasa Indonesia. Jika terdapat perbedaan, teks Bahasa Inggris yang berlaku.
+Dengan memilih "Setujui dan lanjutkan", Anda menyatakan bahwa:
+- Anda sudah membaca dan memahami teks ini serta rincian task;
+- Anda sudah mencapai usia minimum yang tampil di aplikasi;
+- Anda dengan sukarela setuju untuk direkam dan setuju atas penggunaan data pribadi yang dijelaskan di atas;
+- Anda secara khusus setuju atas pemrosesan gambar wajah dan tubuh Anda, serta suara Anda bila suara aktif;
+- Anda akan mengikuti daftar "Yang dilarang direkam".
