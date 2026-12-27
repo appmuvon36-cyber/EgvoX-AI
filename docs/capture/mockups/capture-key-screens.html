@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EgvoX Capture — mockup layar utama (contoh)</title>
+<style>
+:root{
+  --teal700:#027F86;--teal600:#039998;--teal500:#04B8B4;--orange:#FC840E;--yellow:#FDBA27;
+  --n950:#102326;--n900:#193235;--n800:#263F42;--n700:#42595B;--n600:#596F71;--n500:#718486;--n400:#A9BABB;
+  --n300:#D7E1E1;--n200:#E8EEEE;--n100:#F4F8F8;--n0:#FFFFFF;
+  --ok-fg:#116B4A;--ok-bg:#E8F5EF;--warn-fg:#80520D;--warn-bg:#FFF5DF;--rec:#B4232F;--info-fg:#20588D;--info-bg:#EAF2FA;
+  --brand-grad:linear-gradient(135deg,#027F86 0%,#039998 55%,#04B8B4 100%);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,"SF Pro Text",Roboto,system-ui,sans-serif;background:var(--n200);color:var(--n950);padding:32px;font-size:14px;line-height:1.45}
+header.doc{max-width:1240px;margin:0 auto 24px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+header.doc h1{font-size:20px;font-weight:650;letter-spacing:-.01em}
+header.doc p{color:var(--n600);font-size:13px;max-width:640px}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--warn-bg);color:var(--warn-fg);border:1px solid #F2D28C}
+.grid{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:repeat(3,360px);gap:32px 40px;justify-content:center}
+figure{display:flex;flex-direction:column;gap:10px}
+figcaption{font-size:12px;color:var(--n600);font-weight:600;letter-spacing:.02em;text-transform:uppercase}
+.phone{width:360px;height:740px;border-radius:28px;background:var(--n100);border:1px solid var(--n300);overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(16,35,38,.08)}
+.status{height:28px;display:flex;justify-content:space-between;align-items:center;padding:0 18px;font-size:11px;font-weight:600;color:var(--n700)}
+.scroll{flex:1;overflow:hidden;padding:0 16px 16px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--n0);border:1px solid var(--n300);border-radius:12px;padding:14px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.muted{color:var(--n600);font-size:12px}
+.h2{font-size:16px;font-weight:650}
+.num{font-variant-numeric:tabular-nums}
+.chip{white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;border:1px solid var(--n300);background:var(--n100);color:var(--n700)}
+.chip.ok{background:var(--ok-bg);color:var(--ok-fg);border-color:#A8D9C2}
+.chip.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:#F2D28C}
+.chip.info{background:var(--info-bg);color:var(--info-fg);border-color:#B9D1E8}
+.btn{height:48px;border-radius:8px;border:0;font:inherit;font-weight:650;font-size:15px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.primary{background:var(--brand-grad);color:#fff}
+.btn.solid{background:var(--teal700);color:#fff}
+.btn.ghost{background:var(--n0);color:var(--teal700);border:1px solid var(--n300)}
+.btn[disabled]{background:var(--n300);color:var(--n600)}
+.nav{height:64px;background:var(--n0);border-top:1px solid var(--n300);display:grid;grid-template-columns:repeat(5,1fr);align-items:center;text-align:center;font-size:10px;font-weight:600;color:var(--n600)}
+.nav span{display:flex;flex-direction:column;align-items:center;gap:3px}
+.nav .on{color:var(--teal700)}
+.nav .rec{width:52px;height:52px;border-radius:50%;background:var(--orange);margin:-18px auto 0;display:flex;align-items:center;justify-content:center;border:4px solid var(--n100)}
+.nav .rec i{width:16px;height:16px;border-radius:50%;background:#fff;display:block}
+svg.ic{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.hero{background:var(--brand-grad);color:#fff;border-radius:16px;padding:16px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent 88%,var(--orange) 100%)}
+.hero .muted{color:rgba(255,255,255,.82)}
+.hero .big{font-size:28px;font-weight:700;letter-spacing:-.02em}
+.bar{height:6px;border-radius:999px;background:var(--n200);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--brand-grad);border-radius:999px}
+.list{display:flex;flex-direction:column}
+.list .item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--n200)}
+.list .item:first-child{border-top:0}
+.dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none}
+.topbar{display:flex;align-items:center;gap:10px;padding:6px 16px 10px}
+.topbar .t{font-size:17px;font-weight:650}
+.acc{border-top:1px solid var(--n200);padding:10px 0;display:flex;justify-content:space-between;font-weight:600;font-size:13px}
+.sticky{padding:12px 16px 16px;background:var(--n0);border-top:1px solid var(--n300);display:flex;flex-direction:column;gap:6px}
+/* camera surfaces: solid, no gradients */
+.cam{background:#0b1719 url("../../../public/images/capture_manufacturing_pov_1795676770652-960.webp") center/cover;color:#fff}
+.cam .shade{position:absolute;inset:0;background:rgba(16,35,38,.18)}
+.cam .top{position:absolute;top:28px;left:0;right:0;height:52px;background:rgba(16,35,38,.88);display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-weight:650}
+.recdot{display:inline-flex;align-items:center;gap:6px}
+.recdot i{width:10px;height:10px;border-radius:50%;background:var(--rec);box-shadow:0 0 0 3px rgba(180,35,47,.35)}
+.stop{height:36px;padding:0 12px;border-radius:8px;background:var(--rec);color:#fff;display:flex;align-items:center;gap:6px;font-size:13px}
+.stop b{width:10px;height:10px;background:#fff;border-radius:2px;display:block}
+.alert{position:absolute;top:92px;left:14px;right:14px;background:var(--orange);color:var(--n950);border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start;font-weight:650}
+.alert small{display:block;font-weight:500;font-size:12px}
+.box{position:absolute;border:2px solid var(--teal500);border-radius:6px}
+.box span{position:absolute;top:-22px;left:-2px;background:var(--teal500);color:var(--n950);font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px 4px 4px 0}
+.bottom{position:absolute;left:0;right:0;bottom:0;background:rgba(16,35,38,.9);padding:12px 14px 18px;display:flex;flex-direction:column;gap:8px}
+.cchip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22)}
+.cchip.miss{border-color:var(--orange);color:#FFD2A6}
+.cchip.vis{border-color:var(--teal500);color:#A6EEEC}
+.grid3{position:absolute;inset:80px 0 120px;background-image:linear-gradient(rgba(255,255,255,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.18) 1px,transparent 1px);background-size:33.33% 33.33%;pointer-events:none}
+.check{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--n200);font-size:13px}
+.check:first-child{border-top:0}
+.ck{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.ck.ok{background:var(--ok-bg);color:var(--ok-fg)}
+.ck.no{background:var(--warn-bg);color:var(--warn-fg)}
+.prev{height:200px;border-radius:12px;position:relative;overflow:hidden}
+footer.doc{max-width:1240px;margin:28px auto 0;color:var(--n600);font-size:12px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-4v4M17 13.5h.01"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18 9 12l6-6"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M7 11V6a1.5 1.5 0 0 1 3 0v4M10 10V4.5a1.5 1.5 0 0 1 3 0V10M13 10V5.5a1.5 1.5 0 0 1 3 0V12M16 9.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-2.7L3.6 15a1.5 1.5 0 0 1 2.5-1.7L7 14.5V11"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+</svg>
+
+<header class="doc">
+  <div>
+    <h1>EgvoX Capture — mockup layar utama</h1>
+    <p>Ilustrasi tata letak untuk <code>CAPTURE_UI_UX_SPEC.md</code>. Semua angka, nama task dan nominal adalah <b>contoh</b>, bukan data produksi. Gradasi merek hanya di header Beranda, tombol "Mulai rekam" dan bar progres; layar kamera memakai permukaan solid.</p>
+  </div>
+  <span class="tag">Contoh data</span>
+</header>
+
+<div class="grid">
+
+<!-- B. Beranda -->
+<figure><figcaption>B · Beranda</figcaption>
+<div class="phone">
+  <div class="status"><span>09:41</span><span>Wi-Fi · 82%</span></div>
+  <div class="scroll">
+    <div class="row" style="padding-top:4px"><div><div class="muted">Selamat pagi</div><div class="h2">Kontributor</div></div><div style="width:36px;height:36px;border-radius:50%;background:var(--n300)"></div></div>
+    <div class="hero">
+      <div class="muted">Saldo tersedia</div>
+      <div class="big num">Rp 0</div>
+      <div class="row" style="margin-top:10px"><span class="muted">Pending (estimasi, belum final)</span><b class="num">Rp 0</b></div>
+    </div>
+    <div class="card">
+      <div class="row"><b>Task aktif</b><span class="chip warn">Reservasi 01:52:10</span></div>
+      <div style="margin-top:6px">Merakit komponen di meja kerja</div>
+      <div class="muted">Langkah 0/5 · durasi 8–12 menit</div>
+      <button class="btn solid" style="margin-top:12px;height:44px">Siapkan rekaman</button>
+    </div>
+    <div class="card">
+      <div class="row"><b>Antrean upload</b><span class="chip info">Menunggu Wi-Fi</span></div>
+      <div class="muted" style="margin-top:4px">2 rekaman tersimpan terenkripsi di perangkat</div>
+    </div>
+    <div class="card">
+      <div class="row"><b>Hasil QA terbaru</b><svg class="ic" style="color:var(--n500)"><use href="#i-chev"/></svg></div>
+      <div class="list" style="margin-top:6px">
+        <div class="item"><i class="dot" style="background:var(--ok-fg)"></i><div><div>Diterima · 9 menit</div><div class="muted">Rekaman 24 Des</div></div></div>
+        <div class="item"><i class="dot" style="background:var(--orange)"></i><div><div>Revisi diminta</div><div class="muted">Objek wajib hilang 00:42–01:10</div></div></div>
+      </div>
+    </div>
+  </div>
+  <nav class="nav"><span class="on"><svg class="ic"><use href="#i-home"/></svg>Beranda</span><span><svg class="ic"><use href="#i-list"/></svg>Task</span><span><span class="rec"><i></i></span></span><span><svg class="ic"><use href="#i-layers"/></svg>Produksi</span><span><svg class="ic"><use href="#i-wallet"/></svg>Pendapatan</span></nav>
+</div></figure>
+
+<!-- D. Detail task -->
+<figure><figcaption>D · Detail task</figcaption>
+<div class="phone" style="background:var(--n0)">
+  <div class="status"><span>09:41</span><span>Wi-Fi · 82%</span></div>
+  <div class="topbar"><svg class="ic"><use href="#i-back"/></svg><span class="t">Detail task</span></div>
+  <div class="scroll" style="background:var(--n0)">
+    <div class="prev" style="background:url('../../../public/images/capture_manufacturing_pov_1795676770652-480.webp') center/cover"></div>
+    <div><div class="h2">Merakit komponen di meja kerja</div><div class="muted">Manufaktur · headstrap · 8–12 menit · 1080p 30fps</div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px"><span class="chip">Objek: obeng</span><span class="chip">Objek: komponen</span><span class="chip">Kedua tangan terlihat</span><span class="chip">Audio: mati</span></div>
+    <div class="card" style="padding:12px 14px">
+      <div class="row"><span class="muted">Imbalan</span><b class="num">Rp 0 / menit diterima</b></div>
+      <div class="muted" style="margin-top:2px">Dari term Work Order · dibayar hanya untuk unit diterima QA</div>
+    </div>
+    <div>
+      <div class="acc"><span>Tujuan dan langkah</span><svg class="ic"><use href="#i-chev"/></svg></div>
+      <div class="acc"><span>Yang dilarang</span><svg class="ic"><use href="#i-chev"/></svg></div>
+      <div class="acc"><span>Pemasangan kamera</span><svg class="ic"><use href="#i-chev"/></svg></div>
+      <div class="acc"><span>Kriteria penerimaan</span><svg class="ic"><use href="#i-chev"/></svg></div>
+      <div class="acc"><span>Privasi dan consent</span><svg class="ic"><use href="#i-chev"/></svg></div>
+    </div>
+  </div>
+  <div class="sticky"><div class="row"><span class="muted">Sisa slot 14 · tenggat 31 Des</span></div><button class="btn solid">Ambil task</button></div>
+</div></figure>
+
+<!-- E. Persiapan -->
+<figure><figcaption>E · Persiapan rekam</figcaption>
+<div class="phone" style="background:var(--n0)">
+  <div class="status"><span>09:41</span><span>Wi-Fi · 82%</span></div>
+  <div class="topbar"><svg class="ic"><use href="#i-back"/></svg><span class="t">Persiapan</span></div>
+  <div class="scroll" style="background:var(--n0)">
+    <div class="prev cam"><div class="grid3" style="inset:0"></div></div>
+    <div>
+      <div class="check"><span class="ck ok"><svg class="ic" style="width:14px;height:14px"><use href="#i-check"/></svg></span>Izin kamera<span class="muted" style="margin-left:auto">Diberikan</span></div>
+      <div class="check"><span class="ck ok"><svg class="ic" style="width:14px;height:14px"><use href="#i-check"/></svg></span>Penyimpanan<span class="muted num" style="margin-left:auto">18 GB · butuh 2 GB</span></div>
+      <div class="check"><span class="ck ok"><svg class="ic" style="width:14px;height:14px"><use href="#i-check"/></svg></span>Baterai dan suhu<span class="muted" style="margin-left:auto">82% · normal</span></div>
+      <div class="check"><span class="ck no"><svg class="ic" style="width:14px;height:14px"><use href="#i-alert"/></svg></span>Posisi headstrap<span class="muted" style="margin-left:auto">Turunkan sedikit</span></div>
+      <div class="check"><span class="ck ok"><svg class="ic" style="width:14px;height:14px"><use href="#i-check"/></svg></span>Pencahayaan<span class="muted" style="margin-left:auto">Cukup</span></div>
+    </div>
+    <button class="btn ghost" style="height:44px">Rekam uji 5 detik</button>
+  </div>
+  <div class="sticky"><button class="btn primary">Mulai rekam</button><span class="muted" style="text-align:center">Saran perangkat · keputusan akhir oleh QA server</span></div>
+</div></figure>
+
+<!-- F. Rekam -->
+<figure><figcaption>F · Rekam cerdas</figcaption>
+<div class="phone cam" style="border-color:var(--n800)">
+  <div class="shade"></div>
+  <div class="status" style="color:#fff;position:relative;z-index:2"><span>09:44</span><span>82%</span></div>
+  <div class="top"><span class="recdot num"><i></i>REC 03:12</span><span class="muted" style="color:var(--n300)">Langkah 2/5</span><span class="stop"><b></b>Tahan untuk stop</span></div>
+  <div class="alert"><svg class="ic" style="flex:none"><use href="#i-alert"/></svg><div>Objek target tidak terlihat<small>Arahkan kamera ke meja kerja</small></div></div>
+  <div class="box" style="left:56px;top:330px;width:110px;height:92px"><span>obeng</span></div>
+  <div class="bottom">
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      <span class="cchip vis"><svg class="ic" style="width:14px;height:14px"><use href="#i-check"/></svg>obeng</span>
+      <span class="cchip miss"><svg class="ic" style="width:14px;height:14px"><use href="#i-alert"/></svg>komponen</span>
+      <span class="cchip"><svg class="ic" style="width:14px;height:14px"><use href="#i-hand"/></svg>2 tangan</span>
+    </div>
+    <div class="row" style="font-size:12px;color:var(--n300)"><span>Saran perangkat</span><span style="display:inline-flex;gap:4px;align-items:center"><svg class="ic" style="width:14px;height:14px"><use href="#i-speaker"/></svg>Suara aktif</span></div>
+  </div>
+</div></figure>
+
+<!-- H. Upload -->
+<figure><figcaption>H · Pusat upload</figcaption>
+<div class="phone">
+  <div class="status"><span>10:02</span><span>Wi-Fi · 76%</span></div>
+  <div class="topbar"><span class="t">Upload</span></div>
+  <div class="scroll">
+    <div class="card">
+      <div class="row"><b>Rekaman 27 Des · 10:31</b><span class="chip info">Mengunggah</span></div>
+      <div class="bar" style="margin:10px 0 6px"><i style="width:62%"></i></div>
+      <div class="row muted num"><span>1,24 / 2,00 GB</span><span>dapat dilanjutkan</span></div>
+    </div>
+    <div class="card">
+      <div class="row"><b>Rekaman 27 Des · 09:58</b><span class="chip">Verifikasi checksum</span></div>
+      <div class="muted" style="margin-top:4px">Server memeriksa SHA-256…</div>
+    </div>
+    <div class="card">
+      <div class="row"><b>Rekaman 26 Des · 16:20</b><span class="chip warn">Dijeda</span></div>
+      <div class="muted" style="margin-top:4px">Menunggu Wi-Fi. Ubah di Pengaturan jaringan.</div>
+    </div>
+    <div class="card">
+      <div class="row"><b>Rekaman 26 Des · 11:05</b><span class="chip ok">Terunggah</span></div>
+      <div class="muted" style="margin-top:4px">Salinan lokal dihapus setelah server mengonfirmasi</div>
+    </div>
+  </div>
+  <nav class="nav"><span><svg class="ic"><use href="#i-home"/></svg>Beranda</span><span><svg class="ic"><use href="#i-list"/></svg>Task</span><span><span class="rec"><i></i></span></span><span class="on"><svg class="ic"><use href="#i-layers"/></svg>Produksi</span><span><svg class="ic"><use href="#i-wallet"/></svg>Pendapatan</span></nav>
+</div></figure>
+
+<!-- K. Pendapatan -->
+<figure><figcaption>K · Pendapatan</figcaption>
+<div class="phone">
+  <div class="status"><span>10:05</span><span>Wi-Fi · 76%</span></div>
+  <div class="topbar"><span class="t">Pendapatan</span></div>
+  <div class="scroll">
+    <div class="card">
+      <div class="muted">Tersedia untuk ditarik</div>
+      <div class="num" style="font-size:28px;font-weight:700;letter-spacing:-.02em">Rp 0</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">
+        <div><div class="muted">Pending</div><b class="num">Rp 0</b></div>
+        <div><div class="muted">Disetujui</div><b class="num">Rp 0</b></div>
+        <div><div class="muted">Dibayar</div><b class="num">Rp 0</b></div>
+      </div>
+      <button class="btn solid" style="margin-top:12px;height:44px" disabled>Tarik dana</button>
+      <div class="muted" style="margin-top:6px">Syarat: verifikasi ID dan rekening payout. Minimum mengikuti konfigurasi.</div>
+    </div>
+    <div class="card">
+      <b>Unit diterima</b>
+      <div class="list" style="margin-top:6px">
+        <div class="item"><i class="dot" style="background:var(--ok-fg)"></i><div style="flex:1"><div class="row"><span>9 menit diterima</span><b class="num">Rp 0</b></div><div class="muted">24 Des · Merakit komponen</div></div></div>
+        <div class="item"><i class="dot" style="background:var(--n400)"></i><div style="flex:1"><div class="row"><span>Penyesuaian</span><b class="num">Rp 0</b></div><div class="muted">Alasan: sengketa diselesaikan</div></div></div>
+      </div>
+    </div>
+  </div>
+  <nav class="nav"><span><svg class="ic"><use href="#i-home"/></svg>Beranda</span><span><svg class="ic"><use href="#i-list"/></svg>Task</span><span><span class="rec"><i></i></span></span><span><svg class="ic"><use href="#i-layers"/></svg>Produksi</span><span class="on"><svg class="ic"><use href="#i-wallet"/></svg>Pendapatan</span></nav>
+</div></figure>
+
+</div>
+<footer class="doc">Nominal ditampilkan sebagai Rp 0 karena tarif tidak pernah di-hardcode. Tarif nyata berasal dari term Work Order atau Official Project. Foto latar adalah aset EgvoX di <code>public/images</code>.</footer>
+</body>
+</html>

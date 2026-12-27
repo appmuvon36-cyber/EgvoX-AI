@@ -1,0 +1,18 @@
+# EgvoX Capture — document set
+
+EgvoX Capture is the native Android/iOS contributor app for task-aware egocentric video capture. It runs on the same
+EgvoX platform as the Marketplace: one account, one Supabase database, one FastAPI API, one ledger.
+
+| Document | Purpose |
+|---|---|
+| [EGVOX_CAPTURE_MASTER_PRD.md](EGVOX_CAPTURE_MASTER_PRD.md) | Product requirements (ID): personas, journeys, FR-C requirements, state machines, acceptance |
+| [CAPTURE_ENGINEERING_SPEC.md](CAPTURE_ENGINEERING_SPEC.md) | Architecture, table reconciliation, API surface, upload, queues, AI scope, security, testing |
+| [CAPTURE_IMPLEMENTATION_PHASES.md](CAPTURE_IMPLEMENTATION_PHASES.md) | Phases C0–C12 with gates and evidence |
+| [CAPTURE_UI_UX_SPEC.md](CAPTURE_UI_UX_SPEC.md) | Visual language, anti-AI-slop rules, gradient rules, screens A–L |
+| [AGENTS_CAPTURE.md](AGENTS_CAPTURE.md) | Implementation rules for Capture (adds to root AGENTS.md) |
+| [mockups/capture-key-screens.html](mockups/capture-key-screens.html) | Static layout mockup (example data, labelled) |
+| [SOURCE_EGVOX_CAPTURE_MASTER_SYSTEM_ARCHITECTURE.md](SOURCE_EGVOX_CAPTURE_MASTER_SYSTEM_ARCHITECTURE.md) | Owner-supplied architecture v1.0 (input; reconciled by the documents above) |
+| [../engineering/ADR-0005-egvox-capture-native-app.md](../engineering/ADR-0005-egvox-capture-native-app.md) | PRD revision decision and open owner decisions |
+
+Where the source architecture conflicts with AGENTS.md, the reconciled documents win. The conflicts are: staging, AI
+scope, the Rust service count, and pilot-derived thresholds. ADR-0005 explains each one.

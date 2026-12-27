@@ -116,3 +116,11 @@ Mandatory rules for all contributors, coding agents and automation. Read before 
 - These items may remain explicitly `UNVERIFIED` during product engineering phases. Do not claim they are configured, available or tested. Record them in the final deployment checklist and verify them immediately before the relevant production capability is enabled.
 - Backup/PITR verification is not a mandatory phase-completion gate. At release time, record the owner's decision and accepted recovery risk; do not represent an explicit waiver as evidence that backups or PITR exist.
 - This deferral does not waive application-level security implementation, safe secret handling, JWT validation code, MFA authorization controls, automated tests, or security review that are in scope for an engineering phase. Production activation remains prohibited until separately authorized and applicable release checks are resolved or explicitly waived.
+
+
+## 15. EgvoX Capture (ADR-0005)
+- EgvoX Capture is a separate native Android (Kotlin/Compose/CameraX) and iOS (Swift/SwiftUI/AVFoundation) contributor app on the same Supabase project, Supabase Auth, FastAPI `/api/v1`, private storage, QA, annotation, ledger and payout workflow. It must not create a second account system, database, ledger or source of truth.
+- Capture work follows `docs/capture/AGENTS_CAPTURE.md` in addition to this file, and the Capture phase sequence C0–C12 in `docs/capture/CAPTURE_IMPLEMENTATION_PHASES.md`. Each Capture phase needs explicit owner authorization.
+- §1's "no AI features" rule is revised **only for Capture, and only for**: on-device advisory detection, server-side annotation proposals that humans verify, and automated QA evidence and routing. The final decision stays in the existing QA domain. LLM/VLM, agents and vector memory still require a new ADR. The Marketplace keeps the §1 rule unchanged.
+- §3 Expo parity applies to the Marketplace app (`apps/mobile`). Capture follows `docs/capture/CAPTURE_UI_UX_SPEC.md`, built on the shared EgvoX design tokens.
+- §9 still applies: no staging and no real-world trials. Physical-device evaluation needs owner decision OD-C1 (ADR-0005). Until then, detection and voice guidance stay disabled.

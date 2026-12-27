@@ -3776,6 +3776,11 @@ Earlier contradictory price-based service ordering, public freelancer
 pricing, free messaging, and direct chat flows are superseded throughout
 this document.
 
+**Annex (2026-12-27):** ADR-0005 adds EgvoX Capture as a separate native Android/iOS contributor app on the same
+platform (one account, database, API and ledger). Its requirements are in `docs/capture/EGVOX_CAPTURE_MASTER_PRD.md`
+v1.0, and its phases C0–C12 are in `docs/capture/CAPTURE_IMPLEMENTATION_PHASES.md`. The Marketplace phase sequence
+(00–22) and the invariants in this document are unchanged.
+
 # 36. Final Product Definition
 
 EgvoX.ai adalah satu platform dengan:
