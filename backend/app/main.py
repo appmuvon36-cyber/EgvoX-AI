@@ -40,6 +40,12 @@ from domains.referral.api.router import router as referral_router
 
 logger = logging.getLogger("egvox.api")
 
+async def require_restricted_login(pool) -> None:
+    """SEC-DB-8: every request runs under RLS, so a login that can skip RLS (postgres, service_role) must never serve traffic."""
+    if await pool.fetchval("select rolsuper or rolbypassrls from pg_catalog.pg_roles where rolname=session_user"):
+        raise RuntimeError("DATABASE_URL must use the egvox_app login; the configured login can bypass row-level security")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if not settings.database_url:
@@ -49,6 +55,11 @@ async def lifespan(app: FastAPI):
     app.state.pool = await asyncpg.create_pool(
         settings.database_url, min_size=1, max_size=10, command_timeout=30,
         server_settings={"application_name": "egvox-api"})
+    try:
+        await require_restricted_login(app.state.pool)
+    except BaseException:
+        await app.state.pool.close()
+        raise
     worker_task = None
     if settings.lifecycle_worker_enabled:
         from workers.freelancer_lifecycle import run_worker

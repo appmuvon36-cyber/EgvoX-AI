@@ -25,7 +25,7 @@ Never point local tests at hosted production. The migration is a reviewed artifa
 The existing FastAPI service starts `workers.freelancer_lifecycle` as an asyncio task from the application lifespan when `LIFECYCLE_WORKER_ENABLED=true` (default). No new repository, database, or infrastructure service is created. Each backend replica may run a worker; PostgreSQL `FOR UPDATE SKIP LOCKED` claims and lease expiry coordinate concurrent workers.
 
 Worker runtime requirements:
-- `DATABASE_URL` must be a backend-only private PostgreSQL connection role that can `SET ROLE egvox_worker` (the ordered migration grants this NOLOGIN role to `postgres`).
+- `DATABASE_URL` must use the `egvox_app` login. The API refuses to start with a login that is a superuser or can bypass RLS, such as `postgres`.
 - `SUPABASE_SERVICE_ROLE_KEY` is required only server-side for private Storage object operations.
 - System binaries `ffmpeg` and `ffprobe` must be installed in the existing backend runtime. On Debian/Ubuntu use `apt-get install ffmpeg`.
 - Configure `LIFECYCLE_WORKER_ENABLED`, `LIFECYCLE_WORKER_POLL_SECONDS` and `LIFECYCLE_WORKER_LEASE_SECONDS`.

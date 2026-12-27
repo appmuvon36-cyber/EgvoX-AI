@@ -22,7 +22,7 @@ from referencing import Registry, Resource
 os.environ.setdefault("DATABASE_URL", "postgresql://localhost/egvox_unused")
 os.environ.setdefault("SUPABASE_URL", "http://local.test")
 
-from app.main import app  # noqa: E402
+from app.main import app, require_restricted_login  # noqa: E402
 from domains.capture import attestation  # noqa: E402
 from domains.capture.api import devices  # noqa: E402
 from shared.config import settings  # noqa: E402
@@ -104,12 +104,25 @@ async def world(monkeypatch):
     monkeypatch.setattr(settings, "supabase_jwt_secret", SECRET)
     monkeypatch.setattr(settings, "capture_android_package_name", None)
     monkeypatch.setattr(settings, "app_attest_app_id", None)
-    pool = await asyncpg.create_pool(URL, min_size=1, max_size=5)
-    app.state.pool = pool
+    pool = await asyncpg.create_pool(URL, min_size=1, max_size=3)
+    # The API uses the same login as production (created there by hand), so missing grants show up here. The password is for this disposable database.
+    await pool.execute("""do $$ begin
+      if not exists(select 1 from pg_roles where rolname='egvox_app') then create role egvox_app login noinherit; end if; end $$;
+      grant egvox_api,egvox_worker,egvox_payments to egvox_app;
+      alter role egvox_app password 'local-test-only'""")
+    app.state.pool = await asyncpg.create_pool(URL, user="egvox_app", password="local-test-only", min_size=1, max_size=5)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api.test") as client:
         yield World(pool, client)
+    await app.state.pool.close()
     del app.state.pool
     await pool.close()
+
+
+@needs_db
+async def test_startup_accepts_only_a_login_bound_by_rls(world):
+    await require_restricted_login(app.state.pool)
+    with pytest.raises(RuntimeError, match="egvox_app"):
+        await require_restricted_login(world.pool)
 
 
 # ------------------------------------------------------------------------------------------------------ registration
