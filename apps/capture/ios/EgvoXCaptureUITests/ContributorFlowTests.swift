@@ -59,13 +59,12 @@ final class ContributorFlowTests: XCTestCase {
         see("Under review")
         capture("2-home")
         for (tab, name) in [("Tasks", "3-tasks"), ("Record", "4-record"), ("Production", "5-production"), ("Earnings", "6-earnings")] {
-            let matches = app.buttons.matching(identifier: tab)
-            XCTAssertEqual(matches.count, 1, "One element per tab\n\(matches.debugDescription.prefix(3000))")
-            app.buttons[tab].tap()
+            // XCTest also lists the parts inside an element, with the same label.
+            app.buttons[tab].firstMatch.tap()
             see("Not available in this version")
             capture(name)
         }
-        app.buttons["Home"].tap()
+        app.buttons["Home"].firstMatch.tap()
         app.buttons["Open profile and settings"].tap()
         see("Other phone")
         capture("7-account")
@@ -140,6 +139,8 @@ final class ContributorFlowTests: XCTestCase {
         see("Under review")
         findings += try audit("home")
         app.buttons["Open profile and settings"].tap()
+        // The audit changes the text size and restores it, and a tap during that relayout is lost.
+        if !app.buttons["account.signout"].waitForExistence(timeout: 5) { app.buttons["Open profile and settings"].tap() }
         see("Other phone")
         findings += try audit("account")
         app.buttons["Close"].tap()
