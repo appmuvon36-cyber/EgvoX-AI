@@ -150,7 +150,7 @@ def _unique(values: Iterable[str], code: str, issues: list[str]) -> None:
 def semantic_issues(document: Mapping[str, Any]) -> list[str]:
     """Stable issue codes for a schema-valid document. An empty list means the document is consistent."""
     issues: list[str] = []
-    kind = document["artifact_type"]
+    kind = document.get("artifact_type")  # sidecar lines after the header have none
     if kind == "capture_profile":
         if document["video"]["min_duration_ms"] > document["video"]["max_duration_ms"]:
             issues.append("duration_range")

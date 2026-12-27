@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import yaml
+from jsonschema import Draft202012Validator
 from openapi_spec_validator import OpenAPIV31SpecValidator
 
 from domains.contracts.api.router import PriceBasis
@@ -83,3 +84,16 @@ def test_only_the_implemented_phases_exist_in_the_api():
     from app.main import app
     existing = {(m.upper(), path.removeprefix("/api/v1")) for path, item in app.openapi()["paths"].items() for m in item}
     assert existing & set(OPERATIONS) == {key for key, op in OPERATIONS.items() if op["x-phase"] in ("C2", "C3")}
+
+
+def test_recording_is_bound_to_its_sidecar_and_the_server_owns_the_session():
+    schemas = SPEC["components"]["schemas"]
+    recording = schemas["RecordingInput"]
+    assert "sidecar" in recording["required"] and "capture_session_id" not in recording["properties"]
+    assert {"capture_session_id", "pending_uploads"} <= set(schemas["Recording"]["required"])
+    upload = Draft202012Validator(
+        schemas["UploadSessionInput"] | {"properties": schemas["UploadSessionInput"]["properties"] | {"sha256": {"type": "string"}}})
+    video = {"kind": "video", "mime_type": "video/mp4", "size_bytes": 300_000_000, "sha256": "0" * 64}
+    assert upload.is_valid(video) and not upload.is_valid(video | {"mime_type": "application/x-ndjson"})
+    assert not upload.is_valid(video | {"kind": "sidecar", "mime_type": "application/x-ndjson"})  # above the sidecar maximum
+    assert upload.is_valid({"kind": "sidecar", "mime_type": "application/x-ndjson", "size_bytes": 1000, "sha256": "0" * 64})

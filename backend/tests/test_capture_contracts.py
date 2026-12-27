@@ -14,7 +14,7 @@ from domains.capture.contracts import (
     SIGNED_TYPES, TEST_PUBLIC_KEY, ContractError, build_envelope, canonical_bytes, missing_cooldowns, open_envelope,
     parse_canonical, require_production_key, semantic_issues, specification_conflicts,
 )
-from domains.capture.schemas import DIRECTORY, document_issues
+from domains.capture.schemas import DIRECTORY, document_issues, sidecar_issues
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMAS = ROOT / "packages/json-schemas/capture"
@@ -219,3 +219,39 @@ def test_profile_must_match_the_specification(key, value, conflict):
     assert specification_conflicts(profile, {key: {"requirement": "required", "value": value}}) == ([key] if conflict else [])
     assert specification_conflicts(profile, {key: {"requirement": "not_applicable", "value": value}}) == []
     assert specification_conflicts(profile, {key: {"requirement": "optional", "value": None}}) == []
+
+
+# ------------------------------------------------------------------------------------------------- C4 preparation: sidecar
+SIDECAR = (SCHEMAS / "examples/recording-sidecar.jsonl").read_bytes().splitlines(keepends=True)
+
+
+def sidecar(index, **changes):
+    """The example with one line changed."""
+    line = json.dumps(json.loads(SIDECAR[index]) | changes).encode() + b"\n"
+    return [*SIDECAR[:index], line, *SIDECAR[index + 1:]]
+
+
+def test_sidecar_example_is_valid_whole_cut_off_or_torn():
+    assert sidecar_issues(SIDECAR) == []
+    assert sidecar_issues(SIDECAR[:-1]) == []
+    assert sidecar_issues([*SIDECAR[:4], SIDECAR[4][:10]]) == []
+
+
+@pytest.mark.parametrize("lines,path,rule", [
+    ([], "/1", "header_not_first"),
+    (SIDECAR[1:], "/1", "header_not_first"),
+    ([SIDECAR[0], *SIDECAR], "/2", "header_not_first"),
+    ([*SIDECAR, SIDECAR[5]], "/9", "line_after_end"),
+    ([*SIDECAR[:4], *SIDECAR[5:]], "/6", "frame_index_gap"),
+    (sidecar(1, t_us=5), "/2", "first_frame_not_zero"),
+    (sidecar(4, pts_us=0), "/5", "time_not_increasing"),
+    ([*SIDECAR[:3], SIDECAR[2]], "/4", "time_not_increasing"),
+    (sidecar(0, imu=False), "/3", "imu_not_declared"),
+    (sidecar(7, frames=4), "/8", "frame_count_mismatch"),
+    (sidecar(1, exposure_us=0), "/2/exposure_us", "anyOf"),
+    (sidecar(5, reason="low_quality"), "/6/reason", "enum"),
+    (sidecar(1, latitude=1), "/2/", "additionalProperties"),
+    ([SIDECAR[0], b"{\n"], "/2", "json"),
+])
+def test_sidecar_rules(lines, path, rule):
+    assert sidecar_issues(lines) == [{"path": path, "rule": rule}]

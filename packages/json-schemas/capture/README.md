@@ -7,6 +7,7 @@
 | `prompt-catalog.schema.json` | EN/ID guidance templates | signed |
 | `qa-policy.schema.json` | Automated QA gates and routing | never |
 | `recording-event-log.schema.json` | Event batches from the device | app → server |
+| `recording-sidecar.schema.json` | One line of the frame, loss and motion file ([rules](RECORDING_SIDECAR.md)) | app → server |
 | `task-bundle-manifest.schema.json` | Exact versions allowed for one reservation | signed |
 | `signed-artifact.schema.json` | Ed25519 envelope | yes |
 | `common.schema.json` | Shared definitions | – |

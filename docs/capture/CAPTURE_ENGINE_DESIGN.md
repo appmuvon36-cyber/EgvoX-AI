@@ -487,7 +487,7 @@ M-1 to M-3 and M-5 can only be prevented during recording. That makes §11.3 the
 - accelerometer and gyroscope samples on the same monotonic clock, when the profile sets `sensors.imu`. Profiles for tasks
   that need movement coverage should set it.
 
-This goes in a sidecar file that is uploaded with the video, hashed, and treated as untrusted. The server measures the
+This goes in a sidecar file ([format](../../packages/json-schemas/capture/RECORDING_SIDECAR.md)) that is uploaded with the video, hashed, and treated as untrusted. The server measures the
 frame timestamps in the file itself and reports any difference. No GPS data is stored.
 
 **C6 adds a hand requirement**, separate from `required_objects`, because hands need more than present or absent:

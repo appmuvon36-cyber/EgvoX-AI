@@ -1,0 +1,309 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.egvox.com/capture/1.0/recording-sidecar.schema.json",
+  "title": "Recording sidecar line",
+  "description": "One line of the JSON Lines file recorded next to the video (see RECORDING_SIDECAR.md). Untrusted device evidence, never an acceptance decision. Closed objects keep out GPS coordinates and free text.",
+  "type": "object",
+  "required": [
+    "type"
+  ],
+  "properties": {
+    "type": {
+      "enum": [
+        "header",
+        "frame",
+        "drop",
+        "imu",
+        "end"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "header"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/header"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "frame"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/frame"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "drop"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/drop"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "imu"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/imu"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "end"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/end"
+      }
+    }
+  ],
+  "$defs": {
+    "header": {
+      "description": "First line of the file, exactly once.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "schema_version",
+        "artifact_type",
+        "client_recording_id",
+        "profile_version_id",
+        "source",
+        "started_at",
+        "clock_aligned",
+        "imu"
+      ],
+      "properties": {
+        "type": {
+          "const": "header"
+        },
+        "schema_version": {
+          "$ref": "common.schema.json#/$defs/schemaVersion"
+        },
+        "artifact_type": {
+          "const": "recording_sidecar"
+        },
+        "client_recording_id": {
+          "$ref": "common.schema.json#/$defs/uuid"
+        },
+        "profile_version_id": {
+          "$ref": "common.schema.json#/$defs/uuid"
+        },
+        "source": {
+          "const": "device_advisory"
+        },
+        "started_at": {
+          "$ref": "common.schema.json#/$defs/utcTimestamp"
+        },
+        "clock_aligned": {
+          "type": "boolean",
+          "description": "True when camera timestamps and the monotonic clock share one time base. False when the app converted them with a measured offset (Android SENSOR_INFO_TIMESTAMP_SOURCE_UNKNOWN)."
+        },
+        "imu": {
+          "type": "boolean",
+          "description": "True when the profile sets sensors.imu and the device delivers both sensors."
+        }
+      }
+    },
+    "frame": {
+      "description": "One frame that was written to the video.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "n",
+        "t_us",
+        "pts_us",
+        "exposure_us"
+      ],
+      "properties": {
+        "type": {
+          "const": "frame"
+        },
+        "n": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt",
+          "description": "Index of the frame in the video file, from 0 without gaps."
+        },
+        "t_us": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt",
+          "description": "Capture time on the recording clock."
+        },
+        "pts_us": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt",
+          "description": "Presentation time written to the video file."
+        },
+        "exposure_us": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/positiveInt"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when the device does not report it. Never 0 or an estimate."
+        }
+      }
+    },
+    "drop": {
+      "description": "Frames that the platform or the app reported as lost. Gaps without a report are not written; the server measures them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "t_us",
+        "count",
+        "reason"
+      ],
+      "properties": {
+        "type": {
+          "const": "drop"
+        },
+        "t_us": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt"
+        },
+        "count": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/positiveInt"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when the platform reports a loss without a number."
+        },
+        "reason": {
+          "enum": [
+            "late",
+            "out_of_buffers",
+            "discontinuity",
+            "encoder_backpressure",
+            "capture_failed",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "imu": {
+      "description": "Accelerometer in micrometres per second squared, gyroscope in microradians per second.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "sensor",
+        "samples"
+      ],
+      "properties": {
+        "type": {
+          "const": "imu"
+        },
+        "sensor": {
+          "enum": [
+            "accelerometer",
+            "gyroscope"
+          ]
+        },
+        "samples": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "$ref": "common.schema.json#/$defs/nonNegativeInt"
+              },
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            ],
+            "items": false,
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "[t_us, x, y, z]"
+          }
+        }
+      }
+    },
+    "end": {
+      "description": "Last line. A file without it was cut off and stays readable.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "frames",
+        "duration_ms",
+        "closed"
+      ],
+      "properties": {
+        "type": {
+          "const": "end"
+        },
+        "frames": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt"
+        },
+        "duration_ms": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt"
+        },
+        "closed": {
+          "enum": [
+            "normal",
+            "recovered"
+          ],
+          "description": "recovered: written after an app restart from the lines that survived."
+        }
+      }
+    }
+  }
+}
