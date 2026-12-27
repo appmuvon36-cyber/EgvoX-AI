@@ -49,11 +49,11 @@ Code:
 
 ## 3. Findings in shared code that Capture will reuse
 
-F0 was fixed by the owner on 2026-12-27; the old `postgres` password still has to be rotated. There are no media versions and no media jobs in the hosted database today, so F1–F8 have not affected real recordings.
+F0 was fixed by the owner on 2026-12-27. The owner also reports resetting the old `postgres` password that day. There are no media versions and no media jobs in the hosted database today, so F1–F8 have not affected real recordings.
 
 | ID | Severity | Finding | Evidence | Needed before |
 |---|---|---|---|---|
-| F0 | High (fixed) | **Until 2026-12-27 18:05 UTC the production API logged in to the database as `postgres`, not `egvox_app`.** Requests still switch to an RLS-bound role, but any flaw that lets an attacker undo that switch, or read `DATABASE_URL`, gives full access to all data, including the ledger. `DEPLOYMENT_RAILWAY.md` says it connects as `egvox_app` | Hosted `pg_stat_activity`: every `egvox-*` connection, API and workers, uses `postgres`, which has BYPASSRLS; none use `egvox_app`. Seen twice on 2026-12-27. After the owner's change and redeploy, all five `egvox-*` connections use `egvox_app`, with no database errors logged in the first six minutes | Password rotation: now (owner) |
+| F0 | High (fixed) | **Until 2026-12-27 18:05 UTC the production API logged in to the database as `postgres`, not `egvox_app`.** Requests still switch to an RLS-bound role, but any flaw that lets an attacker undo that switch, or read `DATABASE_URL`, gives full access to all data, including the ledger. `DEPLOYMENT_RAILWAY.md` says it connects as `egvox_app` | Hosted `pg_stat_activity`: every `egvox-*` connection, API and workers, uses `postgres`, which has BYPASSRLS; none use `egvox_app`. Seen twice on 2026-12-27. After the owner's change and redeploy, all five `egvox-*` connections use `egvox_app`, with no database errors logged in the first six minutes | Done |
 | F1 | High | **Videos over 100 MB cannot pass the malware scan.** The scanner service sets no size options, and ClamAV's default stream limit is 100 MB. Raising only that limit is worse: larger files are skipped and reported clean | Local ClamAV 1.5.5 with default limits, using our own client: 90 MB clean, 110 MB failed. With only `StreamMaxLength` raised, 110 MB **containing a test signature** returned clean. The production scanner itself was not tested. ClamAV documents a hard 2 GB file limit; our bucket allows 5 GiB | C5 |
 | F2 | High | **The media parser runs next to every server secret.** `ffprobe` processes hostile files inside the API container and inherits its environment, including the service-role key and `DATABASE_URL` | A stub `ffprobe` could read a dummy secret set in the parent | C5 |
 | F3 | High | **One temporary storage error strands a recording.** The version moves to `technical_validation` first; the retry sees that status, does nothing and marks the job succeeded. Admin revalidation refuses that status too | Reproduced with fakes: attempt 1 failed, attempt 2 "succeeded" without reading the file | C5 |
@@ -160,7 +160,7 @@ Two corrections to `CAPTURE_ENGINEERING_SPEC.md`:
 
 ## 5. Order of work
 
-1. Now: the owner rotates the `postgres` password, which was in `DATABASE_URL` until 2026-12-27. The rest of F0 is done.
+1. Done on 2026-12-27: F0, including the `postgres` password reset (reported by the owner).
 2. Before C2 closes: SEC-API-1 to 4, SEC-DB-1, SEC-DB-7, SEC-APP-1, 2 and 7.
 3. Before C5 accepts any real upload: fix F1–F8.
 4. Before the Rust service is created: SEC-WK-1 to 3.
