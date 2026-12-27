@@ -64,7 +64,8 @@ def test_specified_error_codes_are_used():
 def test_consent_comes_before_the_bundle_and_carries_its_text_sources():
     task, summary = (SPEC["components"]["schemas"][name] for name in ("Task", "TaskSummary"))
     assert set(summary["required"]) <= set(task["required"]) and "reservation" in summary["required"]
-    assert all(task["properties"][key] == value for key, value in summary["properties"].items())
+    assert all(task["properties"][key] == value for key, value in summary["properties"].items()
+               if key != "reservation")  # the detail also explains an ended reservation
     assert {"sop", "consent", "ineligible_reasons", "purpose"} <= set(task["required"])
     assert "capture_acknowledgement_required" in OPERATIONS[("GET", "/capture/tasks/{id}/bundle")]["responses"]["409"]["x-error-codes"]
     assert "consent_outdated" in OPERATIONS[("POST", "/capture/tasks/{id}/consent")]["responses"]["409"]["x-error-codes"]

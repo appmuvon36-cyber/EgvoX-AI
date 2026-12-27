@@ -811,6 +811,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      description: Only a HELD reservation can be released, from any registered phone of the contributor. Releasing it again returns
+        the same result. Any other state returns 409 reservation_expired; reload the task for the actual state.
   /capture/tasks/{id}/bundle:
     get:
       operationId: getCaptureTaskBundle
@@ -2586,7 +2588,8 @@ components:
           anyOf:
           - $ref: '#/components/schemas/Reservation'
           - type: 'null'
-          description: The actor's own reservation in state HELD or ACTIVE, otherwise null.
+          description: The actor's latest reservation in any state, so that the app can explain one that expired or was revoked. null
+            when there is none or the actor released it (RELEASED_BY_USER). The task list only carries HELD and ACTIVE.
         purpose:
           $ref: '#/components/schemas/LocalizedText'
         steps:
