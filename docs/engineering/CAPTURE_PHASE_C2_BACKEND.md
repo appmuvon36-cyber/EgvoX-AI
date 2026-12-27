@@ -75,6 +75,10 @@ C3 backend: signed profiles, tasks, the rights gate and reservations. OD-C5 and 
 - GitHub Actions run 52150446319 on `ab07091`: all six jobs passed, with 747 pgTAP checks in 42 files and 439 pytest tests. The
   first run failed because five of the skipped files could not insert `auth.mfa_factors` rows in a real Supabase stack. Only their
   fixtures were changed.
-- Production database: the migration is **not applied yet**. The owner authorized Capture migrations on 2026-12-27, but the
-  Supabase connector asked for a confirmation that was not answered. A read-only check afterwards found no `capture_devices` table.
-- Railway: not deployed. `egvox-api` still runs `adca9fc`. Deploy only after the migration, with the owner's authorization.
+- Production database: applied on 2026-12-27 (UTC). The Supabase connector's confirmation never reached the owner, so the owner
+  ran the file in the SQL Editor. Afterwards the functions, columns, constraints, indexes, policies, triggers and API grants had
+  the same fingerprints as a clean local build of the 47 migrations. RLS is on, `anon` and `authenticated` have no access, and
+  only `super_admin` has `capture.device.manage`. The history row `20261228000100` holds the exact file (same MD5).
+- Supabase security advisor: nothing about the C2 objects. It still lists three older tables with RLS and no policy, and leaked
+  password protection being off.
+- Railway: not deployed. `egvox-api` still runs `adca9fc`. Deploy only with the owner's authorization.
