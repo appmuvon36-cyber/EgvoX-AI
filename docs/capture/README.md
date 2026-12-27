@@ -15,6 +15,7 @@ EgvoX platform as the Marketplace: one account, one Supabase database, one FastA
 | [../../packages/api-contracts/capture](../../packages/api-contracts/capture/openapi-c2-c5.draft.yaml) | OpenAPI draft for C2–C5 |
 | [CAPTURE_UI_UX_SPEC.md](CAPTURE_UI_UX_SPEC.md) | Visual language, anti-AI-slop rules, gradient rules, screens A–L |
 | [CAPTURE_SCREEN_STATES.md](CAPTURE_SCREEN_STATES.md) | Screen flow, states, copy keys, contract-to-text mapping, findings on the UI spec |
+| [CAPTURE_ADMIN_CONSOLE.md](CAPTURE_ADMIN_CONSOLE.md) | Web console screens for Capture tasks, recording profiles and minimum age: fields, states, EN/ID copy |
 | [CAPTURE_ENGINE_DESIGN.md](CAPTURE_ENGINE_DESIGN.md) | Design for review: on-device engine, workflow, annotation proposals, automated QA evidence (C6–C10) |
 | [CAPTURE_EVALUATION_PROTOCOL.md](CAPTURE_EVALUATION_PROTOCOL.md) | Rules for team test recordings on physical phones (OD-C1, allowed 2026-12-27) |
 | [AGENTS_CAPTURE.md](AGENTS_CAPTURE.md) | Implementation rules for Capture (adds to root AGENTS.md) |
