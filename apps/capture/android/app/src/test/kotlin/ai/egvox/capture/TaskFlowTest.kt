@@ -119,6 +119,14 @@ class TaskFlowTest {
     }
 
     @Test
+    fun `prohibited scenes can be read before taking the task`() {
+        signIn()
+        openTask()
+        compose.onNodeWithText(text(R.string.task_section_prohibited)).performScrollTo().performClick()
+        waitFor("Test document capture_prohibited_scenes")
+    }
+
+    @Test
     fun `without published documents there is nothing to agree to`() {
         tasks.reserve()
         tasks.legalPublished = false

@@ -219,10 +219,16 @@ fun largeText(): Boolean = LocalDensity.current.fontScale >= 1.5f
 
 /** A label with its value or status: side by side, or below each other when the text is large. */
 @Composable
-fun LabelledRow(label: String, modifier: Modifier = Modifier, value: @Composable () -> Unit) {
+fun LabelledRow(
+    label: String,
+    modifier: Modifier = Modifier,
+    detail: (@Composable () -> Unit)? = null,
+    value: @Composable () -> Unit,
+) {
     if (largeText()) {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Xs)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
+            detail?.invoke()
             value()
         }
     } else {
@@ -231,7 +237,10 @@ fun LabelledRow(label: String, modifier: Modifier = Modifier, value: @Composable
             horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Xs)) {
+                Text(label, style = MaterialTheme.typography.bodyLarge)
+                detail?.invoke()
+            }
             value()
         }
     }
