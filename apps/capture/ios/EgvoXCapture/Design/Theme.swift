@@ -61,6 +61,7 @@ struct Icon: View {
         case show = "eye", hide = "eye-off", account = "user-round", close = "x", alert = "triangle-alert"
         case phone = "smartphone", external = "external-link"
         case pending = "clock", success = "circle-check"
+        case back = "chevron-left", expand = "chevron-down", check, unchecked = "square", checked = "square-check"
     }
 
     @ScaledMetric(relativeTo: .body) private var size = CaptureTokens.Size.icon

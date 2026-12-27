@@ -1,0 +1,72 @@
+import CaptureCore
+import Foundation
+
+/// Locale-aware text for task data. Amounts and volumes are shown exactly as the server sent them.
+extension LanguageSettings {
+    var code: String { current.rawValue }
+
+    func number(_ value: Decimal, digits: Int = 2) -> String {
+        value.formatted(.number.precision(.fractionLength(0...digits)).locale(current.locale))
+    }
+
+    /// The platform stores every currency in hundredths. Rupiah has no visible fraction.
+    func money(_ reward: Reward) -> String {
+        let digits = reward.currency == "IDR" ? 0 : 2
+        return (Decimal(reward.grossMinor) / 100).formatted(.currency(code: reward.currency).precision(.fractionLength(digits)).locale(current.locale))
+    }
+
+    func volume(_ reward: Reward) -> String {
+        let volume = number(Decimal(reward.volumeMilli) / 1000, digits: 3)
+        return reward.basis.map { callAsFunction(.taskRewardBasis, callAsFunction($0.label), volume) } ?? volume
+    }
+
+    func duration(of task: TaskSummary) -> String {
+        let minimum = number(Decimal(task.minDurationMS) / 60_000), maximum = number(Decimal(task.maxDurationMS) / 60_000)
+        return minimum == maximum ? callAsFunction(.taskDurationExact, minimum) : callAsFunction(.taskDurationRange, minimum, maximum)
+    }
+
+    func places(_ task: TaskSummary) -> String { task.allowedCountries.map(country).formatted(.list(type: .and).locale(current.locale)) }
+    func country(_ code: String) -> String { current.locale.localizedString(forRegionCode: code) ?? code }
+
+    func dateTime(_ date: Date) -> String { date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: current.locale)) }
+
+    /// Seconds appear only in the last minute.
+    func remaining(until end: Date, from now: Date) -> String {
+        let seconds = max(0, end.timeIntervalSince(now))
+        let units: Set<Duration.UnitsFormatStyle.Unit> = seconds < 60 ? [.seconds] : [.days, .hours, .minutes]
+        return Duration.seconds(seconds.rounded(.down)).formatted(
+            .units(allowed: units, width: .wide, maximumUnitCount: 2, fractionalPart: .hide(rounded: .down)).locale(current.locale))
+    }
+
+    func bytes(_ count: Int64) -> String { count.formatted(.byteCount(style: .file).locale(current.locale)) }
+}
+
+extension Mounting {
+    var label: CaptureStringKey {
+        switch self {
+        case .head: .taskEquipmentHeadstrap
+        case .chest: .taskMountChest
+        case .glasses: .taskMountGlasses
+        case .handheld: .taskMountHandheld
+        case .other: .taskMountOther
+        }
+    }
+}
+
+private extension Reward.Basis {
+    var label: CaptureStringKey {
+        switch self {
+        case .fixed: .rewardBasisFixed
+        case .hourly: .rewardBasisHourly
+        case .acceptedVideoHour: .rewardBasisAcceptedVideoHour
+        case .session: .rewardBasisSession
+        case .task: .rewardBasisTask
+        case .frame: .rewardBasisFrame
+        case .clip: .rewardBasisClip
+        case .annotationUnit: .rewardBasisAnnotationUnit
+        case .qaUnit: .rewardBasisQaUnit
+        case .project: .rewardBasisProject
+        case .milestone: .rewardBasisMilestone
+        }
+    }
+}

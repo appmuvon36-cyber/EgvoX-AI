@@ -16,13 +16,15 @@
 		DBA9C12DDB2CEE17AD5A75A7 /* EgvoXCaptureTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = EgvoXCaptureTests; sourceTree = "<group>"; };
 		2562E5CE13ABF254A2442793 /* EgvoXCaptureUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EgvoXCaptureUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		0250DE597394DE7669A4DAD0 /* EgvoXCaptureUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = EgvoXCaptureUITests; sourceTree = "<group>"; };
+		5A6E1D2C9B3F4A7081C2D3E4 /* signing-keys.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "signing-keys.json"; path = "../../../packages/json-schemas/capture/signing-keys.json"; sourceTree = "<group>"; };
+		6B7F2E3DAC405B8192D3E4F5 /* signing-keys.json in Resources */ = {isa = PBXBuildFile; fileRef = 5A6E1D2C9B3F4A7081C2D3E4 /* signing-keys.json */; };
 		593616DE15330C0FB2D55E55 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 		2245023265AE4CF87D02C8B6 /* Config */ = {isa = PBXGroup; children = (593616DE15330C0FB2D55E55 /* Base.xcconfig */, ); path = Config; sourceTree = "<group>"; };
 		86024CAD1E83101D97359D73 /* Products */ = {isa = PBXGroup; children = (3609562B63BC020253022E86, F7DFC81F031BC6B3329C5930, 2562E5CE13ABF254A2442793, ); name = Products; sourceTree = "<group>"; };
-		FAD58DE7366495DB4650CFEF = {isa = PBXGroup; children = (2245023265AE4CF87D02C8B6, 7739F617960B4ACB61009A57, DBA9C12DDB2CEE17AD5A75A7, 0250DE597394DE7669A4DAD0, 86024CAD1E83101D97359D73, ); sourceTree = "<group>"; };
+		FAD58DE7366495DB4650CFEF = {isa = PBXGroup; children = (5A6E1D2C9B3F4A7081C2D3E4, 2245023265AE4CF87D02C8B6, 7739F617960B4ACB61009A57, DBA9C12DDB2CEE17AD5A75A7, 0250DE597394DE7669A4DAD0, 86024CAD1E83101D97359D73, ); sourceTree = "<group>"; };
 		F13F7DDE04FD7479804A6F84 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		076A6BB9CD10281FE680A89C = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (C9F9D7DD806CF4122041837A, ); runOnlyForDeploymentPostprocessing = 0; };
-		44C0D68CF7BE15721F04CA9B = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		44C0D68CF7BE15721F04CA9B = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (6B7F2E3DAC405B8192D3E4F5, ); runOnlyForDeploymentPostprocessing = 0; };
 		B8FB25E7543F91E8233B9E19 /* EgvoXCapture */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 9ED690FC21C97A8DAAB4D702;

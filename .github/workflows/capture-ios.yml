@@ -11,6 +11,8 @@ on:
       - '!packages/design-system/capture/assets/**'
       - '!packages/design-system/**/*.md'
       - packages/json-schemas/capture/test-vectors/**
+      - packages/json-schemas/capture/examples/**
+      - packages/json-schemas/capture/signing-keys.json
       - .github/workflows/capture-ios.yml
   workflow_dispatch:
 
@@ -43,7 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Generated tokens and strings are current
-        run: node ../../../packages/design-system/capture/generate.mjs --phase C2 --platform ios --check
+        run: node ../../../packages/design-system/capture/generate.mjs --phase C3 --platform ios --check
       - name: CaptureCore tests with CryptoKit (signature vectors)
         run: swift test --package-path CaptureCore
       - name: App and UI tests
@@ -79,5 +81,5 @@ jobs:
         run: |
           app=build/Build/Products/Release-iphoneos/EgvoXCapture.app
           test -f "$app/EgvoXCapture"
-          if grep -raqE 'service_role|BEGIN [A-Z ]*PRIVATE KEY|sb_secret_[A-Za-z0-9]|cap-000000-00|d75a980182b10ab7' "$app"; then echo "Forbidden content in the bundle"; exit 1; fi
+          if grep -raqE 'service_role|BEGIN [A-Z ]*PRIVATE KEY|sb_secret_[A-Za-z0-9]|cap-000000-00|d75a980182b10ab7|EGVOX_TEST_' "$app"; then echo "Forbidden content in the bundle"; exit 1; fi
           if plutil -extract NSAppTransportSecurity xml1 -o - "$app/Info.plist" >/dev/null 2>&1; then echo "Transport security exception in a release build"; exit 1; fi

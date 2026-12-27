@@ -12,7 +12,9 @@ final class ContributorFlowTests: XCTestCase {
         continueAfterFailure = false
         server = try StubServer()
         app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(en)"]
+        app.launchArguments = ["-AppleLanguages", "(en)", "-headstrap-tutorial-seen", "NO"]
+        app.launchEnvironment = ["EGVOX_TEST_SIGNING_KEYS": TaskFixture.signingKeys, "EGVOX_TEST_CAMERA": "1"]
+        app.resetAuthorizationStatus(for: .camera)
         app.launch()
         // The Keychain keeps the session of an earlier test.
         if app.buttons["Open profile and settings"].waitForExistence(timeout: 5) { signOut() }
@@ -60,7 +62,7 @@ final class ContributorFlowTests: XCTestCase {
         signIn()
         see("Under review")
         capture("2-home")
-        for (tab, name) in [("Tasks", "3-tasks"), ("Record", "4-record"), ("Production", "5-production"), ("Earnings", "6-earnings")] {
+        for (tab, name) in [("Production", "5-production"), ("Earnings", "6-earnings")] {
             // XCTest also lists the parts inside an element, with the same label.
             app.buttons[tab].firstMatch.tap()
             see("Not available in this version")
@@ -90,6 +92,133 @@ final class ContributorFlowTests: XCTestCase {
         app.terminate()
         app.launch()
         see("Under review")
+        signOut()
+    }
+
+    private func openTask() {
+        app.buttons["Tasks"].firstMatch.tap()
+        see(TaskFixture.title)
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", TaskFixture.title)).firstMatch.tap()
+        see("Task details")
+    }
+
+    private func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.buttons[label].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "No button: \(label)\n\(app.debugDescription.prefix(6000))", file: file, line: line)
+        for _ in 0..<12 where !button.isHittable { app.swipeUp() }
+        button.tap()
+    }
+
+    /// The boxes are toggles to assistive technology; XCTest may list them as switches or buttons.
+    private func check(_ label: String) {
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND (elementType == %d OR elementType == %d)", label,
+                                                                        XCUIElement.ElementType.switch.rawValue, XCUIElement.ElementType.button.rawValue)).firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "No box: \(label)\n\(app.debugDescription.prefix(6000))")
+        for _ in 0..<12 where !box.isHittable { app.swipeUp() }
+        box.tap()
+    }
+
+    func testReserveAgreeAndPrepare() throws {
+        signIn()
+        see("Under review")
+        app.buttons["Record"].firstMatch.tap()
+        see("Take a task before you record")
+        capture("20-record-no-task")
+        app.buttons["Tasks"].firstMatch.tap()
+        see(TaskFixture.title)
+        capture("21-tasks")
+        openTask()
+        see("Fold the towel so that both hands stay visible.")
+        capture("22-task")
+
+        server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(reservation: "HELD"))
+        server.reply("GET /api/v1/capture/tasks", 200, TaskFixture.list(reservation: "HELD"))
+        tap("Take task")
+        see("Reserved for")
+        capture("23-reserved")
+
+        tap("Prepare recording")
+        see("Do not record people who have not given consent.")
+        capture("24-consent")
+        XCTAssertFalse(app.buttons["Agree and continue"].isEnabled)
+        check("I have read and agree to these rules and documents.")
+        XCTAssertFalse(app.buttons["Agree and continue"].isEnabled)
+        check("I am at least 99 years old.")
+        XCTAssertTrue(app.buttons["Agree and continue"].isEnabled)
+        capture("25-consent-checked")
+        server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(reservation: "HELD", accepted: true))
+        tap("Agree and continue")
+
+        see("This phone can record this task.")
+        capture("26-phone-check")
+        tap("Continue")
+        see("Step 1 of 3")
+        capture("27-headstrap")
+        tap("Skip tutorial")
+        see("uses the camera only while")
+        capture("28-camera-permission")
+        tap("Not now")
+        see("Recording is not available in this version of the app.")
+        capture("29-preflight")
+        app.buttons["Back"].tap()
+        app.buttons["Back"].tap()
+        app.buttons["Home"].firstMatch.tap()
+        see("Active task")
+        capture("30-home-active")
+        signOut()
+    }
+
+    func testTaskThatCannotBeTakenSaysWhy() throws {
+        server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(reasons: ["identity_not_verified", "a_new_reason"]))
+        signIn()
+        see("Under review")
+        openTask()
+        see("Finish your identity verification.")
+        XCTAssertFalse(app.buttons["Take task"].isEnabled)
+        capture("31-ineligible")
+        app.buttons["Back"].tap()
+
+        server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(legal: false))
+        openTask()
+        see("Country rules are not available yet")
+        XCTAssertFalse(app.buttons["Take task"].isEnabled)
+        capture("32-rules-missing")
+        app.buttons["Back"].tap()
+        signOut()
+    }
+
+    func testUnsignedInstructionsStopTheTask() throws {
+        server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(reservation: "HELD", accepted: true))
+        server.reply(TaskFixture.bundleRoute, 200, TaskFixture.bundle(tampered: true))
+        signIn()
+        see("Under review")
+        openTask()
+        tap("Prepare recording")
+        see("The recording instructions could not be verified. Download them again.")
+        XCTAssertFalse(app.buttons["Continue"].exists)
+        capture("33-signature-refused")
+        app.buttons["Back"].tap()
+        app.buttons["Back"].tap()
+        signOut()
+    }
+
+    func testRegisteredPhoneOpensOffline() throws {
+        server.reply("GET /api/v1/capture/tasks", 200, TaskFixture.list(reservation: "HELD"))
+        server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(reservation: "HELD"))
+        signIn()
+        see("Under review")
+        openTask()
+        see("Reserved for")
+        app.terminate()
+        server.setOffline(true)
+        app.launch()
+        openTask()
+        see("You are offline")
+        see("Connect to the internet to check that this task is still open.")
+        XCTAssertFalse(app.buttons["Release reservation"].isEnabled)
+        capture("34-offline")
+        server.setOffline(false)
+        app.buttons["Back"].tap()
         signOut()
     }
 
@@ -161,6 +290,22 @@ final class ContributorFlowTests: XCTestCase {
         see("Other phone")
         findings += try audit("account")
         app.buttons["Close"].tap()
+        app.buttons["Tasks"].firstMatch.tap()
+        if !app.staticTexts["Category"].waitForExistence(timeout: 5) { app.buttons["Tasks"].firstMatch.tap() }
+        see(TaskFixture.title)
+        findings += try audit("tasks")
+        app.buttons["Tasks"].firstMatch.tap()
+        server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(reservation: "HELD"))
+        openTask()
+        see("Reserved for")
+        findings += try audit("task")
+        tap("Prepare recording")
+        if !app.staticTexts["People nearby"].waitForExistence(timeout: 5) { tap("Prepare recording") }
+        see("Do not record people who have not given consent.")
+        findings += try audit("consent")
+        app.buttons["Back"].tap()
+        if !app.buttons["Prepare recording"].waitForExistence(timeout: 5) { app.buttons["Back"].tap() }
+        app.buttons["Back"].tap()
         signOut()
         XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
     }
@@ -181,6 +326,9 @@ final class ContributorFlowTests: XCTestCase {
         see("Other phone")
         capture("14-account-dark-large")
         app.buttons["Close"].tap()
+        openTask()
+        capture("15-task-dark-large")
+        app.buttons["Back"].tap()
         signOut()
     }
 }

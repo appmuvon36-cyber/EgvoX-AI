@@ -32,4 +32,5 @@ final class LanguageSettings {
 
     func callAsFunction(_ key: CaptureStringKey) -> String { current.text(key) }
     func callAsFunction(_ key: CaptureStringKey, _ argument: String) -> String { current.text(key, argument) }
+    func callAsFunction(_ key: CaptureStringKey, _ first: String, _ second: String) -> String { current.text(key, first, second) }
 }

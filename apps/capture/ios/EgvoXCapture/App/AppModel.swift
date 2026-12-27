@@ -19,6 +19,8 @@ final class AppModel {
     private(set) var phase: Phase = .launching
     private(set) var email = ""
     private(set) var services: AppServices?
+    /// Tasks of the signed-in contributor on this phone. Set while the phase is `ready`.
+    private(set) var tasks: TaskRepository?
     private var userID: String?
     private var isEndingSession = false
 
@@ -80,6 +82,9 @@ final class AppModel {
         switch state {
         case .signedOut:
             let expired = userID != nil && !isEndingSession
+            // Closed first, so an answer still on its way cannot be saved for the next account.
+            await tasks?.close()
+            tasks = nil
             await services.database.wipe()
             isEndingSession = false
             userID = nil
@@ -98,19 +103,34 @@ final class AppModel {
 
     private func register(_ services: AppServices) async {
         guard phase != .registering, let user = userID else { return }
-        phase = .registering
+        // A phone that was registered before opens at once, also offline. Registration then runs in the background.
+        let saved = (try? await services.database.cached(Self.deviceKey))?.data
+        guard userID == user else { return }
+        if let id = saved.flatMap({ UUID(uuidString: String(decoding: $0, as: UTF8.self)) }) { open(id, services) } else { phase = .registering }
         let next: Phase
         do {
             let device = try await services.api.register(try DeviceProfile.registration(keychain: services.keychain))
-            next = .ready(deviceID: device.id)
+            guard let id = UUID(uuidString: device.id) else { throw APIError.invalidResponse(requestID: nil) }
+            guard userID == user else { return }
+            try? await services.database.cache(Data(device.id.utf8), for: Self.deviceKey)
+            if phase == .registering { open(id, services) }
+            await recordThermalState()
+            return
         } catch APIError.deviceRevoked {
             next = .deviceRevoked
         } catch {
             next = .registrationFailed(error as? APIError ?? .invalidResponse(requestID: nil))
         }
         // The session may have ended, or belong to someone else, by now.
-        guard userID == user, phase == .registering else { return }
+        guard userID == user, phase == .registering || next == .deviceRevoked else { return }
         phase = next
-        await recordThermalState()
+    }
+
+    private static let deviceKey = "device"
+
+    private func open(_ device: UUID, _ services: AppServices) {
+        let api = CaptureAPI(api: services.api, deviceID: device) { try await DeviceProfile.registration(keychain: services.keychain) }
+        tasks = TaskRepository(api: api, deviceID: device, cache: services.database)
+        phase = .ready(deviceID: device.uuidString.lowercased())
     }
 }

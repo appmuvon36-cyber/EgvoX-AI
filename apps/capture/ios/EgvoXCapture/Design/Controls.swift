@@ -133,3 +133,100 @@ struct StatusScreen<Actions: View>: View {
         .background(palette.surfaceBase)
     }
 }
+
+/// A neutral or cautionary message with a title.
+struct Notice: View {
+    enum Kind { case information, warning }
+
+    let kind: Kind
+    let title: String?
+    let message: String
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Space.sm) {
+            Icon(kind == .warning ? .alert : .pending)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                if let title { Text(title).textStyle(.label) }
+                Text(message).textStyle(.bodySmall)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(kind == .warning ? palette.warningText : palette.infoText)
+        .padding(Space.md)
+        .background(kind == .warning ? palette.warningSurface : palette.infoSurface, in: shape)
+        .overlay { shape.strokeBorder(kind == .warning ? palette.warningBorder : palette.infoBorder, lineWidth: 1) }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: CaptureTokens.Radius.control) }
+}
+
+/// A screen with a header, scrolling content and actions. The actions stay at the bottom, except at large text sizes, where
+/// they follow the content so that they do not cover it.
+struct ActionScreen<Content: View, Actions: View>: View {
+    let title: CaptureStringKey
+    let onBack: () -> Void
+    @ViewBuilder let content: Content
+    @ViewBuilder let actions: Actions
+    @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScreenHeader(title: title, onBack: onBack) {}
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.md) {
+                    content
+                    if typeSize.isAccessibilitySize { VStack(spacing: Space.sm) { actions } }
+                }
+                .padding(Space.lg)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !typeSize.isAccessibilitySize {
+                VStack(spacing: Space.sm) { actions }
+                    .padding(.horizontal, Space.lg)
+                    .padding(.vertical, Space.md)
+                    .frame(maxWidth: .infinity)
+                    .background(palette.surfaceCard.ignoresSafeArea(edges: .bottom))
+            }
+        }
+        .background(palette.surfaceBase)
+        .accessibilityAction(.escape, onBack)
+    }
+}
+
+/// A label and its value or state side by side, or one above the other at large text sizes.
+struct ValueRow<Value: View>: View {
+    let label: String
+    @ViewBuilder let value: Value
+    @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs)) : AnyLayout(HStackLayout(spacing: Space.md))
+        layout {
+            Text(label).textStyle(.body).foregroundStyle(palette.textPrimary).frame(maxWidth: .infinity, alignment: .leading)
+            value
+        }
+        .frame(minHeight: CaptureTokens.Size.touchTarget)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct Checkbox: ToggleStyle {
+    @Environment(\.palette) private var palette
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(alignment: .top, spacing: Space.md) {
+                Icon(configuration.isOn ? .checked : .unchecked).foregroundStyle(configuration.isOn ? palette.textLink : palette.textSecondary)
+                configuration.label.textStyle(.body).foregroundStyle(palette.textPrimary).multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: CaptureTokens.Size.touchTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}

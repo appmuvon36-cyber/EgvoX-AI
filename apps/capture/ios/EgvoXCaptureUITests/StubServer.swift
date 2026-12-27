@@ -9,13 +9,14 @@ final class StubServer: @unchecked Sendable {
     private let listener: NWListener
     private let queue = DispatchQueue(label: "stub-server")
     private var overrides: [String: Reply] = [:]
+    private(set) var isOffline = false
 
     init() throws {
         let parameters = NWParameters.tcp
         parameters.allowLocalEndpointReuse = true
         listener = try NWListener(using: parameters, on: Self.port)
         listener.newConnectionHandler = { [weak self] connection in
-            guard let self else { return }
+            guard let self, !self.isOffline else { return connection.cancel() }
             connection.start(queue: self.queue)
             self.receive(connection, Data())
         }
@@ -27,12 +28,15 @@ final class StubServer: @unchecked Sendable {
     /// Replaces the answer for "METHOD /path".
     func reply(_ route: String, _ status: Int, _ body: String) { queue.sync { overrides[route] = (status, body) } }
 
+    /// Drops every connection, which the app sees as a lost network.
+    func setOffline(_ offline: Bool) { queue.sync { isOffline = offline } }
+
     private func receive(_ connection: NWConnection, _ buffer: Data) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, isComplete, error in
             guard let self else { return }
             let buffer = buffer + (data ?? Data())
             if let (route, body) = Self.request(in: buffer) {
-                let reply = self.overrides[route] ?? Self.standard(route, body)
+                let reply = self.overrides[route] ?? TaskFixture.reply(route) ?? Self.standard(route, body)
                 let content = Data(reply.body.utf8)
                 let head = "HTTP/1.1 \(reply.status) X\r\nContent-Type: application/json\r\nContent-Length: \(content.count)\r\nConnection: close\r\n\r\n"
                 connection.send(content: Data(head.utf8) + content, completion: .contentProcessed { _ in connection.cancel() })

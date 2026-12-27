@@ -28,7 +28,10 @@ enum DeviceProfile {
         return withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
     }
 
-    private static var capabilities: DeviceRegistration.Capabilities {
+    static var capabilities: DeviceRegistration.Capabilities {
+        #if DEBUG
+        if let test = TestSupport.capabilities { return test }
+        #endif
         #if targetEnvironment(simulator)
         let accelerators: [DeviceRegistration.Accelerator] = []
         #else

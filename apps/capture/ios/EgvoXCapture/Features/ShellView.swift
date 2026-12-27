@@ -27,15 +27,29 @@ enum Tab: CaseIterable {
 struct ShellView: View {
     @State private var tab = Tab.home
     @State private var showsAccount = false
+    @State private var openTask: TaskFlow?
+    @State private var tasks = TaskList()
     @Environment(\.palette) private var palette
 
     var body: some View {
         Group {
-            // The account screen is part of this tree, not a sheet, so the app-switcher cover also hides it.
-            if showsAccount { AccountView { showsAccount = false } } else { sections }
+            // These screens are part of this tree, not sheets, so the app-switcher cover also hides them.
+            if showsAccount {
+                AccountView { showsAccount = false }
+            } else if let openTask {
+                TaskFlowView(flow: openTask) { self.openTask = nil } onChooseTask: {
+                    self.openTask = nil
+                    tab = .tasks
+                }
+            } else {
+                sections
+            }
         }
         .onChange(of: showsAccount) { AccessibilityNotification.ScreenChanged().post() }
+        .onChange(of: openTask?.id) { AccessibilityNotification.ScreenChanged().post() }
     }
+
+    private func open(_ task: TaskSummary) { openTask = TaskFlow(id: task.id) }
 
     private var sections: some View {
         VStack(spacing: 0) {
@@ -43,7 +57,12 @@ struct ShellView: View {
                 if tab == .home { HeaderButton(icon: .account, label: .navAccount) { showsAccount = true } }
             }
             Group {
-                if tab == .home { HomeView() } else { UnavailableView(icon: tab.icon) }
+                switch tab {
+                case .home: HomeView(tasks: tasks, onOpen: open)
+                case .tasks: TasksView(tasks: tasks, onOpen: open)
+                case .record: RecordView(tasks: tasks, onOpen: open) { tab = .tasks }
+                case .production, .earnings: UnavailableView(icon: tab.icon)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             TabBar(selection: $tab)
@@ -64,17 +83,20 @@ private struct UnavailableView: View {
 
 struct ScreenHeader<Trailing: View>: View {
     let title: CaptureStringKey
+    var onBack: (() -> Void)?
     @ViewBuilder let trailing: Trailing
     @Environment(LanguageSettings.self) private var text
     @Environment(\.palette) private var palette
 
     var body: some View {
         HStack {
+            if let onBack { HeaderButton(icon: .back, label: .actionBack, action: onBack) }
             Text(text(title)).textStyle(.headline).foregroundStyle(palette.textPrimary).accessibilityAddTraits(.isHeader)
             Spacer()
             trailing
         }
-        .padding(.horizontal, Space.lg)
+        .padding(.leading, onBack == nil ? Space.lg : Space.xs)
+        .padding(.trailing, Space.lg)
         .padding(.vertical, Space.xs)
         .frame(minHeight: CaptureTokens.Size.touchTarget + Space.sm)
     }

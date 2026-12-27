@@ -47,7 +47,7 @@ struct AccountView: View {
     }
 }
 
-private struct SectionTitle: View {
+struct SectionTitle: View {
     private let key: CaptureStringKey
     @Environment(LanguageSettings.self) private var text
     @Environment(\.palette) private var palette

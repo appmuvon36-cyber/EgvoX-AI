@@ -1,0 +1,50 @@
+import AVFoundation
+import CaptureCore
+import Network
+import UIKit
+
+/// Reads what the preparation checklist needs. Camera and microphone are only asked for here, never opened.
+@MainActor
+enum PhoneState {
+    enum Access { case undecided, denied, allowed }
+
+    static func access(_ media: AVMediaType) -> Access {
+        switch AVCaptureDevice.authorizationStatus(for: media) {
+        case .authorized: .allowed
+        case .notDetermined: .undecided
+        default: .denied
+        }
+    }
+
+    static func conditions() -> PhoneConditions {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        let level = UIDevice.current.batteryLevel
+        let home = URL(fileURLWithPath: NSHomeDirectory())
+        let free = try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
+        return PhoneConditions(hasCameraAccess: access(.video) == .allowed, hasMicrophoneAccess: access(.audio) == .allowed,
+                               freeStorageBytes: free ?? 0, batteryPercent: level < 0 ? nil : Int((level * 100).rounded()), thermal: thermal)
+    }
+
+    private static var thermal: PhoneConditions.Thermal {
+        switch ProcessInfo.processInfo.thermalState {
+        case .nominal: .nominal
+        case .fair: .fair
+        case .serious: .serious
+        default: .critical
+        }
+    }
+
+    /// The label of the current connection, or nil when there is none to name.
+    static func networks() -> AsyncStream<CaptureStringKey?> {
+        AsyncStream { continuation in
+            let monitor = NWPathMonitor()
+            monitor.pathUpdateHandler = { path in
+                let isOnline = path.status == .satisfied
+                continuation.yield(isOnline && path.usesInterfaceType(.wifi) ? .networkWifi
+                    : isOnline && path.usesInterfaceType(.cellular) ? .networkMobile : nil)
+            }
+            continuation.onTermination = { _ in monitor.cancel() }
+            monitor.start(queue: DispatchQueue(label: "network-path"))
+        }
+    }
+}

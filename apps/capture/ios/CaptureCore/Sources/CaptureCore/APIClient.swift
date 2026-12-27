@@ -54,7 +54,7 @@ public struct APIClient: Sendable {
 
     public func send<Response: Decodable>(_ request: APIRequest, as type: Response.Type = Response.self) async throws(APIError) -> Response {
         let (result, requestID) = try await perform(request)
-        do { return try JSONDecoder().decode(Response.self, from: result.body) } catch { throw .invalidResponse(requestID: requestID) }
+        do { return try ContractCoder.decoder.decode(Response.self, from: result.body) } catch { throw .invalidResponse(requestID: requestID) }
     }
 
     public func send(_ request: APIRequest) async throws(APIError) {

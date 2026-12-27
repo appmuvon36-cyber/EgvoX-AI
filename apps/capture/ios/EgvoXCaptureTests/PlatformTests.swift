@@ -73,6 +73,26 @@ final class PlatformTests: XCTestCase {
         XCTAssertEqual(rows.map(\.metric), [metric])
     }
 
+    func testCacheIsSealedReplacedAndWiped() async throws {
+        let folder = directory.appending(path: "db", directoryHint: .isDirectory)
+        let database = LocalDatabase(directory: folder, keychain: keychain)
+        try await database.enqueue(metric)
+        try await database.cache(Data("private-title".utf8), for: "tasks")
+        XCTAssertNil(try Data(contentsOf: await database.fileURL).range(of: Data("private-title".utf8)))
+        try await database.cache(Data("new".utf8), for: "tasks")
+        let entry = try await LocalDatabase(directory: folder, keychain: keychain).cached("tasks")
+        XCTAssertEqual(entry?.data, Data("new".utf8))
+        XCTAssertEqual(try XCTUnwrap(entry).savedAt.timeIntervalSinceNow, 0, accuracy: 60)
+        try await database.cache(nil, for: "tasks")
+        let removed = try await database.cached("tasks")
+        XCTAssertNil(removed)
+
+        try await database.cache(Data("new".utf8), for: "tasks")
+        await database.wipe()
+        let wiped = try await database.cached("tasks")
+        XCTAssertNil(wiped)
+    }
+
     func testRowsAreUnreadableWithoutTheirKey() async throws {
         let folder = directory.appending(path: "db", directoryHint: .isDirectory)
         try await LocalDatabase(directory: folder, keychain: keychain).enqueue(metric)
@@ -114,6 +134,39 @@ final class BundleTests: XCTestCase {
     func testBrandFontIsBundled() {
         for name in ["Inter-Regular", "Inter-Medium", "Inter-SemiBold", "Inter-Bold"] {
             XCTAssertNotNil(UIFont(name: name, size: 16), name)
+        }
+    }
+
+    func testBundledSigningKeysAreReadable() throws {
+        let file = try XCTUnwrap(Bundle.main.url(forResource: "signing-keys", withExtension: "json"))
+        XCTAssertNoThrow(try SigningKeys.parse(Data(contentsOf: file)))
+    }
+
+    @MainActor
+    func testTaskTextIsLocalizedAndNeverCalculated() throws {
+        let reward = try JSONDecoder().decode(Reward.self, from: Data(
+            #"{"price_basis":"accepted_video_hour","currency":"IDR","gross_minor":25000000,"volume_milli":2500,"terms_version":1}"#.utf8))
+        let text = LanguageSettings()
+        let saved = text.current
+        defer { text.current = saved }
+        text.current = .id
+        XCTAssertTrue(text.money(reward).contains("250.000"), text.money(reward))
+        XCTAssertEqual(text.volume(reward), "Jam video diterima: 2,5")
+        text.current = .en
+        XCTAssertTrue(text.money(reward).contains("250,000"), text.money(reward))
+        let now = Date(timeIntervalSince1970: 0)
+        XCTAssertEqual(text.remaining(until: now.addingTimeInterval(5400), from: now), "1 hour, 30 minutes")
+        XCTAssertEqual(text.remaining(until: now.addingTimeInterval(42.7), from: now), "42 seconds")
+        XCTAssertEqual(text.remaining(until: now, from: now.addingTimeInterval(9)), "0 seconds")
+        XCTAssertEqual(text.country("ID"), "Indonesia")
+    }
+
+    func testCameraTextIsLocalized() {
+        for language in ["en", "id"] {
+            let bundle = Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:))
+            for key in ["NSCameraUsageDescription", "NSMicrophoneUsageDescription"] {
+                XCTAssertNotEqual(bundle?.localizedString(forKey: key, value: nil, table: "InfoPlist"), key, "\(language) \(key)")
+            }
         }
     }
 

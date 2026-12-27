@@ -8,7 +8,7 @@ import SQLite3
 actor LocalDatabase {
     enum Failure: Error { case sqlite(Int32) }
 
-    private static let schemaVersion = 1
+    private static let schemaVersion = 2
     /// Oldest metrics are dropped beyond this, so a phone that stays offline cannot fill its storage.
     static let metricLimit = 2000
 
@@ -26,9 +26,7 @@ actor LocalDatabase {
     func enqueue(_ metric: Metric) throws {
         let (db, key) = try open()
         let sealed = try AES.GCM.seal(JSONEncoder().encode(metric), using: key, authenticating: Data("telemetry".utf8)).combined!
-        try run(db, "INSERT INTO telemetry(sealed) VALUES (?1)") { statement in
-            _ = sealed.withUnsafeBytes { sqlite3_bind_blob(statement, 1, $0.baseAddress, Int32($0.count), Self.transient) }
-        }
+        try run(db, "INSERT INTO telemetry(sealed) VALUES (?1)") { Self.bind(sealed, to: $0, at: 1) }
         try run(db, "DELETE FROM telemetry WHERE id <= (SELECT MAX(id) FROM telemetry) - \(Self.metricLimit)")
     }
 
@@ -81,7 +79,19 @@ actor LocalDatabase {
         if version < 1 {
             try run(db, "CREATE TABLE IF NOT EXISTS telemetry(id INTEGER PRIMARY KEY AUTOINCREMENT, sealed BLOB NOT NULL)")
         }
+        if version < 2 {
+            try run(db, "CREATE TABLE IF NOT EXISTS cache(key TEXT PRIMARY KEY, saved_at REAL NOT NULL, sealed BLOB NOT NULL)")
+        }
         try run(db, "PRAGMA user_version = \(Self.schemaVersion)")
+    }
+
+    private static func bind(_ data: Data, to statement: OpaquePointer, at index: Int32) {
+        _ = data.withUnsafeBytes { sqlite3_bind_blob(statement, index, $0.baseAddress, Int32($0.count), transient) }
+    }
+
+    private static func blob(_ statement: OpaquePointer, _ column: Int32) -> Data {
+        guard let bytes = sqlite3_column_blob(statement, column) else { return Data() }
+        return Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, column)))
     }
 
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -110,7 +120,7 @@ extension LocalDatabase: MetricQueue {
         var unreadable: [Int64] = []
         try run(db, "SELECT id, sealed FROM telemetry ORDER BY id LIMIT ?1", bind: { sqlite3_bind_int64($0, 1, Int64(limit)) }) { statement in
             let id = sqlite3_column_int64(statement, 0)
-            let sealed = Data(bytes: sqlite3_column_blob(statement, 1), count: Int(sqlite3_column_bytes(statement, 1)))
+            let sealed = Self.blob(statement, 1)
             if let box = try? AES.GCM.SealedBox(combined: sealed),
                let clear = try? AES.GCM.open(box, using: key, authenticating: Data("telemetry".utf8)),
                let metric = try? JSONDecoder().decode(Metric.self, from: clear) {
@@ -127,6 +137,31 @@ extension LocalDatabase: MetricQueue {
         let (db, _) = try open()
         for id in ids {
             try run(db, "DELETE FROM telemetry WHERE id = ?1", bind: { sqlite3_bind_int64($0, 1, id) })
+        }
+    }
+}
+
+extension LocalDatabase: CaptureCache {
+    func cached(_ key: String) throws -> (data: Data, savedAt: Date)? {
+        let (db, secret) = try open()
+        var entry: (data: Data, savedAt: Date)?
+        try run(db, "SELECT saved_at, sealed FROM cache WHERE key = ?1", bind: { sqlite3_bind_text($0, 1, key, -1, Self.transient) }) { statement in
+            // The key is authenticated, so an entry cannot stand in for another one.
+            guard let box = try? AES.GCM.SealedBox(combined: Self.blob(statement, 1)),
+                  let clear = try? AES.GCM.open(box, using: secret, authenticating: Data("cache/\(key)".utf8)) else { return }
+            entry = (clear, Date(timeIntervalSince1970: sqlite3_column_double(statement, 0)))
+        }
+        return entry
+    }
+
+    func cache(_ data: Data?, for key: String) throws {
+        let (db, secret) = try open()
+        guard let data else { return try run(db, "DELETE FROM cache WHERE key = ?1", bind: { sqlite3_bind_text($0, 1, key, -1, Self.transient) }) }
+        let sealed = try AES.GCM.seal(data, using: secret, authenticating: Data("cache/\(key)".utf8)).combined!
+        try run(db, "INSERT OR REPLACE INTO cache(key, saved_at, sealed) VALUES (?1, ?2, ?3)") { statement in
+            sqlite3_bind_text(statement, 1, key, -1, Self.transient)
+            sqlite3_bind_double(statement, 2, Date().timeIntervalSince1970)
+            Self.bind(sealed, to: statement, at: 3)
         }
     }
 }

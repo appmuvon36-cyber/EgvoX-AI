@@ -9,6 +9,7 @@ struct AppServices: Sendable {
     let keychain: Keychain
     let database: LocalDatabase
     let telemetry: TelemetryUploader
+    let verifier: SignedArtifactVerifier
 
     init(bundle: Bundle = .main) throws {
         #if DEBUG
@@ -26,5 +27,12 @@ struct AppServices: Sendable {
         api = APIClient(configuration: configuration, sessions: sessions, transport: transport, language: { AppLanguage.saved.rawValue })
         database = LocalDatabase(directory: support.appending(path: "Capture", directoryHint: .isDirectory), keychain: keychain)
         telemetry = TelemetryUploader(api: api, queue: database)
+
+        guard let keys = bundle.url(forResource: "signing-keys", withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
+        var trusted = try SigningKeys.parse(Data(contentsOf: keys))
+        #if DEBUG
+        trusted.merge(TestSupport.signingKeys) { pinned, _ in pinned }
+        #endif
+        verifier = SignedArtifactVerifier(trustedKeys: trusted)
     }
 }

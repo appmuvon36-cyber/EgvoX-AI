@@ -18,6 +18,9 @@ enum ErrorMessage: Equatable {
             case .offline: .network
             case .server: .server(requestID: nil)
             }
+        case let failure as TaskBundle.Failure:
+            self = .text(failure == .expired ? .errorReservationExpired : .errorProfileSignatureInvalid)
+        case let error as APIError where error.captureRefusal != nil: self = .text(error.captureRefusal!.text)
         case let error as APIError:
             self = switch error {
             case .unauthenticated: .text(.sessionExpiredTitle)
@@ -46,6 +49,20 @@ enum ErrorMessage: Equatable {
         case .network: text(.errorNetworkBody)
         case .server(let requestID?): text(.errorServerBody, requestID)
         case .text, .server: nil
+        }
+    }
+}
+
+private extension CaptureRefusal {
+    var text: CaptureStringKey {
+        switch self {
+        case .taskNotEligible: .errorTaskNotEligible
+        case .reservationExpired: .errorReservationExpired
+        case .slotsExhausted: .errorSlotsExhausted
+        case .taskExpired: .errorTaskExpired
+        case .rightsGateIncomplete: .errorRightsGateIncomplete
+        case .acknowledgementRequired: .errorCaptureAcknowledgementRequired
+        case .consentOutdated: .errorConsentOutdated
         }
     }
 }

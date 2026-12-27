@@ -8,6 +8,9 @@ struct HomeView: View {
         case failed(ErrorMessage)
     }
 
+    let tasks: TaskList
+    let onOpen: (TaskSummary) -> Void
+
     @State private var content = Content.loading
     @Environment(AppModel.self) private var model
     @Environment(LanguageSettings.self) private var text
@@ -16,6 +19,7 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: Space.md) {
+                ForEach(tasks.active(on: model.tasks?.deviceID)) { ActiveTaskCard(task: $0, onOpen: onOpen, onExpired: { await tasks.load(model) }) }
                 Card {
                     Text(text(.verificationTitle)).textStyle(.title).foregroundStyle(palette.textPrimary).accessibilityAddTraits(.isHeader)
                     switch content {
@@ -29,8 +33,8 @@ struct HomeView: View {
             }
             .padding(Space.lg)
         }
-        .refreshable { await load() }
-        .task { await load() }
+        .refreshable { await reload() }
+        .task { await reload() }
     }
 
     @ViewBuilder
@@ -45,6 +49,12 @@ struct HomeView: View {
             Text(text(.verificationWhy)).textStyle(.body).foregroundStyle(palette.textSecondary)
             WebLink(key: .verificationActionWeb, path: "account/verification")
         }
+    }
+
+    private func reload() async {
+        async let tasks: Void = tasks.load(model)
+        await load()
+        await tasks
     }
 
     private func load() async {

@@ -14,6 +14,10 @@
 	<string>$(EGVOX_WEB_URL)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>EgvoX Capture uses the camera only while you prepare or record a task.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Some tasks record audio. The microphone is on only while you record.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Inter_400Regular.ttf</string>

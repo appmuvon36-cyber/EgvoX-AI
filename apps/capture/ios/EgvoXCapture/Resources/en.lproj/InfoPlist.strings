@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "EgvoX Capture uses the camera only while you prepare or record a task.";
+"NSMicrophoneUsageDescription" = "Some tasks record audio. The microphone is on only while you record.";
