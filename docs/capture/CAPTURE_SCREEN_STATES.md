@@ -76,6 +76,7 @@ Revisi → Detail status → Persiapan rekam
 | Profil dan pengaturan | C2 | Profil + lokal | Baris jaringan dan penyimpanan mulai C5, panduan suara mulai C7 |
 | Perangkat | C2 | `/capture/devices` | Perangkat ini ditandai; pencabutan memakai konfirmasi bernama |
 | Keluar | C2 | Lokal | Mulai C5, bila ada rekaman tertunda: `signout_open_uploads` sebagai aksi utama, `signout_delete` sebagai aksi merah |
+| Masuk lagi dengan rekaman tertunda | C5 | Lokal + server | Setelah sesi berakhir tanpa konfirmasi hapus: akun yang sama melihat `pending_restored_*` setelah server mengizinkan perangkat. Akun lain **tidak diberi tahu apa pun**, termasuk jumlah atau ruang yang terpakai |
 
 ### 4.2 Beranda dan task
 
@@ -182,4 +183,4 @@ State yang tidak dikenal menampilkan `production_step_active`, bukan galat.
 | Adegan terlarang dan dokumen per negara | OD-C5 |
 | Kebijakan audio per jenis task | OD-C6 |
 | Clarification untuk task | `structured_clarifications` yang ada hanya berlaku pada penawaran yang sedang dinegosiasikan. Perlu rancangan backend sebelum tombolnya ditampilkan |
-| Rekaman tertunda saat keluar | Teks mengikuti SEC-APP-9 (kunci dihapus). PRD §8 meminta tidak ada rekaman yang hilang; jalur keamanan perlu memastikan perilakunya sebelum C5 |
+| Rekaman tertunda saat keluar | Perilaku mengikuti SEC-APP-9 (85c79e0), yaitu tafsir jalur keamanan atas PRD §8. Owner belum memutuskannya secara terpisah |

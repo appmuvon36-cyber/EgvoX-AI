@@ -88,6 +88,8 @@
     "signout_action": {"phase": "C2", "en": "Sign out", "id": "Keluar"},
     "signout_title": {"phase": "C2", "en": "Sign out of this phone?", "id": "Keluar dari ponsel ini?"},
     "signout_pending_body": {"phase": "C5", "en": "Recordings not yet uploaded: {count}. Upload them first. Signing out deletes them from this phone.", "id": "Rekaman yang belum terunggah: {count}. Unggah dulu. Jika Anda keluar, rekaman itu dihapus dari ponsel ini."},
+    "pending_restored_title": {"phase":"C5","en":"Your recordings are still here","id":"Rekaman Anda masih tersimpan"},
+    "pending_restored_body": {"phase":"C5","en":"Recordings not yet uploaded: {count}. Uploads continue now that you are signed in.","id":"Rekaman yang belum terunggah: {count}. Upload dilanjutkan karena Anda sudah masuk lagi."},
     "signout_open_uploads": {"phase": "C5", "en": "Open uploads", "id": "Buka antrean upload"},
     "signout_delete": {"phase": "C5", "en": "Sign out and delete", "id": "Keluar dan hapus"},
     "home_greeting": {"phase": "C3", "en": "Hello, {name}", "id": "Halo, {name}"},
