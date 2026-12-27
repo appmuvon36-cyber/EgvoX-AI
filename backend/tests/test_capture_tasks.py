@@ -497,6 +497,17 @@ def matrix(task="x", reservation="x", profile="x"):
     }
 
 
+@needs_db
+async def test_a_legal_text_with_undecided_points_cannot_be_published(lab):
+    row = await lab.world.pool.fetchval("""insert into public.country_legal_documents(document_kind,country_code,locale,version,title,body,created_by)
+      values('capture_consent',$1,'en','2026-12-09','Test document',$2,$3::uuid) returning id::text""",
+      lab.country, "[[Undecided]] " + "Synthetic text for a test. " * 3, lab.staff.user)
+    r = await (await lab.world.session(staff="super_admin")).call("POST", f"/admin/global/legal-documents/{row}/publish")
+    assert r.status_code == 409 and "undecided points" in r.json()["error"]["message"]
+    with pytest.raises(asyncpg.CheckViolationError):
+        await lab.world.pool.execute("update public.country_legal_documents set status='published' where id=$1::uuid", row)
+
+
 def test_the_matrix_covers_every_route_and_the_contract():
     routes = {(m, r.path) for module in (tasks, admin_tasks) for r in module.router.routes for m in r.methods}
     contract = {(m.upper(), p) for p, item in SPEC["paths"].items() for m, op in item.items() if op["x-phase"] == "C3"}

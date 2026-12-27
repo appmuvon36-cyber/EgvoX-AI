@@ -43,6 +43,8 @@ Both permissions belong to Super Admin and Data Operations and need AAL2 with a 
 - Release needs eight rights items. The database checks six itself. Staff confirm two: training permission and export scope.
 - Consent is tied to the binding version, the documents published now and the current minimum age. If one changes, the app must ask
   again.
+- The Capture consent and prohibited-scenes texts cannot be published while they contain `[[`, the mark for undecided points in the
+  drafts in `docs/capture/legal`.
 - Without a signing key, publish and bundle answer 503 `signing_unavailable`. The public RFC 8032 test key is refused.
 
 Contract change: `GET /capture/tasks/{id}/bundle` can return 403 `task_not_eligible`. The server never sends
@@ -55,11 +57,11 @@ Local, PostgreSQL 16 with stand-ins for the `auth` and `storage` schemas:
 | Check | Result |
 |---|---|
 | Migration on a database with the 47 earlier ones, run twice | Passed |
-| pgTAP, 43 files | Passed, 33 checks in the C3 file |
+| pgTAP, 43 files | Passed, 34 checks in the C3 file |
 | Backend pytest | 500 of 501 passed. The one failure was missing Indonesian messages. After adding them, that file and the contract and OpenAPI tests passed (144) |
 | Migration validation, ruff on the new API files | Passed |
 
-The tests include 15 for C3: a race for the last slot, a denial matrix over every route, key rotation and revocation, and changed
+The tests include 16 for C3: a race for the last slot, a denial matrix over every route, key rotation and revocation, and changed
 documents.
 
 GitHub Actions and production: see section 6.
@@ -84,7 +86,8 @@ GitHub Actions and production: see section 6.
 ## 6. CI and production
 
 - First run, 52188806234 on `e2c965e`: failed. One C3 pgTAP file printed a function result that the runner read as a test line; fixed in
-  the next commit. The secret scan flagged two iOS test variables of a key type, which look like false positives.
+  the next commit. The secret scan flagged two iOS test variables of a key type, false positives that the iOS
+  thread renamed in `5cc6da0`.
 - Production database: not applied yet. Railway: not deployed.
 
 ## 7. Next

@@ -18,6 +18,10 @@ alter table public.country_legal_documents drop constraint if exists country_leg
 alter table public.country_legal_documents add constraint country_legal_documents_document_kind_check
  check (document_kind in ('organization_terms','freelancer_terms','recruiter_terms','privacy_notice','referral_terms',
   'capture_consent','capture_prohibited_scenes'));
+-- Drafts mark undecided points with [[...]]. Such a Capture text cannot be published by mistake.
+alter table public.country_legal_documents drop constraint if exists country_legal_documents_capture_complete_check;
+alter table public.country_legal_documents add constraint country_legal_documents_capture_complete_check
+ check (status='draft' or document_kind not like 'capture%' or position('[[' in title||body)=0);
 -- Null means not decided, which blocks the release of a task for that country.
 alter table public.country_configurations add column if not exists capture_minimum_age smallint;
 alter table public.country_configurations drop constraint if exists country_configurations_capture_minimum_age_check;

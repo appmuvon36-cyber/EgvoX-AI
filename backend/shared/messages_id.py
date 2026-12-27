@@ -948,6 +948,7 @@ MESSAGES_ID: dict[str, str] = {
     "This device has been revoked": "Perangkat ini telah dicabut",
     "Register this device for the current session first": "Daftarkan perangkat ini untuk sesi saat ini terlebih dahulu",
     "Capture device not found": "Perangkat Capture tidak ditemukan",
+    "This Capture document still contains undecided points marked with [[ ]]": "Dokumen Capture ini masih memuat bagian yang belum diputuskan, ditandai dengan [[ ]]",
     "Capture task not found": "Tugas Capture tidak ditemukan",
     "Capture reservation not found": "Reservasi Capture tidak ditemukan",
     "Capture Profile not found": "Profil Capture tidak ditemukan",
