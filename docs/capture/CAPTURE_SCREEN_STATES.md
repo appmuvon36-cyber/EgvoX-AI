@@ -116,10 +116,11 @@ sudah `true`. Kartu "Task aktif" di Beranda hanya muncul bila ada reservasi `HEL
 | `window_start` belum lewat | `task_opens`, `task_not_open_body` | `task_take` nonaktif |
 | `ineligible_reasons` tidak kosong | `ineligible_title` dan semua alasan sebagai daftar, lihat §4.2.4 | `task_take` nonaktif |
 | Dokumen atau `minimum_age` `null` | `consent_legal_missing_*`, atau `consent_age_missing_body` bila hanya usia yang belum ada | `task_take` nonaktif: reservasi yang tidak dapat dilanjutkan hanya menahan waktu |
-| `HELD`/`ACTIVE`, ponsel ini | `home_reservation_left` | `task_prepare`; `task_release` dengan konfirmasi |
-| `HELD`/`ACTIVE`, `device_id` ponsel lain | `task_reserved_other_device_*` | `task_release` dengan konfirmasi |
+| `HELD`/`ACTIVE`, ponsel ini | `home_reservation_left` | `task_prepare`; `task_release` dengan konfirmasi hanya saat `HELD` |
+| `HELD`, `device_id` ponsel lain | `task_reserved_other_device_title`, `task_reserved_other_device_body` | `task_release` dengan konfirmasi. Mengambil ulang tanpa melepas tidak memindahkan reservasi |
+| `ACTIVE`, `device_id` ponsel lain | `task_reserved_other_device_title`, `task_reserved_other_device_active_body` | Tidak ada |
 | `EXPIRED` | `error_reservation_expired` | `task_take` bila `slots_remaining` > 0 |
-| `REVOKED_BY_OPS` | `task_stopped_*` | `record_no_task_action` |
+| `REVOKED_BY_OPS` | `task_stopped_*`, menggantikan alasan `window_not_open` yang ikut dikirim | `record_no_task_action` |
 | `RELEASED_BY_USER`, `SUBMITTED`, `CLOSED` | Tanpa banner; sama dengan belum ada reservasi | `task_take` bila `slots_remaining` > 0 |
 | Offline | Cache dengan waktunya dan `task_offline_check` | Ambil, lepas, dan setujui nonaktif |
 

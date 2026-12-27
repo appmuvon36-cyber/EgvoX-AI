@@ -151,6 +151,7 @@
     "task_release_body": {"phase": "C3", "en": "You can take the task again while recordings remain.", "id": "Anda dapat mengambil task ini lagi selama masih ada sisa rekaman."},
     "task_reserved_other_device_title": {"phase": "C3", "en": "Reserved on another phone", "id": "Direservasi di ponsel lain"},
     "task_reserved_other_device_body": {"phase": "C3", "en": "Record with that phone, or release the reservation to use this one.", "id": "Rekam dengan ponsel itu, atau lepaskan reservasi untuk memakai ponsel ini."},
+    "task_reserved_other_device_active_body": {"phase": "C3", "en": "Recording has started on that phone. Continue there.", "id": "Rekaman sudah dimulai di ponsel itu. Lanjutkan di sana."},
     "task_not_open_body": {"phase": "C3", "en": "You can take this task when it opens.", "id": "Anda dapat mengambil task ini setelah dibuka."},
     "task_stopped_title": {"phase": "C3", "en": "EgvoX stopped this reservation", "id": "EgvoX menghentikan reservasi ini"},
     "task_stopped_body": {"phase": "C3", "en": "New recordings cannot start for this reservation. Choose another task.", "id": "Rekaman baru tidak dapat dimulai untuk reservasi ini. Pilih task lain."},
