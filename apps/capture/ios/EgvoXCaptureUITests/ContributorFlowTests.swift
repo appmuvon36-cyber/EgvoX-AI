@@ -125,13 +125,25 @@ final class ContributorFlowTests: XCTestCase {
         XCTAssertTrue(app.textFields["signin.email"].waitForExistence(timeout: 10))
     }
 
+    /// Findings that were checked by hand and accepted. Evidence: docs/engineering/CAPTURE_PHASE_C2_IOS.md.
+    private static func isReviewed(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
+        switch issue.element?.label {
+        // The product name is part of the logo.
+        case "Capture": issue.auditType == .contrast
+        // An email address is not prose.
+        case email: issue.auditType == .sufficientElementDescription
+        // Tab labels stop growing at xLarge and use the large content viewer, like the system tab bar. Labels meet 4.5:1 and
+        // icons 3:1; the audit measures both, and the shape behind the icon, as one text.
+        case "Home", "Tasks", "Record", "Production", "Earnings": issue.auditType.isSubset(of: [.dynamicType, .contrast])
+        default: false
+        }
+    }
+
     /// Reports every finding with its element instead of stopping at the first.
     private func audit(_ screen: String) throws -> [String] {
         var findings: [String] = []
         try app.performAccessibilityAudit { issue in
-            // Reviewed: the product name is part of the logo (teal700 on white, 4.8:1), and an email address is not prose.
-            let accepted: [(XCUIAccessibilityAuditType, String)] = [(.contrast, "Capture"), (.sufficientElementDescription, Self.email)]
-            if accepted.contains(where: { $0 == issue.auditType && $1 == issue.element?.label }) { return true }
+            if Self.isReviewed(issue) { return true }
             findings.append("\(screen): \(issue.compactDescription) [\(issue.element?.debugDescription.prefix(300) ?? "no element")]")
             return true
         }
