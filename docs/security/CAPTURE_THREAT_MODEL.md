@@ -53,7 +53,7 @@ F0 is live in production now. There are no media versions and no media jobs in t
 
 | ID | Severity | Finding | Evidence | Needed before |
 |---|---|---|---|---|
-| F0 | High | **The production API logs in to the database as `postgres`, not `egvox_app`.** Requests still switch to an RLS-bound role, but any flaw that lets an attacker undo that switch, or read `DATABASE_URL`, gives full access to all data, including the ledger. `DEPLOYMENT_RAILWAY.md` says it connects as `egvox_app` | Hosted `pg_stat_activity`: all six API and worker connections use `postgres`, which has BYPASSRLS; none use `egvox_app` | Now (owner) |
+| F0 | High | **The production API logs in to the database as `postgres`, not `egvox_app`.** Requests still switch to an RLS-bound role, but any flaw that lets an attacker undo that switch, or read `DATABASE_URL`, gives full access to all data, including the ledger. `DEPLOYMENT_RAILWAY.md` says it connects as `egvox_app` | Hosted `pg_stat_activity`: every `egvox-*` connection, API and workers, uses `postgres`, which has BYPASSRLS; none use `egvox_app`. Seen twice on 2026-12-27 | Now (owner) |
 | F1 | High | **Videos over 100 MB cannot pass the malware scan.** The scanner service sets no size options, and ClamAV's default stream limit is 100 MB. Raising only that limit is worse: larger files are skipped and reported clean | Local ClamAV 1.5.5 with default limits, using our own client: 90 MB clean, 110 MB failed. With only `StreamMaxLength` raised, 110 MB **containing a test signature** returned clean. The production scanner itself was not tested. ClamAV documents a hard 2 GB file limit; our bucket allows 5 GiB | C5 |
 | F2 | High | **The media parser runs next to every server secret.** `ffprobe` processes hostile files inside the API container and inherits its environment, including the service-role key and `DATABASE_URL` | A stub `ffprobe` could read a dummy secret set in the parent | C5 |
 | F3 | High | **One temporary storage error strands a recording.** The version moves to `technical_validation` first; the retry sees that status, does nothing and marks the job succeeded. Admin revalidation refuses that status too | Reproduced with fakes: attempt 1 failed, attempt 2 "succeeded" without reading the file | C5 |
@@ -89,6 +89,7 @@ Two corrections to `CAPTURE_ENGINEERING_SPEC.md`:
 | SEC-API-7 | Commands need an `Idempotency-Key`, stored per user with a hash of the request. Same key with a different body returns 409 | C2+ | pytest |
 | SEC-API-8 | Rate-limit every capture route per user. Cap event and telemetry batches by count and bytes. Telemetry has a fixed field list with no free text | C2, C4 | pytest: 413, 422, 429 |
 | SEC-API-9 | Task text, SOP text and device logs are untrusted: shown as plain text and never executed, interpolated into SQL or used to choose a tool | C3 | UI and API tests with hostile strings |
+| SEC-API-10 | `install_id` is unique per account, not globally, so one account cannot claim or block another's device. A new `install_id` after a revocation is easy to make, so staff revocation also ends the device's login session and marks later registrations by that account for review | C2 | pytest |
 
 ### 4.2 Database (Supabase)
 
@@ -151,10 +152,10 @@ Two corrections to `CAPTURE_ENGINEERING_SPEC.md`:
 | ID | Requirement | Phase | Proof |
 |---|---|---|---|
 | SEC-OPS-1 | Publishing a profile, releasing a task, revoking a device and activating a model need AAL2 and a recent TOTP, enforced in the API **and** the database | C2+ | pytest and pgTAP |
-| SEC-OPS-2 | The signing key exists only in the server's secret store. Apps ship current and next public keys. A test covers rotation and a revoked key | C3 | Contract tests |
+| SEC-OPS-2 | The signing key exists only in the server's secret store. Apps ship current and next public keys. A test covers rotation and a revoked key. The publicly known key in the C1 test vectors is refused as a server signing key and as a release-build key | C3 | Contract tests; release-build check |
 | SEC-OPS-3 | Model files are verified by signature and hash before loading. Revocation is checked at sync and before recording | C6 | e2e scenario 17 |
 | SEC-OPS-4 | On-device and server AI output is evidence only. Its database role cannot write QA decisions, acceptance or ledger rows | C9, C10 | pgTAP |
-| SEC-OPS-5 | LLM, agent and vector memory stay out until a separate ADR covers prompt injection, data leaving the platform and tool permissions | ADR | — |
+| SEC-OPS-5 | The staff-only text LLM (ADR-0006) has no tools and no database access, and its output cannot change QA, payment or publishing. Only the allowed fields for each use leave the platform. VLM, agents and vector memory need their own ADR | C13 | Prompt-injection tests; test of the exact fields sent |
 | SEC-OPS-6 | Lock Python and Rust dependencies, pin container images by digest, and scan them in CI | C2, C8 | CI |
 
 ## 5. Order of work
