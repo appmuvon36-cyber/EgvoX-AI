@@ -16,7 +16,7 @@ paths:
   /capture/devices:
     post:
       operationId: registerCaptureDevice
-      summary: Register or refresh this installation; idempotent on install_id
+      summary: Register or refresh this installation and bind it to the current session; install_id is unique per account
       tags:
       - contributor
       x-phase: C2
@@ -416,7 +416,7 @@ paths:
   /admin/capture/devices/{id}/revoke:
     post:
       operationId: adminRevokeCaptureDevice
-      summary: Revoke a device with an audited reason
+      summary: Revoke a device with an audited reason; also ends its login session
       tags:
       - operations
       x-phase: C2
@@ -628,8 +628,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: 'Error codes: slots_exhausted'
+          description: 'Error codes: idempotency_key_conflict, slots_exhausted'
           x-error-codes:
+          - idempotency_key_conflict
           - slots_exhausted
           content:
             application/json:
@@ -1335,8 +1336,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: 'Error codes: reservation_expired, capture_acknowledgement_required'
+          description: 'Error codes: idempotency_key_conflict, reservation_expired, capture_acknowledgement_required'
           x-error-codes:
+          - idempotency_key_conflict
           - reservation_expired
           - capture_acknowledgement_required
           content:
@@ -1474,8 +1476,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: 'Error codes: event_sequence_conflict'
+          description: 'Error codes: idempotency_key_conflict, event_sequence_conflict'
           x-error-codes:
+          - idempotency_key_conflict
           - event_sequence_conflict
           content:
             application/json:
@@ -1567,8 +1570,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: 'Error codes: recording_already_registered'
+          description: 'Error codes: idempotency_key_conflict, recording_already_registered'
           x-error-codes:
+          - idempotency_key_conflict
           - recording_already_registered
           content:
             application/json:
@@ -1660,8 +1664,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: 'Error codes: upload_incomplete'
+          description: 'Error codes: idempotency_key_conflict, upload_incomplete'
           x-error-codes:
+          - idempotency_key_conflict
           - upload_incomplete
           content:
             application/json:
@@ -1865,7 +1870,7 @@ components:
       name: Idempotency-Key
       in: header
       required: true
-      description: The same key and body return the first result; the same key with another body returns 409.
+      description: The same key and body return the first result; the same key with another body returns 409 idempotency_key_conflict.
       schema:
         type: string
         minLength: 8
@@ -1875,7 +1880,8 @@ components:
       name: X-Egvox-Device-Id
       in: header
       required: true
-      description: Id of the registered device. The server checks that it belongs to the actor and is not revoked.
+      description: 'Id of the registered device. The value is not proof of identity: the server checks that the device belongs to the
+        actor, is bound to the session_id of the verified token, and is not revoked.'
       schema:
         $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
     Cursor:
@@ -2142,6 +2148,7 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+      description: 'App Attest: enrolment only. Later assertions with an increasing counter are deferred to the C2 design.'
     TelemetryInput:
       type: object
       additionalProperties: false
@@ -2613,6 +2620,8 @@ components:
           maximum: 5368709120
         sha256:
           $ref: ../../json-schemas/capture/common.schema.json#/$defs/sha256
+      description: The size maximum is the bucket setting and is provisional. The storage plan and the malware scanner allow less today;
+        C5 sets the final value.
     UploadSession:
       type: object
       additionalProperties: false
@@ -2661,7 +2670,8 @@ components:
                 type: string
             chunk_size:
               const: 6291456
-          description: Same shape as public_upload_contract() in the media domain. Never log it.
+          description: Same shape as public_upload_contract() in the media domain. metadata carries cacheControl "private, max-age=0".
+            Never log it.
     CompleteInput:
       type: object
       additionalProperties: false
@@ -2757,7 +2767,8 @@ components:
           type: boolean
         export_scope_recorded:
           type: boolean
-      description: Every item must be true before release (docs/capture/CAPTURE_RIGHTS_CHECKLIST.md).
+      description: Every item must be true before release (docs/capture/CAPTURE_RIGHTS_CHECKLIST.md). The server checks its own records
+        for consent text, prohibited scenes, audio policy and retention instead of trusting the value.
     AdminTaskInput:
       type: object
       additionalProperties: false

@@ -507,7 +507,8 @@
             "cooldown",
             "higher_priority_active",
             "muted_by_user",
-            "audio_policy"
+            "audio_policy",
+            "condition_cleared"
           ]
         }
       }

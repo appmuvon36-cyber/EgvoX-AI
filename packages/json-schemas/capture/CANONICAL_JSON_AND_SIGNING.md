@@ -59,7 +59,8 @@ manifest until C6 defines their own manifest. A QA Policy is hashed, stays on th
   supported app version pins it; remove the old public key in a later release.
 - **Compromise:** stop signing, replace the server secret, raise the minimum supported app version and re-sign the active
   versions with the new key. Short manifest expiry limits how long an old signature stays useful.
-- C1 creates no production key. The test vectors use the public RFC 8032 section 7.1 TEST 1 key.
+- C1 creates no production key. The test vectors use the public RFC 8032 section 7.1 TEST 1 key. Its private half is published, so
+  the server must refuse it as a signing key and a release build must not pin it.
 
 ## 5. Owner decision placeholders
 

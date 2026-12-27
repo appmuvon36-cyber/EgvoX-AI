@@ -46,6 +46,8 @@ def test_security_errors_and_idempotency():
         assert "security" not in op and op["x-requirements"]
         assert {"401", "403", "429"} <= set(op["responses"])
         assert ("IdempotencyKey" in parameters(op)) == (op["operationId"] in IDEMPOTENT)
+        if op["operationId"] in IDEMPOTENT:
+            assert "idempotency_key_conflict" in op["responses"]["409"]["x-error-codes"]
         if path.startswith("/admin/"):
             assert op["x-permission"] and op["x-requires-recent-mfa"]
         elif not path.startswith("/capture/devices"):
