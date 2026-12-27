@@ -36,6 +36,13 @@ function apiErrorMessage(payload: { error?: { message?: unknown; details?: { iss
   }
   return typeof document !== 'undefined' && document.documentElement.lang === 'id' ? 'Permintaan gagal' : 'Request failed';
 }
+/** A refused API call. The message is ready to show; code and details let a screen explain a specific refusal. */
+export class EgvoxApiError extends Error {
+  constructor(message: string, readonly status: number, readonly code: string, readonly details: Record<string, unknown>) {
+    super(message);
+    this.name = 'EgvoxApiError';
+  }
+}
 function csrfToken(): string {
   if (typeof document === 'undefined') return '';
   const match = document.cookie.match(/(?:^|; )egvox_csrf=([^;]+)/);
@@ -63,8 +70,7 @@ export async function egvoxApi<T>(path: string, init: RequestInit = {}): Promise
   }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = apiErrorMessage(payload);
-    throw new Error(message);
+    throw new EgvoxApiError(apiErrorMessage(payload), response.status, String(payload?.error?.code || ''), payload?.error?.details || {});
   }
   return payload as T;
 }

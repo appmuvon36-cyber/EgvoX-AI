@@ -10,6 +10,8 @@ export interface CountryConfig {
   payment_region: string | null; billing_available: boolean; default_locale: string; default_timezone: string;
   address_format: { fields: AddressField[]; required: AddressField[]; postal_code_pattern: string | null; labels: Record<string, Record<string, string>> };
   registration_label_en: string; registration_label_id: string; registration_pattern: string | null; config_version?: number;
+  /** Owner decision per country for EgvoX Capture; null means not decided, absent means the API does not have it yet. */
+  capture_minimum_age?: number | null;
 }
 export interface LegalDocument { id: string; document_kind: string; country_code: string; locale: string; version: string; title: string; body: string; published_at: string }
 export interface LocaleOption { code: string; english_name: string; native_name: string; direction: 'ltr' | 'rtl' }
