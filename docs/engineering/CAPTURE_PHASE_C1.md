@@ -37,8 +37,8 @@
 
 | Check | Result |
 |---|---|
-| `python -m pytest -q tests/test_capture_contracts.py tests/test_capture_openapi.py` | 102 passed |
-| `python -m pytest -q` (whole backend) | 395 passed (293 before this phase) |
+| `python -m pytest -q tests/test_capture_contracts.py tests/test_capture_openapi.py` | 114 passed |
+| `python -m pytest -q` (whole backend) | 395 passed (293 before this phase); 12 signature refusal vectors were added afterwards |
 | `ruff check shared app domains workers tests --select F` | Passed |
 | `python -m compileall app domains shared workers` | Passed |
 | gitleaks 8.30.1 with the repository configuration, on `backend` and `packages` | No leaks |
@@ -59,9 +59,11 @@ Not run: pgTAP and migration validation (no migration), and the web and app buil
 
 - Kotlin and Swift verification of the shared vectors: starts with C2.
 - Ed25519 support per Android API level: library choice in C2.
-- Owner review of the contracts, which the gate requires.
 
 ## 6. Owner decisions
+
+The owner approved C1 and the start of C2 on 2026-12-27 after receiving the C1 report. This does not authorize a production
+migration or deploy.
 
 OD-C1 to OD-C6 are open. None was assumed. ADR-0006 was accepted as the staged option and adds phase C13; it changes no C1 contract.
 

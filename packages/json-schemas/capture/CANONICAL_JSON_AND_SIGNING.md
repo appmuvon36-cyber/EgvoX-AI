@@ -1,7 +1,8 @@
 # Canonical JSON and Ed25519 signing (contract version 1.0)
 
 Normative for the server, the Android app and the iOS app. It is independent of the backend language: any implementation
-is correct when it reproduces `test-vectors/signing.json` byte for byte. Reference: `backend/domains/capture/contracts.py`.
+is correct when it reproduces `test-vectors/signing.json` byte for byte. It must also refuse every entry of
+`rejected_json` and `rejected_envelopes`; the `error` names are those of the reference. Reference: `backend/domains/capture/contracts.py`.
 
 ## 1. Canonical JSON
 

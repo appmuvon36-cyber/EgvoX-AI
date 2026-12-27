@@ -134,6 +134,13 @@ def test_envelope_vectors(envelope):
     assert errors(f"{schema}.schema.json", document) == []
 
 
+@pytest.mark.parametrize("vector", VECTORS["rejected_envelopes"], ids=lambda v: v["name"])
+def test_rejected_envelope_vectors(vector):
+    with pytest.raises(ContractError) as caught:
+        open_envelope(vector["envelope"], TRUSTED, vector["expected_type"])
+    assert caught.value.code == vector["error"]
+
+
 def test_signed_types_match_the_schema():
     assert set(FILES["signed-artifact.schema.json"]["properties"]["artifact_type"]["enum"]) == SIGNED_TYPES
 
