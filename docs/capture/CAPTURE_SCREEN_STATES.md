@@ -169,7 +169,7 @@ State yang tidak dikenal menampilkan `production_step_active`, bukan galat.
 3. Fokus pindah ke judul layar baru, dan kembali ke pemicu setelah sheet ditutup.
 4. Target sentuh minimal 48 dp / 44 pt.
 5. Skala teks 200% tanpa teks terpotong di semua layar C2.
-6. Status selalu berupa ikon dan teks, bukan warna saja.
+6. Status selalu berupa ikon dan teks, bukan warna saja. Tab aktif diberi latar `surfaceMuted` di belakang ikonnya.
 
 ### 8.1 Aturan teks besar (hasil uji rancangan C2 pada 200%)
 
