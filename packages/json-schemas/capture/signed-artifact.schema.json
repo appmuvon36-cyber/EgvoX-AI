@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.egvox.com/capture/1.0/signed-artifact.schema.json",
+  "title": "Signed artefact envelope",
+  "description": "Verify the signature over the decoded payload bytes first, then parse the payload.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "artifact_type",
+    "alg",
+    "key_id",
+    "payload",
+    "sha256",
+    "signature"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schemaVersion"
+    },
+    "artifact_type": {
+      "enum": [
+        "capture_profile",
+        "prompt_catalog",
+        "task_bundle_manifest"
+      ]
+    },
+    "alg": {
+      "const": "Ed25519"
+    },
+    "key_id": {
+      "type": "string",
+      "pattern": "^cap-[0-9]{6}-[0-9]{2}$"
+    },
+    "payload": {
+      "description": "Canonical JSON bytes, base64url without padding.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "maxLength": 1400000
+    },
+    "sha256": {
+      "$ref": "common.schema.json#/$defs/sha256"
+    },
+    "signature": {
+      "description": "64 bytes, base64url without padding.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{86}$"
+    }
+  }
+}

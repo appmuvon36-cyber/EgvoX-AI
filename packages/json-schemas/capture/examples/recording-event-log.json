@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0",
+  "artifact_type": "recording_event_log",
+  "client_recording_id": "00000000-0000-4000-8000-000000000004",
+  "source": "device_advisory",
+  "events": [
+    {
+      "seq": 1,
+      "type": "recording_started",
+      "offset_ms": 0,
+      "at": "2026-01-01T00:00:00.000Z",
+      "data": {}
+    },
+    {
+      "seq": 2,
+      "type": "object_missing",
+      "offset_ms": 4000,
+      "at": "2026-01-01T00:00:04.000Z",
+      "data": {
+        "object_key": "target_component",
+        "model_version_id": "00000000-0000-4000-8000-000000000005",
+        "cause": "lost"
+      }
+    },
+    {
+      "seq": 3,
+      "type": "prompt_shown",
+      "offset_ms": 4010,
+      "at": "2026-01-01T00:00:04.010Z",
+      "data": {
+        "prompt_key": "target_object_not_visible",
+        "catalog_version_id": "00000000-0000-4000-8000-000000000002",
+        "channels": [
+          "visual",
+          "haptic"
+        ]
+      }
+    },
+    {
+      "seq": 4,
+      "type": "object_recovered",
+      "offset_ms": 6000,
+      "at": "2026-01-01T00:00:06.000Z",
+      "data": {
+        "object_key": "target_component",
+        "model_version_id": "00000000-0000-4000-8000-000000000005",
+        "missing_ms": 2000
+      }
+    },
+    {
+      "seq": 5,
+      "type": "interruption_began",
+      "offset_ms": 7000,
+      "at": "2026-01-01T00:00:07.000Z",
+      "data": {
+        "reason": "incoming_call"
+      }
+    },
+    {
+      "seq": 6,
+      "type": "interruption_ended",
+      "offset_ms": 9000,
+      "at": "2026-01-01T00:00:09.000Z",
+      "data": {
+        "gap_ms": 2000
+      }
+    },
+    {
+      "seq": 7,
+      "type": "recording_finalized",
+      "offset_ms": 12000,
+      "at": "2026-01-01T00:00:12.000Z",
+      "data": {
+        "duration_ms": 10000
+      }
+    }
+  ]
+}

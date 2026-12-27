@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.egvox.com/capture/1.0/capture-profile.published.schema.json",
+  "title": "Capture Profile (published)",
+  "description": "A profile that may be signed: the audio policy is decided and every enabled feature has real, evidence-backed values.",
+  "allOf": [
+    {
+      "$ref": "capture-profile.schema.json"
+    }
+  ],
+  "properties": {
+    "video": {
+      "properties": {
+        "audio": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

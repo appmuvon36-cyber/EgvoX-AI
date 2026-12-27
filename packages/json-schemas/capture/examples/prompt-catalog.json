@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "artifact_type": "prompt_catalog",
+  "catalog_version_id": "00000000-0000-4000-8000-000000000002",
+  "version": 1,
+  "prompts": [
+    {
+      "key": "target_object_not_visible",
+      "trigger": "object_missing",
+      "priority": "high",
+      "cooldown_key": "object_missing",
+      "channels": {
+        "voice": true,
+        "visual": true,
+        "haptic": true
+      },
+      "text": {
+        "en": "Target object is not visible.",
+        "id": "Objek target tidak terlihat."
+      }
+    },
+    {
+      "key": "show_both_hands",
+      "trigger": "hands_not_visible",
+      "priority": "medium",
+      "cooldown_key": "hands_not_visible",
+      "channels": {
+        "voice": true,
+        "visual": true,
+        "haptic": true
+      },
+      "text": {
+        "en": "Show both hands.",
+        "id": "Tunjukkan kedua tangan."
+      }
+    },
+    {
+      "key": "too_dark",
+      "trigger": "too_dark",
+      "priority": "medium",
+      "cooldown_key": "too_dark",
+      "channels": {
+        "voice": true,
+        "visual": true,
+        "haptic": true
+      },
+      "text": {
+        "en": "Too dark.",
+        "id": "Kamera terlalu gelap."
+      }
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+[
+  {
+    "name": "soft gate enabled with a synthetic threshold",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/gates/2/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/gates/2/condition/threshold",
+        "value": 1
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "enabled gate with an unset threshold",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/gates/2/enabled",
+        "value": true
+      }
+    ],
+    "expect": {
+      "keyword": "type",
+      "path": "/gates/2/condition/threshold"
+    }
+  },
+  {
+    "name": "hard gate cannot be softened to review",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/gates/0/on_fail",
+        "value": "REVIEW_REQUIRED"
+      }
+    ],
+    "expect": {
+      "keyword": "enum",
+      "path": "/gates/0/on_fail"
+    }
+  },
+  {
+    "name": "a failed gate cannot accept",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/gates/2/on_fail",
+        "value": "ACCEPTED"
+      }
+    ],
+    "expect": {
+      "keyword": "enum",
+      "path": "/gates/2/on_fail"
+    }
+  },
+  {
+    "name": "weights are not allowed",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/gates/0/weight",
+        "value": 20
+      }
+    ],
+    "expect": {
+      "keyword": "additionalProperties",
+      "path": "/gates/0"
+    }
+  },
+  {
+    "name": "no enabled hard gate",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/gates/0/enabled",
+        "value": false
+      },
+      {
+        "op": "replace",
+        "path": "/gates/1/enabled",
+        "value": false
+      }
+    ],
+    "expect": {
+      "keyword": "contains",
+      "path": "/gates"
+    }
+  },
+  {
+    "name": "independent human QA cannot be disabled",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/routing/independent_human_qa",
+        "value": false
+      }
+    ],
+    "expect": {
+      "keyword": "const",
+      "path": "/routing/independent_human_qa"
+    }
+  },
+  {
+    "name": "inconclusive evidence cannot pass",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/routing/inconclusive",
+        "value": "ACCEPTED"
+      }
+    ],
+    "expect": {
+      "keyword": "const",
+      "path": "/routing/inconclusive"
+    }
+  },
+  {
+    "name": "automatic acceptance does not exist",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/routing/auto_accept",
+        "value": true
+      }
+    ],
+    "expect": {
+      "keyword": "additionalProperties",
+      "path": "/routing"
+    }
+  },
+  {
+    "name": "soft gate without a reason code",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/gates/2/reason_codes",
+        "value": []
+      }
+    ],
+    "expect": {
+      "keyword": "minItems",
+      "path": "/gates/2/reason_codes"
+    }
+  },
+  {
+    "name": "duplicate gate key",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/gates/1/key",
+        "value": "checksum_matches"
+      }
+    ],
+    "expect": {
+      "semantic": "duplicate_gate_key"
+    }
+  }
+]

@@ -1,0 +1,73 @@
+"""Phase C1: the C2-C5 OpenAPI draft is valid, complete and consistent with the existing API."""
+from pathlib import Path
+
+import yaml
+from openapi_spec_validator import OpenAPIV31SpecValidator
+
+from domains.contracts.api.router import PriceBasis
+
+DRAFT = Path(__file__).resolve().parents[2] / "packages/api-contracts/capture/openapi-c2-c5.draft.yaml"
+SPEC = yaml.safe_load(DRAFT.read_text())
+OPERATIONS = {(method.upper(), path): op for path, item in SPEC["paths"].items() for method, op in item.items()}
+# CAPTURE_ENGINEERING_SPEC.md section 5, phases C2-C5.
+REQUIRED = {
+    ("POST", "/capture/devices"): "C2", ("POST", "/capture/devices/{id}/attestation"): "C2", ("DELETE", "/capture/devices/{id}"): "C2",
+    ("POST", "/capture/telemetry"): "C2", ("GET", "/admin/capture/devices"): "C2", ("POST", "/admin/capture/devices/{id}/revoke"): "C2",
+    ("GET", "/capture/tasks"): "C3", ("GET", "/capture/tasks/{id}"): "C3", ("POST", "/capture/tasks/{id}/reservations"): "C3",
+    ("POST", "/capture/reservations/{id}/release"): "C3", ("GET", "/capture/tasks/{id}/bundle"): "C3",
+    ("POST", "/admin/capture/profiles"): "C3", ("PUT", "/admin/capture/profiles/{id}"): "C3",
+    ("POST", "/admin/capture/profiles/{id}/publish"): "C3", ("POST", "/admin/capture/tasks"): "C3",
+    ("POST", "/admin/capture/tasks/{id}/release"): "C3", ("POST", "/admin/capture/tasks/{id}/revoke"): "C3",
+    ("POST", "/capture/recordings"): "C4", ("POST", "/capture/recordings/{id}/events"): "C4",
+    ("POST", "/capture/recordings/{id}/upload-session"): "C5", ("POST", "/capture/recordings/{id}/complete"): "C5",
+    ("GET", "/capture/recordings"): "C5", ("GET", "/admin/capture/processing"): "C5",
+    ("POST", "/admin/capture/processing/jobs/{id}/requeue"): "C5",
+}
+IDEMPOTENT = {"reserveCaptureTask", "createCaptureRecording", "appendCaptureRecordingEvents", "createCaptureUploadSession",
+              "completeCaptureUpload"}
+
+
+def parameters(op):
+    return {p["$ref"].rsplit("/", 1)[1] for p in op["parameters"]}
+
+
+def test_draft_is_valid_openapi():
+    OpenAPIV31SpecValidator(SPEC, base_uri=DRAFT.as_uri()).validate()
+
+
+def test_every_specified_endpoint_is_present_in_its_phase():
+    assert {key: OPERATIONS[key]["x-phase"] for key in REQUIRED} == REQUIRED
+    assert {key for key, op in OPERATIONS.items() if key not in REQUIRED} == {key for key, op in OPERATIONS.items() if "x-proposed" in op}
+
+
+def test_security_errors_and_idempotency():
+    assert SPEC["security"] == [{"supabaseJwt": []}]
+    for (_, path), op in OPERATIONS.items():
+        assert "security" not in op and op["x-requirements"]
+        assert {"401", "403", "429"} <= set(op["responses"])
+        assert ("IdempotencyKey" in parameters(op)) == (op["operationId"] in IDEMPOTENT)
+        if path.startswith("/admin/"):
+            assert op["x-permission"] and op["x-requires-recent-mfa"]
+        elif not path.startswith("/capture/devices"):
+            assert "DeviceId" in parameters(op)
+
+
+def test_specified_error_codes_are_used():
+    used = {code for op in OPERATIONS.values() for r in op["responses"].values() for code in r.get("x-error-codes", [])}
+    # profile_signature_invalid is raised by the app, not by the API.
+    assert {"task_not_eligible", "reservation_expired", "slots_exhausted", "device_revoked", "checksum_mismatch", "upload_incomplete",
+            "task_expired", "rights_gate_incomplete"} <= used
+
+
+def test_requests_cannot_carry_money_or_location():
+    schemas = SPEC["components"]["schemas"]
+    for name in ("RecordingInput", "UploadSessionInput", "CompleteInput", "DeviceInput", "TelemetryInput", "AdminTaskInput"):
+        text = str(schemas[name].get("properties"))
+        assert not any(word in text for word in ("_minor", "currency", "price", "latitude", "longitude")), name
+    assert set(schemas["Reward"]["properties"]["price_basis"]["enum"]) == set(PriceBasis.__args__)
+
+
+def test_no_collision_with_existing_routes():
+    from app.main import app
+    existing = {(m.upper(), path.removeprefix("/api/v1")) for path, item in app.openapi()["paths"].items() for m in item}
+    assert not existing & set(OPERATIONS)

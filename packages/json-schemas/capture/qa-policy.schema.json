@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.egvox.com/capture/1.0/qa-policy.schema.json",
+  "title": "QA Policy (server only)",
+  "description": "Automated QA evidence and routing rules. The result is a proposal for the existing QA domain, never a final decision. There is no score or weight: hard gates are never averaged. Never sent to clients.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "artifact_type",
+    "policy_version_id",
+    "version",
+    "gates",
+    "routing"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schemaVersion"
+    },
+    "artifact_type": {
+      "const": "qa_policy"
+    },
+    "policy_version_id": {
+      "$ref": "common.schema.json#/$defs/uuid"
+    },
+    "version": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "gates": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "contains": {
+        "properties": {
+          "severity": {
+            "const": "hard"
+          },
+          "enabled": {
+            "const": true
+          }
+        },
+        "required": [
+          "severity",
+          "enabled"
+        ]
+      },
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "stage",
+          "severity",
+          "enabled",
+          "condition",
+          "on_fail",
+          "reason_codes"
+        ],
+        "properties": {
+          "key": {
+            "$ref": "common.schema.json#/$defs/key"
+          },
+          "stage": {
+            "enum": [
+              "technical",
+              "visual",
+              "semantic",
+              "annotation",
+              "governance"
+            ]
+          },
+          "severity": {
+            "enum": [
+              "hard",
+              "soft"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "condition": {
+            "description": "boolean: the check itself passes or fails. The comparisons use an integer threshold in the metric's own unit.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "metric",
+                  "operator"
+                ],
+                "properties": {
+                  "metric": {
+                    "$ref": "common.schema.json#/$defs/key"
+                  },
+                  "operator": {
+                    "const": "is_true"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "metric",
+                  "operator",
+                  "threshold"
+                ],
+                "properties": {
+                  "metric": {
+                    "$ref": "common.schema.json#/$defs/key"
+                  },
+                  "operator": {
+                    "enum": [
+                      "gte",
+                      "lte"
+                    ]
+                  },
+                  "threshold": {
+                    "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+                  }
+                }
+              }
+            ]
+          },
+          "on_fail": {
+            "enum": [
+              "REVIEW_REQUIRED",
+              "REVISION_REQUIRED",
+              "REJECTED",
+              "PROCESSING_FAILED",
+              "POLICY_BLOCKED"
+            ]
+          },
+          "reason_codes": {
+            "type": "array",
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "common.schema.json#/$defs/reasonCode"
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "severity": {
+                  "const": "hard"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "on_fail": {
+                  "enum": [
+                    "PROCESSING_FAILED",
+                    "POLICY_BLOCKED"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "on_fail": {
+                  "enum": [
+                    "REVIEW_REQUIRED",
+                    "REVISION_REQUIRED",
+                    "REJECTED"
+                  ]
+                },
+                "reason_codes": {
+                  "minItems": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "enabled": {
+                  "const": true
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "condition": {
+                  "properties": {
+                    "threshold": {
+                      "$ref": "common.schema.json#/$defs/positiveInt"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "routing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "inconclusive",
+        "independent_human_qa"
+      ],
+      "properties": {
+        "inconclusive": {
+          "description": "Class when a required metric is missing or uncertain.",
+          "const": "REVIEW_REQUIRED"
+        },
+        "independent_human_qa": {
+          "description": "Every final decision needs an assigned human reviewer (qa_decisions). There is no automatic acceptance.",
+          "const": true
+        }
+      }
+    }
+  }
+}

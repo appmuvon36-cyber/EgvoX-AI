@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "artifact_type": "qa_policy",
+  "policy_version_id": "00000000-0000-4000-8000-000000000003",
+  "version": 1,
+  "gates": [
+    {
+      "key": "checksum_matches",
+      "stage": "technical",
+      "severity": "hard",
+      "enabled": true,
+      "condition": {
+        "metric": "checksum_matches",
+        "operator": "is_true"
+      },
+      "on_fail": "PROCESSING_FAILED",
+      "reason_codes": [
+        "file_corrupt"
+      ]
+    },
+    {
+      "key": "rights_gate_passed",
+      "stage": "governance",
+      "severity": "hard",
+      "enabled": true,
+      "condition": {
+        "metric": "rights_gate_passed",
+        "operator": "is_true"
+      },
+      "on_fail": "POLICY_BLOCKED",
+      "reason_codes": [
+        "consent_evidence_missing"
+      ]
+    },
+    {
+      "key": "required_object_coverage",
+      "stage": "visual",
+      "severity": "soft",
+      "enabled": false,
+      "condition": {
+        "metric": "object_coverage_permille",
+        "operator": "gte",
+        "threshold": {
+          "owner_decision": "OD-C1",
+          "status": "unset"
+        }
+      },
+      "on_fail": "REVIEW_REQUIRED",
+      "reason_codes": [
+        "object_visibility_insufficient"
+      ]
+    }
+  ],
+  "routing": {
+    "inconclusive": "REVIEW_REQUIRED",
+    "independent_human_qa": true
+  }
+}

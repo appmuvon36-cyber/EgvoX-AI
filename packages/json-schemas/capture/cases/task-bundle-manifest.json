@@ -1,0 +1,85 @@
+[
+  {
+    "name": "with SOP, catalog and model",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/sop",
+        "value": {
+          "version_id": "00000000-0000-4000-8000-000000000012",
+          "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      },
+      {
+        "op": "replace",
+        "path": "/prompt_catalog",
+        "value": {
+          "version_id": "00000000-0000-4000-8000-000000000002",
+          "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        }
+      },
+      {
+        "op": "add",
+        "path": "/models/-",
+        "value": {
+          "version_id": "00000000-0000-4000-8000-000000000005",
+          "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "profile is mandatory",
+    "patch": [
+      {
+        "op": "remove",
+        "path": "/capture_profile"
+      }
+    ],
+    "expect": {
+      "keyword": "required",
+      "path": ""
+    }
+  },
+  {
+    "name": "hash must be lowercase hex",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/specification/sha256",
+        "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    ],
+    "expect": {
+      "keyword": "pattern",
+      "path": "/specification/sha256"
+    }
+  },
+  {
+    "name": "bound to a device",
+    "patch": [
+      {
+        "op": "remove",
+        "path": "/device_id"
+      }
+    ],
+    "expect": {
+      "keyword": "required",
+      "path": ""
+    }
+  },
+  {
+    "name": "expires before issue",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/expires_at",
+        "value": "2025-12-31T23:59:59.000Z"
+      }
+    ],
+    "expect": {
+      "semantic": "validity_range"
+    }
+  }
+]

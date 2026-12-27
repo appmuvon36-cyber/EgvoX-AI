@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "artifact_type": "task_bundle_manifest",
+  "task_id": "00000000-0000-4000-8000-000000000006",
+  "reservation_id": "00000000-0000-4000-8000-000000000007",
+  "work_order_id": "00000000-0000-4000-8000-000000000008",
+  "binding_version": 1,
+  "device_id": "00000000-0000-4000-8000-000000000009",
+  "issued_at": "2026-01-01T00:00:00.000Z",
+  "expires_at": "2026-01-01T01:00:00.000Z",
+  "specification": {
+    "version_id": "00000000-0000-4000-8000-000000000010",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "sop": null,
+  "capture_profile": {
+    "version_id": "00000000-0000-4000-8000-000000000001",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "prompt_catalog": null,
+  "models": []
+}

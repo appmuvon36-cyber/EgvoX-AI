@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.0",
+  "artifact_type": "capture_profile",
+  "profile_version_id": "00000000-0000-4000-8000-000000000001",
+  "profile_key": "example-synthetic-profile",
+  "version": 1,
+  "video": {
+    "min_width": 1920,
+    "min_height": 1080,
+    "orientation": "landscape",
+    "fps": 30,
+    "codec": [
+      "hevc",
+      "h264"
+    ],
+    "container": [
+      "mp4",
+      "mov"
+    ],
+    "min_duration_ms": 1000,
+    "max_duration_ms": 60000,
+    "audio": {
+      "owner_decision": "OD-C6",
+      "status": "unset"
+    }
+  },
+  "sensors": {
+    "imu": false
+  },
+  "mounting": [
+    "head"
+  ],
+  "preflight": {},
+  "detection": {
+    "enabled": false,
+    "model_version_id": null,
+    "evaluation_report_id": null,
+    "sample_hz": {
+      "owner_decision": "OD-C1",
+      "status": "unset"
+    },
+    "required_objects": [
+      {
+        "key": "target_component",
+        "grace_ms": {
+          "owner_decision": "OD-C1",
+          "status": "unset"
+        },
+        "missing_threshold_ms": {
+          "owner_decision": "OD-C1",
+          "status": "unset"
+        },
+        "recovery_ms": {
+          "owner_decision": "OD-C1",
+          "status": "unset"
+        },
+        "min_confidence_permille": {
+          "owner_decision": "OD-C1",
+          "status": "unset"
+        }
+      }
+    ]
+  },
+  "guidance": {
+    "voice_enabled": false,
+    "prompt_catalog_version_id": null,
+    "evaluation_report_id": null,
+    "prompts_in_audio_track": false,
+    "global_cooldown_ms": {
+      "owner_decision": "OD-C1",
+      "status": "unset"
+    },
+    "cooldowns_ms": {
+      "object_missing": {
+        "owner_decision": "OD-C1",
+        "status": "unset"
+      }
+    }
+  },
+  "upload": {
+    "network": "wifi_only",
+    "chunk_bytes": 6291456
+  }
+}

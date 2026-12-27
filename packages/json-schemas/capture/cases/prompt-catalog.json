@@ -1,0 +1,112 @@
+[
+  {
+    "name": "missing Indonesian text",
+    "patch": [
+      {
+        "op": "remove",
+        "path": "/prompts/0/text/id"
+      }
+    ],
+    "expect": {
+      "keyword": "required",
+      "path": "/prompts/0/text"
+    }
+  },
+  {
+    "name": "prompt longer than six words",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/prompts/0/text/en",
+        "value": "Please move the camera slightly down now."
+      }
+    ],
+    "expect": {
+      "keyword": "pattern",
+      "path": "/prompts/0/text/en"
+    }
+  },
+  {
+    "name": "template markers are rejected",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/prompts/0/text/en",
+        "value": "Find {object}."
+      }
+    ],
+    "expect": {
+      "keyword": "pattern",
+      "path": "/prompts/0/text/en"
+    }
+  },
+  {
+    "name": "visual fallback is mandatory",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/prompts/0/channels/visual",
+        "value": false
+      }
+    ],
+    "expect": {
+      "keyword": "const",
+      "path": "/prompts/0/channels/visual"
+    }
+  },
+  {
+    "name": "cooldown durations live in the profile",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/prompts/0/cooldown_ms",
+        "value": 1
+      }
+    ],
+    "expect": {
+      "keyword": "additionalProperties",
+      "path": "/prompts/0"
+    }
+  },
+  {
+    "name": "unknown priority",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/prompts/0/priority",
+        "value": "urgent"
+      }
+    ],
+    "expect": {
+      "keyword": "enum",
+      "path": "/prompts/0/priority"
+    }
+  },
+  {
+    "name": "empty catalog",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/prompts",
+        "value": []
+      }
+    ],
+    "expect": {
+      "keyword": "minItems",
+      "path": "/prompts"
+    }
+  },
+  {
+    "name": "duplicate prompt key",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/prompts/1/key",
+        "value": "too_dark"
+      }
+    ],
+    "expect": {
+      "semantic": "duplicate_prompt_key"
+    }
+  }
+]

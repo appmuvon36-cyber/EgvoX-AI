@@ -1,0 +1,383 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.egvox.com/capture/1.0/capture-profile.schema.json",
+  "title": "Capture Profile (authoring)",
+  "description": "Device configuration for one capture task. Owner decisions may be placeholders while a feature is disabled. Publishing uses capture-profile.published.schema.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "artifact_type",
+    "profile_version_id",
+    "profile_key",
+    "version",
+    "video",
+    "sensors",
+    "mounting",
+    "preflight",
+    "detection",
+    "guidance",
+    "upload"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schemaVersion"
+    },
+    "artifact_type": {
+      "const": "capture_profile"
+    },
+    "profile_version_id": {
+      "$ref": "common.schema.json#/$defs/uuid"
+    },
+    "profile_key": {
+      "$ref": "common.schema.json#/$defs/slug"
+    },
+    "version": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "video": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min_width",
+        "min_height",
+        "orientation",
+        "fps",
+        "codec",
+        "container",
+        "min_duration_ms",
+        "max_duration_ms",
+        "audio"
+      ],
+      "properties": {
+        "min_width": {
+          "$ref": "common.schema.json#/$defs/positiveInt"
+        },
+        "min_height": {
+          "$ref": "common.schema.json#/$defs/positiveInt"
+        },
+        "orientation": {
+          "enum": [
+            "landscape",
+            "portrait"
+          ]
+        },
+        "fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 240
+        },
+        "codec": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "hevc",
+              "h264"
+            ]
+          }
+        },
+        "container": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "mp4",
+              "mov"
+            ]
+          }
+        },
+        "min_duration_ms": {
+          "$ref": "common.schema.json#/$defs/positiveInt"
+        },
+        "max_duration_ms": {
+          "$ref": "common.schema.json#/$defs/positiveInt"
+        },
+        "audio": {
+          "description": "off or on. The default per task type is owner decision OD-C6.",
+          "if": {
+            "type": "object"
+          },
+          "then": {
+            "allOf": [
+              {
+                "$ref": "common.schema.json#/$defs/ownerDecision"
+              },
+              {
+                "properties": {
+                  "owner_decision": {
+                    "const": "OD-C6"
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "enum": [
+              "off",
+              "on"
+            ]
+          }
+        }
+      }
+    },
+    "sensors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "imu"
+      ],
+      "properties": {
+        "imu": {
+          "type": "boolean"
+        }
+      }
+    },
+    "mounting": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "head",
+          "chest",
+          "glasses",
+          "handheld",
+          "other"
+        ]
+      }
+    },
+    "preflight": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "min_free_storage_bytes": {
+          "$ref": "common.schema.json#/$defs/positiveInt"
+        },
+        "min_battery_percent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "max_thermal_state": {
+          "enum": [
+            "nominal",
+            "fair",
+            "serious"
+          ]
+        }
+      },
+      "description": "Blocking limits. An omitted limit is shown to the contributor as information and never blocks."
+    },
+    "detection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "model_version_id",
+        "evaluation_report_id",
+        "sample_hz",
+        "required_objects"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "model_version_id": {
+          "if": {
+            "type": "null"
+          },
+          "then": true,
+          "else": {
+            "$ref": "common.schema.json#/$defs/uuid"
+          }
+        },
+        "evaluation_report_id": {
+          "if": {
+            "type": "null"
+          },
+          "then": true,
+          "else": {
+            "$ref": "common.schema.json#/$defs/uuid"
+          }
+        },
+        "sample_hz": {
+          "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+        },
+        "required_objects": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "grace_ms",
+              "missing_threshold_ms",
+              "recovery_ms",
+              "min_confidence_permille"
+            ],
+            "properties": {
+              "key": {
+                "$ref": "common.schema.json#/$defs/key"
+              },
+              "grace_ms": {
+                "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+              },
+              "missing_threshold_ms": {
+                "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+              },
+              "recovery_ms": {
+                "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+              },
+              "min_confidence_permille": {
+                "$ref": "common.schema.json#/$defs/permilleOrUnset"
+              }
+            }
+          }
+        }
+      },
+      "description": "Advisory only; never decides acceptance.",
+      "if": {
+        "properties": {
+          "enabled": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "model_version_id": {
+            "$ref": "common.schema.json#/$defs/uuid"
+          },
+          "evaluation_report_id": {
+            "$ref": "common.schema.json#/$defs/uuid"
+          },
+          "sample_hz": {
+            "$ref": "common.schema.json#/$defs/positiveInt"
+          },
+          "required_objects": {
+            "minItems": 1,
+            "items": {
+              "properties": {
+                "grace_ms": {
+                  "$ref": "common.schema.json#/$defs/positiveInt"
+                },
+                "missing_threshold_ms": {
+                  "$ref": "common.schema.json#/$defs/positiveInt"
+                },
+                "recovery_ms": {
+                  "$ref": "common.schema.json#/$defs/positiveInt"
+                },
+                "min_confidence_permille": {
+                  "$ref": "common.schema.json#/$defs/permille"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "guidance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "voice_enabled",
+        "prompt_catalog_version_id",
+        "evaluation_report_id",
+        "prompts_in_audio_track",
+        "global_cooldown_ms",
+        "cooldowns_ms"
+      ],
+      "properties": {
+        "voice_enabled": {
+          "type": "boolean"
+        },
+        "prompt_catalog_version_id": {
+          "if": {
+            "type": "null"
+          },
+          "then": true,
+          "else": {
+            "$ref": "common.schema.json#/$defs/uuid"
+          }
+        },
+        "evaluation_report_id": {
+          "if": {
+            "type": "null"
+          },
+          "then": true,
+          "else": {
+            "$ref": "common.schema.json#/$defs/uuid"
+          }
+        },
+        "prompts_in_audio_track": {
+          "description": "Whether spoken prompts may be recorded in the audio track (FR-C-52).",
+          "type": "boolean"
+        },
+        "global_cooldown_ms": {
+          "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+        },
+        "cooldowns_ms": {
+          "type": "object",
+          "maxProperties": 50,
+          "propertyNames": {
+            "$ref": "common.schema.json#/$defs/key"
+          },
+          "additionalProperties": {
+            "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "voice_enabled": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "prompt_catalog_version_id": {
+            "$ref": "common.schema.json#/$defs/uuid"
+          },
+          "evaluation_report_id": {
+            "$ref": "common.schema.json#/$defs/uuid"
+          },
+          "global_cooldown_ms": {
+            "$ref": "common.schema.json#/$defs/positiveInt"
+          },
+          "cooldowns_ms": {
+            "minProperties": 1,
+            "additionalProperties": {
+              "$ref": "common.schema.json#/$defs/positiveInt"
+            }
+          }
+        }
+      }
+    },
+    "upload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "network",
+        "chunk_bytes"
+      ],
+      "properties": {
+        "network": {
+          "enum": [
+            "wifi_only",
+            "any_with_consent"
+          ]
+        },
+        "chunk_bytes": {
+          "description": "Fixed by Supabase Storage TUS (backend/domains/media/storage.py TUS_CHUNK_SIZE).",
+          "const": 6291456
+        }
+      }
+    }
+  }
+}

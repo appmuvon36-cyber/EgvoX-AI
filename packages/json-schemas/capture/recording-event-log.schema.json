@@ -1,0 +1,635 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.egvox.com/capture/1.0/recording-event-log.schema.json",
+  "title": "Recording event log batch",
+  "description": "Append-only device evidence, uploaded in batches and deduplicated by (recording, seq). Advisory: never an acceptance decision. Closed objects keep out GPS coordinates and free text.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "artifact_type",
+    "client_recording_id",
+    "source",
+    "events"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schemaVersion"
+    },
+    "artifact_type": {
+      "const": "recording_event_log"
+    },
+    "client_recording_id": {
+      "$ref": "common.schema.json#/$defs/uuid"
+    },
+    "source": {
+      "const": "device_advisory"
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "seq",
+          "type",
+          "offset_ms",
+          "at",
+          "data"
+        ],
+        "properties": {
+          "seq": {
+            "$ref": "common.schema.json#/$defs/positiveInt"
+          },
+          "type": {
+            "enum": [
+              "recording_started",
+              "recording_finalized",
+              "interruption_began",
+              "interruption_ended",
+              "object_missing",
+              "object_recovered",
+              "prompt_shown",
+              "prompt_suppressed",
+              "guidance_degraded",
+              "guidance_restored",
+              "model_activated",
+              "quality_warning",
+              "thermal_state_changed",
+              "storage_low",
+              "audio_route_changed"
+            ]
+          },
+          "offset_ms": {
+            "$ref": "common.schema.json#/$defs/nonNegativeInt",
+            "description": "Monotonic milliseconds since recording_started."
+          },
+          "at": {
+            "$ref": "common.schema.json#/$defs/utcTimestamp"
+          },
+          "data": {
+            "type": "object"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "recording_started"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/recording_started"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "recording_finalized"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/recording_finalized"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "interruption_began"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/interruption_began"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "interruption_ended"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/interruption_ended"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "object_missing"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/object_missing"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "object_recovered"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/object_recovered"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "prompt_shown"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/prompt_shown"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "prompt_suppressed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/prompt_suppressed"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "guidance_degraded"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/guidance_degraded"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "guidance_restored"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/guidance_restored"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "model_activated"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/model_activated"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "quality_warning"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/quality_warning"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "thermal_state_changed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/thermal_state_changed"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "storage_low"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/storage_low"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "audio_route_changed"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/audio_route_changed"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "recording_started": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {}
+    },
+    "recording_finalized": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "duration_ms"
+      ],
+      "properties": {
+        "duration_ms": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt"
+        }
+      }
+    },
+    "interruption_began": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "enum": [
+            "incoming_call",
+            "app_backgrounded",
+            "permission_revoked",
+            "storage_full",
+            "thermal_critical",
+            "camera_unavailable",
+            "process_killed"
+          ]
+        }
+      }
+    },
+    "interruption_ended": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gap_ms"
+      ],
+      "properties": {
+        "gap_ms": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt"
+        }
+      }
+    },
+    "object_missing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "object_key",
+        "model_version_id",
+        "cause"
+      ],
+      "properties": {
+        "object_key": {
+          "$ref": "common.schema.json#/$defs/key"
+        },
+        "model_version_id": {
+          "$ref": "common.schema.json#/$defs/uuid"
+        },
+        "cause": {
+          "description": "lost: seen before, then gone. never_seen: not seen since the recording or segment began.",
+          "enum": [
+            "lost",
+            "never_seen"
+          ]
+        }
+      }
+    },
+    "object_recovered": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "object_key",
+        "model_version_id",
+        "missing_ms"
+      ],
+      "properties": {
+        "object_key": {
+          "$ref": "common.schema.json#/$defs/key"
+        },
+        "model_version_id": {
+          "$ref": "common.schema.json#/$defs/uuid"
+        },
+        "missing_ms": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt"
+        }
+      }
+    },
+    "prompt_shown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prompt_key",
+        "catalog_version_id",
+        "channels"
+      ],
+      "properties": {
+        "prompt_key": {
+          "$ref": "common.schema.json#/$defs/key"
+        },
+        "catalog_version_id": {
+          "$ref": "common.schema.json#/$defs/uuid"
+        },
+        "channels": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "voice",
+              "visual",
+              "haptic"
+            ]
+          }
+        }
+      }
+    },
+    "prompt_suppressed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prompt_key",
+        "catalog_version_id",
+        "cause"
+      ],
+      "properties": {
+        "prompt_key": {
+          "$ref": "common.schema.json#/$defs/key"
+        },
+        "catalog_version_id": {
+          "$ref": "common.schema.json#/$defs/uuid"
+        },
+        "cause": {
+          "enum": [
+            "cooldown",
+            "higher_priority_active",
+            "muted_by_user",
+            "audio_policy"
+          ]
+        }
+      }
+    },
+    "guidance_degraded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cause"
+      ],
+      "properties": {
+        "cause": {
+          "enum": [
+            "thermal",
+            "low_power",
+            "model_unavailable",
+            "inference_failed",
+            "inference_slow",
+            "voice_unavailable"
+          ]
+        }
+      }
+    },
+    "guidance_restored": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "degraded_ms"
+      ],
+      "properties": {
+        "degraded_ms": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt"
+        }
+      }
+    },
+    "model_activated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_version_id",
+        "model_sha256",
+        "accelerator"
+      ],
+      "properties": {
+        "model_version_id": {
+          "$ref": "common.schema.json#/$defs/uuid"
+        },
+        "model_sha256": {
+          "$ref": "common.schema.json#/$defs/sha256"
+        },
+        "accelerator": {
+          "enum": [
+            "cpu",
+            "gpu",
+            "npu",
+            "neural_engine"
+          ]
+        }
+      }
+    },
+    "quality_warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "blur",
+            "too_dark",
+            "too_bright",
+            "unstable"
+          ]
+        }
+      }
+    },
+    "thermal_state_changed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "nominal",
+            "fair",
+            "serious",
+            "critical"
+          ]
+        }
+      }
+    },
+    "storage_low": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "free_bytes"
+      ],
+      "properties": {
+        "free_bytes": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt"
+        }
+      }
+    },
+    "audio_route_changed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "route"
+      ],
+      "properties": {
+        "route": {
+          "enum": [
+            "built_in",
+            "wired",
+            "bluetooth",
+            "none"
+          ]
+        }
+      }
+    }
+  }
+}

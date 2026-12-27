@@ -1,0 +1,565 @@
+[
+  {
+    "name": "detection enabled with complete synthetic values",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/grace_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/missing_threshold_ms",
+        "value": 2
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/recovery_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/min_confidence_permille",
+        "value": 1
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "voice enabled with complete synthetic values",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/guidance/voice_enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/guidance/prompt_catalog_version_id",
+        "value": "00000000-0000-4000-8000-000000000002"
+      },
+      {
+        "op": "replace",
+        "path": "/guidance/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/guidance/global_cooldown_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/guidance/cooldowns_ms/object_missing",
+        "value": 1
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "published with a decided audio policy",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/video/audio",
+        "value": "off"
+      }
+    ],
+    "schema": "capture-profile.published.schema.json",
+    "expect": null
+  },
+  {
+    "name": "published with an undecided audio policy",
+    "patch": [],
+    "schema": "capture-profile.published.schema.json",
+    "expect": {
+      "keyword": "type",
+      "path": "/video/audio"
+    }
+  },
+  {
+    "name": "zero is not a value",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/video/fps",
+        "value": 0
+      }
+    ],
+    "expect": {
+      "keyword": "minimum",
+      "path": "/video/fps"
+    }
+  },
+  {
+    "name": "fractional numbers are rejected",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/video/fps",
+        "value": 29.97
+      }
+    ],
+    "expect": {
+      "keyword": "type",
+      "path": "/video/fps"
+    }
+  },
+  {
+    "name": "enabled detection with an unset threshold",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/grace_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/recovery_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/min_confidence_permille",
+        "value": 1
+      }
+    ],
+    "expect": {
+      "keyword": "type",
+      "path": "/detection/required_objects/0/missing_threshold_ms"
+    }
+  },
+  {
+    "name": "enabled detection with a zero threshold",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/missing_threshold_ms",
+        "value": 2
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/recovery_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/min_confidence_permille",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/grace_ms",
+        "value": 0
+      }
+    ],
+    "expect": {
+      "keyword": "minimum",
+      "path": "/detection/required_objects/0/grace_ms"
+    }
+  },
+  {
+    "name": "enabled detection without an evaluation report",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/grace_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/missing_threshold_ms",
+        "value": 2
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/recovery_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/min_confidence_permille",
+        "value": 1
+      }
+    ],
+    "expect": {
+      "keyword": "type",
+      "path": "/detection/evaluation_report_id"
+    }
+  },
+  {
+    "name": "enabled detection without required objects",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects",
+        "value": []
+      }
+    ],
+    "expect": {
+      "keyword": "minItems",
+      "path": "/detection/required_objects"
+    }
+  },
+  {
+    "name": "voice enabled with an unset cooldown",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/guidance/voice_enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/guidance/prompt_catalog_version_id",
+        "value": "00000000-0000-4000-8000-000000000002"
+      },
+      {
+        "op": "replace",
+        "path": "/guidance/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/guidance/cooldowns_ms/object_missing",
+        "value": 1
+      }
+    ],
+    "expect": {
+      "keyword": "type",
+      "path": "/guidance/global_cooldown_ms"
+    }
+  },
+  {
+    "name": "voice enabled without a catalog",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/guidance/voice_enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/guidance/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/guidance/global_cooldown_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/guidance/cooldowns_ms/object_missing",
+        "value": 1
+      }
+    ],
+    "expect": {
+      "keyword": "type",
+      "path": "/guidance/prompt_catalog_version_id"
+    }
+  },
+  {
+    "name": "audio cannot cite another owner decision",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/video/audio/owner_decision",
+        "value": "OD-C1"
+      }
+    ],
+    "expect": {
+      "keyword": "const",
+      "path": "/video/audio/owner_decision"
+    }
+  },
+  {
+    "name": "unknown owner decision",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz/owner_decision",
+        "value": "OD-C9"
+      }
+    ],
+    "expect": {
+      "keyword": "enum",
+      "path": "/detection/sample_hz/owner_decision"
+    }
+  },
+  {
+    "name": "rate fields do not belong in a profile",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/rate_minor",
+        "value": 1
+      }
+    ],
+    "expect": {
+      "keyword": "additionalProperties",
+      "path": ""
+    }
+  },
+  {
+    "name": "location is not a sensor",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/sensors/gps",
+        "value": true
+      }
+    ],
+    "expect": {
+      "keyword": "additionalProperties",
+      "path": "/sensors"
+    }
+  },
+  {
+    "name": "chunk size is fixed by storage",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/upload/chunk_bytes",
+        "value": 5242880
+      }
+    ],
+    "expect": {
+      "keyword": "const",
+      "path": "/upload/chunk_bytes"
+    }
+  },
+  {
+    "name": "minimum duration above maximum",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/video/min_duration_ms",
+        "value": 60001
+      }
+    ],
+    "expect": {
+      "semantic": "duration_range"
+    }
+  },
+  {
+    "name": "grace may equal the missing threshold",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/missing_threshold_ms",
+        "value": 2
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/recovery_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/min_confidence_permille",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/grace_ms",
+        "value": 2
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "grace above the missing threshold",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/missing_threshold_ms",
+        "value": 2
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/recovery_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/min_confidence_permille",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/grace_ms",
+        "value": 3
+      }
+    ],
+    "expect": {
+      "semantic": "threshold_order"
+    }
+  },
+  {
+    "name": "duplicate object key",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/detection/required_objects/-",
+        "value": {
+          "key": "target_component",
+          "grace_ms": {
+            "owner_decision": "OD-C1",
+            "status": "unset"
+          },
+          "missing_threshold_ms": {
+            "owner_decision": "OD-C1",
+            "status": "unset"
+          },
+          "recovery_ms": {
+            "owner_decision": "OD-C1",
+            "status": "unset"
+          },
+          "min_confidence_permille": {
+            "owner_decision": "OD-C1",
+            "status": "unset"
+          }
+        }
+      }
+    ],
+    "expect": {
+      "semantic": "duplicate_object_key"
+    }
+  }
+]

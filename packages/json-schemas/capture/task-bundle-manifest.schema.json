@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.egvox.com/capture/1.0/task-bundle-manifest.schema.json",
+  "title": "Task bundle manifest",
+  "description": "Binds the exact immutable versions a device may use for one reservation, with an expiry.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "artifact_type",
+    "task_id",
+    "reservation_id",
+    "work_order_id",
+    "binding_version",
+    "device_id",
+    "issued_at",
+    "expires_at",
+    "specification",
+    "sop",
+    "capture_profile",
+    "prompt_catalog",
+    "models"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schemaVersion"
+    },
+    "artifact_type": {
+      "const": "task_bundle_manifest"
+    },
+    "task_id": {
+      "$ref": "common.schema.json#/$defs/uuid"
+    },
+    "reservation_id": {
+      "$ref": "common.schema.json#/$defs/uuid"
+    },
+    "work_order_id": {
+      "$ref": "common.schema.json#/$defs/uuid"
+    },
+    "binding_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "device_id": {
+      "$ref": "common.schema.json#/$defs/uuid"
+    },
+    "issued_at": {
+      "$ref": "common.schema.json#/$defs/utcTimestamp"
+    },
+    "expires_at": {
+      "$ref": "common.schema.json#/$defs/utcTimestamp"
+    },
+    "specification": {
+      "$ref": "common.schema.json#/$defs/artifactRef"
+    },
+    "sop": {
+      "if": {
+        "type": "null"
+      },
+      "then": true,
+      "else": {
+        "$ref": "common.schema.json#/$defs/artifactRef"
+      }
+    },
+    "capture_profile": {
+      "$ref": "common.schema.json#/$defs/artifactRef"
+    },
+    "prompt_catalog": {
+      "if": {
+        "type": "null"
+      },
+      "then": true,
+      "else": {
+        "$ref": "common.schema.json#/$defs/artifactRef"
+      }
+    },
+    "models": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "$ref": "common.schema.json#/$defs/artifactRef"
+      }
+    }
+  }
+}

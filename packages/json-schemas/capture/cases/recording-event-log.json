@@ -1,0 +1,191 @@
+[
+  {
+    "name": "a later batch does not start at one",
+    "patch": [
+      {
+        "op": "remove",
+        "path": "/events/0"
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "GPS coordinates are rejected",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/events/0/data/latitude",
+        "value": 1
+      }
+    ],
+    "expect": {
+      "keyword": "additionalProperties",
+      "path": "/events/0/data"
+    }
+  },
+  {
+    "name": "unknown event type",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/0/type",
+        "value": "qa_accepted"
+      }
+    ],
+    "expect": {
+      "keyword": "enum",
+      "path": "/events/0/type"
+    }
+  },
+  {
+    "name": "data must match the event type",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/4/data",
+        "value": {
+          "object_key": "target_component"
+        }
+      }
+    ],
+    "expect": {
+      "keyword": "required",
+      "path": "/events/4/data"
+    }
+  },
+  {
+    "name": "timestamps are UTC",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/0/at",
+        "value": "2026-01-01T07:00:00.000+07:00"
+      }
+    ],
+    "expect": {
+      "keyword": "pattern",
+      "path": "/events/0/at"
+    }
+  },
+  {
+    "name": "negative offset",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/0/offset_ms",
+        "value": -1
+      }
+    ],
+    "expect": {
+      "keyword": "minimum",
+      "path": "/events/0/offset_ms"
+    }
+  },
+  {
+    "name": "device evidence is always advisory",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/source",
+        "value": "server"
+      }
+    ],
+    "expect": {
+      "keyword": "const",
+      "path": "/source"
+    }
+  },
+  {
+    "name": "a required object that was never seen",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/1/data/cause",
+        "value": "never_seen"
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "model activation carries its hash",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/1/type",
+        "value": "model_activated"
+      },
+      {
+        "op": "replace",
+        "path": "/events/1/data",
+        "value": {
+          "model_version_id": "00000000-0000-4000-8000-000000000005",
+          "accelerator": "cpu"
+        }
+      }
+    ],
+    "expect": {
+      "keyword": "required",
+      "path": "/events/1/data"
+    }
+  },
+  {
+    "name": "degraded guidance needs a listed cause",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/1/type",
+        "value": "guidance_degraded"
+      },
+      {
+        "op": "replace",
+        "path": "/events/1/data",
+        "value": {
+          "cause": "unknown"
+        }
+      }
+    ],
+    "expect": {
+      "keyword": "enum",
+      "path": "/events/1/data/cause"
+    }
+  },
+  {
+    "name": "empty batch",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events",
+        "value": []
+      }
+    ],
+    "expect": {
+      "keyword": "minItems",
+      "path": "/events"
+    }
+  },
+  {
+    "name": "gap in sequence",
+    "patch": [
+      {
+        "op": "remove",
+        "path": "/events/2"
+      }
+    ],
+    "expect": {
+      "semantic": "sequence_gap"
+    }
+  },
+  {
+    "name": "clock moves backwards",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/events/3/offset_ms",
+        "value": 1
+      }
+    ],
+    "expect": {
+      "semantic": "offset_order"
+    }
+  }
+]
