@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -134,7 +135,10 @@ private fun TabBar(current: String?, navigation: NavHostController) {
                         },
                         icon = {
                             val name = labels[index].takeUnless { showLabels }
-                            if (tab == Tab.RECORD) RecordIcon(name) else Icon(tab.icon, contentDescription = name)
+                            // Every icon gets the height of the record circle, so the labels share one line.
+                            Box(Modifier.height(EgvoxTokens.Space.Xxl), contentAlignment = Alignment.Center) {
+                                if (tab == Tab.RECORD) RecordIcon(name) else Icon(tab.icon, contentDescription = name)
+                            }
                         },
                         label = if (showLabels) ({ Text(labels[index], style = style, maxLines = 1, softWrap = false) }) else null,
                         colors = NavigationBarItemDefaults.colors(

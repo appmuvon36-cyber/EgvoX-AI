@@ -9,9 +9,11 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -42,7 +44,8 @@ import org.robolectric.annotation.GraphicsMode
 class ScreenLayoutTest(private val name: String, private val qualifiers: String, private val fontScale: Float) {
     @get:Rule val compose = createComposeRule()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val container by lazy { testContainer(FakeBackend(), FakePlatform(), scope) }
+    private val backend = FakeBackend()
+    private val container by lazy { testContainer(backend, FakePlatform(), scope) }
 
     @Before
     fun configure() {
@@ -57,25 +60,60 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
     private fun waitFor(id: Int) =
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(text(id))).fetchSemanticsNodes().isNotEmpty() }
 
-    private fun draw(screen: String) {
+    private fun draw(screen: String, node: SemanticsNodeInteraction = compose.onRoot()) {
         val file = File("build/screens/$name-$screen.png").apply { parentFile!!.mkdirs() }
         file.outputStream().use {
-            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+            node.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }
 
-    @Test
-    fun `every action stays reachable`() {
+    private fun signIn(drawing: Boolean = false) {
         container.start()
         compose.setContent { CaptureTheme { CaptureRoot(container) } }
         waitFor(R.string.signin_subtitle)
-        draw("1-signin")
+        if (drawing) draw("1-signin")
         compose.onNodeWithText(text(R.string.signin_email_label)).performScrollTo().performTextInput("user-a@example.com")
         compose.onNodeWithText(text(R.string.signin_password_label)).performScrollTo().performTextInput("password")
         val button = hasText(text(R.string.signin_action)) and
             SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and
             SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)
         compose.onNode(button).performScrollTo().assertIsDisplayed().performClick()
+    }
+
+    @Test
+    fun `security code screen`() {
+        backend.signInAs("user-a", factors = """[{"id":"f1","factor_type":"totp","status":"verified"}]""")
+        signIn()
+        waitFor(R.string.mfa_title)
+        draw("5-mfa")
+        compose.onNodeWithText(text(R.string.action_cancel)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `revoked phone screen`() {
+        backend.replies["POST /api/v1/capture/devices"] = 409 to """{"error":{"code":"device_revoked","message":"Revoked"}}"""
+        signIn()
+        waitFor(R.string.device_revoked_title)
+        draw("6-revoked")
+        compose.onNodeWithText(text(R.string.settings_help)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `registered phones and their confirmation`() {
+        signIn()
+        waitFor(R.string.device_registered)
+        compose.onNodeWithContentDescription(text(R.string.nav_account)).performClick()
+        compose.onNodeWithText(text(R.string.settings_devices)).performScrollTo().performClick()
+        waitFor(R.string.settings_device_this)
+        draw("7-devices")
+        compose.onNodeWithText(text(R.string.settings_device_revoke)).performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.settings_device_revoke_body)).assertIsDisplayed()
+        draw("8-revoke-dialog", compose.onNode(isDialog()))
+    }
+
+    @Test
+    fun `every action stays reachable`() {
+        signIn(drawing = true)
         waitFor(R.string.device_registered)
         waitFor(R.string.verification_not_started)
         draw("2-home")
@@ -94,6 +132,7 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         draw("4-account")
         compose.onNodeWithText(text(R.string.signout_action)).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.signout_title)).assertIsDisplayed()
+        draw("9-signout-dialog", compose.onNode(isDialog()))
     }
 
     companion object {

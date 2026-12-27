@@ -28,6 +28,7 @@ class FakeBackend : Interceptor {
         replies["POST /auth/v1/logout"] = 204 to ""
         replies["GET /api/v1/verification/status"] = 200 to """{"items":[]}"""
         replies["POST /api/v1/capture/devices"] = 200 to device("d1")
+        replies["GET /api/v1/capture/devices"] = 200 to """{"items":[${device("d1")},${device("d2")}],"next_cursor":null}"""
     }
 
     fun signInAs(userId: String, factors: String = "[]") {

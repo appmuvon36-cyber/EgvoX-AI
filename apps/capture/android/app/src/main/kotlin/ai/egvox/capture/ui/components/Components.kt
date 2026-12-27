@@ -66,13 +66,11 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         onClick = onClick,
         shape = MaterialTheme.shapes.small,
         border = BorderStroke(EgvoxTokens.Space.Xs / 4, MaterialTheme.colorScheme.outline),
-        colors = if (destructive) {
-            ButtonDefaults.outlinedButtonColors(contentColor = CaptureTheme.colors.danger.text)
-        } else {
-            ButtonDefaults.outlinedButtonColors()
-        },
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = if (destructive) CaptureTheme.colors.danger.text else MaterialTheme.colorScheme.primary,
+        ),
         modifier = modifier.heightIn(min = EgvoxTokens.Size.TouchTarget),
-    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+    ) { Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center) }
 }
 
 /** Asks before something that cannot be undone. */

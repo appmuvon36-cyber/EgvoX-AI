@@ -37,7 +37,7 @@ Local, 2026-12-27, JDK 21, Android SDK 37.1:
 | Check | Result |
 |---|---|
 | `:core:test` | 39 of 39 passed, including all shared signature vectors |
-| `:app:testDebugUnitTest` (Robolectric, API 36) | 13 of 13 passed: account change, expiry, revocation, sign-in, MFA, screens in EN and ID, dark, 200% text at 360 dp |
+| `:app:testDebugUnitTest` (Robolectric, API 36) | 22 of 22 passed: account change, expiry, revocation, sign-in, MFA, screens in EN and ID, dark, 200% text at 360 dp |
 | `:app:lintDebug`, warnings as errors | Passed. `MonochromeLauncherIcon` is off because no monochrome artwork exists |
 | `:app:assembleRelease` with R8, then `check-release-apk.sh` | Passed: no secrets or test keys, only the INTERNET permission, no backup, no cleartext |
 | Generated tokens and strings `--check` | Passed |
