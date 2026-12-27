@@ -118,6 +118,9 @@ private struct DevicesCard: View {
     }
 
     private func revoke(_ device: CaptureDevice) async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
         await perform { api in
             try await api.revokeDevice(device.id)
             devices?.removeAll { $0.id == device.id }
@@ -125,9 +128,7 @@ private struct DevicesCard: View {
     }
 
     private func perform(_ work: (APIClient) async throws -> Void) async {
-        guard let api = model.services?.api, !isBusy else { return }
-        isBusy = true
-        defer { isBusy = false }
+        guard let api = model.services?.api else { return }
         error = nil
         do { try await work(api) } catch {
             guard !Task.isCancelled else { return }

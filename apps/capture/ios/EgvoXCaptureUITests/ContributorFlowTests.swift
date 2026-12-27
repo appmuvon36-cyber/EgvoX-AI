@@ -3,6 +3,8 @@ import XCTest
 /// Runs against `StubServer`; the app must be built with its endpoints set to http://localhost:8099.
 @MainActor
 final class ContributorFlowTests: XCTestCase {
+    private static let email = "contributor@example.invalid"
+
     private var server: StubServer!
     private var app: XCUIApplication!
 
@@ -21,7 +23,7 @@ final class ContributorFlowTests: XCTestCase {
 
     private func signIn(password: String = "correct") {
         app.textFields["signin.email"].tap()
-        app.textFields["signin.email"].typeText("contributor@example.invalid")
+        app.textFields["signin.email"].typeText(Self.email)
         app.secureTextFields["signin.password"].tap()
         app.secureTextFields["signin.password"].typeText(password + "\n")
         // iOS may offer to save the password on top of the app.
@@ -43,7 +45,7 @@ final class ContributorFlowTests: XCTestCase {
 
     private func see(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let element = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "Not shown: \(text)", file: file, line: line)
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "Not shown: \(text)\n\(app.debugDescription.prefix(6000))", file: file, line: line)
     }
 
     private func capture(_ name: String) {
@@ -59,12 +61,12 @@ final class ContributorFlowTests: XCTestCase {
         see("Under review")
         capture("2-home")
         for (tab, name) in [("Tasks", "3-tasks"), ("Record", "4-record"), ("Production", "5-production"), ("Earnings", "6-earnings")] {
-            XCTAssertEqual(app.buttons.matching(identifier: tab).count, 1, "One element per tab")
-            app.buttons[tab].tap()
+            // XCTest also lists the parts inside an element, with the same label.
+            app.buttons[tab].firstMatch.tap()
             see("Not available in this version")
             capture(name)
         }
-        app.buttons["Home"].tap()
+        app.buttons["Home"].firstMatch.tap()
         app.buttons["Open profile and settings"].tap()
         see("Other phone")
         capture("7-account")
@@ -127,6 +129,9 @@ final class ContributorFlowTests: XCTestCase {
     private func audit(_ screen: String) throws -> [String] {
         var findings: [String] = []
         try app.performAccessibilityAudit { issue in
+            // Reviewed: the product name is part of the logo (teal700 on white, 4.8:1), and an email address is not prose.
+            let accepted: [(XCUIAccessibilityAuditType, String)] = [(.contrast, "Capture"), (.sufficientElementDescription, Self.email)]
+            if accepted.contains(where: { $0 == issue.auditType && $1 == issue.element?.label }) { return true }
             findings.append("\(screen): \(issue.compactDescription) [\(issue.element?.debugDescription.prefix(300) ?? "no element")]")
             return true
         }
@@ -139,10 +144,31 @@ final class ContributorFlowTests: XCTestCase {
         see("Under review")
         findings += try audit("home")
         app.buttons["Open profile and settings"].tap()
+        // The audit changes the text size and restores it, and a tap during that relayout is lost.
+        if !app.buttons["account.signout"].waitForExistence(timeout: 5) { app.buttons["Open profile and settings"].tap() }
         see("Other phone")
         findings += try audit("account")
         app.buttons["Close"].tap()
         signOut()
         XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
+    }
+
+    /// Screenshots for design review, and proof that the main actions stay reachable at a large text size.
+    func testDarkModeAndLargeText() throws {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launch()
+        XCTAssertTrue(app.textFields["signin.email"].waitForExistence(timeout: 20))
+        capture("12-sign-in-dark-large")
+        signIn()
+        see("Under review")
+        capture("13-home-dark-large")
+        app.buttons["Open profile and settings"].tap()
+        see("Other phone")
+        capture("14-account-dark-large")
+        app.buttons["Close"].tap()
+        signOut()
     }
 }

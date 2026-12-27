@@ -1,6 +1,6 @@
 # EgvoX Capture: Engine and Workflow Design
 
-- Version 0.1, 2026-12-27. Status: **design for review**. Nothing here is implemented or enabled.
+- Version 0.2, 2026-12-27 (adds §11, movement coverage). Status: **design for review**. Nothing here is implemented or enabled.
 - Scope: the AI that ADR-0005 already authorizes, plus the workflow that runs it. That is on-device advisory detection
   (C6), voice guidance (C7), the media pipeline (C8), annotation proposals (C9) and automated QA evidence (C10).
 - Out of scope: model router and LLM, which are covered by the accepted
@@ -66,7 +66,7 @@ FastAPI `/api/v1` stays the only client API. Workers expose no public endpoint.
 1. **Sampler.** Takes frames at `sample_hz` from the profile. It keeps only the newest frame. If inference is slow, frames
    are skipped, never queued. Recording always has priority over inference.
 2. **Quality checks.** Blur and exposure, on the same sampled frames.
-3. **Detectors.** Required objects and hands, from the signed model bundle.
+3. **Detectors.** Required objects and hands, from the signed model bundle. The hand requirement is in §11.3.
 4. **Tracker.** Gives each object a stable identity between detections.
 5. **Coverage state machine.** One instance per required object (§3.2).
 6. **Prompt resolver.** C7 (§4).
@@ -291,6 +291,7 @@ it at the grant level.
   are converted to the 0..1 values of Phase 12 when a draft is created. C9 adds the schema.
 - Side data that Phase 12 does not have goes next to the payload: confidence per item, evidence frame times, model version,
   runtime, input hash, frame sampling parameters.
+- Proposals are checked against the movement ledger (§11.5), so movement without a proposal reaches a human.
 - Supported geometries: segment, box, classification. Captions need an LLM/VLM and are out of scope. Keypoints wait for a
   workspace tool (E-8).
 - Phase 12 allows 5,000 items per task. Dense per-frame boxes on long clips exceed that, so proposals use keyframes and the
@@ -327,6 +328,8 @@ Recommendation: benchmark CPU batch inference first, because it needs no new dat
 | D. Semantic compliance | Required action order from `temporal` and inference | C9; `not_evaluated` before |
 | E. Annotation quality | Schema checks on proposals. For human annotation, the Phase 12 review | C9 |
 | F. Governance | Consent, rights declaration, task window, device revocation, duplicate media hash | C10 |
+
+Movement metrics for stages B, C, D and E are in §11.7.
 
 The device event log is context for the reviewer. No stage may use it as proof that an object was visible (FR-C-44).
 
@@ -392,12 +395,13 @@ results, with a canonical hash. The same inputs must give the same class. A test
 | Phase | Engine work | Blocked by |
 |---|---|---|
 | C1 | Delivered in `90d9fbb` and `a06bbcf`: integers only, confidence in permille, event types, policy gates. | — |
+| C4 | Recording sidecar, §11.3: it cannot be rebuilt after the recording | — |
 | C5 | Queue fixes §5.4 (E-3, E-4, E-5). E-4 and E-5 can be fixed now, as they affect the running worker | — |
-| C6 | §3, model registry, shared test vectors | OD-C1 for thresholds and enablement |
+| C6 | §3, hand requirement §11.3, model registry, shared test vectors | OD-C1 for thresholds and enablement |
 | C7 | §4 | OD-C1, OD-C6 |
-| C8 | §5, derived bucket and purge | Backend decision on the service |
-| C9 | §6 | OD-C4 |
-| C10 | §7 | OD-C1 for thresholds |
+| C8 | §5, every-frame signals §11.4, derived bucket and purge | Backend decision on the service |
+| C9 | §6, §11.4 to §11.6 | OD-C4 |
+| C10 | §7, §11.7 | OD-C1 for thresholds |
 
 Tests that every phase adds: one per row of the tables in §3.2 and §7.3, one per suppression reason in §4, one per queue
 rule in §5.4, and pgTAP for each "must never write" cell in §2.
@@ -421,3 +425,203 @@ E-1, E-2, E-6, E-7 and E-8 were established by reading the code.
 **UNVERIFIED:** all device performance, accuracy and thermal behaviour (OD-C1); CPU inference throughput on Railway; the live
 database, which this work did not inspect; the licence of the MediaPipe hand model file; the training-data rights of every
 candidate model.
+
+---
+
+## 11. Movement coverage (C4, C6, C8, C9, C10)
+
+Added 2026-12-27 on the owner's request: every movement made while recording must be covered by annotation and QA.
+
+**What this section promises.** No detector finds every movement, and movement that the camera did not see cannot be recovered
+from the video. So the design does not rely on one detector. It guarantees something that can be tested: **every millisecond
+of a recording, for each hand, has a stated status, and a human sees every part that the system cannot explain.** The
+detectors then decide how much human work is left, not whether a gap is noticed.
+
+### 11.1 Reference systems
+
+| Source | What it shows | Used here |
+|---|---|---|
+| [Open-AoE](https://arxiv.org/html/2607.14183): about 2,000 hours from more than 400 smartphone models | On-device hand-visibility check with a voice prompt when a hand reaches the image border or is truncated. Offline re-check of both hands, where a defect counts only if it lasts several frames. Three quality gates, then human inspection of a random sample. | §11.3, §11.6 |
+| [HubEgo-100K](https://arxiv.org/abs/2611.21938): 10,124 hours from head-mounted phones | Stores hand visibility, frame gaps, time drift and native IMU per episode. 5.5% of episodes have a frame interval longer than 1.5 times nominal. It also states that its machine annotations were not audited by humans, which we do not copy. | §11.3, §11.4 |
+| Long et al. 2026, as reported in HubEgo-100K §4.3 | Of 3,976 raw hours, 1,893 passed a camera-stability gate and 975 also passed a visible-hand gate. Training on raw clips did worse than using none; the clips that passed both gates did better, by about one to two percentage points. | Hand visibility is a quality gate, not a detail |
+| [EPIC-KITCHENS-100](https://arxiv.org/abs/2006.13256) | When the same annotator could pause the video, annotated actions in one example went from 20 to 56. Short actions were the ones missed before. | §11.6 |
+| [Generic event boundaries](https://arxiv.org/abs/2101.10511) | People agree reasonably on where events change without a list of action names. Five annotators per video, agreement measured as F1 at 0.2 to 1 s. | Class-free boundary signal, §11.4; agreement, §11.7 |
+| [Contact transitions](https://arxiv.org/abs/2611.13486) (Nov 2026) | The best method reaches a mean average precision of about 51% on touch and release moments, within 0 to 2 frames. | Contact is one signal among several, never the only one |
+| [CaptainCook4D](https://arxiv.org/abs/2312.14556) | Seven error types, including missing step and wrong order. The best zero-shot vision-language result had an F1 of 46%. | Missing steps are checked by explicit rules plus a human. No VLM. |
+| Pre-annotation studies: [2,784 participants](https://arxiv.org/abs/2509.08514) and [18 annotators on video](https://arxiv.org/abs/2510.21798) | The first found that people correct fewer machine errors when correcting takes effort, and that those who favour AI miss more. The second found no loss against the consensus, but higher agreement among assisted annotators. | Proposals can anchor people, so a blind sample is needed, §11.7 |
+
+These are results from other data and devices. They support the design. They are not evidence about EgvoX accuracy.
+
+### 11.2 How a movement can be missed
+
+| # | Cause | Prevented or caught by | If it still happens |
+|---|---|---|---|
+| M-1 | Hand leaves the frame or is cut off at the edge | Device prompt near the edge (§11.3) | `unobservable`; the movement is lost. Human decides, or the contributor records again |
+| M-2 | Hand hidden by an object or the other hand | Track continues through short gaps, marked as inferred | `unobservable` after the profile limit |
+| M-3 | Motion blur or low light | Exposure time and blur measured per frame; device warning | `unobservable` |
+| M-4 | Movement is shorter than the sampling interval | Motion is measured on **every** frame; models re-run densely around it (§11.4) | `unexplained` |
+| M-5 | Dropped frames, or a frozen camera | Frame timestamps checked for gaps | Gap is `unobservable` |
+| M-6 | Pause, phone call, app killed | Interruption events with `gap_ms` | Shown as a gap, never joined silently |
+| M-7 | Small finger movement without hand travel | Contact changes and motion inside the hand region | May look `quiet`. Only the blind sample finds it (§11.7) |
+| M-8 | Two hands do different things | Each hand has its own ledger lane | The hand without a proposal is `unexplained` |
+| M-9 | Several quick actions merged into one segment | Event boundary or contact change inside a segment | `boundary_conflict` |
+| M-10 | Action or object that the label list does not know | Class-free signals do not need a label | Annotator uses `other_movement`; staff extend the list |
+| M-11 | Head movement looks like hand movement, or hides it | Camera motion removed with the IMU and background flow | Strong shake makes the interval `unobservable` |
+| M-12 | Detector failed, timed out or was revoked | Channel status recorded | `not_evaluated`; never counted as quiet |
+| M-13 | A required step was not done | Required order checked against segments | `REVIEW_REQUIRED`, with the missing step named |
+| M-14 | A human accepts the proposals without looking | Blind sample, change rate per annotator | §11.7 |
+
+M-1 to M-3 and M-5 can only be prevented during recording. That makes §11.3 the most valuable part.
+
+### 11.3 At recording time (C4 and C6)
+
+**C4 must record these from the first version, because they cannot be rebuilt later:**
+
+- the presentation timestamp of every frame, and every dropped frame with its reason. iOS reports drops through
+  [`captureOutput(_:didDrop:from:)`](https://developer.apple.com/documentation/avfoundation/avcapturevideodataoutputsamplebufferdelegate/captureoutput(_:diddrop:from:));
+- exposure time per frame, where the device reports it. Android has
+  [`SENSOR_EXPOSURE_TIME` and `SENSOR_TIMESTAMP`](https://developer.android.com/reference/android/hardware/camera2/CaptureResult);
+- accelerometer and gyroscope samples on the same monotonic clock, when the profile sets `sensors.imu`. Profiles for tasks
+  that need movement coverage should set it.
+
+This goes in a sidecar file that is uploaded with the video, hashed, and treated as untrusted. The server measures the
+frame timestamps in the file itself and reports any difference. No GPS data is stored.
+
+**C6 adds a hand requirement**, separate from `required_objects`, because hands need more than present or absent:
+
+| State | Condition | Effect |
+|---|---|---|
+| IN_FRAME | Required hands detected, away from the edge | — |
+| NEAR_EDGE | Hand box inside the edge margin, for the grace time | Visual cue only |
+| TRUNCATED | Hand box cut by the edge, for the threshold time | Prompt to adjust the camera or hands |
+| ABSENT | No required hand, for the threshold time | Prompt |
+
+It uses the timer rules of §3.2: a detector outage freezes the state and never causes a prompt. A task may allow a hand to be
+absent, for example when waiting, so the requirement is per task profile. The prompts pass through §4.
+
+A short calibration before recording asks the contributor to hold both hands in the work area. It checks that hands are
+visible, the light is sufficient and the mounting is stable. It warns; it blocks only if the profile says so.
+
+### 11.4 On the server (C8 and C9)
+
+1. **Every frame, cheap signals (C8).** `normalize` and `temporal` decode the whole file anyway. On each frame they compute
+   blur, exposure, timestamp gap, camera motion, and the motion that is left after camera motion is removed.
+2. **Sampled frames, models (C9).** Hands, objects and contact at the base rate.
+3. **Dense second pass (C9).** Models run at the full frame rate wherever step 1 or 2 shows motion, a contact change, a
+   boundary, or a disagreement.
+4. **Class-free boundaries (C9).** Marks where something changes, without naming it.
+5. **Ledger.** Combines all of it (§11.5).
+
+Step 1 is what closes M-4. With fixed sampling alone, simple arithmetic shows the gap: at 2 samples per second, a 200 ms
+movement falls entirely between samples 60% of the time; at 5 per second, a 100 ms movement does so 50% of the time.
+
+Candidate models, for evaluation only: MediaPipe Hand Landmarker (§3.5), and [Hands23](https://github.com/EvaCheng-cty/hands23_detector)
+for hands, contact and held objects. The Hands23 repository is under the MIT licence; the rights of its weights and training images
+still need checking. [WiLoR](https://github.com/rolpotamias/WiLoR) is **not usable**: its models are CC BY-NC-ND, and it depends on
+Ultralytics and the MANO model, which have their own licences.
+
+### 11.5 Movement ledger
+
+A derived, versioned artefact per recording. It is not a database ledger and has nothing to do with money. It has one lane per
+hand. Each lane is a list of intervals that covers `[0, duration)` with no gap and no overlap.
+
+The status is the first match:
+
+| Order | Condition | Status | Goes to |
+|---|---|---|---|
+| 1 | A needed channel has no result | `not_evaluated` | Human |
+| 2 | Hand cannot be judged (M-1, M-2, M-3, M-5, M-11) | `unobservable` | Human, if the policy limit is exceeded |
+| 3 | Inside a proposal, but near an event boundary or contact change that is not at its start or end | `boundary_conflict` | Human |
+| 4 | Motion, and a proposal names this hand | `explained` | Normal review |
+| 5 | Motion, and no proposal names this hand | `unexplained` | Human |
+| 6 | A proposal, but no motion | `unsupported` | Human |
+| 7 | No channel shows anything | `quiet` | Blind sample only |
+
+- A proposal must name its hand or hands. One without a hand explains nothing.
+- "Hand cannot be judged" is not the same as "hand not needed". Time in which the task allows no hands is still in the ledger.
+- The ledger stores the channels behind each status, the model versions and the input hashes. The same inputs give the same
+  ledger.
+
+### 11.6 Annotation (C9, Phase 12 workspace)
+
+- The annotator sees the ledger under the video and must close every `unexplained`, `boundary_conflict`, `unsupported` and
+  `not_evaluated` interval. Playback stops at each one.
+- Closing uses ordinary Phase 12 segments. Annotation schemas for Capture tasks need three labels besides the actions:
+  `no_task_movement`, `not_observable` and `other_movement`. This needs no new table and no new geometry.
+- When a task requires movement coverage, the server refuses a submission whose segments leave an open interval. It is an extra check in
+  `backend/domains/annotation`, with the interval in the error.
+- `other_movement` is reported to staff per project. Frequent use means that the label list is incomplete.
+- The independent reviewer sees the ledger too, and can use the existing reason codes `missing_annotations` and
+  `boundary_inaccurate`.
+
+Finger keypoints stay out of scope until the workspace has a keypoint tool (E-8).
+
+### 11.7 QA (C10)
+
+QA comes before human annotation (E-1). So the QA reviewer is the first human to see the ledger. The player opens on the
+intervals that need a human, and the reviewer can jump from one to the next.
+
+Metrics for the QA Policy. They fit the C1 gate format: integers, or a check that is true or false.
+
+| Metric | Type | Suggested severity |
+|---|---|---|
+| `movement_ledger_complete` | true/false | hard, `PROCESSING_FAILED`: our failure, not the contributor's |
+| `no_open_movement_intervals` | true/false | soft, `REVIEW_REQUIRED` |
+| `hands_observable_permille` | number | soft |
+| `longest_unobservable_ms` | number | soft |
+| `longest_frame_gap_ms` | number | soft |
+| `required_steps_observed` | true/false | soft, `REVIEW_REQUIRED` |
+
+All limits stay unset until OD-C1. No movement metric may recommend `REJECTED` before the evaluation shows how often it is
+wrong. A contributor must not lose pay because a detector missed a hand.
+
+**Checking the checkers.** A `quiet` interval can still hide a movement (M-7), and people miss things too. So:
+
+1. **Blind sample.** For a random share of accepted recordings, a second annotator works without seeing proposals, ledger or the
+   first result. The share is a policy value.
+2. **Agreement** is reported as segment F1 at several overlap levels, and boundary error in milliseconds, per label.
+3. **Missed-movement rate** is the share of movements in the merged blind result that the proposals did not have. It is reported per model
+   version, and separately for low light, blur, short actions and two-handed work. An average would hide the weak cases.
+4. **Estimate of what both missed**, from two independent annotators: `n1 × n2 / m`, where `m` is the number that both found. Treat it as a
+   lower bound. In the synthetic check below it was right when misses were independent, and about 9% too low when both people had
+   trouble with the same movements.
+5. **Change rate per annotator.** Someone who never changes a proposal is sent more blind work.
+6. **Known-answer checks** use real recordings that were already adjudicated. Fabricated items must not enter production.
+
+A model version whose missed-movement rate is above the policy limit loses the fast-review path: its recordings that are not yet decided become
+`REVIEW_REQUIRED`.
+
+### 11.8 Checked and not checked
+
+**Run on 2026-12-27**, scratch code with synthetic intervals, not committed because C8 to C10 have not started:
+
+| Check | Result |
+|---|---|
+| 20,000 random recordings, two lanes each: full coverage, no overlap; motion without a proposal never `quiet`; an unobservable or failed interval never `quiet` or `explained`; a boundary inside a segment always surfaces | 0 violations |
+| Both hands move, only the left has a proposal | Right hand is `unexplained` |
+
+This proves the bookkeeping, not the detectors. **UNVERIFIED:** how well any detector finds hands, contact or motion on EgvoX
+recordings; the extra processing cost of the dense pass; phone load of the hand check; exposure metadata across Android devices.
+Only OD-C1 recordings can answer the first.
+
+### 11.9 Contract and phase changes
+
+All additive. Each belongs to the phase that uses it, and none is made here.
+
+| Phase | Change |
+|---|---|
+| C4 | Sidecar with frame timestamps, drops, exposure and IMU |
+| C6 | Capture Profile: `hands` requirement. Event log: hand state events and a `frames_dropped` event. Prompt catalog: hand prompts |
+| C8 | Every-frame signals; ledger artefact with the technical channels |
+| C9 | Contact, boundaries and dense pass; ledger statuses 3 to 6; submission check; Capture labels |
+| C10 | Policy metrics of §11.7; blind-sample share |
+
+### 11.10 Owner decisions
+
+| Decision | Why | Needed before |
+|---|---|---|
+| OD-C1 (open): evaluation recordings by consenting team members | Without them no threshold can be set and no accuracy can be claimed | C6; the C4 device check |
+| OD-C4 (open): inference host | The dense pass is the largest inference cost | C9 |
+| Budget for the blind second annotation | It is paid work for a share of recordings | C10 |
+| Keypoint tool in the annotation workspace | Needed only if a customer buys finger-level annotation. New Phase 12 scope | — |
+| VLM for naming unknown movements | Excluded by ADR-0005 and ADR-0006. **Not recommended now:** published error detection is weak, and footage would go to a model provider | — |
