@@ -45,7 +45,7 @@ Constraints for the Rust worker, to be applied in C8:
 | RLS | Enabled on every `public` table; 373 policies |
 | Browser roles (`anon`, `authenticated`, `PUBLIC`) | 0 table grants, 0 executable functions in `public` |
 | SECURITY DEFINER without fixed `search_path` | 0 |
-| App roles | `egvox_api`, `egvox_worker`, `egvox_payments` are NOLOGIN; `egvox_app` is the only login; none bypass RLS |
+| App roles | `egvox_api`, `egvox_worker`, `egvox_payments` are NOLOGIN; `egvox_app` is the only login the migrations create; none bypass RLS. Correction, 2026-12-27: production connects as `postgres`, not `egvox_app` (threat model F0) |
 | Storage buckets | `media-raw-private` is private, 5 GiB, four video types. `media-derived-private` does not exist (C8) |
 | Security advisor | 1 warning: leaked-password protection is disabled in Supabase Auth. 3 informational: RLS without policies on two sequence tables and `identity_rate_limits` (deny-all) |
 | Operational data | 0 rows in `work_orders`, `capture_sessions`, `media_files` and `acceptance_records`, so Capture migrations have no rows to convert there |

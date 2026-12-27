@@ -124,7 +124,7 @@ paths:
   /capture/devices/{id}:
     delete:
       operationId: revokeMyCaptureDevice
-      summary: Revoke one of my devices
+      summary: Revoke one of my devices; also ends its login session unless it is the caller's own
       tags:
       - contributor
       x-phase: C2
@@ -145,8 +145,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: 'Error codes: HTTP_ERROR'
+          description: 'Error codes: device_revoked, HTTP_ERROR'
           x-error-codes:
+          - device_revoked
           - HTTP_ERROR
           content:
             application/json:
@@ -386,7 +387,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DevicePage'
+                $ref: '#/components/schemas/AdminDevicePage'
         '401':
           description: 'Error codes: HTTP_ERROR'
           x-error-codes:
@@ -432,7 +433,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Device'
+                $ref: '#/components/schemas/AdminDevice'
         '401':
           description: 'Error codes: HTTP_ERROR'
           x-error-codes:
@@ -2089,6 +2090,64 @@ components:
           anyOf:
           - $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
           - type: 'null'
+    AdminDevice:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - install_id
+      - platform
+      - model
+      - os_version
+      - app_version
+      - integrity
+      - registered_at
+      - last_seen_at
+      - revoked_at
+      - user_id
+      - review_required
+      - revoke_reason
+      properties:
+        id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        install_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        platform:
+          type: string
+          enum:
+          - android
+          - ios
+        model:
+          type: string
+          minLength: 1
+          maxLength: 120
+        os_version:
+          type: string
+          minLength: 1
+          maxLength: 40
+        app_version:
+          type: string
+          minLength: 1
+          maxLength: 40
+        integrity:
+          $ref: '#/components/schemas/Integrity'
+        registered_at:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+        last_seen_at:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+        revoked_at:
+          anyOf:
+          - $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+          - type: 'null'
+        user_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        review_required:
+          type: boolean
+          description: True when staff had already revoked another device of the account at registration. A risk signal only.
+        revoke_reason:
+          type:
+          - string
+          - 'null'
     Integrity:
       type: object
       additionalProperties: false
@@ -2148,7 +2207,9 @@ components:
           type: string
           minLength: 1
           maxLength: 200
-      description: 'App Attest: enrolment only. Later assertions with an increasing counter are deferred to the C2 design.'
+      description: 'Play Integrity: pass the challenge string itself as requestHash (or nonce). App Attest: clientDataHash is the SHA-256
+        of the UTF-8 challenge string; token is the standard Base64 attestation object; key_id is required and is refused for
+        Play Integrity. Enrolment only: assertions with an increasing counter start with the first command that needs one.'
     TelemetryInput:
       type: object
       additionalProperties: false
@@ -2925,6 +2986,21 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Device'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+    AdminDevicePage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminDevice'
         next_cursor:
           anyOf:
           - type: string

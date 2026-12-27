@@ -126,4 +126,4 @@ def test_migration_fail_closed_constraints_and_scope():
 
 def test_registration_and_ci():
     assert "contracts_router" in MAIN
-    assert "phase07_negotiation_work_orders.test.sql" in CI
+    assert "supabase test db supabase/tests\n" in CI

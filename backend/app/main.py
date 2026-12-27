@@ -20,6 +20,7 @@ from domains.contracts.api.router import router as contracts_router
 from domains.payments.api.router import router as payments_router
 from domains.media.api.router import router as media_router
 from domains.capture.api.router import router as capture_router
+from domains.capture.api.devices import router as capture_devices_router
 from domains.qa.api.router import router as qa_router
 from domains.annotation.api.router import router as annotation_router
 from domains.delivery.api.router import router as delivery_router
@@ -143,6 +144,9 @@ async def _localized_response(response):
 # Phase 20 hardening: body size ceiling (media goes directly to Storage via resumable uploads; the largest API body is a
 # verification document) and security headers on every API response.
 MAX_BODY_BYTES = 26 * 1024 * 1024
+# Capture device and telemetry bodies are small and sent often, so they get their own ceiling.
+SMALL_BODY_BYTES = 64 * 1024
+SMALL_BODY_PREFIXES = ("/api/v1/capture/devices", "/api/v1/capture/telemetry")
 API_SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -165,8 +169,9 @@ class BodyLimitMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        limit = min(self.limit, SMALL_BODY_BYTES) if scope.get("path", "").startswith(SMALL_BODY_PREFIXES) else self.limit
         declared = dict(scope.get("headers") or []).get(b"content-length")
-        if declared is not None and (not declared.isdigit() or int(declared) > self.limit):
+        if declared is not None and (not declared.isdigit() or int(declared) > limit):
             return await self._reject(send)
         received = 0
         started = False
@@ -176,7 +181,7 @@ class BodyLimitMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > self.limit:
+                if received > limit:
                     raise _BodyTooLarge()
             return message
 
@@ -243,7 +248,7 @@ async def http_error(request: Request, exc: HTTPException):
     else:
         message = "Request rejected"
     return JSONResponse(status_code=exc.status_code, content={"error": {
-        "code": "HTTP_ERROR", "message": message,
+        "code": getattr(exc, "code", "HTTP_ERROR"), "message": message,
         "details": exc.detail if isinstance(exc.detail, dict) else {}},
         "request_id": getattr(request.state, "request_id", None)})
 
@@ -275,6 +280,7 @@ app.include_router(contracts_router, prefix="/api/v1")
 app.include_router(payments_router, prefix="/api/v1")
 app.include_router(media_router, prefix="/api/v1")
 app.include_router(capture_router, prefix="/api/v1")
+app.include_router(capture_devices_router, prefix="/api/v1")
 app.include_router(qa_router, prefix="/api/v1")
 app.include_router(annotation_router, prefix="/api/v1")
 app.include_router(delivery_router, prefix="/api/v1")

@@ -69,7 +69,7 @@ def test_requests_cannot_carry_money_or_location():
     assert set(schemas["Reward"]["properties"]["price_basis"]["enum"]) == set(PriceBasis.__args__)
 
 
-def test_no_collision_with_existing_routes():
+def test_only_the_implemented_phases_exist_in_the_api():
     from app.main import app
     existing = {(m.upper(), path.removeprefix("/api/v1")) for path, item in app.openapi()["paths"].items() for m in item}
-    assert not existing & set(OPERATIONS)
+    assert existing & set(OPERATIONS) == {key for key, op in OPERATIONS.items() if op["x-phase"] == "C2"}

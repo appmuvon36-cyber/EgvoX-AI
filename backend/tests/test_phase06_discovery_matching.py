@@ -221,7 +221,7 @@ def test_migration_scope_rls_and_security_definer_restrictions():
 
 def test_router_registration_ci_and_phase05_invite_fix():
     assert "domains.discovery.api.router" in MAIN and "discovery_router" in MAIN
-    assert "phase06_discovery_matching.test.sql" in CI
+    assert "supabase test db supabase/tests\n" in CI
     assert "discovery_candidate_signals" in VENDOR
     assert "join public.user_role_assignments ura on ura.user_id=fp.user_id and ura.role_id=sl.role_id" not in VENDOR
     assert "public/services" in BFF and "vendor/projects" not in BFF.split("publicRead")[1].split(";")[0]
