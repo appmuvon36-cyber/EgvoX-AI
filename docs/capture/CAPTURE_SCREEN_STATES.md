@@ -37,6 +37,11 @@ Revisi → Detail status → Persiapan rekam
 | U6 | Wireframe menampilkan "Langkah 2/5", tetapi tidak ada sumber yang mengetahui langkah saat ini selama deteksi nonaktif | Layar bawaan menampilkan durasi dan target. Langkah tidak ditampilkan sampai ada sumber yang sah |
 | U7 | Kartu task di spesifikasi menampilkan imbalan per unit dan sisa slot. Kontrak C1 mengirim nilai kotor untuk seluruh volume, dan slot berarti sisa rekaman kontributor itu sendiri | Tampilkan nilai, basis, dan volume dengan label "Estimasi sebelum biaya". Slot ditulis "Sisa rekaman". Klien tidak menghitung tarif per unit |
 | U8 | Ponsel terpasang di kepala saat merekam, sehingga layar tidak terlihat dan suara belum boleh aktif (OD-C1) | Layar rekam mendatar. Hitung mundur 10 detik dengan haptik sebelum rekam (FR-C-27, disetujui owner 2026-12-27) |
+| U9 | Spesifikasi §4.D meminta "Tujuan" dan contoh gambar. Kontrak `Task` tidak mengirim keduanya | Bagian itu tidak ditampilkan. Bagian pertama yang punya data dibuka lebih dulu. Klien tidak menyusun tujuan sendiri |
+| U10 | Resolusi dan fps hanya ada di profil bertanda tangan, yang baru diterima bersama bundle | Sebelum bundle, "Durasi dan format video" hanya berisi durasi. Format ditambahkan setelah bundle terverifikasi |
+| U11 | `GET /capture/tasks` tidak menerima parameter filter | Filter bekerja di klien, dan baru aktif setelah semua halaman (`cursor`) dimuat, supaya "tidak ada yang cocok" selalu benar |
+| U12 | Persiapan ada di C3, perekam baru di C4 | Di C3 daftar periksa tampil dengan `preflight_recording_unavailable`, tanpa tombol rekam, rekam uji, atau konfirmasi tangan (belum ada preview) |
+| U13 | `statement` yang disimpan server memuat id versi dan sha256 dalam bahasa Inggris | Kotak centang memakai `consent_checkbox`. `statement` ditampilkan utuh, tanpa diterjemahkan, di bagian tertutup `consent_record_title` |
 
 ---
 
@@ -71,7 +76,7 @@ Revisi → Detail status → Persiapan rekam
 | Registrasi perangkat | C2 | `POST /capture/devices` | Berjalan, gagal dengan coba lagi, dicabut. Hasil integritas tidak ditampilkan sebagai tuduhan |
 | Edukasi izin | C3 | OS | Belum ditanya, ditolak (`permission_denied_body` + buka pengaturan), dibatasi |
 | Tutorial headstrap | C3 | Aset aplikasi | 3 langkah, dapat dilewati, dapat dibuka lagi dari Bantuan. **Foto asli belum tersedia** |
-| Pemeriksaan ponsel | C3 | Bundle + kapabilitas | Lulus atau tidak per butir; satu gagal menahan task itu saja |
+| Pemeriksaan ponsel | C3 | Bundle + kapabilitas | Lulus atau tidak per butir; satu gagal menahan task itu saja, dengan aksi pilih task lain atau `task_release`. Dijalankan setelah bundle terverifikasi (`compat_progress`) |
 | Verifikasi identitas | C2 | `GET /verification/status` | Delapan status `verification_*`. Unggah dokumen dilanjutkan di Web |
 | Profil dan pengaturan | C2 | Profil + lokal | Baris jaringan dan penyimpanan mulai C5, panduan suara mulai C7 |
 | Perangkat | C2 | `/capture/devices` | Perangkat ini ditandai; pencabutan memakai konfirmasi bernama |
@@ -84,8 +89,49 @@ Revisi → Detail status → Persiapan rekam
 |---|---|---|---|
 | Beranda | C3, bertambah C5/C10/C11 | `/capture/tasks`, `/capture/recordings`, `/capture/earnings/summary` | Setiap kartu hanya muncul bila datanya ada. Ringkasan saldo baru muncul di C11 |
 | Daftar task | C3 | `GET /capture/tasks` | 3 skeleton, kosong, kosong karena filter (`tasks_filtered_empty_title` + hapus filter), gagal |
-| Detail task | C3 | `GET /capture/tasks/{id}` | Belum diambil, mereservasi, sudah direservasi (timer), kedaluwarsa, dicabut |
-| Consent | C3 | SOP + `GET /global/legal/{kind}` | Tombol aktif setelah kotak dicentang. Dokumen legal belum terbit: rekaman tertahan, jangan menulis teks pengganti |
+| Detail task | C3 | `GET /capture/tasks/{id}` | Lihat §4.2.1 dan §4.2.2 |
+| Consent | C3 | SOP + `GET /global/legal/{kind}` | Lihat §4.2.3 |
+
+Urutan C3: ambil task (reservasi) → consent → bundle → pemeriksaan ponsel → persiapan. Consent dilewati bila `acknowledged`
+sudah `true`. Kartu "Task aktif" di Beranda hanya muncul bila ada reservasi `HELD` atau `ACTIVE`.
+
+#### 4.2.1 Bagian detail task dan sumber datanya
+
+| Bagian | Field | Bila kosong |
+|---|---|---|
+| Ringkasan | `category.label_en`/`label_id`, durasi, `mounting` | Kategori `null` tidak ditulis |
+| Durasi | `min_duration_ms`, `max_duration_ms` | `task_duration_range`, atau `task_duration_exact` bila keduanya sama |
+| Lokasi | `allowed_countries` | Nama negara dari OS, bukan tabel di aplikasi |
+| Imbalan | `reward` | Nilai, basis, dan volume apa adanya; tidak dihitung per unit (U7) |
+| Langkah, objek, kriteria | `steps`, `required_objects`, `acceptance_criteria` | Bagian disembunyikan |
+| Yang dilarang direkam | `prohibited_scenes` | Bagian disembunyikan. Aplikasi tidak membawa daftar bawaan (OD-C5) |
+| Audio | `audio` | Selalu tampil: `task_audio_off` atau `task_audio_on` |
+
+#### 4.2.2 Keadaan task dan reservasi
+
+| Kondisi | Teks | Aksi |
+|---|---|---|
+| Belum ada reservasi | `task_slots_left`, `task_deadline` | `task_take`, lalu `task_take_progress` |
+| `window_start` belum lewat | `task_opens`, `task_not_open_body` | `task_take` nonaktif |
+| `HELD`/`ACTIVE`, ponsel ini | `home_reservation_left` | `task_prepare`; `task_release` dengan konfirmasi |
+| `HELD`/`ACTIVE`, `device_id` ponsel lain | `task_reserved_other_device_*` | `task_release` dengan konfirmasi |
+| `EXPIRED` | `error_reservation_expired` | `task_take` bila `slots_remaining` > 0 |
+| `REVOKED_BY_OPS` | `task_stopped_*` | `record_no_task_action` |
+| `RELEASED_BY_USER`, `SUBMITTED`, `CLOSED` | Tanpa banner; sama dengan belum ada reservasi | `task_take` bila `slots_remaining` > 0 |
+| Offline | Cache dengan waktunya dan `task_offline_check` | Ambil, lepas, dan setujui nonaktif |
+
+Sisa waktu dihitung dari `expires_at` server. Setelah nol, layar memuat ulang dari server dan tidak menyimpulkan statusnya sendiri.
+Task yang kedaluwarsa atau dicabut saat ponsel offline tidak dapat dimulai (FR-C-17).
+
+#### 4.2.3 Consent
+
+| Kondisi | Tampilan |
+|---|---|
+| Siap | `sop_body` sebagai teks biasa, `consent_sop_version`, tautan dokumen legal, `statement`. Kotak selalu mulai kosong |
+| Menyimpan | `consent_progress`; tombol nonaktif |
+| 409, versi baru terikat | Muat ulang, `consent_changed_*`, kotak dikosongkan lagi |
+| Dokumen legal belum terbit (404) | `consent_legal_missing_*`. Tidak ada kotak centang atau tombol setuju. Aksi: pilih task lain atau lepaskan reservasi. Jangan menulis teks pengganti (OD-C5) |
+| Gagal karena jaringan | `error_network_*`. Tidak boleh disamakan dengan dokumen belum terbit |
 
 ### 4.3 Persiapan dan rekam
 
@@ -182,6 +228,15 @@ samping; Masuk dan Verifikasi lebih tinggi dari layar. Ini uji rancangan, bukan 
 | Nama, email, dan badge pada Profil bertabrakan | Mulai 150%, baris "label dan nilai" serta "teks dan badge" disusun ke bawah |
 | Isi Masuk, Verifikasi, dan Profil lebih tinggi dari layar | Semua layar C2 dapat digulir, termasuk tombol di bawah. Tidak ada tinggi tetap; ukuran tombol dan kolom adalah tinggi minimum |
 | Kata seperti "menyelesaikan" butuh 353 dp dalam huruf `headline` 200% | Judul keadaan galat memakai `title`, bukan `headline`, dan pemenggalan kata diaktifkan |
+
+Hasil uji delapan layar C3 dengan cara yang sama:
+
+| Temuan | Aturan |
+|---|---|
+| Tiga tombol filter meluber 186 dp ke samping | Baris filter membungkus ke baris berikutnya, bukan menggulir ke samping |
+| Baris pemeriksaan ponsel dan persiapan bertabrakan | Mulai 150%, nilai atau badge pindah ke bawah label |
+| Judul "Aturan task ini" dan badge versi bertabrakan | Badge pindah ke bawah judul |
+| Detail dan consent lebih dari satu setengah layar | Isi digulir. Mulai 150%, tombol bawah ikut tergulir di akhir isi supaya tidak menutup teks |
 
 ### 8.2 Ikon dan layar peluncuran
 
