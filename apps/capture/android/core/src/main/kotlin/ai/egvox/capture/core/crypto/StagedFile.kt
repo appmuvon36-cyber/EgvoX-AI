@@ -8,14 +8,17 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.channels.WritableByteChannel
 import java.security.GeneralSecurityException
+import java.security.SecureRandom
 import javax.crypto.Cipher
+import javax.crypto.Mac
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Encrypted media written front to back, so no plain copy ever reaches the storage. The content is split into chunks of
- * equal size, each sealed with AES-256-GCM. A nonce is the chunk number and a mark on the last chunk. That is safe
- * only because every file has its own key, which must never be used for a second file.
+ * equal size, each sealed with AES-256-GCM. A nonce is the chunk number and a mark on the last chunk, which is safe
+ * because every file has its own key: the recording's key combined with random bytes at the start of the file.
  *
  * Moving, dropping or altering chunks is detected. A file without its last chunk is one that was cut short: its complete
  * chunks can still be read, and [Reader.complete] tells the difference.
@@ -24,7 +27,13 @@ object StagedFile {
     const val CHUNK_BYTES = 64 * 1024
     private const val TAG_BYTES = 16
     private const val NONCE_BYTES = 12
+    private const val SALT_BYTES = 32
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
+
+    private fun fileKey(recordingKey: SecretKey, salt: ByteArray): SecretKey {
+        val mac = Mac.getInstance("HmacSHA256").apply { init(recordingKey) }
+        return SecretKeySpec(mac.doFinal("staged-file".toByteArray() + salt), "AES")
+    }
 
     private fun cipher(mode: Int, key: SecretKey, chunk: Long, last: Boolean): Cipher =
         Cipher.getInstance(TRANSFORMATION).apply {
@@ -35,9 +44,10 @@ object StagedFile {
     /** Writes to a new file. A crash loses at most the last [chunkBytes]. Not thread-safe. Content is complete only after [close]. */
     class Writer(
         private val out: OutputStream,
-        private val key: SecretKey,
+        recordingKey: SecretKey,
         chunkBytes: Int = CHUNK_BYTES,
     ) : WritableByteChannel {
+        private val key: SecretKey
         private val pending = ByteBuffer.allocate(chunkBytes)
         private var chunk = 0L
         private var open = true
@@ -45,6 +55,12 @@ object StagedFile {
         /** Plain bytes accepted so far. */
         var size = 0L
             private set
+
+        init {
+            val salt = ByteArray(SALT_BYTES).also(SecureRandom()::nextBytes)
+            key = fileKey(recordingKey, salt)
+            out.write(salt)
+        }
 
         override fun write(source: ByteBuffer): Int {
             if (!open) throw IOException("The staged file is closed")
@@ -76,9 +92,10 @@ object StagedFile {
     }
 
     /** Random access to the plain content. Not thread-safe. */
-    class Reader(file: File, private val key: SecretKey, private val chunkBytes: Int = CHUNK_BYTES) : AutoCloseable {
+    class Reader(file: File, recordingKey: SecretKey, private val chunkBytes: Int = CHUNK_BYTES) : AutoCloseable {
         private val sealedBytes = chunkBytes + TAG_BYTES
         private val input = RandomAccessFile(file, "r")
+        private val key: SecretKey
         private var cachedChunk = -1L
         private var cached = ByteArray(0)
 
@@ -92,7 +109,10 @@ object StagedFile {
 
         init {
             try {
-                val length = input.length()
+                val salt = ByteArray(SALT_BYTES)
+                val length = maxOf(input.length() - SALT_BYTES, 0)
+                if (input.length() >= SALT_BYTES) input.readFully(salt)
+                key = fileKey(recordingKey, salt)
                 val whole = length / sealedBytes
                 val rest = (length % sealedBytes).toInt()
                 val candidate = if (rest == 0) whole - 1 else whole
@@ -113,7 +133,7 @@ object StagedFile {
 
         private fun open(chunk: Long, length: Int, last: Boolean): ByteArray? {
             val sealed = ByteArray(length)
-            input.seek(chunk * sealedBytes)
+            input.seek(SALT_BYTES + chunk * sealedBytes)
             input.readFully(sealed)
             return try {
                 cipher(Cipher.DECRYPT_MODE, key, chunk, last).doFinal(sealed)
