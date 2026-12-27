@@ -11,7 +11,7 @@ teks `t(en, id)`. Tanpa gradasi. Tabel boleh bergulir ke samping di dalam kartun
 
 | Bagian | Tempat |
 |---|---|
-| Task Capture, Profil rekam | Modul `capture`, di atas isi `AdminCaptureView` yang sudah ada. Urutan: Task, Profil, lalu taksonomi dan template |
+| Task Capture, Profil rekam | Menu "Capture tasks & profiles" / "Task & Profil Capture" di `/ops` dan `/admin`, dengan dua tab: Task dan Profil |
 | Usia minimum | Formulir negara di `GlobalOperationsViews.tsx` |
 
 Bagian hanya tampil bila pengguna punya izin `capture.task.manage` atau `capture.profile.manage`. Server tetap memeriksa.
