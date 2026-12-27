@@ -1,0 +1,91 @@
+name: EgvoX Capture Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/capture/android/**
+      - packages/design-system/**
+      - '!packages/design-system/capture/assets/**'
+      - '!packages/design-system/**/*.md'
+      - packages/json-schemas/capture/test-vectors/**
+      - .github/workflows/capture-android.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capture-android-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: apps/capture/android
+
+jobs:
+  build:
+    name: Build, unit tests, lint and release APK check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Generated tokens and strings are current
+        run: node ../../../packages/design-system/capture/generate.mjs --phase C2 --platform android --check
+      - name: Unit tests, including the shared signature vectors
+        run: ./gradlew :core:test :app:testDebugUnitTest --console=plain
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capture-android-screens
+          path: |
+            apps/capture/android/app/build/screens
+            apps/capture/android/*/build/reports/tests
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Lint
+        run: ./gradlew :app:lintDebug --console=plain
+      - name: Release build (unsigned)
+        run: ./gradlew :app:assembleRelease --console=plain
+        env:
+          EGVOX_API_URL: https://api.example.invalid
+          EGVOX_SUPABASE_URL: https://auth.example.invalid
+          EGVOX_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-not-a-secret
+      - name: Release APK holds no secrets or test keys and asks only for network access
+        run: ./check-release-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
+
+  emulator:
+    name: Keystore and encrypted database (API ${{ matrix.api }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Instrumented tests
+        uses: ReactiveCircus/android-emulator-runner@e93c997dcab69054e999e3924af3d21c4a736e13 # v2.9.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          working-directory: apps/capture/android
+          script: ./gradlew :app:connectedDebugAndroidTest --console=plain
