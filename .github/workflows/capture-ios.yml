@@ -8,6 +8,8 @@ on:
     paths:
       - apps/capture/ios/**
       - packages/design-system/**
+      - '!packages/design-system/capture/assets/**'
+      - '!packages/design-system/**/*.md'
       - packages/json-schemas/capture/test-vectors/**
       - .github/workflows/capture-ios.yml
   workflow_dispatch:
