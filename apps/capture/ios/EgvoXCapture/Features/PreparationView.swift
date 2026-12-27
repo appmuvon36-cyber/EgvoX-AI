@@ -33,6 +33,7 @@ struct PhoneCheckView: View {
                     Button(text(.actionContinue)) { next() }.buttonStyle(.primary)
                 } else {
                     Button(text(.recordNoTaskAction), action: onChooseTask).buttonStyle(.primary)
+                    ReleaseButton(flow: flow)
                 }
             } else if flow.error != nil {
                 Button(text(.actionRetry)) { Task { await flow.loadBundle(model) } }.buttonStyle(.primary)

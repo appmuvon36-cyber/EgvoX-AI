@@ -59,6 +59,7 @@ struct ConsentView: View {
                     .disabled(!acceptsRules || !confirmsAge || flow.isOffline)
             } else if case .missing = documents {
                 Button(text(.recordNoTaskAction), action: onChooseTask).buttonStyle(.primary)
+                ReleaseButton(flow: flow)
             }
         }
         // Other versions, or another language, are other texts to agree to.

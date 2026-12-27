@@ -136,7 +136,6 @@ struct TaskDetailView: View {
     let onClose: () -> Void
     let onChooseTask: () -> Void
 
-    @State private var releasing: Reservation?
     @Environment(AppModel.self) private var model
     @Environment(LanguageSettings.self) private var text
     @Environment(\.palette) private var palette
@@ -158,15 +157,15 @@ struct TaskDetailView: View {
                     Text(text(.taskSlotsLeft, text.number(Decimal(task.summary.slotsRemaining)))).textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
                 }
             }
+            Card {
+                RewardLine(reward: task.summary.reward)
+                Text(text(.taskRewardSource)).textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
+            }
             TaskSections(task: task, profile: flow.bundle?.profile)
         } actions: {
             actions(availability)
         }
         .refreshable { await flow.load(model, text.code) }
-        .alert(text(.taskReleaseTitle), isPresented: Binding { releasing != nil } set: { if !$0 { releasing = nil } }, presenting: releasing) { reservation in
-            Button(text(.taskRelease), role: .destructive) { Task { await flow.release(reservation, model, text.code) } }
-            Button(text(.actionCancel), role: .cancel) {}
-        } message: { _ in Text(text(.taskReleaseBody)) }
     }
 
     @ViewBuilder
@@ -198,15 +197,14 @@ struct TaskDetailView: View {
     private func actions(_ availability: TaskAvailability) -> some View {
         switch flow.work {
         case .taking: ProgressLabel(key: .taskTakeProgress)
-        case .releasing: ProgressLabel(key: .statusLoading)
         default:
             switch availability {
-            case .reservedHere(let reservation):
+            case .reservedHere:
                 Button(text(.taskPrepare)) { flow.prepare() }.buttonStyle(.primary)
                     // Agreeing needs the server. Work under rules that were already accepted does not.
-                    .disabled(flow.isOffline && !task.consent.isAccepted)
-                release(reservation)
-            case .reservedOnOtherPhone(let reservation): release(reservation)
+                    .disabled(flow.work != nil || (flow.isOffline && !task.consent.isAccepted))
+                ReleaseButton(flow: flow)
+            case .reservedOnOtherPhone: ReleaseButton(flow: flow)
             case .stopped, .closed, .full: Button(text(.recordNoTaskAction), action: onChooseTask).buttonStyle(.primary)
             case .notOpen, .ineligible, .rulesMissing, .available:
                 Button(text(.taskTake)) { Task { await flow.take(model, text.code) } }.buttonStyle(.primary)
@@ -214,11 +212,26 @@ struct TaskDetailView: View {
             }
         }
     }
+}
 
-    @ViewBuilder
-    private func release(_ reservation: Reservation) -> some View {
-        if reservation.canRelease {
-            Button(text(.taskRelease)) { releasing = reservation }.buttonStyle(.secondary).disabled(flow.isOffline)
+/// Offered wherever a reservation cannot lead further, so that it does not hold a slot for nothing.
+struct ReleaseButton: View {
+    let flow: TaskFlow
+    @State private var isConfirming = false
+    @Environment(AppModel.self) private var model
+    @Environment(LanguageSettings.self) private var text
+
+    var body: some View {
+        if flow.work == .releasing {
+            ProgressLabel(key: .statusLoading)
+        } else if let reservation = flow.task?.value.summary.reservation, reservation.canRelease {
+            Button(text(.taskRelease)) { isConfirming = true }
+                .buttonStyle(.secondary)
+                .disabled(flow.isOffline)
+                .alert(text(.taskReleaseTitle), isPresented: $isConfirming) {
+                    Button(text(.taskRelease), role: .destructive) { Task { await flow.release(reservation, model, text.code) } }
+                    Button(text(.actionCancel), role: .cancel) {}
+                } message: { Text(text(.taskReleaseBody)) }
         }
     }
 }
@@ -287,10 +300,6 @@ private struct TaskSections: View {
             Section(.taskSectionAcceptance) {
                 ForEach(Array(task.acceptanceCriteria.enumerated()), id: \.offset) { Paragraph($0.element.text(text.code)) }
             }
-        }
-        Section(.taskSectionPayment) {
-            RewardLine(reward: task.summary.reward)
-            Paragraph(text(.taskRewardSource))
         }
     }
 
