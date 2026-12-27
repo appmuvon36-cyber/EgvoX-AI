@@ -86,5 +86,8 @@ C3 backend: signed profiles, tasks, the rights gate and reservations. OD-C5 and 
   were not touched.
 - After the deploy: health checks pass, the new startup login check passed, the database connections use `egvox_app`, two public
   Marketplace reads returned 200, and nearly four hours of logs show no error.
-- UNVERIFIED in production: every C2 endpoint. `api.egvox.com` was not reachable from the build session, and no signed-in request
-  was made.
+- Probes on `api.egvox.com` without a login: `/health` 200, and all eight C2 endpoints 401.
+- Found in those probes: a 70 KB telemetry body is refused with 413 by the API (Railway's request log), but the client receives a
+  502 from Cloudflare. Probable cause, not confirmed: `BodyLimitMiddleware` answers and closes before it reads the body. The limit
+  holds, but an app that retries on 502 would send the same body again. Fix it with the next API deploy.
+- UNVERIFIED in production: every signed-in C2 request.
