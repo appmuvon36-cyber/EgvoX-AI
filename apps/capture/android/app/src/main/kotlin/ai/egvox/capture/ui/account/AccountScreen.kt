@@ -5,6 +5,7 @@ import ai.egvox.capture.R
 import ai.egvox.capture.ui.WebLinks
 import ai.egvox.capture.ui.components.BackHeader
 import ai.egvox.capture.ui.components.CaptureCard
+import ai.egvox.capture.ui.components.ConfirmDialog
 import ai.egvox.capture.ui.components.SecondaryButton
 import ai.egvox.capture.ui.theme.CaptureIcons
 import ai.egvox.capture.ui.theme.CaptureTheme
@@ -21,12 +22,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,7 +60,7 @@ fun AccountScreen(
             LinkRow(stringResource(R.string.settings_help)) { links.openUri(WebLinks.HELP) }
         }
         LanguageCard()
-        SecondaryButton(stringResource(R.string.signout_action), { confirmSignOut = true })
+        SecondaryButton(stringResource(R.string.signout_action), { confirmSignOut = true }, destructive = true)
         Text(
             stringResource(R.string.settings_version, version),
             style = MaterialTheme.typography.labelSmall,
@@ -69,13 +68,11 @@ fun AccountScreen(
         )
     }
     if (confirmSignOut) {
-        AlertDialog(
-            onDismissRequest = { confirmSignOut = false },
-            title = { Text(stringResource(R.string.signout_title)) },
-            confirmButton = { TextButton(onClick = onSignOut) { Text(stringResource(R.string.signout_action)) } },
-            dismissButton = {
-                TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
+        ConfirmDialog(
+            title = stringResource(R.string.signout_title),
+            action = stringResource(R.string.signout_action),
+            onConfirm = onSignOut,
+            onDismiss = { confirmSignOut = false },
         )
     }
 }

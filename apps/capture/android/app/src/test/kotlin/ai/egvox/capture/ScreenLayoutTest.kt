@@ -92,7 +92,8 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         compose.onNodeWithContentDescription(text(R.string.nav_account)).performClick()
         waitFor(R.string.profile_title)
         draw("4-account")
-        compose.onNodeWithText(text(R.string.signout_action)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.signout_action)).performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.signout_title)).assertIsDisplayed()
     }
 
     companion object {

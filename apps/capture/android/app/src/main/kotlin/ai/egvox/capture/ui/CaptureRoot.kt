@@ -38,8 +38,9 @@ fun CaptureRoot(container: AppContainer?) {
         val signIn = viewModel { SignInViewModel(container.sessions) }
         when (val state = auth) {
             AuthState.Loading -> Splash()
-            is AuthState.SignedOut -> SignInScreen(signIn, state.reason)
-            AuthState.MfaRequired -> MfaScreen(signIn)
+            // Teal links reach 4.5:1 on the card surface but not on the base background.
+            is AuthState.SignedOut -> Surface(Modifier.fillMaxSize()) { SignInScreen(signIn, state.reason) }
+            AuthState.MfaRequired -> Surface(Modifier.fillMaxSize()) { MfaScreen(signIn) }
             is AuthState.SignedIn -> {
                 val scope = account?.takeIf { it.userId == state.userId }
                 if (scope == null) Splash() else Shell(container, scope, state.email)

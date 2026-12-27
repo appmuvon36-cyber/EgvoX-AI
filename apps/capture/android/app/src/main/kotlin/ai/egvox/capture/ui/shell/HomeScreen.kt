@@ -159,7 +159,7 @@ private fun VerificationCard(status: VerificationStatus) {
         StatusBadge(
             stringResource(status.label()),
             status.tone(),
-            if (status == VerificationStatus.APPROVED) CaptureIcons.Check else CaptureIcons.Alert,
+            status.icon(),
         )
         if (status != VerificationStatus.APPROVED) {
             Text(
@@ -202,6 +202,17 @@ private fun VerificationStatus.label(): Int = when (this) {
     VerificationStatus.SUSPENDED -> R.string.verification_suspended
     VerificationStatus.EXPIRED -> R.string.verification_expired
     VerificationStatus.UNKNOWN -> R.string.verification_unknown
+}
+
+/** The warning triangle is only for states where something is wrong. */
+private fun VerificationStatus.icon(): ImageVector = when (this) {
+    VerificationStatus.APPROVED -> CaptureIcons.Check
+    VerificationStatus.CHANGES_REQUESTED, VerificationStatus.REJECTED,
+    VerificationStatus.SUSPENDED, VerificationStatus.EXPIRED,
+    -> CaptureIcons.Alert
+    VerificationStatus.NOT_STARTED, VerificationStatus.SUBMITTED,
+    VerificationStatus.UNDER_REVIEW, VerificationStatus.UNKNOWN,
+    -> CaptureIcons.Pending
 }
 
 @Composable
