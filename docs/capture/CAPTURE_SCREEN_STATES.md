@@ -185,7 +185,9 @@ samping; Masuk dan Verifikasi lebih tinggi dari layar. Ini uji rancangan, bukan 
 
 ### 8.2 Ikon dan layar peluncuran
 
-Aset siap salin: `packages/design-system/capture/assets/`. Tanda EgvoX yang disetujui (`public/icon.svg`) hanya diskalakan.
+Aset siap salin: `packages/design-system/capture/assets/`. Capture memakai logo EgvoX yang sama
+dengan tambahan tulisan "Capture" (Inter Bold, `teal700`) di bawahnya (keputusan owner 2026-12-28). Logonya
+(`public/icon.svg`) hanya diskalakan. Layar Masuk memakai logo dengan "Capture" di sampingnya.
 
 | Platform | Pemakaian |
 |---|---|
@@ -201,7 +203,6 @@ di splash dalam aplikasi, sehingga peralihannya tidak berkedip.
 |---|---|
 | Foto asli tutorial headstrap | Aset dari owner |
 | Logo monokrom putih, juga untuk ikon bertema Android | Master artwork dari owner (U5) |
-| Pembeda ikon Capture dari Marketplace | Keputusan owner sebelum rilis toko; sementara keduanya memakai tanda EgvoX yang sama |
 | Deteksi, kotak objek, dan suara | OD-C1 |
 | Basis unit yang ditampilkan di Pendapatan | OD-C3 |
 | Adegan terlarang dan dokumen per negara | OD-C5 |

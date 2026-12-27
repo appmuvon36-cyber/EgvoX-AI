@@ -28,3 +28,7 @@ Teal is the primary interaction color. Orange/yellow are supporting accent color
 ## Artwork limitations / variants
 
 The repository currently contains one official full wordmark artwork and one compact `icon.svg` mark. No separately supplied monochrome-dark, monochrome-white or high-contrast logo master files were found. Those variants are therefore **not fabricated** in Phase 01. If official vector/source artwork is supplied later, variants can be exported without altering geometry or brand color rules.
+
+## EgvoX Capture
+
+Owner decision 2026-12-28: Capture uses the same EgvoX logo with the word "Capture" added, set in Inter Bold, `#027F86`. The logo itself stays unchanged. App icon and launch assets: `packages/design-system/capture/assets/`.
