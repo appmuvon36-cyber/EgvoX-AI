@@ -14,6 +14,7 @@
 | Capture codes in `error.code` | `backend/domains/capture/errors.py`, one additive change in `app/main.py` |
 | 64 KiB body limit for device and telemetry routes | `backend/app/main.py` |
 | CI runs every pgTAP file (14 were skipped), and the device API tests run against the CI database | `.github/workflows/ci.yml` |
+| The API refuses to start with a login that can bypass RLS (SEC-DB-8) | `backend/app/main.py` |
 | PyJWT 2.15.1 or later (threat model F11) | `backend/pyproject.toml` |
 
 Neither table existed before: C0 checked the 46 migrations and the live schema.
@@ -51,7 +52,7 @@ Local, on PostgreSQL 16 with stand-ins for the `auth` and `storage` schemas:
 | All 47 migrations on an empty database | Passed |
 | `capture_c2_devices.test.sql` | 28 of 28 passed |
 | The other 41 pgTAP files, including the 14 that CI skipped | Passed |
-| Backend pytest with the device tests on a database | 426 of 426 passed, after 4 tests that expected the old CI file or no C2 routes were updated |
+| Backend pytest, with the device tests on a database through an `egvox_app` login | 439 of 439 passed. 4 older tests that expected the old CI file or no C2 routes were updated |
 | ruff, compileall, migration validation | Passed |
 
 GitHub Actions and the production migration: see section 6.
@@ -63,7 +64,6 @@ GitHub Actions and the production migration: see section 6.
 | Real Play Integrity and App Attest tokens | UNVERIFIED until OD-C2. App Attest was tested with Apple's published sample, Play Integrity with synthetic replies |
 | App Attest assertions with an increasing counter (rest of SEC-API-4) | Not built: no C2 command uses one. The public key is stored for the first command that does, in C4 |
 | Marketplace routes for a self-revoked current device | Still work until the app signs out. Capture commands are refused at once |
-| Startup check on the database login (SEC-DB-8) | Waits until the owner fixes F0; adding it now would stop production |
 | Python lock file (rest of F11, SEC-OPS-6) | Not built |
 
 ## 5. Next
@@ -72,4 +72,9 @@ C3 backend: signed profiles, tasks, the rights gate and reservations. OD-C5 and 
 
 ## 6. CI and production
 
-Pending when this file was first committed.
+- GitHub Actions run 52150446319 on `ab07091`: all six jobs passed, with 747 pgTAP checks in 42 files and 439 pytest tests. The
+  first run failed because five of the skipped files could not insert `auth.mfa_factors` rows in a real Supabase stack. Only their
+  fixtures were changed.
+- Production database: the migration is **not applied yet**. The owner authorized Capture migrations on 2026-12-27, but the
+  Supabase connector asked for a confirmation that was not answered. A read-only check afterwards found no `capture_devices` table.
+- Railway: not deployed. `egvox-api` still runs `adca9fc`. Deploy only after the migration, with the owner's authorization.
