@@ -20,6 +20,7 @@ object CaptureIcons {
     val Forward = line("forward", "M9 6l6 6-6 6", mirrored = true)
     val Check = line("check", "M5 12l5 5 9-10")
     val Alert = line("alert", "M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z")
+    val Pending = line("pending", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2")
     val Phone = line("phone", "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2")
 
     private fun line(name: String, path: String, mirrored: Boolean = false): ImageVector =

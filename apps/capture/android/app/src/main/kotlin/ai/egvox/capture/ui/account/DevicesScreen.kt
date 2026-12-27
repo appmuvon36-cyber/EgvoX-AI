@@ -5,6 +5,7 @@ import ai.egvox.capture.core.device.Device
 import ai.egvox.capture.core.device.DeviceState
 import ai.egvox.capture.ui.components.BackHeader
 import ai.egvox.capture.ui.components.CaptureCard
+import ai.egvox.capture.ui.components.ConfirmDialog
 import ai.egvox.capture.ui.components.ErrorNotice
 import ai.egvox.capture.ui.components.LoadingCard
 import ai.egvox.capture.ui.components.SecondaryButton
@@ -17,10 +18,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,17 +47,15 @@ fun DevicesScreen(viewModel: DevicesViewModel, thisDevice: DeviceState, onBack: 
         }
     }
     revoking?.let { device ->
-        AlertDialog(
-            onDismissRequest = { revoking = null },
-            title = { Text(stringResource(R.string.settings_device_revoke_title, device.model)) },
-            text = { Text(stringResource(R.string.settings_device_revoke_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    revoking = null
-                    viewModel.revoke(device.id)
-                }) { Text(stringResource(R.string.settings_device_revoke)) }
+        ConfirmDialog(
+            title = stringResource(R.string.settings_device_revoke_title, device.model),
+            body = stringResource(R.string.settings_device_revoke_body),
+            action = stringResource(R.string.settings_device_revoke),
+            onConfirm = {
+                revoking = null
+                viewModel.revoke(device.id)
             },
-            dismissButton = { TextButton(onClick = { revoking = null }) { Text(stringResource(R.string.action_cancel)) } },
+            onDismiss = { revoking = null },
         )
     }
 }
@@ -76,7 +73,7 @@ private fun DeviceRow(device: Device, isThisDevice: Boolean, onRevoke: () -> Uni
             style = MaterialTheme.typography.bodyMedium,
             color = CaptureTheme.colors.textSecondary,
         )
-        if (!isThisDevice) SecondaryButton(stringResource(R.string.settings_device_revoke), onRevoke)
+        if (!isThisDevice) SecondaryButton(stringResource(R.string.settings_device_revoke), onRevoke, destructive = true)
     }
 }
 

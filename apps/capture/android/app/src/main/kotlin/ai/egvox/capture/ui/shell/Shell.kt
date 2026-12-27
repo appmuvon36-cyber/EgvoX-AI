@@ -15,9 +15,11 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -35,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -76,11 +80,18 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
             // These sections get their API in C3, C4, C5 and C11. Until then the app cannot know whether data exists.
             for (tab in Tab.entries - Tab.HOME) {
                 composable(tab.route) {
-                    MessageScreen(
-                        stringResource(R.string.feature_unavailable_title),
-                        stringResource(R.string.feature_unavailable_body),
-                        inset,
-                    )
+                    Column(inset) {
+                        // Also the only visible name of the section when large text hides the tab labels.
+                        Text(
+                            stringResource(tab.label),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(EgvoxTokens.Space.Lg).semantics { heading() },
+                        )
+                        MessageScreen(
+                            stringResource(R.string.feature_unavailable_title),
+                            stringResource(R.string.feature_unavailable_body),
+                        )
+                    }
                 }
             }
             composable(ACCOUNT) {
@@ -124,7 +135,10 @@ private fun TabBar(current: String?, navigation: NavHostController) {
                         },
                         icon = {
                             val name = labels[index].takeUnless { showLabels }
-                            if (tab == Tab.RECORD) RecordIcon(name) else Icon(tab.icon, contentDescription = name)
+                            // Every icon gets the height of the record circle, so the labels share one line.
+                            Box(Modifier.height(EgvoxTokens.Space.Xxl), contentAlignment = Alignment.Center) {
+                                if (tab == Tab.RECORD) RecordIcon(name) else Icon(tab.icon, contentDescription = name)
+                            }
                         },
                         label = if (showLabels) ({ Text(labels[index], style = style, maxLines = 1, softWrap = false) }) else null,
                         colors = NavigationBarItemDefaults.colors(

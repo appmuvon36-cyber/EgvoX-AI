@@ -39,6 +39,8 @@ data class CaptureColors(
     val borderSubtle: Color,
     val accent: Color,
     val onAccent: Color,
+    val actionDisabled: Color,
+    val onActionDisabled: Color,
     val success: Tone,
     val warning: Tone,
     val danger: Tone,
@@ -47,7 +49,7 @@ data class CaptureColors(
 
 private val LightColors = with(EgvoxTokens.Light) {
     CaptureColors(
-        TextSecondary, BorderSubtle, Accent, OnAccent,
+        TextSecondary, BorderSubtle, Accent, OnAccent, ActionDisabled, OnActionDisabled,
         success = Tone(SuccessText, SuccessSurface, SuccessBorder),
         warning = Tone(WarningText, WarningSurface, WarningBorder),
         danger = Tone(DangerText, DangerSurface, DangerBorder),
@@ -57,7 +59,7 @@ private val LightColors = with(EgvoxTokens.Light) {
 
 private val DarkColors = with(EgvoxTokens.Dark) {
     CaptureColors(
-        TextSecondary, BorderSubtle, Accent, OnAccent,
+        TextSecondary, BorderSubtle, Accent, OnAccent, ActionDisabled, OnActionDisabled,
         success = Tone(SuccessText, SuccessSurface, SuccessBorder),
         warning = Tone(WarningText, WarningSurface, WarningBorder),
         danger = Tone(DangerText, DangerSurface, DangerBorder),
@@ -101,15 +103,23 @@ private val Inter = FontFamily(
     },
 )
 
+/** Every Material slot is mapped, so no component falls back to the system typeface. */
 private val CaptureTypography = with(EgvoxTokens.Type) {
     Typography(
+        displayLarge = style(DisplaySize, DisplayLineHeight, DisplayWeight),
+        displayMedium = style(DisplaySize, DisplayLineHeight, DisplayWeight),
         displaySmall = style(DisplaySize, DisplayLineHeight, DisplayWeight),
+        headlineLarge = style(HeadlineSize, HeadlineLineHeight, HeadlineWeight),
+        headlineMedium = style(HeadlineSize, HeadlineLineHeight, HeadlineWeight),
         headlineSmall = style(HeadlineSize, HeadlineLineHeight, HeadlineWeight),
         titleLarge = style(TitleSize, TitleLineHeight, TitleWeight),
         titleMedium = style(BodyStrongSize, BodyStrongLineHeight, BodyStrongWeight),
+        titleSmall = style(LabelSize, LabelLineHeight, LabelWeight),
         bodyLarge = style(BodySize, BodyLineHeight, BodyWeight),
         bodyMedium = style(BodySmallSize, BodySmallLineHeight, BodySmallWeight),
+        bodySmall = style(CaptionSize, CaptionLineHeight, CaptionWeight),
         labelLarge = style(LabelSize, LabelLineHeight, LabelWeight),
+        labelMedium = style(CaptionSize, CaptionLineHeight, CaptionWeight),
         labelSmall = style(CaptionSize, CaptionLineHeight, CaptionWeight),
     )
 }
