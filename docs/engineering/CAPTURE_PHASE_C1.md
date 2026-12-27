@@ -42,7 +42,7 @@
 | `ruff check shared app domains workers tests --select F` | Passed |
 | `python -m compileall app domains shared workers` | Passed |
 | gitleaks 8.30.1 with the repository configuration, on `backend` and `packages` | No leaks |
-| GitHub Actions | No completed run yet for `90d9fbb`: newer pushes to `main` cancelled it. UNVERIFIED until a later run that contains it finishes |
+| GitHub Actions, [run 52148457563](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52148457563) on `85c79e0` | All 6 jobs passed. This commit contains the contracts, but not the 12 refusal vectors added in `1404f5a` |
 
 The commands run from `backend/` after `python -m pip install -e ".[dev]"`.
 
