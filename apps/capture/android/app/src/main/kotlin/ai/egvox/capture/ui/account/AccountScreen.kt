@@ -43,6 +43,7 @@ fun AccountScreen(
     version: String,
     onBack: () -> Unit,
     onDevices: () -> Unit,
+    onMountingTutorial: () -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -56,6 +57,7 @@ fun AccountScreen(
         Text(email, style = MaterialTheme.typography.bodyLarge)
         CaptureCard {
             LinkRow(stringResource(R.string.settings_devices), onDevices)
+            LinkRow(stringResource(R.string.headstrap_title), onMountingTutorial)
             LinkRow(stringResource(R.string.settings_legal)) { links.openUri(WebLinks.LEGAL) }
             LinkRow(stringResource(R.string.settings_help)) { links.openUri(WebLinks.HELP) }
         }

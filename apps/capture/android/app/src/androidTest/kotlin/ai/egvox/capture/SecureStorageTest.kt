@@ -3,6 +3,7 @@ package ai.egvox.capture
 import ai.egvox.capture.core.crypto.AesGcmSealer
 import ai.egvox.capture.core.crypto.SealedFile
 import ai.egvox.capture.data.AccountSnapshot
+import ai.egvox.capture.data.CachedDocument
 import ai.egvox.capture.data.DatabaseProvider
 import ai.egvox.capture.security.KeystoreKey
 import android.content.Context
@@ -64,6 +65,21 @@ class SecureStorageTest {
         val again = databases.open("a")
         assertEquals("Marker a", again.accountSnapshots().observe("a").first()?.displayName)
         again.close()
+    }
+
+    /** An installed C2 app keeps its data when the C3 tables arrive. */
+    @Test
+    fun versionOneDatabaseIsUpgradedInPlace() = runBlocking {
+        databases.open("a").run {
+            accountSnapshots().save(snapshot("a"))
+            openHelper.writableDatabase.apply { execSQL("DROP TABLE cached_document"); version = 1 }
+            close()
+        }
+        val upgraded = databases.open("a")
+        assertEquals("Marker a", upgraded.accountSnapshots().observe("a").first()?.displayName)
+        upgraded.cachedDocuments().save(CachedDocument("tasks", "[]", 1))
+        assertEquals("[]", upgraded.cachedDocuments().get("tasks")?.json)
+        upgraded.close()
     }
 
     @Test

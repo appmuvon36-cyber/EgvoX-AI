@@ -230,6 +230,8 @@ enum CaptureStringKey: String, CaseIterable {
     case preflightNetworkInfo = "preflight_network_info"
     case networkWifi = "network_wifi"
     case networkMobile = "network_mobile"
+    case networkOther = "network_other"
+    case networkNone = "network_none"
     case preflightMounting = "preflight_mounting"
     case preflightMountingConfirm = "preflight_mounting_confirm"
     case preflightLight = "preflight_light"

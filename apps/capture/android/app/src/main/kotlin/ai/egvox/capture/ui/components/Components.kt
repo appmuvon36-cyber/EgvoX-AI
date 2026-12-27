@@ -25,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -65,9 +68,16 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 }
 
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, destructive: Boolean = false) {
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    destructive: Boolean = false,
+    enabled: Boolean = true,
+) {
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         shape = MaterialTheme.shapes.small,
         border = BorderStroke(EgvoxTokens.Space.Xs / 4, MaterialTheme.colorScheme.outline),
         colors = ButtonDefaults.outlinedButtonColors(
@@ -118,6 +128,7 @@ fun Notice(
     modifier: Modifier = Modifier,
     body: String? = null,
     tone: Tone = CaptureTheme.colors.danger,
+    icon: ImageVector = CaptureIcons.Alert,
     actionLabel: String? = null,
     onAction: () -> Unit = {},
 ) {
@@ -132,7 +143,7 @@ fun Notice(
             Modifier.padding(EgvoxTokens.Space.Md),
             horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
         ) {
-            Icon(CaptureIcons.Alert, contentDescription = null, modifier = Modifier.size(EgvoxTokens.Size.Icon))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(EgvoxTokens.Size.Icon))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Xs)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium)
@@ -142,21 +153,120 @@ fun Notice(
     }
 }
 
+/** [actionLabel] is what [onAction] does; trying again is the usual way out. */
 @Composable
-fun ErrorNotice(error: ApiException, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    val (title, body) = when (error) {
-        is ApiException.Offline -> R.string.error_network_title to stringResource(R.string.error_network_body)
-        is ApiException.Rejected -> R.string.error_server_title to
-            (error.userMessage.takeIf { error.status == 403 || error.status == 429 } ?: serverErrorBody(error.requestId))
-        is ApiException.MalformedResponse -> R.string.error_server_title to serverErrorBody(error.requestId)
-        is ApiException.DeviceRevoked -> R.string.device_revoked_title to stringResource(R.string.error_device_revoked)
-        is ApiException.SignedOut -> R.string.session_expired_title to stringResource(R.string.session_expired_body)
-    }
-    Notice(stringResource(title), modifier, body, actionLabel = stringResource(R.string.action_retry), onAction = onRetry)
+fun ErrorNotice(
+    error: ApiException,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = stringResource(R.string.action_retry),
+) {
+    val (title, body) = errorText(error)
+    Notice(title, modifier, body, actionLabel = actionLabel, onAction = onAction)
 }
+
+/** A known refusal explains itself in one sentence; anything else gets a title, a next step and a reference. */
+@Composable
+private fun errorText(error: ApiException): Pair<String, String?> = when (error) {
+    is ApiException.Offline -> stringResource(R.string.error_network_title) to stringResource(R.string.error_network_body)
+    is ApiException.Rejected -> KNOWN_REFUSALS[error.code]?.let { stringResource(it) to null } ?: (
+        stringResource(R.string.error_server_title) to
+            (error.userMessage.takeIf { error.status == 403 || error.status == 429 } ?: serverErrorBody(error.requestId))
+        )
+    is ApiException.MalformedResponse -> stringResource(R.string.error_server_title) to serverErrorBody(error.requestId)
+    is ApiException.DeviceRevoked ->
+        stringResource(R.string.device_revoked_title) to stringResource(R.string.error_device_revoked)
+    is ApiException.SignedOut ->
+        stringResource(R.string.session_expired_title) to stringResource(R.string.session_expired_body)
+}
+
+private val KNOWN_REFUSALS = mapOf(
+    "task_not_eligible" to R.string.error_task_not_eligible,
+    "reservation_expired" to R.string.error_reservation_expired,
+    "slots_exhausted" to R.string.error_slots_exhausted,
+    "task_expired" to R.string.error_task_expired,
+    "rights_gate_incomplete" to R.string.error_rights_gate_incomplete,
+    "capture_acknowledgement_required" to R.string.error_capture_acknowledgement_required,
+    "consent_outdated" to R.string.error_consent_outdated,
+)
 
 @Composable
 private fun serverErrorBody(requestId: String?) = stringResource(R.string.error_server_body, requestId ?: "-")
+
+@Composable
+fun StatusBadge(text: String, tone: Tone, icon: ImageVector, modifier: Modifier = Modifier) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = tone.surface,
+        contentColor = tone.text,
+        border = BorderStroke(EgvoxTokens.Space.Xs / 4, tone.border),
+        modifier = modifier,
+    ) {
+        Row(
+            Modifier.padding(horizontal = EgvoxTokens.Space.Sm, vertical = EgvoxTokens.Space.Xs),
+            horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(EgvoxTokens.Space.Lg))
+            Text(text, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** From this text size on, a value moves below its label and buttons scroll with the page. */
+@Composable
+fun largeText(): Boolean = LocalDensity.current.fontScale >= 1.5f
+
+/** A label with its value or status: side by side, or below each other when the text is large. */
+@Composable
+fun LabelledRow(label: String, modifier: Modifier = Modifier, value: @Composable () -> Unit) {
+    if (largeText()) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Xs)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            value()
+        }
+    } else {
+        Row(
+            modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            value()
+        }
+    }
+}
+
+/** Scrolling content with its main action always in reach, except when large text needs the whole screen. */
+@Composable
+fun ScreenWithActions(
+    modifier: Modifier = Modifier,
+    actions: (@Composable ColumnScope.() -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scrollActions = largeText()
+    Column(modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(EgvoxTokens.Space.Lg),
+            verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
+        ) {
+            content()
+            if (scrollActions && actions != null) actions()
+        }
+        if (!scrollActions && actions != null) {
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                Column {
+                    HorizontalDivider(color = CaptureTheme.colors.borderSubtle)
+                    Column(
+                        Modifier.padding(EgvoxTokens.Space.Lg),
+                        verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Sm),
+                        content = actions,
+                    )
+                }
+            }
+        }
+    }
+}
 
 /** Progress always says what is happening. */
 @Composable

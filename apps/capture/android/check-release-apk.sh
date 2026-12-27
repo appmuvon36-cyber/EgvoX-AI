@@ -15,9 +15,13 @@ if grep -raqE 'service_role|BEGIN [A-Z ]*PRIVATE KEY|sb_secret_[A-Za-z0-9]|cap-0
   exit 1
 fi
 
+expected="android.permission.ACCESS_NETWORK_STATE
+android.permission.CAMERA
+android.permission.INTERNET
+android.permission.RECORD_AUDIO"
 permissions=$("$aapt" dump permissions "$apk" | sed -n "s/^uses-permission: name='\(.*\)'$/\1/p" |
-  grep -v 'DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION$')
-if [ "$permissions" != "android.permission.INTERNET" ]; then
+  grep -v 'DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION$' | LC_ALL=C sort)
+if [ "$permissions" != "$expected" ]; then
   echo "Unexpected permissions: $permissions"
   exit 1
 fi

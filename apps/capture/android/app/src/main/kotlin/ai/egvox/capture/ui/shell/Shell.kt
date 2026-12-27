@@ -7,7 +7,19 @@ import ai.egvox.capture.R
 import ai.egvox.capture.ui.account.AccountScreen
 import ai.egvox.capture.ui.account.DevicesScreen
 import ai.egvox.capture.ui.account.DevicesViewModel
+import ai.egvox.capture.ui.components.CaptureCard
+import ai.egvox.capture.ui.components.LoadingCard
 import ai.egvox.capture.ui.components.MessageScreen
+import ai.egvox.capture.ui.components.PrimaryButton
+import ai.egvox.capture.ui.components.ScreenWithActions
+import ai.egvox.capture.ui.prepare.MountingTutorial
+import ai.egvox.capture.ui.prepare.PrepareScreen
+import ai.egvox.capture.ui.tasks.ActiveTask
+import ai.egvox.capture.ui.tasks.ListProblem
+import ai.egvox.capture.ui.tasks.TaskDetailScreen
+import ai.egvox.capture.ui.tasks.TasksModel
+import ai.egvox.capture.ui.tasks.TasksScreen
+import ai.egvox.capture.ui.tasks.rememberNow
 import ai.egvox.capture.ui.theme.CaptureIcons
 import ai.egvox.capture.ui.theme.CaptureTheme
 import ai.egvox.capture.ui.theme.EgvoxTokens
@@ -31,6 +43,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -60,6 +73,11 @@ private enum class Tab(val route: String, @param:StringRes val label: Int, val i
 
 private const val ACCOUNT = "account"
 private const val DEVICES = "devices"
+private const val TUTORIAL = "mounting-tutorial"
+
+/** In-app routes only; the app opens no link from outside (SEC-APP-10). */
+private const val TASK = "task/{id}"
+private const val PREPARE = "prepare/{id}"
 
 @Composable
 fun Shell(container: AppContainer, account: AccountScope, email: String) {
@@ -75,10 +93,38 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
         val inset = Modifier.padding(padding).consumeWindowInsets(padding)
         NavHost(navigation, startDestination = Tab.HOME.route) {
             composable(Tab.HOME.route) {
-                HomeScreen(account.home, email, device, container::registerDevice, { navigation.navigate(ACCOUNT) }, inset)
+                HomeScreen(account.home, email, device, container::registerDevice, { navigation.navigate(ACCOUNT) }, inset,
+                    account.taskList, { navigation.navigate("task/$it") }, { navigation.navigate("prepare/$it") })
             }
-            // These sections get their API in C3, C4, C5 and C11. Until then the app cannot know whether data exists.
-            for (tab in Tab.entries - Tab.HOME) {
+            composable(Tab.TASKS.route) {
+                TasksScreen(account.taskList, { navigation.navigate("task/$it") }, inset)
+            }
+            composable(Tab.RECORD.route) {
+                RecordTab(account.taskList, { navigation.navigate("prepare/$it") }, { navigation.openTab(Tab.TASKS) }, inset)
+            }
+            composable(TASK) { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                TaskDetailScreen(
+                    account.task(id),
+                    onBack = navigation::popBackStack,
+                    onPrepare = { navigation.navigate("prepare/$id") },
+                    onChooseTask = { navigation.openTab(Tab.TASKS) },
+                    onVerification = { navigation.openTab(Tab.HOME) },
+                    modifier = inset,
+                )
+            }
+            composable(PREPARE) { entry ->
+                PrepareScreen(
+                    account.task(entry.arguments?.getString("id").orEmpty()),
+                    container.platform,
+                    onBack = navigation::popBackStack,
+                    onChooseTask = { navigation.openTab(Tab.TASKS) },
+                    modifier = inset,
+                )
+            }
+            composable(TUTORIAL) { MountingTutorial(navigation::popBackStack, navigation::popBackStack, inset) }
+            // These sections get their API in C5 and C11. Until then the app cannot know whether data exists.
+            for (tab in listOf(Tab.PRODUCTION, Tab.EARNINGS)) {
                 composable(tab.route) {
                     Column(inset) {
                         // Also the only visible name of the section when large text hides the tab labels.
@@ -100,6 +146,7 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
                     version = BuildConfig.VERSION_NAME,
                     onBack = navigation::popBackStack,
                     onDevices = { navigation.navigate(DEVICES) },
+                    onMountingTutorial = { navigation.navigate(TUTORIAL) },
                     onSignOut = { scope.launch { container.sessions.signOut() } },
                     modifier = inset,
                 )
@@ -107,6 +154,51 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
             composable(DEVICES) {
                 DevicesScreen(viewModel { DevicesViewModel(container.deviceApi) }, device, navigation::popBackStack, inset)
             }
+        }
+    }
+}
+
+/** Switches tabs and keeps each tab's own place. */
+private fun NavHostController.navigateTab(tab: Tab) = navigate(tab.route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+/** Leaves a detail screen for the start of a tab. */
+private fun NavHostController.openTab(tab: Tab) = navigate(tab.route) {
+    popUpTo(graph.findStartDestination().id)
+    launchSingleTop = true
+}
+
+/** The camera is reached only through a reservation (FR-C-12). */
+@Composable
+private fun RecordTab(tasks: TasksModel, onPrepare: (String) -> Unit, onChooseTask: () -> Unit, modifier: Modifier) {
+    val state by tasks.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { tasks.refresh() }
+    val now by rememberNow()
+    val reserved = state.reserved(now)
+    ScreenWithActions(
+        modifier,
+        actions = when {
+            reserved != null -> ({ PrimaryButton(stringResource(R.string.task_prepare), { onPrepare(reserved.id) }) })
+            state.saved != null -> ({ PrimaryButton(stringResource(R.string.record_no_task_action), onChooseTask) })
+            else -> null
+        },
+    ) {
+        Text(
+            stringResource(R.string.nav_record),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.semantics { heading() },
+        )
+        ListProblem(state, tasks::refresh)
+        when {
+            reserved != null -> ActiveTask(reserved)
+            state.saved != null -> CaptureCard {
+                Text(stringResource(R.string.record_no_task_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.record_no_task_body))
+            }
+            state.refreshing -> LoadingCard()
         }
     }
 }
@@ -126,13 +218,7 @@ private fun TabBar(current: String?, navigation: NavHostController) {
                 Tab.entries.forEachIndexed { index, tab ->
                     NavigationBarItem(
                         selected = tab.route == current,
-                        onClick = {
-                            navigation.navigate(tab.route) {
-                                popUpTo(navigation.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
+                        onClick = { navigation.navigateTab(tab) },
                         icon = {
                             val name = labels[index].takeUnless { showLabels }
                             // Every icon gets the height of the record circle, so the labels share one line.

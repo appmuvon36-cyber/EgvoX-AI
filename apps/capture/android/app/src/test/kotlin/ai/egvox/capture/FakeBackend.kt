@@ -5,9 +5,15 @@ import ai.egvox.capture.core.auth.SessionStore
 import ai.egvox.capture.core.config.CaptureConfig
 import ai.egvox.capture.core.device.DeviceCapabilities
 import ai.egvox.capture.core.device.DeviceInput
+import ai.egvox.capture.core.device.VideoMode
+import ai.egvox.capture.core.task.BundleFixture
+import ai.egvox.capture.core.task.CaptureHardware
+import ai.egvox.capture.core.task.PhoneReadings
+import ai.egvox.capture.core.task.ThermalState
 import ai.egvox.capture.data.CaptureDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
@@ -17,17 +23,23 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 
 /** Answers Supabase Auth and FastAPI calls in memory, keyed by "METHOD /path". Exists only in tests. */
 class FakeBackend : Interceptor {
     val replies = ConcurrentHashMap<String, Pair<Int, String>>()
+    /** Answers that depend on earlier commands; they win over [replies]. */
+    val dynamic = ConcurrentHashMap<String, () -> Pair<Int, String>>()
     val requests = CopyOnWriteArrayList<String>()
+    val bodies = ConcurrentHashMap<String, String>()
+    @Volatile var offline = false
 
     init {
         signInAs("user-a")
         replies["POST /auth/v1/logout"] = 204 to ""
         replies["GET /api/v1/verification/status"] = 200 to """{"items":[]}"""
         replies["POST /api/v1/capture/devices"] = 200 to device("d1")
+        replies["GET /api/v1/capture/tasks"] = 200 to """{"items":[],"next_cursor":null}"""
         replies["GET /api/v1/capture/devices"] = 200 to """{"items":[${device("d1")},${device("d2")}],"next_cursor":null}"""
     }
 
@@ -41,14 +53,16 @@ class FakeBackend : Interceptor {
         """{"access_token":"access-$userId","refresh_token":"refresh-$userId","expires_in":3600,
            "user":{"id":"$userId","email":"$userId@example.com","factors":$factors}}"""
 
-    private fun device(id: String) =
+    fun device(id: String) =
         """{"id":"$id","install_id":"i","model":"Test Model","last_seen_at":"2026-12-27T00:00:00.000Z","revoked_at":null}"""
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val key = "${request.method} ${request.url.encodedPath}"
         requests += key
-        val (status, body) = replies[key] ?: (404 to "{}")
+        if (offline) throw IOException("offline")
+        request.body?.let { bodies[key] = Buffer().also(it::writeTo).readUtf8() }
+        val (status, body) = dynamic[key]?.invoke() ?: replies[key] ?: (404 to "{}")
         return Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status).message("test")
             .body(body.toResponseBody("application/json".toMediaType())).build()
     }
@@ -84,10 +98,28 @@ class FakePlatform : Platform {
     override fun renewInstallId() {
         renewals++
     }
+
+    @Volatile var phone = PhoneReadings(
+        cameraAllowed = true, microphoneAllowed = false, freeStorageBytes = 18_000_000_000, batteryPercent = 82,
+        thermalState = ThermalState.NOMINAL, network = PhoneReadings.Network.WIFI,
+    )
+    var modes = listOf(VideoMode(1920, 1080, 30, "h264"))
+    override fun readPhone() = phone
+    override var mountingTutorialSeen = false
+    override val hardware = object : CaptureHardware {
+        override fun modes(fps: Int) = modes.filter { it.fps == fps }
+        override fun cameraSizes() = modes.map { it.width to it.height }
+        override fun hasMotionSensors() = true
+    }
 }
 
-fun testContainer(backend: FakeBackend, platform: Platform, scope: CoroutineScope): AppContainer {
+fun testContainer(
+    backend: FakeBackend,
+    platform: Platform,
+    scope: CoroutineScope,
+    signingKeys: Map<String, ByteArray> = BundleFixture.keys,
+): AppContainer {
     val config = CaptureConfig.parse("https://api.example.com", "https://auth.example.com", "sb_publishable_test")
     val http = OkHttpClient.Builder().addInterceptor(backend).build()
-    return AppContainer((config as CaptureConfig.Result.Valid).config, http, platform, scope)
+    return AppContainer((config as CaptureConfig.Result.Valid).config, http, platform, signingKeys, scope)
 }

@@ -229,6 +229,8 @@
 "preflight_network_info" = "%1$@, tidak diperlukan untuk merekam";
 "network_wifi" = "Wi-Fi";
 "network_mobile" = "Data seluler";
+"network_other" = "Terhubung";
+"network_none" = "Tidak terhubung";
 "preflight_mounting" = "Posisi headstrap";
 "preflight_mounting_confirm" = "Kedua tangan terlihat";
 "preflight_light" = "Pencahayaan";

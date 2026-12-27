@@ -237,6 +237,8 @@
     "preflight_network_info": {"phase": "C3", "en": "{type}, not needed to record", "id": "{type}, tidak diperlukan untuk merekam"},
     "network_wifi": {"phase": "C3", "en": "Wi-Fi", "id": "Wi-Fi"},
     "network_mobile": {"phase": "C3", "en": "Mobile data", "id": "Data seluler"},
+    "network_other": {"phase": "C3", "en": "Connected", "id": "Terhubung"},
+    "network_none": {"phase": "C3", "en": "Not connected", "id": "Tidak terhubung"},
     "preflight_mounting": {"phase": "C3", "en": "Headstrap position", "id": "Posisi headstrap"},
     "preflight_mounting_confirm": {"phase": "C3", "en": "Both hands are in view", "id": "Kedua tangan terlihat"},
     "preflight_light": {"phase": "C3", "en": "Lighting", "id": "Pencahayaan"},

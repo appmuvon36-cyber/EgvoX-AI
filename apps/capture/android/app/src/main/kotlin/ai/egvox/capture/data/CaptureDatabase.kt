@@ -1,5 +1,6 @@
 package ai.egvox.capture.data
 
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -28,7 +29,34 @@ interface AccountSnapshotDao {
     suspend fun save(snapshot: AccountSnapshot)
 }
 
-@Database(entities = [AccountSnapshot::class], version = 1)
+/** A server document kept as it was received. [name] says which one, for example `task:<id>`. */
+@Entity(tableName = "cached_document")
+data class CachedDocument(@PrimaryKey val name: String, val json: String, val savedAtEpochMillis: Long)
+
+@Dao
+interface CachedDocumentDao {
+    @Query("SELECT * FROM cached_document WHERE name = :name")
+    fun observe(name: String): Flow<CachedDocument?>
+
+    @Query("SELECT * FROM cached_document WHERE name = :name")
+    suspend fun get(name: String): CachedDocument?
+
+    @Upsert
+    suspend fun save(document: CachedDocument)
+
+    @Query("DELETE FROM cached_document WHERE name = :name")
+    suspend fun delete(name: String)
+
+    @Query("DELETE FROM cached_document WHERE name NOT IN (:names)")
+    suspend fun deleteExcept(names: List<String>)
+}
+
+@Database(
+    entities = [AccountSnapshot::class, CachedDocument::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class CaptureDatabase : RoomDatabase() {
     abstract fun accountSnapshots(): AccountSnapshotDao
+    abstract fun cachedDocuments(): CachedDocumentDao
 }

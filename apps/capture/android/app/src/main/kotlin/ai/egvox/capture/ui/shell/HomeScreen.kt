@@ -11,14 +11,19 @@ import ai.egvox.capture.ui.components.LoadingCard
 import ai.egvox.capture.ui.components.Notice
 import ai.egvox.capture.ui.components.ProgressRow
 import ai.egvox.capture.ui.components.SecondaryButton
+import ai.egvox.capture.ui.components.StatusBadge
 import ai.egvox.capture.ui.formatInstant
+import ai.egvox.capture.ui.tasks.ActiveTask
+import ai.egvox.capture.ui.tasks.EmptyTasks
+import ai.egvox.capture.ui.tasks.ListProblem
+import ai.egvox.capture.ui.tasks.TasksModel
+import ai.egvox.capture.ui.tasks.rememberNow
 import ai.egvox.capture.ui.theme.BrandGradientBrush
 import ai.egvox.capture.ui.theme.CaptureIcons
 import ai.egvox.capture.ui.theme.CaptureTheme
 import ai.egvox.capture.ui.theme.EgvoxTokens
 import ai.egvox.capture.ui.theme.Tone
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,15 +31,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,14 +59,20 @@ fun HomeScreen(
     onRegisterDevice: () -> Unit,
     onAccount: () -> Unit,
     modifier: Modifier = Modifier,
+    tasks: TasksModel,
+    onTask: (String) -> Unit,
+    onPrepare: (String) -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
+    val taskState by tasks.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { tasks.refresh() }
+    val now by rememberNow()
     val snapshot = state.snapshot
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(EgvoxTokens.Space.Lg),
         verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
     ) {
-        Header(name = snapshot?.displayName ?: email, onAccount = onAccount)
+        Header(name = snapshot?.displayName?.let { stringResource(R.string.home_greeting, it) } ?: email, onAccount = onAccount)
         val error = state.error
         if (error is ApiException.Offline && snapshot != null) {
             Notice(
@@ -79,6 +89,14 @@ fun HomeScreen(
             ErrorNotice(error, model::refresh)
         }
         if (state.refreshing && snapshot == null) LoadingCard()
+        // The account request reports the same lost connection, so it is not said twice.
+        if (taskState.error !is ApiException.Offline || state.error == null) ListProblem(taskState, tasks::refresh)
+        val reserved = taskState.reserved(now)
+        if (reserved != null) {
+            ActiveTask(reserved, onOpen = { onTask(reserved.id) }, onPrepare = { onPrepare(reserved.id) })
+        } else if (taskState.saved?.value?.isEmpty() == true) {
+            EmptyTasks()
+        }
         DeviceCard(device, onRegisterDevice)
         if (snapshot != null) VerificationCard(statusOf(snapshot.verification))
     }
@@ -168,25 +186,6 @@ private fun VerificationCard(status: VerificationStatus) {
                 color = CaptureTheme.colors.textSecondary,
             )
             SecondaryButton(stringResource(R.string.verification_action_web), { links.openUri(WebLinks.VERIFICATION) })
-        }
-    }
-}
-
-@Composable
-private fun StatusBadge(text: String, tone: Tone, icon: ImageVector) {
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = tone.surface,
-        contentColor = tone.text,
-        border = BorderStroke(EgvoxTokens.Space.Xs / 4, tone.border),
-    ) {
-        Row(
-            Modifier.padding(horizontal = EgvoxTokens.Space.Sm, vertical = EgvoxTokens.Space.Xs),
-            horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(EgvoxTokens.Space.Lg))
-            Text(text, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

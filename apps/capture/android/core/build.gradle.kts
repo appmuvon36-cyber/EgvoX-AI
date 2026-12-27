@@ -1,4 +1,5 @@
 plugins {
+    `java-test-fixtures`
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
 }
@@ -22,14 +23,18 @@ dependencies {
     implementation(libs.okhttp.coroutines)
     implementation(libs.bouncycastle)
 
+    // Signs bundles with the published test key, for the tests of both modules.
+    testFixturesImplementation(libs.bouncycastle)
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
 }
 
-// The signing vectors are shared with the server and the iOS app, so the tests read the original file.
+// Signing vectors and example documents are shared with the server and the iOS app, so the tests read the originals.
 tasks.test {
-    val vectors = layout.projectDirectory.file("../../../../packages/json-schemas/capture/test-vectors/signing.json").asFile
-    inputs.file(vectors)
-    systemProperty("egvox.signingVectors", vectors.absolutePath)
+    val contracts = layout.projectDirectory.dir("../../../../packages/json-schemas/capture").asFile
+    inputs.dir(contracts)
+    systemProperty("egvox.signingVectors", contracts.resolve("test-vectors/signing.json").absolutePath)
+    systemProperty("egvox.examples", contracts.resolve("examples").absolutePath)
 }

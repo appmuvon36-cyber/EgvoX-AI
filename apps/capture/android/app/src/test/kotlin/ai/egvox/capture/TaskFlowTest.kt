@@ -1,0 +1,208 @@
+package ai.egvox.capture
+
+import ai.egvox.capture.core.device.VideoMode
+import ai.egvox.capture.core.task.BundleFixture
+import ai.egvox.capture.ui.CaptureRoot
+import ai.egvox.capture.ui.theme.CaptureTheme
+import android.app.Application
+import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** From the task list to the preparation checklist, against answers with the shapes of the C3 contract. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = Application::class, qualifiers = "w411dp-h891dp")
+class TaskFlowTest {
+    @get:Rule val compose = createComposeRule()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val backend = FakeBackend()
+    private val tasks = FakeTasks(backend)
+    private val platform = FakePlatform()
+
+    @After fun stop() = scope.cancel()
+
+    private fun text(@StringRes id: Int, vararg arguments: Any) =
+        ApplicationProvider.getApplicationContext<Application>().getString(id, *arguments)
+
+    private fun waitFor(text: String) =
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun waitFor(@StringRes id: Int) = waitFor(text(id))
+    private fun tap(@StringRes id: Int) = compose.onNodeWithText(text(id)).performClick()
+
+    private fun signIn(keys: Map<String, ByteArray> = BundleFixture.keys) {
+        val container = testContainer(backend, platform, scope, keys)
+        container.start()
+        compose.setContent { CaptureTheme { CaptureRoot(container) } }
+        waitFor(R.string.signin_subtitle)
+        compose.onNodeWithText(text(R.string.signin_email_label)).performTextInput("user-a@example.com")
+        compose.onNodeWithText(text(R.string.signin_password_label)).performTextInput("password")
+        compose.onAllNodes(hasText(text(R.string.signin_action))).let { it[it.fetchSemanticsNodes().lastIndex] }.performClick()
+        waitFor(R.string.device_registered)
+    }
+
+    private fun openTask() {
+        tap(R.string.nav_tasks)
+        waitFor(FakeTasks.TITLE)
+        compose.onNodeWithText(FakeTasks.TITLE).performClick()
+        waitFor(R.string.task_section_goal)
+    }
+
+    private fun waitUntilEnabled(@StringRes id: Int) = compose.waitUntil(10_000) {
+        runCatching { compose.onNodeWithText(text(id)).assertIsEnabled() }.isSuccess
+    }
+
+    private fun agree() {
+        waitFor(R.string.consent_action)
+        val button = compose.onNodeWithText(text(R.string.consent_action))
+        button.assertIsNotEnabled()
+        val rules = compose.onNodeWithText(text(R.string.consent_checkbox))
+        rules.assertIsOff().performClick()
+        button.assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.consent_age_checkbox, "21")).assertIsOff().performClick()
+        waitUntilEnabled(R.string.consent_action)
+        button.performClick()
+    }
+
+    @Test
+    fun `a contributor reserves, consents, passes the phone check and reaches the checklist`() {
+        signIn()
+        openTask()
+        waitUntilEnabled(R.string.task_take)
+        tap(R.string.task_take)
+        waitFor(R.string.task_prepare)
+        tap(R.string.task_prepare)
+        agree()
+        waitFor(R.string.compat_ok)
+        tap(R.string.action_continue)
+        repeat(3) {
+            waitFor(R.string.headstrap_title)
+            tap(R.string.action_continue)
+        }
+        waitFor(R.string.preflight_recording_unavailable)
+        assertEquals(
+            """{"binding_version":3,"consent_document_id":"doc-consent","prohibited_scenes_document_id":"doc-scenes","minimum_age_confirmed":true}""",
+            backend.bodies["POST /api/v1/capture/tasks/${FakeTasks.ID}/consent"],
+        )
+    }
+
+    @Test
+    fun `reasons and unpublished country rules keep a task from being taken`() {
+        tasks.reasons = listOf("identity_not_verified", "a_new_reason")
+        tasks.legalPublished = false
+        signIn()
+        openTask()
+        waitFor(R.string.ineligible_title)
+        waitFor(text(R.string.ineligible_identity_not_verified) + "\n" + text(R.string.error_task_not_eligible))
+        waitFor(R.string.consent_legal_missing_title)
+        compose.onNodeWithText(text(R.string.task_take)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `without published documents there is nothing to agree to`() {
+        tasks.reserve()
+        tasks.legalPublished = false
+        signIn()
+        openTask()
+        waitFor(R.string.task_prepare)
+        tap(R.string.task_prepare)
+        waitFor(R.string.consent_legal_missing_title)
+        compose.onNodeWithText(text(R.string.consent_action)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.consent_checkbox)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.task_release)).assertExists()
+    }
+
+    @Test
+    fun `instructions that do not verify stop the preparation`() {
+        tasks.reserve()
+        tasks.accepted = true
+        signIn(keys = emptyMap())
+        tap(R.string.nav_record)
+        waitFor(R.string.task_prepare)
+        tap(R.string.task_prepare)
+        waitFor(R.string.error_profile_signature_invalid)
+        compose.onNodeWithText(text(R.string.action_continue)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.preflight_storage)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `an unsuitable phone holds back this task only`() {
+        tasks.reserve()
+        tasks.accepted = true
+        platform.modes = listOf(VideoMode(1280, 720, 30, "h264"))
+        signIn()
+        tap(R.string.nav_record)
+        waitFor(R.string.task_prepare)
+        tap(R.string.task_prepare)
+        waitFor(R.string.compat_blocked)
+        compose.onNodeWithText(text(R.string.action_continue)).assertDoesNotExist()
+        tap(R.string.record_no_task_action)
+        waitFor(FakeTasks.TITLE)
+    }
+
+    @Test
+    fun `releasing asks first and gives the slot back`() {
+        tasks.reserve()
+        signIn()
+        openTask()
+        waitUntilEnabled(R.string.task_release)
+        tap(R.string.task_release)
+        waitFor(R.string.task_release_title)
+        compose.onAllNodes(hasText(text(R.string.task_release)))[1].performClick()
+        waitFor(R.string.task_take)
+    }
+
+    @Test
+    fun `a stopped reservation explains itself without other reasons`() {
+        tasks.reserve(state = "REVOKED_BY_OPS")
+        tasks.reasons = listOf("window_not_open")
+        signIn()
+        openTask()
+        waitFor(R.string.task_stopped_title)
+        compose.onNodeWithText(text(R.string.ineligible_title)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.task_take)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `offline shows the saved list with its time and refuses to reserve`() {
+        signIn()
+        openTask()
+        waitUntilEnabled(R.string.task_take)
+        backend.offline = true
+        tap(R.string.task_take)
+        waitFor(R.string.error_network_title)
+        compose.onNodeWithText(text(R.string.nav_tasks)).assertDoesNotExist()
+        assertFalse(backend.requests.isEmpty())
+    }
+
+    @Test
+    fun `recording needs a reservation`() {
+        signIn()
+        tap(R.string.nav_record)
+        waitFor(R.string.record_no_task_title)
+        compose.onNodeWithText(text(R.string.task_prepare)).assertDoesNotExist()
+        tap(R.string.record_no_task_action)
+        waitFor(FakeTasks.TITLE)
+        compose.onNodeWithText(FakeTasks.TITLE).performScrollTo()
+    }
+}

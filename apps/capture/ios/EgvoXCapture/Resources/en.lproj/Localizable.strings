@@ -229,6 +229,8 @@
 "preflight_network_info" = "%1$@, not needed to record";
 "network_wifi" = "Wi-Fi";
 "network_mobile" = "Mobile data";
+"network_other" = "Connected";
+"network_none" = "Not connected";
 "preflight_mounting" = "Headstrap position";
 "preflight_mounting_confirm" = "Both hands are in view";
 "preflight_light" = "Lighting";

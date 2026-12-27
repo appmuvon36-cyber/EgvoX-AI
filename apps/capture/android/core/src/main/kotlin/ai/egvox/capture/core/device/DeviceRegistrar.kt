@@ -33,5 +33,27 @@ class DeviceRegistrar(private val api: DeviceApi, private val describe: suspend 
         }
     }
 
+    /** The id of this phone, registering it first when needed. */
+    suspend fun registeredId(): String {
+        register()
+        return idOrThrow()
+    }
+
+    /** Registers again for the current session. The known id stays in use meanwhile, so other calls keep their header. */
+    suspend fun renew(): String = lock.withLock {
+        try {
+            api.register(describe()).id.also { mutableState.value = DeviceState.Registered(it) }
+        } catch (e: ApiException) {
+            mutableState.value = DeviceState.Failed(e)
+            throw e
+        }
+    }
+
+    private fun idOrThrow(): String = when (val state = mutableState.value) {
+        is DeviceState.Registered -> state.deviceId
+        is DeviceState.Failed -> throw state.error
+        DeviceState.Unregistered, DeviceState.Registering -> throw ApiException.SignedOut()
+    }
+
     suspend fun reset() = lock.withLock { mutableState.value = DeviceState.Unregistered }
 }

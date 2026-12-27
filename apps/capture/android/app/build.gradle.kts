@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.util.Properties
 
 plugins {
@@ -17,6 +18,18 @@ fun publicValue(name: String): String =
 
 fun quoted(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
+// Public keys of the server that signs recording instructions. While the shared file is empty, the app refuses every bundle.
+fun signingKeys(): String {
+    val file = rootProject.file("../../../packages/json-schemas/capture/signing-keys.json")
+    val keys = (JsonSlurper().parse(file) as Map<*, *>)["keys"] as Map<*, *>
+    return keys.entries.joinToString(",") { (id, hex) ->
+        require(Regex("cap-[0-9]{6}-[0-9]{2}").matches("$id") && Regex("[0-9a-f]{64}").matches("$hex")) { "Invalid signing key $id" }
+        // The private half of this RFC 8032 example is public.
+        require(id != "cap-000000-00" && !"$hex".startsWith("d75a9801")) { "The test key must not be pinned" }
+        "$id=$hex"
+    }
+}
+
 android {
     namespace = "ai.egvox.capture"
     compileSdk {
@@ -34,6 +47,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_URL", quoted(publicValue("EGVOX_API_URL")))
         buildConfigField("String", "SUPABASE_URL", quoted(publicValue("EGVOX_SUPABASE_URL")))
+        buildConfigField("String", "SIGNING_KEYS", quoted(signingKeys()))
         buildConfigField("String", "SUPABASE_KEY", quoted(publicValue("EGVOX_SUPABASE_PUBLISHABLE_KEY")))
     }
 
@@ -62,6 +76,11 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            val examples = rootProject.file("../../../packages/json-schemas/capture/examples")
+            it.inputs.dir(examples)
+            it.systemProperty("egvox.examples", examples.absolutePath)
+        }
     }
 
     lint {
@@ -100,6 +119,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(platform(libs.compose.bom))
+    testImplementation(testFixtures(project(":core")))
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)

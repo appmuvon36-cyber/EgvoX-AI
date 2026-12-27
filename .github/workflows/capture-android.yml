@@ -8,7 +8,7 @@ on:
       - packages/design-system/**
       - '!packages/design-system/capture/assets/**'
       - '!packages/design-system/**/*.md'
-      - packages/json-schemas/capture/test-vectors/**
+      - packages/json-schemas/capture/**
       - .github/workflows/capture-android.yml
   workflow_dispatch:
 
@@ -36,7 +36,7 @@ jobs:
           java-version: "21"
           cache: gradle
       - name: Generated tokens and strings are current
-        run: node ../../../packages/design-system/capture/generate.mjs --phase C2 --platform android --check
+        run: node ../../../packages/design-system/capture/generate.mjs --phase C3 --platform android --check
       - name: Unit tests, including the shared signature vectors
         run: ./gradlew :core:test :app:testDebugUnitTest --console=plain
       - uses: actions/upload-artifact@v4
@@ -56,7 +56,7 @@ jobs:
           EGVOX_API_URL: https://api.example.invalid
           EGVOX_SUPABASE_URL: https://auth.example.invalid
           EGVOX_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-not-a-secret
-      - name: Release APK holds no secrets or test keys and asks only for network access
+      - name: Release APK holds no secrets or test keys and asks only for the expected permissions
         run: ./check-release-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
 
   emulator:

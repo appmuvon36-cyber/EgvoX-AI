@@ -106,8 +106,8 @@ class CaptureUiTest {
         signIn()
         waitFor(R.string.device_registered)
         waitFor(R.string.verification_not_started)
-        compose.onNodeWithText("Name of user-a").assertIsDisplayed()
-        for (tab in listOf(R.string.nav_tasks, R.string.nav_record, R.string.nav_production, R.string.nav_earnings)) {
+        compose.onNodeWithText("Name of user-a", substring = true).assertIsDisplayed()
+        for (tab in listOf(R.string.nav_production, R.string.nav_earnings)) {
             compose.onNodeWithText(text(tab)).performClick()
             compose.onNodeWithText(text(R.string.feature_unavailable_title)).assertIsDisplayed()
         }
@@ -132,7 +132,7 @@ class CaptureUiTest {
         signIn()
         waitFor(R.string.device_revoked_title)
         compose.onNodeWithText(text(R.string.settings_help)).assertIsDisplayed()
-        compose.onNodeWithText("Name of user-a").assertDoesNotExist()
+        compose.onNodeWithText("Name of user-a", substring = true).assertDoesNotExist()
         compose.onNode(signInButton).performClick()
         waitFor(R.string.signin_subtitle)
     }

@@ -8,9 +8,9 @@ One source for the native Capture apps. Screens and states: `docs/capture/CAPTUR
 - `generate.mjs`: writes the Android and iOS files and rejects failed contrast, missing translations, mismatched placeholders and forbidden wording.
 
 ```bash
-node packages/design-system/capture/generate.mjs --phase C2 --platform android
-node packages/design-system/capture/generate.mjs --phase C2 --platform ios
-node packages/design-system/capture/generate.mjs --phase C2 --platform android --check   # CI: exit 1 if stale
+node packages/design-system/capture/generate.mjs --phase C3 --platform android
+node packages/design-system/capture/generate.mjs --phase C3 --platform ios
+node packages/design-system/capture/generate.mjs --phase C3 --platform android --check   # CI: exit 1 if stale
 node --test packages/design-system/capture/generate.test.mjs
 ```
 
