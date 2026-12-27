@@ -11,6 +11,7 @@ EgvoX platform as the Marketplace: one account, one Supabase database, one FastA
 | [CAPTURE_UI_UX_SPEC.md](CAPTURE_UI_UX_SPEC.md) | Visual language, anti-AI-slop rules, gradient rules, screens A–L |
 | [AGENTS_CAPTURE.md](AGENTS_CAPTURE.md) | Implementation rules for Capture (adds to root AGENTS.md) |
 | [mockups/capture-key-screens.html](mockups/capture-key-screens.html) | Static layout mockup (example data, labelled) |
+| [CLAUDE_PROJECT_SETUP.md](CLAUDE_PROJECT_SETUP.md) | Cara melanjutkan di Claude Project: knowledge, instructions, prompts |
 | [SOURCE_EGVOX_CAPTURE_MASTER_SYSTEM_ARCHITECTURE.md](SOURCE_EGVOX_CAPTURE_MASTER_SYSTEM_ARCHITECTURE.md) | Owner-supplied architecture v1.0 (input; reconciled by the documents above) |
 | [../engineering/ADR-0005-egvox-capture-native-app.md](../engineering/ADR-0005-egvox-capture-native-app.md) | PRD revision decision and open owner decisions |
 
