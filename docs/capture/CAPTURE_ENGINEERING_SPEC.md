@@ -25,7 +25,7 @@ C0 live-schema inspection. Names marked **EXISTING** were verified in `supabase/
 
 ### 1.1 Railway services
 
-- **Today:** `api`, `web`, `admin`.
+- **Today:** `egvox-api`, `egvox-web`, `egvox-admin`, `egvox-clamav` (malware scanner, private network).
 - **Capture adds nothing before C8.**
 - **C8 may add `egvox-media-worker`**, one service with roles selected by env, only with measured evidence (ADR-0005 §4).
 - **C9/C10 inference host:** decided by OD-C4.
@@ -106,13 +106,13 @@ These tables are reused as they are:
 - `qa_*`, `acceptance_records`, `disputes`;
 - `annotation_*`;
 - `ledger_*`, `payouts`, `payout_accounts`;
-- `device_push_tokens`, `push_deliveries`;
 - `media_rights_declarations`, `rights_evidence_documents`, `retention_*`, `data_subject_requests`, `legal_holds`, `audit_events`, `command_idempotency`.
 
 ### 4.2 Extended (additive, reviewed migrations)
 
 | Existing object | Extension | Phase |
 |---|---|---|
+| `device_push_tokens` | Accepts Expo tokens only today; native FCM/APNs tokens need a wider check and a delivery path (C0 finding F6) | With FR-C-80 |
 | `capture_sessions` | Nullable `capture_task_id`, `reservation_id`, `device_id`, `profile_version_id`. Existing state guard unchanged | C3/C4 |
 | `media_upload_sessions` | Nullable `capture_recording_id`. Existing `capture_session_id` kept | C5 |
 | `media_processing_jobs.job_type` check | Add `probe`, `integrity`, `frames`, `normalize`, `temporal`, `annotate`, `auto_qa`. A new check constraint replaces the old one in a reviewed migration | C5/C8 |
@@ -127,7 +127,7 @@ These tables are reused as they are:
 | `capture_profile_versions` | Immutable signed profiles | Immutable trigger (reuse `capture_reject_mutation()`); `sha256`; `signature`; `key_id` | C3 |
 | `capture_prompt_catalog_versions` | Voice and visual prompt templates EN/ID | Immutable; template keys unique per version | C7 |
 | `capture_qa_policy_versions` | Server-only QA policy | Immutable; hard-gate list explicit | C10 (shape fixed in C1) |
-| `capture_tasks` | Releasable task under a WO binding or an official work package | FK to `work_order_capture_bindings(work_order_id, binding_version)` **or** `official_project_work_packages`; `profile_version_id`; `slots_total`; window; allowed countries; `rights_gate_passed_at` required before `released` | C3 |
+| `capture_tasks` | Releasable task under a WO binding or an official work package | FK to `work_order_capture_bindings(work_order_id, binding_version)` **or** `official_project_work_packages`; `profile_version_id`; `slots_total`; window; allowed countries; `rights_gate_passed_at` required before `released`. A Work Order has one freelancer, so its slots count recordings, not contributors (C0 finding F3) | C3 |
 | `capture_task_reservations` | Slot holds | Partial unique per `(task_id, contributor)` active; `expires_at`; slot count enforced by a transaction plus a constraint trigger | C3 |
 | `capture_recordings` | Server mirror of a device recording | `client_recording_id` unique per device (idempotency); FK `capture_session_id`; `media_file_id` unique once registered; state check | C4/C5 |
 | `capture_recording_events` | Uploaded local event log (prompts, recoveries, interruptions) | Append-only; `(recording_id, seq)` unique | C4/C7 |

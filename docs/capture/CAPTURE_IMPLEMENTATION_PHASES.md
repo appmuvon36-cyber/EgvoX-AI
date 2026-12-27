@@ -25,7 +25,7 @@ Legend: **Dep** = dependency, **Gate** = exit criterion, **Ev** = required evide
   - an updated mapping;
   - a confirmed list of NEW tables.
 - **Gate:** no duplicate identity, ledger, media or QA domain is proposed; every NEW table is justified.
-- **Status:** the document baseline is done (2026-12-27). The live read-only inspection is pending authorization.
+- **Status:** done (2026-12-27), including the live read-only inspection. See `docs/engineering/CAPTURE_PHASE_C0.md`.
 
 ## C1: Product and contract foundation
 
