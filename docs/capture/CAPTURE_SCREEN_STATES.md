@@ -171,12 +171,37 @@ State yang tidak dikenal menampilkan `production_step_active`, bukan galat.
 5. Skala teks 200% tanpa teks terpotong di semua layar C2.
 6. Status selalu berupa ikon dan teks, bukan warna saja.
 
+### 8.1 Aturan teks besar (hasil uji rancangan C2 pada 200%)
+
+Tujuh layar C2 dirender pada lebar 390 dengan semua teks dua kali lipat. Profil dan bilah tab meluber ke
+samping; Masuk dan Verifikasi lebih tinggi dari layar. Ini uji rancangan, bukan bukti dari perangkat. Aturan untuk aplikasi:
+
+| Temuan | Aturan |
+|---|---|
+| "Pendapatan" butuh 139 dp pada 200%, sedangkan satu tab hanya 72 dp di layar 360 | Label tab tidak dipotong dengan elipsis. Bila satu label tidak muat, semua tab menjadi ikon saja, dengan nama untuk pembaca layar. iOS memakai perilaku bawaan `TabView` |
+| Nama, email, dan badge pada Profil bertabrakan | Mulai 150%, baris "label dan nilai" serta "teks dan badge" disusun ke bawah |
+| Isi Masuk, Verifikasi, dan Profil lebih tinggi dari layar | Semua layar C2 dapat digulir, termasuk tombol di bawah. Tidak ada tinggi tetap; ukuran tombol dan kolom adalah tinggi minimum |
+| Kata seperti "menyelesaikan" butuh 353 dp dalam huruf `headline` 200% | Judul keadaan galat memakai `title`, bukan `headline`, dan pemenggalan kata diaktifkan |
+
+### 8.2 Ikon dan layar peluncuran
+
+Aset siap salin: `packages/design-system/capture/assets/`. Tanda EgvoX yang disetujui (`public/icon.svg`) hanya diskalakan.
+
+| Platform | Pemakaian |
+|---|---|
+| Android | Ikon adaptif di atas putih. Splash sistem: latar `capture_splash_background`, ikon `ic_launcher_foreground` di atas `ic_launcher_background`. Jangan mendeklarasikan `<monochrome>` sampai owner menyediakan artwork monokrom |
+| iOS | `AppIcon` 1024 tanpa alpha. `UILaunchScreen`: `UIColorName` = `LaunchBackground`, `UIImageName` = `LaunchMark` |
+
+Latar peluncuran adalah `teal700` solid karena splash sistem tidak menerima gradasi. Gradasi merek mulai dari warna yang sama
+di splash dalam aplikasi, sehingga peralihannya tidak berkedip.
+
 ## 9. Belum terselesaikan
 
 | Hal | Menunggu |
 |---|---|
 | Foto asli tutorial headstrap | Aset dari owner |
-| Logo monokrom putih | Master artwork dari owner (U5) |
+| Logo monokrom putih, juga untuk ikon bertema Android | Master artwork dari owner (U5) |
+| Pembeda ikon Capture dari Marketplace | Keputusan owner sebelum rilis toko; sementara keduanya memakai tanda EgvoX yang sama |
 | Deteksi, kotak objek, dan suara | OD-C1 |
 | Basis unit yang ditampilkan di Pendapatan | OD-C3 |
 | Adegan terlarang dan dokumen per negara | OD-C5 |

@@ -4,6 +4,7 @@ One source for the native Capture apps. Screens and states: `docs/capture/CAPTUR
 
 - `tokens.json`: semantic roles that reference `../tokens.ts`. No hex values here.
 - `strings.json`: EN/ID app copy, tagged with the Capture phase that first shows it.
+- `assets/`: app icon and launch assets for both platforms, copied into the apps as is. `assets/render.cjs` rebuilds them from `public/icon.svg`.
 - `generate.mjs`: writes the Android and iOS files and rejects failed contrast, missing translations, mismatched placeholders and forbidden wording.
 
 ```bash

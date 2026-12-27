@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { contrast, loadPalette, loadSources, render, validate } from './generate.mjs';
 
@@ -41,4 +42,16 @@ test('strings from later phases are left out', () => {
   assert.ok(xml.includes('signin_action'));
   assert.ok(!xml.includes('earnings_withdraw'));
   assert.throws(() => render(sources, 'android', 'C99'), /Invalid phase/);
+});
+
+test('launch assets match store and platform rules', () => {
+  const png = (file) => {
+    const data = readFileSync(new URL(`./assets/${file}`, import.meta.url));
+    return { width: data.readUInt32BE(16), height: data.readUInt32BE(20), colorType: data[25] };
+  };
+  // App Store icons must be 1024x1024 without an alpha channel (PNG colour type 2).
+  assert.deepEqual(png('ios/Assets.xcassets/AppIcon.appiconset/AppIcon.png'), { width: 1024, height: 1024, colorType: 2 });
+  for (const [density, size] of [['mdpi', 108], ['hdpi', 162], ['xhdpi', 216], ['xxhdpi', 324], ['xxxhdpi', 432]]) {
+    assert.deepEqual(png(`android/res/mipmap-${density}/ic_launcher_foreground.png`), { width: size, height: size, colorType: 6 });
+  }
 });
