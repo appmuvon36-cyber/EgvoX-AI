@@ -56,6 +56,10 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.buttonColors(
+            disabledContainerColor = CaptureTheme.colors.actionDisabled,
+            disabledContentColor = CaptureTheme.colors.onActionDisabled,
+        ),
         modifier = modifier.fillMaxWidth().heightIn(min = EgvoxTokens.Size.PrimaryButton),
     ) { Text(text, style = MaterialTheme.typography.titleMedium) }
 }
@@ -78,6 +82,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
 fun ConfirmDialog(title: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit, body: String? = null) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
         title = { Text(title) },
         text = body?.let { { Text(it) } },
         confirmButton = {
