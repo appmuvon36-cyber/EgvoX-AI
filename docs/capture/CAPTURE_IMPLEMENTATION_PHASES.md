@@ -77,7 +77,7 @@ Legend: **Dep** = dependency, **Gate** = exit criterion, **Ev** = required evide
   - the recording state machine persisted locally;
   - interruption recovery;
   - encrypted staging;
-  - metadata;
+  - metadata, including the per-frame sidecar (timestamps, dropped frames, exposure, IMU) of `CAPTURE_ENGINE_DESIGN.md` §11.3;
   - `capture_recordings` + `capture_recording_events` migrations + API;
   - `capture_sessions` extension.
 - **Dep:** C3.
