@@ -137,6 +137,10 @@ private struct TabBar: View {
                     .background(palette.accent, in: Circle())
             } else {
                 Icon(tab.icon)
+                    .padding(.horizontal, Space.md)
+                    .padding(.vertical, Space.xs)
+                    // The selected tab is marked by shape as well as color.
+                    .background(selection == tab ? palette.surfaceMuted : .clear, in: Capsule())
             }
             Text(text(tab.title)).textStyle(.caption).lineLimit(1).minimumScaleFactor(0.8)
         }

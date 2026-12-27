@@ -51,6 +51,12 @@ jobs:
           -resultBundlePath "$RUNNER_TEMP/capture.xcresult" -quiet
           EGVOX_API_URL=http://localhost:8099 EGVOX_SUPABASE_URL=http://localhost:8099
           EGVOX_SUPABASE_PUBLISHABLE_KEY=ci-placeholder-not-a-secret
+      - name: Failure details
+        if: failure()
+        run: |
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/capture.xcresult" --compact
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/capture.xcresult" --output-path "$RUNNER_TEMP/failures" --only-failures >/dev/null
+          grep -rlE "Element subtree|matching" "$RUNNER_TEMP/failures" --include='*.txt' | head -6 | xargs -I{} head -c 6000 {}
       - name: Export screenshots
         if: always()
         run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/capture.xcresult" --output-path "$RUNNER_TEMP/screenshots" || true

@@ -1,5 +1,6 @@
 import CaptureCore
 import Security
+import UIKit
 import XCTest
 @testable import EgvoXCapture
 
@@ -108,6 +109,12 @@ final class BundleTests: XCTestCase {
             }
         }
         XCTAssertEqual(AppLanguage.id.text(.settingsVersion, "1.0"), "Versi 1.0")
+    }
+
+    func testBrandFontIsBundled() {
+        for name in ["Inter-Regular", "Inter-Medium", "Inter-SemiBold", "Inter-Bold"] {
+            XCTAssertNotNil(UIFont(name: name, size: 16), name)
+        }
     }
 
     func testBundleAsksForNoLocation() {

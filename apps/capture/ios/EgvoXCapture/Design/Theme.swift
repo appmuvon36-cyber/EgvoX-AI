@@ -27,17 +27,28 @@ struct TextStyle {
 private struct TextStyleModifier: ViewModifier {
     @ScaledMetric private var size: CGFloat
     @ScaledMetric private var leading: CGFloat
+    @Environment(\.legibilityWeight) private var legibilityWeight
     private let weight: Font.Weight
 
     init(_ style: TextStyle) {
         _size = ScaledMetric(wrappedValue: style.size, relativeTo: style.reference)
-        // The system font's natural line height is about 1.2 × its size.
+        // Inter's natural line height is about 1.2 × its size.
         _leading = ScaledMetric(wrappedValue: max(0, style.lineHeight - style.size * 1.2), relativeTo: style.reference)
         weight = style.weight
     }
 
     func body(content: Content) -> some View {
-        content.font(.system(size: size, weight: weight)).lineSpacing(leading)
+        content.font(.custom(fontName, fixedSize: size)).lineSpacing(leading)
+    }
+
+    private var fontName: String {
+        if legibilityWeight == .bold { return "Inter-Bold" }
+        return switch weight {
+        case .bold: "Inter-Bold"
+        case .semibold: "Inter-SemiBold"
+        case .medium: "Inter-Medium"
+        default: "Inter-Regular"
+        }
     }
 }
 
@@ -51,6 +62,7 @@ struct Icon: View {
         case home = "house", tasks = "list-checks", record = "video", production = "layers", earnings = "wallet"
         case show = "eye", hide = "eye-off", account = "user-round", close = "x", alert = "triangle-alert"
         case phone = "smartphone", external = "external-link"
+        case pending = "clock", success = "circle-check"
     }
 
     @ScaledMetric(relativeTo: .body) private var size = CaptureTokens.Size.icon

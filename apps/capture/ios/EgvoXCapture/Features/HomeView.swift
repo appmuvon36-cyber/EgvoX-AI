@@ -35,7 +35,12 @@ struct HomeView: View {
 
     @ViewBuilder
     private func verification(_ status: VerificationStatus) -> some View {
-        Text(text(status.label)).textStyle(.bodyStrong).foregroundStyle(status == .approved ? palette.successText : palette.textPrimary)
+        HStack(spacing: Space.sm) {
+            Icon(status.icon)
+            Text(text(status.label)).textStyle(.bodyStrong)
+        }
+        .foregroundStyle(status == .approved ? palette.successText : palette.textPrimary)
+        .accessibilityElement(children: .combine)
         if status != .approved {
             Text(text(.verificationWhy)).textStyle(.body).foregroundStyle(palette.textSecondary)
             WebLink(key: .verificationActionWeb, path: "account/verification")
@@ -54,6 +59,15 @@ struct HomeView: View {
 }
 
 private extension VerificationStatus {
+    var icon: Icon.Name {
+        switch self {
+        case .approved: .success
+        case .submitted, .underReview: .pending
+        case .notStarted: .account
+        case .changesRequested, .rejected, .suspended, .expired: .alert
+        }
+    }
+
     var label: CaptureStringKey {
         switch self {
         case .notStarted: .verificationNotStarted
