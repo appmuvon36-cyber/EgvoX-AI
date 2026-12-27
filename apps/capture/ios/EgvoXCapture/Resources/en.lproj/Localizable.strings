@@ -38,6 +38,7 @@
 "mfa_action" = "Verify code";
 "mfa_error" = "That code did not match. Check the newest code and try again.";
 "device_register_progress" = "Registering this phone…";
+"device_registered" = "This phone is registered";
 "device_register_failed_title" = "This phone is not registered yet";
 "device_register_failed_body" = "Check your connection, then try again. Your sign-in is saved.";
 "device_revoked_title" = "Access from this phone was removed";
@@ -67,6 +68,7 @@
 "verification_rejected" = "Not approved";
 "verification_suspended" = "Suspended";
 "verification_expired" = "Expired";
+"verification_unknown" = "See status on egvox.com";
 "verification_why" = "You need a verified identity before you can take a paid task.";
 "verification_documents_title" = "Documents you can use";
 "verification_action_web" = "Continue on egvox.com";

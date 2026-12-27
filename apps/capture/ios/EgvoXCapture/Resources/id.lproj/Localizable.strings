@@ -38,6 +38,7 @@
 "mfa_action" = "Verifikasi kode";
 "mfa_error" = "Kode tidak cocok. Periksa kode terbaru, lalu coba lagi.";
 "device_register_progress" = "Mendaftarkan ponsel ini…";
+"device_registered" = "Ponsel ini terdaftar";
 "device_register_failed_title" = "Ponsel ini belum terdaftar";
 "device_register_failed_body" = "Periksa koneksi, lalu coba lagi. Sesi masuk Anda tersimpan.";
 "device_revoked_title" = "Akses dari ponsel ini dicabut";
@@ -67,6 +68,7 @@
 "verification_rejected" = "Tidak disetujui";
 "verification_suspended" = "Ditangguhkan";
 "verification_expired" = "Kedaluwarsa";
+"verification_unknown" = "Lihat status di egvox.com";
 "verification_why" = "Identitas harus terverifikasi sebelum Anda dapat mengambil task berbayar.";
 "verification_documents_title" = "Dokumen yang dapat dipakai";
 "verification_action_web" = "Lanjutkan di egvox.com";
