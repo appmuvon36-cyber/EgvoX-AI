@@ -235,6 +235,7 @@ Notasi: **FR-C-xx**. Prioritas: P0 (wajib v1), P1 (wajib sebelum skala), P2 (set
 | FR-C-24 | Metadata: device, profil, versi spesifikasi, timestamp UTC monotonic, orientasi, IMU bila profil mewajibkan. **Tanpa koordinat GPS** (sesuai aturan lokasi kasar Phase 10) | P0 |
 | FR-C-25 | Indikator rekam selalu terlihat. Rekaman tidak pernah berjalan tanpa sepengetahuan pengguna | P0 |
 | FR-C-26 | Log event lokal (prompt, pemulihan, interupsi) diunggah bersama rekaman sebagai artefak bukti | P0 |
+| FR-C-27 | Hitung mundur 10 detik setelah "Mulai rekam", agar ponsel sempat dipasang di headstrap. Dapat dibatalkan atau dilewati. Tidak ada video yang direkam selama hitung mundur (keputusan owner 2026-12-27) | P0 |
 
 ### 5.4 Upload dan offline
 

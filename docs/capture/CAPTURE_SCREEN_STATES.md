@@ -36,7 +36,7 @@ Revisi → Detail status → Persiapan rekam
 | U5 | §4.A meminta logo di atas gradasi. PRD §14.3 melarang artwork teal di latar gelap, dan varian putih belum ada di repo | Logo resmi di atas bidang putih. Dapat diganti bila owner menyediakan master monokrom putih |
 | U6 | Wireframe menampilkan "Langkah 2/5", tetapi tidak ada sumber yang mengetahui langkah saat ini selama deteksi nonaktif | Layar bawaan menampilkan durasi dan target. Langkah tidak ditampilkan sampai ada sumber yang sah |
 | U7 | Kartu task di spesifikasi menampilkan imbalan per unit dan sisa slot. Kontrak C1 mengirim nilai kotor untuk seluruh volume, dan slot berarti sisa rekaman kontributor itu sendiri | Tampilkan nilai, basis, dan volume dengan label "Estimasi sebelum biaya". Slot ditulis "Sisa rekaman". Klien tidak menghitung tarif per unit |
-| U8 | Ponsel terpasang di kepala saat merekam, sehingga layar tidak terlihat dan suara belum boleh aktif (OD-C1) | Layar rekam mendatar. **Usulan:** hitung mundur dengan haptik sebelum rekam. Belum ada di PRD; menunggu persetujuan owner |
+| U8 | Ponsel terpasang di kepala saat merekam, sehingga layar tidak terlihat dan suara belum boleh aktif (OD-C1) | Layar rekam mendatar. Hitung mundur 10 detik dengan haptik sebelum rekam (FR-C-27, disetujui owner 2026-12-27) |
 
 ---
 
@@ -92,7 +92,7 @@ Revisi → Detail status → Persiapan rekam
 | Layar | Fase | Data | State khusus |
 |---|---|---|---|
 | Persiapan | C3 (checklist), C4 (rekam uji) | Capture Profile + sensor | Batas `preflight` yang tidak dikirim profil hanya informasi dan **tidak pernah menahan**. Posisi headstrap dikonfirmasi pengguna selama deteksi nonaktif |
-| Hitung mundur | C4 | Lokal | Usulan (U8). Dapat dibatalkan atau dilewati |
+| Hitung mundur | C4 | Lokal | 10 detik (FR-C-27). Dapat dibatalkan atau dilewati. State tetap `PREFLIGHT_PASSED`; tidak ada video yang ditulis. Haptik setiap detik pada 3 detik terakhir |
 | Rekam | C4 | Lokal | Bawaan tanpa kotak objek dan suara, menampilkan `record_guidance_off` |
 | Rekam dengan panduan | C6/C7 | Profil + katalog prompt | Terkunci sampai OD-C1. Teks peringatan berasal dari katalog, bukan `strings.json` |
 | Terjeda | C4 | Lokal | Satu teks per `reason`: lihat §6. Selalu menyebut durasi yang tersimpan |
@@ -175,7 +175,6 @@ State yang tidak dikenal menampilkan `production_step_active`, bukan galat.
 
 | Hal | Menunggu |
 |---|---|
-| Hitung mundur sebelum rekam dan lamanya | Persetujuan owner (U8) |
 | Foto asli tutorial headstrap | Aset dari owner |
 | Logo monokrom putih | Master artwork dari owner (U5) |
 | Deteksi, kotak objek, dan suara | OD-C1 |
