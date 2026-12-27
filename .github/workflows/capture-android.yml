@@ -86,6 +86,10 @@ jobs:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
+          # The default 7 GB data partition does not fit on the runner's free disk.
+          disk-size: 2048M
+          emulator-boot-timeout: 300
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-animations: true
           working-directory: apps/capture/android
           script: ./gradlew :app:connectedDebugAndroidTest --console=plain
