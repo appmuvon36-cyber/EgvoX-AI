@@ -50,8 +50,8 @@ def profile_document(**video):
 
 class Lab:
     """Fixtures around the shared World: a country with rules, staff, a published profile and Work Orders."""
-    def __init__(self, world, staff, country):
-        self.world, self.pool, self.staff, self.country, self.docs = world, world.pool, staff, country, {}
+    def __init__(self, shared, staff, country):
+        self.world, self.pool, self.staff, self.country, self.docs = shared, shared.pool, staff, country, {}
 
     async def raw(self, sql, *args):
         """Insert without foreign keys and triggers."""
