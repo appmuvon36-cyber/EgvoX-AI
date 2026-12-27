@@ -9,7 +9,8 @@ struct SignInView: View {
 
     var body: some View {
         ScrollView {
-            Group {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                BrandLockup()
                 if let challenge {
                     CodeForm(challenge: challenge) { self.challenge = nil }
                 } else {
@@ -178,6 +179,23 @@ private struct CodeForm: View {
                 isFocused = true
             }
         }
+    }
+}
+
+/// The EgvoX logo with the product name. It always stands on white, because the logo has no dark variant.
+private struct BrandLockup: View {
+    @Environment(LanguageSettings.self) private var text
+
+    var body: some View {
+        HStack(spacing: Space.sm) {
+            Image("BrandMark").resizable().scaledToFit().frame(width: 56, height: 56)
+            Text(verbatim: "Capture").textStyle(.headline).foregroundStyle(Color("LaunchBackground"))
+        }
+        .padding(.trailing, Space.md)
+        .background(.white, in: RoundedRectangle(cornerRadius: CaptureTokens.Radius.control))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text(.appName))
+        .accessibilityAddTraits(.isImage)
     }
 }
 

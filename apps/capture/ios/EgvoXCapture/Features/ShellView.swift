@@ -107,12 +107,14 @@ private struct TabBar: View {
             ForEach(Tab.allCases, id: \.self) { tab in
                 Button { selection = tab } label: { label(tab) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(text(tab.title))
-                    .accessibilityAddTraits(selection == tab ? .isSelected : [])
                     .accessibilityShowsLargeContentViewer {
                         Image(tab.icon.rawValue)
                         Text(text(tab.title))
                     }
+                    // The viewer wraps the button in a second element; combining leaves one per tab.
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(text(tab.title))
+                    .accessibilityAddTraits(selection == tab ? .isSelected : [])
             }
         }
         .padding(.vertical, Space.xs)

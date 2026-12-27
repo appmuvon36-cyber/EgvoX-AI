@@ -24,6 +24,11 @@ final class ContributorFlowTests: XCTestCase {
         app.textFields["signin.email"].typeText("contributor@example.invalid")
         app.secureTextFields["signin.password"].tap()
         app.secureTextFields["signin.password"].typeText(password + "\n")
+        // iOS may offer to save the password on top of the app.
+        for owner in [app!, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
+            let later = owner.buttons["Not Now"]
+            if later.waitForExistence(timeout: 3) { return later.tap() }
+        }
     }
 
     private func signOut() {
@@ -54,6 +59,7 @@ final class ContributorFlowTests: XCTestCase {
         see("Under review")
         capture("2-home")
         for (tab, name) in [("Tasks", "3-tasks"), ("Record", "4-record"), ("Production", "5-production"), ("Earnings", "6-earnings")] {
+            XCTAssertEqual(app.buttons.matching(identifier: tab).count, 1, "One element per tab")
             app.buttons[tab].tap()
             see("Not available in this version")
             capture(name)
@@ -117,15 +123,26 @@ final class ContributorFlowTests: XCTestCase {
         XCTAssertTrue(app.textFields["signin.email"].waitForExistence(timeout: 10))
     }
 
+    /// Reports every finding with its element instead of stopping at the first.
+    private func audit(_ screen: String) throws -> [String] {
+        var findings: [String] = []
+        try app.performAccessibilityAudit { issue in
+            findings.append("\(screen): \(issue.compactDescription) [\(issue.element?.debugDescription.prefix(300) ?? "no element")]")
+            return true
+        }
+        return findings
+    }
+
     func testAccessibilityAudit() throws {
-        try app.performAccessibilityAudit()
+        var findings = try audit("sign-in")
         signIn()
         see("Under review")
-        try app.performAccessibilityAudit()
+        findings += try audit("home")
         app.buttons["Open profile and settings"].tap()
         see("Other phone")
-        try app.performAccessibilityAudit()
+        findings += try audit("account")
         app.buttons["Close"].tap()
         signOut()
+        XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
     }
 }

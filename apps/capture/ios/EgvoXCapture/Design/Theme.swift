@@ -25,25 +25,23 @@ struct TextStyle {
 }
 
 private struct TextStyleModifier: ViewModifier {
-    @ScaledMetric private var size: CGFloat
     @ScaledMetric private var leading: CGFloat
     @Environment(\.legibilityWeight) private var legibilityWeight
-    private let weight: Font.Weight
+    private let style: TextStyle
 
     init(_ style: TextStyle) {
-        _size = ScaledMetric(wrappedValue: style.size, relativeTo: style.reference)
         // Inter's natural line height is about 1.2 × its size.
         _leading = ScaledMetric(wrappedValue: max(0, style.lineHeight - style.size * 1.2), relativeTo: style.reference)
-        weight = style.weight
+        self.style = style
     }
 
     func body(content: Content) -> some View {
-        content.font(.custom(fontName, fixedSize: size)).lineSpacing(leading)
+        content.font(.custom(fontName, size: style.size, relativeTo: style.reference)).lineSpacing(leading)
     }
 
     private var fontName: String {
         if legibilityWeight == .bold { return "Inter-Bold" }
-        return switch weight {
+        return switch style.weight {
         case .bold: "Inter-Bold"
         case .semibold: "Inter-SemiBold"
         case .medium: "Inter-Medium"
