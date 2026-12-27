@@ -89,6 +89,7 @@ GitHub Actions and production: see section 6.
 - First run, 52188806234 on `e2c965e`: failed. One C3 pgTAP file printed a function result that the runner read as a test line; fixed in
   the next commit. The secret scan flagged two iOS test variables of a key type, false positives that the iOS
   thread renamed in `5cc6da0`.
+- Run 52190536299 on `c996edc`, which holds the final migration and code: all six jobs passed.
 - Production database: not applied yet. Railway: not deployed.
 
 ## 7. Next

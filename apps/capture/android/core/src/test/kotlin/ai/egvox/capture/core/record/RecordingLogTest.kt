@@ -8,6 +8,8 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+val TERMS = RecordingTerms("t", "res", "p", "spec", 30, audio = false, imu = true, minDurationMs = 1_000, maxDurationMs = 60_000)
+
 class RecordingLogTest {
     private class FakeClock : Clock {
         var elapsed = 50_000L
@@ -20,7 +22,7 @@ class RecordingLogTest {
     }
 
     private val clock = FakeClock()
-    private val ready = RecordingLog("r", "t", PREFLIGHT_PASSED)
+    private val ready = RecordingLog("r", TERMS, PREFLIGHT_PASSED)
 
     @Test
     fun `exactly the listed transitions are possible`() {
@@ -38,7 +40,7 @@ class RecordingLogTest {
             DISCARDED_BY_USER
         """.trimIndent().lines().associate { line -> line.split(" ").let { it.first() to it.drop(1).toSet() } }
         for (from in RecordingState.entries) for (to in RecordingState.entries) {
-            val log = RecordingLog("r", "t", from)
+            val log = RecordingLog("r", TERMS, from)
             if (to.name in allowed.getValue(from.name)) {
                 assertEquals(to, log.to(to).state)
             } else {

@@ -22,6 +22,12 @@ class StagedFileTest {
     private val key: SecretKey = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
     private val sealedChunk = CHUNK_BYTES + 16
 
+    @Test
+    fun `the same content never looks the same twice`() {
+        val bytes = ByteArray(100)
+        assertFalse(write(bytes).readBytes().contentEquals(write(bytes).readBytes()))
+    }
+
     private fun write(plain: ByteArray, close: Boolean = true): File {
         val file = folder.newFile()
         val writer = StagedFile.Writer(file.outputStream(), key)
@@ -71,7 +77,7 @@ class StagedFileTest {
     fun `a file that was cut short keeps its complete chunks`() {
         val plain = Random(2).nextBytes(2 * CHUNK_BYTES + 500)
         val open = write(plain, close = false)
-        for (cut in listOf(open, write(plain).also { f -> f.writeBytes(f.readBytes().copyOf(2 * sealedChunk + 77)) })) {
+        for (cut in listOf(open, write(plain).also { f -> f.writeBytes(f.readBytes().copyOf(SALT + 2 * sealedChunk + 77)) })) {
             StagedFile.Reader(cut, key).use {
                 assertFalse(it.complete)
                 assertArrayEquals(plain.copyOf(2 * CHUNK_BYTES), it.all())
@@ -86,9 +92,9 @@ class StagedFileTest {
     @Test
     fun `altered or reordered chunks are refused`() {
         val sealed = write(Random(3).nextBytes(3 * CHUNK_BYTES)).readBytes()
-        val altered = sealed.copyOf().also { it[5] = (it[5] + 1).toByte() }
-        val swapped = sealed.copyOfRange(sealedChunk, 2 * sealedChunk) + sealed.copyOf(sealedChunk) +
-            sealed.copyOfRange(2 * sealedChunk, sealed.size)
+        val altered = sealed.copyOf().also { it[SALT + 5] = (it[SALT + 5] + 1).toByte() }
+        val swapped = sealed.copyOf(SALT) + sealed.copyOfRange(SALT + sealedChunk, SALT + 2 * sealedChunk) +
+            sealed.copyOfRange(SALT, SALT + sealedChunk) + sealed.copyOfRange(SALT + 2 * sealedChunk, sealed.size)
         for (bytes in listOf(altered, swapped)) {
             val file = folder.newFile().apply { writeBytes(bytes) }
             StagedFile.Reader(file, key).use { reader -> assertThrows(IOException::class.java) { reader.all() } }
@@ -103,5 +109,9 @@ class StagedFileTest {
             assertEquals(0, it.size)
         }
         assertTrue(Files.exists(file.toPath()))
+    }
+
+    private companion object {
+        const val SALT = 32
     }
 }
