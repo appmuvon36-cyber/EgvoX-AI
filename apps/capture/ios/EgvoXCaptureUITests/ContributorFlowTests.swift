@@ -36,6 +36,8 @@ final class ContributorFlowTests: XCTestCase {
     }
 
     private func signOut() {
+        // The account button is on Home only.
+        if !app.buttons["Open profile and settings"].exists { app.buttons["Home"].firstMatch.tap() }
         app.buttons["Open profile and settings"].tap()
         let button = app.buttons["account.signout"]
         XCTAssertTrue(button.waitForExistence(timeout: 5))
@@ -306,8 +308,8 @@ final class ContributorFlowTests: XCTestCase {
         app.buttons["Back"].tap()
         if !app.buttons["Prepare recording"].waitForExistence(timeout: 5) { app.buttons["Back"].tap() }
         app.buttons["Back"].tap()
-        signOut()
         XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
+        signOut()
     }
 
     /// Screenshots for design review, and proof that the main actions stay reachable at a large text size.
