@@ -31,4 +31,4 @@ The repository currently contains one official full wordmark artwork and one com
 
 ## EgvoX Capture
 
-Owner decision 2026-12-28: Capture uses the same EgvoX logo with the word "Capture" added, set in Inter Bold, `#027F86`. The logo itself stays unchanged. App icon and launch assets: `packages/design-system/capture/assets/`.
+Owner decision 2026-12-28: Capture uses the same EgvoX logo with the word "Capture" added, set in Inter Bold, `#027F86`. The logo itself stays unchanged. Its source is the icon master the owner supplied on 2026-12-28 (`packages/design-system/capture/assets/source/egvox-icon-master.webp`), whose X matches the official wordmark; Capture does not use `public/icon.svg`. App icon and launch assets: `packages/design-system/capture/assets/`.

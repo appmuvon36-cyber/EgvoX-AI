@@ -187,7 +187,7 @@ samping; Masuk dan Verifikasi lebih tinggi dari layar. Ini uji rancangan, bukan 
 
 Aset siap salin: `packages/design-system/capture/assets/`. Capture memakai logo EgvoX yang sama
 dengan tambahan tulisan "Capture" (Inter Bold, `teal700`) di bawahnya (keputusan owner 2026-12-28). Logonya
-(`public/icon.svg`) hanya diskalakan. Layar Masuk memakai logo dengan "Capture" di sampingnya.
+berasal dari ikon yang dikirim owner (`assets/source/`) dan hanya diskalakan. Layar Masuk memakai logo dengan "Capture" di sampingnya.
 
 | Platform | Pemakaian |
 |---|---|
