@@ -21,7 +21,7 @@ insert into public.freelancer_profiles(user_id,public_handle,headline,biography,
  values('22200000-0000-0000-0000-00000000000f','p222-free','Synthetic dashboard freelancer','Synthetic biography for isolated tests only.','ID','Jakarta','Synthetic scope','approved');
 insert into public.user_role_assignments(user_id,role_id,organization_id,status) values
  ('22200000-0000-0000-0000-00000000000f','freelancer_contributor',null,'active'),('22200000-0000-0000-0000-00000000000b','freelancer_annotator',null,'active'),('22200000-0000-0000-0000-0000000000a3','super_admin',null,'active');
-insert into auth.mfa_factors(user_id,status) values('22200000-0000-0000-0000-0000000000a3','verified');
+insert into auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at) values(gen_random_uuid(),'22200000-0000-0000-0000-0000000000a3','totp','verified',now(),now());
 
 create temp table r(k text primary key, v jsonb); grant all on r to egvox_api;
 create function pg_temp.as_user(u text, aal text default 'aal2') returns void language sql as $$

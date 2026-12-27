@@ -6,7 +6,7 @@ select plan(7);
 insert into auth.users(id,email) values('21500000-0000-0000-0000-00000000000a','sa@p215.test'),('21500000-0000-0000-0000-00000000000b','u@p215.test');
 insert into public.profiles(id) values('21500000-0000-0000-0000-00000000000a'),('21500000-0000-0000-0000-00000000000b') on conflict do nothing;
 insert into public.user_role_assignments(user_id,role_id,organization_id,status) values('21500000-0000-0000-0000-00000000000a','super_admin',null,'active');
-insert into auth.mfa_factors(user_id,status) values('21500000-0000-0000-0000-00000000000a','verified');
+insert into auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at) values(gen_random_uuid(),'21500000-0000-0000-0000-00000000000a','totp','verified',now(),now());
 
 create temp table r(k text primary key, v jsonb); grant all on r to egvox_api;
 create function pg_temp.as_user(u text, aal text) returns void language sql as $$

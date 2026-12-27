@@ -14,7 +14,7 @@ update public.profiles set status='suspended' where id='23300000-0000-0000-0000-
 insert into public.user_role_assignments(user_id,role_id,organization_id,status) values
  ('23300000-0000-0000-0000-0000000000a3','super_admin',null,'active'),('23300000-0000-0000-0000-00000000000f','freelancer_contributor',null,'active'),
  ('23300000-0000-0000-0000-000000000005','freelancer_annotator',null,'active');
-insert into auth.mfa_factors(user_id,status) values('23300000-0000-0000-0000-0000000000a3','verified');
+insert into auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at) values(gen_random_uuid(),'23300000-0000-0000-0000-0000000000a3','totp','verified',now(),now());
 insert into public.organizations(id,kind,legal_name,country_code,registration_identifier,business_email,industry,contact_person,authorized_representative,
   business_purpose,terms_accepted_at,terms_version,verification_status,catalog_publishing_enabled,created_by) values
  ('23300000-0000-0000-0000-0000000000b1','vendor','P233 Vendor Org','ID','P233-A','org@p233.test','data','A','A','c',now(),'v1','submitted',false,'23300000-0000-0000-0000-00000000000a');

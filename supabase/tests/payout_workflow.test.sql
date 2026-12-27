@@ -15,8 +15,8 @@ insert into public.user_role_assignments(user_id,role_id,organization_id,status)
  ('22100000-0000-0000-0000-00000000000f','freelancer_contributor',null,'active'),
  ('22100000-0000-0000-0000-0000000000a1','finance_operator',null,'active'),('22100000-0000-0000-0000-0000000000a2','finance_operator',null,'active'),
  ('22100000-0000-0000-0000-0000000000a3','super_admin',null,'active');
-insert into auth.mfa_factors(user_id,status) values('22100000-0000-0000-0000-0000000000a1','verified'),('22100000-0000-0000-0000-0000000000a2','verified'),
- ('22100000-0000-0000-0000-0000000000a3','verified');
+insert into auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at) values(gen_random_uuid(),'22100000-0000-0000-0000-0000000000a1','totp','verified',now(),now()),(gen_random_uuid(),'22100000-0000-0000-0000-0000000000a2','totp','verified',now(),now()),
+ (gen_random_uuid(),'22100000-0000-0000-0000-0000000000a3','totp','verified',now(),now());
 insert into public.payout_accounts(id,freelancer_user_id,region,provider,provider_account_ref,status,display_hint)
  values('22100000-0000-0000-0000-0000000000b1','22100000-0000-0000-0000-00000000000f','indonesia','midtrans','alias-p221-a','active','BCA ••••1234');
 -- payable balance from accepted work (synthetic)
