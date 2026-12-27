@@ -1153,6 +1153,54 @@ paths:
                 $ref: '#/components/schemas/Error'
       x-permission: capture.profile.manage
       x-requires-recent-mfa: true
+  /admin/capture/task-sources:
+    get:
+      operationId: adminListCaptureTaskSources
+      summary: List Work Orders or work packages that a task can use
+      tags:
+      - operations
+      x-phase: C3
+      x-requirements:
+      - FR-C-90
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/TaskSourceKind'
+      - $ref: '#/components/parameters/TaskSourceQuery'
+      - $ref: '#/components/parameters/TaskSourceLimit'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTaskSourceList'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-permission: capture.task.manage
+      x-requires-recent-mfa: true
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
   /admin/capture/tasks:
     get:
       operationId: adminListCaptureTasks
@@ -1962,6 +2010,33 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    TaskSourceKind:
+      name: kind
+      in: query
+      required: true
+      schema:
+        type: string
+        enum:
+        - work_order_binding
+        - official_work_package
+    TaskSourceQuery:
+      name: q
+      in: query
+      required: false
+      description: Text to find in the code, title or organization name.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 120
+    TaskSourceLimit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
     Id:
       name: id
       in: path
@@ -3172,6 +3247,7 @@ components:
       - rights_gate
       - rights_gate_passed_at
       - input
+      - source_summary
       - slots_held
       - created_at
       properties:
@@ -3192,6 +3268,22 @@ components:
           - type: 'null'
         input:
           $ref: '#/components/schemas/AdminTaskInput'
+        source_summary:
+          type: object
+          additionalProperties: false
+          required:
+          - code
+          - title
+          - organization_name
+          properties:
+            code:
+              type: string
+            title:
+              type: string
+            organization_name:
+              type:
+              - string
+              - 'null'
         slots_held:
           type: integer
           minimum: 0
@@ -3319,6 +3411,77 @@ components:
           anyOf:
           - type: string
           - type: 'null'
+    AdminTaskSource:
+      type: object
+      additionalProperties: false
+      required:
+      - source
+      - kind
+      - code
+      - title
+      - organization_name
+      - status
+      - outcome
+      - specification
+      - has_sop
+      properties:
+        source:
+          description: Can be sent unchanged as AdminTaskInput.source. Null unless the outcome is ok.
+          anyOf:
+          - $ref: '#/components/schemas/AdminTaskInput/properties/source'
+          - type: 'null'
+        kind:
+          type: string
+          enum:
+          - work_order_binding
+          - official_work_package
+        code:
+          type: string
+        title:
+          type: string
+        organization_name:
+          type:
+          - string
+          - 'null'
+        status:
+          type: string
+        outcome:
+          type: string
+          enum:
+          - ok
+          - specification_missing
+          - specification_ambiguous
+        specification:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - title
+            - version
+            - fields
+            properties:
+              title:
+                type:
+                - string
+                - 'null'
+              version:
+                type: integer
+                minimum: 1
+              fields:
+                type: object
+          - type: 'null'
+        has_sop:
+          type: boolean
+    AdminTaskSourceList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminTaskSource'
     AdminTaskPage:
       type: object
       additionalProperties: false

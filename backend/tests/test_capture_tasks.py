@@ -490,11 +490,41 @@ def matrix(task="x", reservation="x", profile="x"):
         ("POST", "/admin/capture/profiles"): ("/admin/capture/profiles", body),
         ("PUT", "/admin/capture/profiles/{id}"): (f"/admin/capture/profiles/{profile}", body),
         ("POST", "/admin/capture/profiles/{id}/publish"): (f"/admin/capture/profiles/{profile}/publish", None),
+        ("GET", "/admin/capture/task-sources"): ("/admin/capture/task-sources?kind=work_order_binding", None),
         ("GET", "/admin/capture/tasks"): ("/admin/capture/tasks", None),
         ("POST", "/admin/capture/tasks"): ("/admin/capture/tasks", None),
         ("POST", "/admin/capture/tasks/{id}/release"): (f"/admin/capture/tasks/{task}/release", GATE),
         ("POST", "/admin/capture/tasks/{id}/revoke"): (f"/admin/capture/tasks/{task}/revoke", {"reason": "Not allowed to"}),
     }
+
+
+@needs_db
+async def test_staff_find_the_source_of_a_task(lab):
+    person, other = await lab.contributor(), await lab.contributor()
+    spec = await lab.specification()
+    wo = await lab.work_order(person, spec)
+    await lab.bind(wo, spec, 2)
+    canceled = await lab.work_order(person, spec, status="canceled")
+
+    async def find(kind, q):
+        r = await lab.staff.call("GET", f"/admin/capture/task-sources?kind={kind}&q={q}")
+        assert r.status_code == 200 and person.user not in r.text and str(TERMS["freelancer_gross_minor"]) not in r.text
+        return conforms("AdminTaskSourceList", r.json())["items"]
+    [item] = await find("work_order_binding", f"wo-20261228-{wo[:8]}")
+    assert item["source"] == {"kind": "work_order_binding", "work_order_id": wo, "binding_version": 2}
+    assert (item["outcome"], item["has_sop"], item["specification"]) == ("ok", True, {"title": "Test spec", "version": 1, "fields": FIELDS})
+    assert await find("work_order_binding", canceled[:8]) == []
+    task = await lab.task(item["source"], release=False)
+    listed = (await lab.staff.call("GET", "/admin/capture/tasks")).json()["items"]
+    assert next(t for t in listed if t["id"] == task)["source_summary"] == {k: item[k] for k in ("code", "title", "organization_name")}
+
+    for people, outcome in ((([person, other]), "ok"), ([], "specification_missing")):
+        package = (await lab.package(people, spec))["work_package_id"]
+        code_ = await lab.pool.fetchval("select p.code from public.official_projects p join public.official_project_work_packages w on w.project_id=p.id where w.id=$1::uuid", package)
+        [item] = await find("official_work_package", code_)
+        assert (item["code"], item["outcome"]) == (f"{code_} / WP-01", outcome)
+        assert item["source"] == ({"kind": "official_work_package", "work_package_id": package} if people else None)
+        assert (item["specification"] is None) == (not people)
 
 
 @needs_db

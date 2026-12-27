@@ -29,7 +29,7 @@ documents and the age statement.
 | `POST /capture/tasks/{id}/reservations`, `POST /capture/reservations/{id}/release` | Contributor, own registered device |
 | `POST /capture/tasks/{id}/consent`, `GET /capture/tasks/{id}/bundle` | Contributor holding a slot |
 | `GET`, `POST /admin/capture/profiles`; `PUT /admin/capture/profiles/{id}`; `POST .../publish` | `capture.profile.manage` |
-| `GET`, `POST /admin/capture/tasks`; `POST /admin/capture/tasks/{id}/release`; `POST .../revoke` | `capture.task.manage` |
+| `GET /admin/capture/task-sources`; `GET`, `POST /admin/capture/tasks`; `POST /admin/capture/tasks/{id}/release`; `POST .../revoke` | `capture.task.manage` |
 
 Both permissions belong to Super Admin and Data Operations and need AAL2 with a recent TOTP.
 
@@ -47,7 +47,8 @@ Both permissions belong to Super Admin and Data Operations and need AAL2 with a 
   drafts in `docs/capture/legal`.
 - Without a signing key, publish and bundle answer 503 `signing_unavailable`. The public RFC 8032 test key is refused.
 
-Contract change: `GET /capture/tasks/{id}/bundle` can return 403 `task_not_eligible`. The server never sends
+Contract changes: `GET /admin/capture/task-sources` lists what a task can point at, and `AdminTask` has `source_summary`. Both show
+names only, no amounts and no freelancer. `GET /capture/tasks/{id}/bundle` can return 403 `task_not_eligible`. The server never sends
 `specification_incompatible`, because a mismatch is refused when the task is created and released.
 
 ## 3. Checks run
@@ -58,10 +59,10 @@ Local, PostgreSQL 16 with stand-ins for the `auth` and `storage` schemas:
 |---|---|
 | Migration on a database with the 47 earlier ones, run twice | Passed |
 | pgTAP, 43 files | Passed, 34 checks in the C3 file |
-| Backend pytest | 500 of 501 passed. The one failure was missing Indonesian messages. After adding them, that file and the contract and OpenAPI tests passed (144) |
+| Backend pytest | 503 passed, none failed |
 | Migration validation, ruff on the new API files | Passed |
 
-The tests include 16 for C3: a race for the last slot, a denial matrix over every route, key rotation and revocation, and changed
+The tests include 17 for C3: a race for the last slot, a denial matrix over every route, key rotation and revocation, and changed
 documents.
 
 GitHub Actions and production: see section 6.

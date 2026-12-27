@@ -425,6 +425,47 @@ begin
  outcome := case when spec_version_id is null then 'specification_missing' when v_count>1 then 'specification_ambiguous' else 'ok' end;
 end $$;
 
+-- What staff can choose from when they create a task. No amounts and no freelancer identity.
+create or replace function public.capture_task_source_options(p_kind text,p_query text,p_limit integer) returns table(
+ id uuid,code text,title text,organization_name text,status text,binding_version integer,outcome text,spec_title text,spec_version integer,
+ spec_fields jsonb,has_sop boolean
+) language plpgsql stable security definer set search_path=pg_catalog,public as $$
+begin
+ perform public.capture_require_staff('capture.task.manage');
+ return query with found as (
+  select w.id,w.code,coalesce(l.title,w.code) title,o.legal_name organization_name,w.status,w.created_at,
+    (public.capture_current_binding(w.id)).binding_version binding,w.id work_order_id,null::uuid work_package_id
+   from public.work_orders w left join public.project_listings l on l.id=w.project_id left join public.organizations o on o.id=w.organization_id
+   where p_kind='work_order_binding' and w.status<>'canceled'
+  union all
+  select k.id,j.code||' / '||k.code,k.title,o.legal_name,k.status,k.created_at,null,null,k.id
+   from public.official_project_work_packages k join public.official_projects j on j.id=k.project_id
+   left join public.organizations o on o.id=j.organization_id
+   where p_kind='official_work_package' and k.role_id='freelancer_contributor' and k.status not in ('completed','canceled')
+ ), page as (
+  select f.* from found f where p_query is null or position(lower(p_query) in lower(concat_ws(' ',f.code,f.title,f.organization_name)))>0
+   order by f.created_at desc,f.id limit least(p_limit,100)
+ )
+ select f.id,f.code,f.title,f.organization_name,f.status,f.binding,s.outcome,c.title,v.version,v.fields,
+   s.outcome='ok' and s.sop_version_id is not null
+  from page f cross join lateral public.capture_task_source(f.work_order_id,f.binding,f.work_package_id) s
+  left join public.capture_specification_versions v on v.id=s.spec_version_id and s.outcome='ok'
+  left join public.capture_specifications c on c.id=v.specification_id
+  order by f.created_at desc,f.id;
+end $$;
+
+-- Names for the source of an existing task, for staff lists.
+create or replace function public.capture_task_source_summary(p_task_id uuid) returns jsonb
+language plpgsql stable security definer set search_path=pg_catalog,public as $$
+begin
+ perform public.capture_require_staff('capture.task.manage');
+ return (select case when t.work_order_id is not null then jsonb_build_object('code',w.code,'title',coalesce(l.title,w.code),'organization_name',a.legal_name)
+   else jsonb_build_object('code',j.code||' / '||k.code,'title',k.title,'organization_name',b.legal_name) end
+  from public.capture_tasks t left join public.work_orders w on w.id=t.work_order_id left join public.project_listings l on l.id=w.project_id
+  left join public.organizations a on a.id=w.organization_id left join public.official_project_work_packages k on k.id=t.work_package_id
+  left join public.official_projects j on j.id=k.project_id left join public.organizations b on b.id=j.organization_id where t.id=p_task_id);
+end $$;
+
 create or replace function public.create_capture_task(
  p_work_order_id uuid,p_binding_version integer,p_work_package_id uuid,p_spec_version_id uuid,p_profile_version_id uuid,p_title text,
  p_content jsonb,p_slots_total integer,p_slots_per_contributor integer,p_window_start timestamptz,p_window_end timestamptz,
@@ -540,14 +581,16 @@ revoke all on function public.capture_profile_version_guard(),public.capture_tas
  public.capture_task_slots(uuid),public.capture_consent_accepted(uuid),public.reserve_capture_task(uuid,uuid,text),
  public.release_capture_reservation(uuid),public.record_capture_consent(uuid,uuid,integer,uuid,uuid),
  public.save_capture_profile(uuid,jsonb,boolean),public.publish_capture_profile(uuid,jsonb),
- public.capture_task_source(uuid,integer,uuid),
+ public.capture_task_source(uuid,integer,uuid),public.capture_task_source_options(text,text,integer),
+ public.capture_task_source_summary(uuid),
  public.create_capture_task(uuid,integer,uuid,uuid,uuid,text,jsonb,integer,integer,timestamptz,timestamptz,text[],integer),
  public.capture_task_rights_evidence(uuid),public.release_capture_task(uuid,jsonb),public.revoke_capture_task(uuid,text)
  from public,anon,authenticated,egvox_api;
 grant execute on function public.my_capture_task_work_orders(),public.capture_task_ineligible_reasons(uuid),public.capture_task_slots(uuid),
  public.capture_consent_accepted(uuid),public.reserve_capture_task(uuid,uuid,text),public.release_capture_reservation(uuid),
  public.record_capture_consent(uuid,uuid,integer,uuid,uuid),public.save_capture_profile(uuid,jsonb,boolean),
- public.publish_capture_profile(uuid,jsonb),public.capture_task_source(uuid,integer,uuid),
+ public.publish_capture_profile(uuid,jsonb),public.capture_task_source(uuid,integer,uuid),public.capture_task_source_options(text,text,integer),
+ public.capture_task_source_summary(uuid),
  public.create_capture_task(uuid,integer,uuid,uuid,uuid,text,jsonb,integer,integer,timestamptz,timestamptz,text[],integer),
  public.capture_task_rights_evidence(uuid),public.release_capture_task(uuid,jsonb),public.revoke_capture_task(uuid,text) to egvox_api;
 
