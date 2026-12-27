@@ -37,11 +37,11 @@ Revisi → Detail status → Persiapan rekam
 | U6 | Wireframe menampilkan "Langkah 2/5", tetapi tidak ada sumber yang mengetahui langkah saat ini selama deteksi nonaktif | Layar bawaan menampilkan durasi dan target. Langkah tidak ditampilkan sampai ada sumber yang sah |
 | U7 | Kartu task di spesifikasi menampilkan imbalan per unit dan sisa slot. Kontrak C1 mengirim nilai kotor untuk seluruh volume, dan slot berarti sisa rekaman kontributor itu sendiri | Tampilkan nilai, basis, dan volume dengan label "Estimasi sebelum biaya". Slot ditulis "Sisa rekaman". Klien tidak menghitung tarif per unit |
 | U8 | Ponsel terpasang di kepala saat merekam, sehingga layar tidak terlihat dan suara belum boleh aktif (OD-C1) | Layar rekam mendatar. Hitung mundur 10 detik dengan haptik sebelum rekam (FR-C-27, disetujui owner 2026-12-27) |
-| U9 | Spesifikasi §4.D meminta "Tujuan" dan contoh gambar. Kontrak `Task` tidak mengirim keduanya | Bagian itu tidak ditampilkan. Bagian pertama yang punya data dibuka lebih dulu. Klien tidak menyusun tujuan sendiri |
+| U9 | Spesifikasi §4.D meminta contoh gambar. Kontrak `Task` mengirim `purpose`, tetapi tidak mengirim gambar | "Tujuan" memakai `purpose` dan dibuka lebih dulu. Gambar tidak ditampilkan |
 | U10 | Resolusi dan fps hanya ada di profil bertanda tangan, yang baru diterima bersama bundle | Sebelum bundle, "Durasi dan format video" hanya berisi durasi. Format ditambahkan setelah bundle terverifikasi |
 | U11 | `GET /capture/tasks` tidak menerima parameter filter | Filter bekerja di klien, dan baru aktif setelah semua halaman (`cursor`) dimuat, supaya "tidak ada yang cocok" selalu benar |
 | U12 | Persiapan ada di C3, perekam baru di C4 | Di C3 daftar periksa tampil dengan `preflight_recording_unavailable`, tanpa tombol rekam, rekam uji, atau konfirmasi tangan (belum ada preview) |
-| U13 | `statement` yang disimpan server memuat id versi dan sha256 dalam bahasa Inggris | Kotak centang memakai `consent_checkbox`. `statement` ditampilkan utuh, tanpa diterjemahkan, di bagian tertutup `consent_record_title` |
+| U13 | Aturan dapat dibaca sebelum reservasi, sedangkan `POST /capture/tasks/{id}/consent` baru dapat dikirim sesudahnya | Dokumen dan prosedur dapat dibuka dari detail task. Kotak centang hanya ada di layar consent |
 
 ---
 
@@ -92,7 +92,7 @@ Revisi → Detail status → Persiapan rekam
 | Detail task | C3 | `GET /capture/tasks/{id}` | Lihat §4.2.1 dan §4.2.2 |
 | Consent | C3 | SOP + `GET /global/legal/{kind}` | Lihat §4.2.3 |
 
-Urutan C3: ambil task (reservasi) → consent → bundle → pemeriksaan ponsel → persiapan. Consent dilewati bila `acknowledged`
+Urutan C3: ambil task (reservasi) → consent → bundle → pemeriksaan ponsel → persiapan. Consent dilewati bila `consent.accepted`
 sudah `true`. Kartu "Task aktif" di Beranda hanya muncul bila ada reservasi `HELD` atau `ACTIVE`.
 
 #### 4.2.1 Bagian detail task dan sumber datanya
@@ -103,8 +103,9 @@ sudah `true`. Kartu "Task aktif" di Beranda hanya muncul bila ada reservasi `HEL
 | Durasi | `min_duration_ms`, `max_duration_ms` | `task_duration_range`, atau `task_duration_exact` bila keduanya sama |
 | Lokasi | `allowed_countries` | Nama negara dari OS, bukan tabel di aplikasi |
 | Imbalan | `reward` | Nilai, basis, dan volume apa adanya; tidak dihitung per unit (U7) |
-| Langkah, objek, kriteria | `steps`, `required_objects`, `acceptance_criteria` | Bagian disembunyikan |
-| Yang dilarang direkam | `prohibited_scenes` | Bagian disembunyikan. Aplikasi tidak membawa daftar bawaan (OD-C5) |
+| Tujuan, langkah, objek, kriteria | `purpose`, `steps`, `required_objects`, `acceptance_criteria` | Bagian disembunyikan |
+| Prosedur | `sop` | Bagian disembunyikan. Teks biasa, tidak dirender sebagai markup |
+| Yang dilarang direkam | `consent.prohibited_scenes_document` | `consent_legal_missing_*`. Aplikasi tidak membawa daftar bawaan (OD-C5) |
 | Audio | `audio` | Selalu tampil: `task_audio_off` atau `task_audio_on` |
 
 #### 4.2.2 Keadaan task dan reservasi
@@ -113,6 +114,8 @@ sudah `true`. Kartu "Task aktif" di Beranda hanya muncul bila ada reservasi `HEL
 |---|---|---|
 | Belum ada reservasi | `task_slots_left`, `task_deadline` | `task_take`, lalu `task_take_progress` |
 | `window_start` belum lewat | `task_opens`, `task_not_open_body` | `task_take` nonaktif |
+| `ineligible_reasons` tidak kosong | `ineligible_title` dan semua alasan sebagai daftar, lihat §4.2.4 | `task_take` nonaktif |
+| Dokumen atau `minimum_age` `null` | `consent_legal_missing_*`, atau `consent_age_missing_body` bila hanya usia yang belum ada | `task_take` nonaktif: reservasi yang tidak dapat dilanjutkan hanya menahan waktu |
 | `HELD`/`ACTIVE`, ponsel ini | `home_reservation_left` | `task_prepare`; `task_release` dengan konfirmasi |
 | `HELD`/`ACTIVE`, `device_id` ponsel lain | `task_reserved_other_device_*` | `task_release` dengan konfirmasi |
 | `EXPIRED` | `error_reservation_expired` | `task_take` bila `slots_remaining` > 0 |
@@ -127,11 +130,26 @@ Task yang kedaluwarsa atau dicabut saat ponsel offline tidak dapat dimulai (FR-C
 
 | Kondisi | Tampilan |
 |---|---|
-| Siap | `sop_body` sebagai teks biasa, `consent_sop_version`, tautan dokumen legal, `statement`. Kotak selalu mulai kosong |
+| Siap | `sop.body` sebagai teks biasa dengan `consent_sop_version`; dua dokumen negara (`consent_documents`) dengan judul dan versi dari server; dua kotak centang yang selalu mulai kosong: `consent_checkbox` dan `consent_age_checkbox` |
+| Usia | `{age}` diisi `consent.minimum_age`. Angka tidak pernah ditulis di aplikasi atau berkas teks |
 | Menyimpan | `consent_progress`; tombol nonaktif |
-| 409, versi baru terikat | Muat ulang, `consent_changed_*`, kotak dikosongkan lagi |
-| Dokumen legal belum terbit (404) | `consent_legal_missing_*`. Tidak ada kotak centang atau tombol setuju. Aksi: pilih task lain atau lepaskan reservasi. Jangan menulis teks pengganti (OD-C5) |
+| 409 `consent_outdated`, atau `id` dokumen dari `GET /global/legal/{kind}` berbeda dari `Task.consent` | Muat ulang task, tampilkan `consent_changed_*`, kosongkan kedua kotak |
+| Dokumen atau `minimum_age` `null`, atau dokumen 404 | `consent_legal_missing_*`; bila hanya usia yang belum ada, isinya `consent_age_missing_body`. Tidak ada kotak centang atau tombol setuju. Aksi: pilih task lain atau lepaskan reservasi. Jangan menulis teks pengganti (OD-C5) |
 | Gagal karena jaringan | `error_network_*`. Tidak boleh disamakan dengan dokumen belum terbit |
+
+Dokumen diminta dengan `kind` `capture_consent` dan `capture_prohibited_scenes`, memakai negara dan bahasa dari `Task.consent`.
+
+#### 4.2.4 Alasan belum dapat mengambil task
+
+| `ineligible_reasons` | Teks | Aksi |
+|---|---|---|
+| `identity_not_verified` | `ineligible_identity_not_verified` | `home_check_verification` |
+| `country_not_set` | `ineligible_country_not_set` | Tidak ada; dilengkapi di Web |
+| `country_not_allowed`, `work_order_not_active`, `specification_changed`, `specification_incompatible` | `ineligible_<alasan>` | Tidak ada |
+| `window_not_open` | `task_opens` dan `task_not_open_body` bila `window_start` di depan; selain itu `ineligible_window_not_open` | Tidak ada |
+| Tidak dikenal | `error_task_not_eligible` | Tidak ada |
+
+`error.details.reasons` pada `task_not_eligible` dipetakan dengan tabel yang sama.
 
 ### 4.3 Persiapan dan rekam
 
@@ -181,7 +199,7 @@ State yang tidak dikenal menampilkan `production_step_active`, bukan galat.
 | Kode | Teks |
 |---|---|
 | `device_revoked` | `device_revoked_*` satu layar penuh |
-| `task_not_eligible`, `reservation_expired`, `slots_exhausted`, `task_expired`, `rights_gate_incomplete`, `capture_acknowledgement_required` | `error_<kode>` |
+| `task_not_eligible`, `reservation_expired`, `slots_exhausted`, `task_expired`, `rights_gate_incomplete`, `capture_acknowledgement_required`, `consent_outdated` | `error_<kode>` |
 | `profile_signature_invalid` | `error_profile_signature_invalid`. Tidak ada pilihan "tetap lanjut" (SEC-APP-3) |
 | `checksum_mismatch`, `upload_incomplete` | `error_<kode>` |
 | `upload_session_expired`, `event_sequence_conflict`, `attestation_challenge_invalid` | Ditangani otomatis; bila tetap gagal, `error_server_*` |
