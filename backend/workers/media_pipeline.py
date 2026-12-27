@@ -4,6 +4,9 @@ Runs as the NOLOGIN, RLS-subject role egvox_worker. Jobs are durable, leased and
 stored object once to a temporary file while computing SHA-256, then checks size, container signature, ffprobe
 metadata and a clamd malware scan. Media only leaves quarantine when every check passes; a missing scanner keeps it
 quarantined (fail closed) and the job is retried with backoff.
+
+Queue rules: a worker claims only job types it has a handler for, a running job keeps its lease with a heartbeat, and only
+the current lease owner may record results or complete the job. A job that uses all its attempts becomes dead_letter.
 """
 from __future__ import annotations
 
@@ -12,6 +15,7 @@ import hashlib
 import json
 import logging
 import os
+import random
 import tempfile
 from datetime import datetime, timezone
 from typing import Any
@@ -24,11 +28,16 @@ from shared.config import settings
 
 logger = logging.getLogger("egvox.media_worker")
 LEASE_SECONDS = 1800
+HEARTBEAT_SECONDS = LEASE_SECONDS // 6
 SUPPORTED_VIDEO_CODECS = {"h264", "hevc", "vp8", "vp9", "av1", "mpeg4", "prores"}
 
 
 class RetryLater(RuntimeError):
     """Transient condition (storage/scanner unavailable): keep media quarantined and retry."""
+
+
+class LeaseLost(RuntimeError):
+    """Another worker owns the job now: discard this result."""
 
 
 class Reject(RuntimeError):
@@ -41,6 +50,11 @@ class Reject(RuntimeError):
 
 def retry_delay_seconds(attempt: int) -> int:
     return min(6 * 3600, 60 * (2 ** max(0, attempt - 1)))
+
+
+def with_jitter(delay: int) -> int:
+    """Spread retries so that jobs that failed together do not return together."""
+    return delay + random.randint(0, delay // 5)
 
 
 def container_signature_ok(head: bytes, mime: str) -> bool:
@@ -103,10 +117,13 @@ async def validate_version(pool, job, storage: MediaStorage) -> None:
         v = await conn.fetchrow("""select id,object_key,size_bytes,declared_sha256,status,original_filename,
           (select declared_mime from public.media_upload_sessions s where s.id=upload_session_id) mime
           from public.media_file_versions where id=$1::uuid""", job["version_id"])
-    if not v or v["status"] != "quarantined":
+    # technical_validation means that an earlier attempt stopped halfway. The lease makes this worker the only one, so resume.
+    if not v or v["status"] not in ("quarantined", "technical_validation"):
         return  # already processed or moved on: idempotent no-op
     async with pool.acquire() as conn:
-        await conn.execute("update public.media_file_versions set status='technical_validation',status_reason=null where id=$1::uuid", v["id"])
+        async with conn.transaction():
+            await require_lease(conn, job)
+            await conn.execute("update public.media_file_versions set status='technical_validation',status_reason=null where id=$1::uuid", v["id"])
     digest, size, head = hashlib.sha256(), 0, b""
     with tempfile.TemporaryDirectory(prefix="egvox-media-") as tmp:
         path = os.path.join(tmp, "source")
@@ -145,7 +162,9 @@ async def validate_version(pool, job, storage: MediaStorage) -> None:
                       settings.media_rejected_retention_days)
                     await conn.execute("insert into public.media_access_events(version_id,action,details) values($1::uuid,'validated',$2::jsonb)",
                                        v["id"], json.dumps({"result": "rejected", "reason": rej.reason}))
+                    await require_lease(conn, job)
                     return
+                await require_lease(conn, job)
         # Malware scan (outside the transaction: may take minutes).
         try:
             def file_chunks():
@@ -161,9 +180,11 @@ async def validate_version(pool, job, storage: MediaStorage) -> None:
                     await _result(conn, v["id"], "malware_scan", "unavailable", {"reason": str(exc)[:200]})
                     await conn.execute("""update public.media_file_versions set status='quarantined',scan_result='unavailable',
                       status_reason='malware_scan_unavailable' where id=$1::uuid""", v["id"])
+                    await require_lease(conn, job)
             raise RetryLater("malware scan unavailable") from exc
     async with pool.acquire() as conn:
         async with conn.transaction():
+            await require_lease(conn, job)
             if not scan.clean:
                 await _result(conn, v["id"], "malware_scan", "fail", {"signature": scan.signature})
                 await conn.execute("""update public.media_file_versions set status='rejected',scan_result='infected',status_reason='malware_detected',
@@ -219,20 +240,101 @@ async def enqueue_due(conn) -> None:
       where status in ('rejected','rework_required','expired') and retention_until < now() and deleted_at is null
         and not public.media_version_on_hold(id)
       on conflict(idempotency_key) do nothing""")
+    # Versions left in technical_validation by a job that already ended: validate them once more.
+    await conn.execute("""insert into public.media_processing_jobs(job_type,version_id,idempotency_key)
+      select 'validate',v.id,'validate-recover:'||v.id from public.media_file_versions v
+      where v.status='technical_validation' and not exists(select 1 from public.media_processing_jobs j
+        where j.version_id=v.id and j.job_type='validate' and j.status in ('queued','retry','running'))
+      on conflict(idempotency_key) do nothing""")
 
 
-async def claim(conn, worker_id: UUID):
+async def release_version(conn, job, reason: str) -> None:
+    """A dead validation job must not leave its version looking busy. It stays quarantined until an operator requeues it."""
+    if job["job_type"] == "validate" and job["version_id"]:
+        await conn.execute("""update public.media_file_versions set status='quarantined',status_reason=$2
+          where id=$1::uuid and status='technical_validation'""", job["version_id"], reason)
+
+
+async def bury_exhausted(conn) -> None:
+    """Jobs whose worker died on the last allowed attempt. Without this they would be reclaimed forever."""
+    rows = await conn.fetch("""update public.media_processing_jobs set status='dead_letter',lease_owner=null,lease_expires_at=null,
+      last_error='lease expired on the last attempt',completed_at=now(),updated_at=now()
+      where id in (select id from public.media_processing_jobs where status='running' and lease_expires_at<now()
+        and attempt_count>=max_attempts for update skip locked) returning id,job_type,version_id""")
+    for job in rows:
+        await release_version(conn, job, "validation_failed")
+        logger.error("media_job_dead_letter", extra={"job_id": str(job["id"]), "job_type": job["job_type"]})
+
+
+async def claim(conn, worker_id: UUID, job_types: list[str] | None = None):
     return await conn.fetchrow("""update public.media_processing_jobs set status='running',attempt_count=attempt_count+1,lease_owner=$1::uuid,
       lease_expires_at=now()+($2::int*interval '1 second'),updated_at=now()
-      where id=(select id from public.media_processing_jobs where (status in ('queued','retry') and available_at<=now())
-        or (status='running' and lease_expires_at<now()) order by available_at limit 1 for update skip locked)
-      returning *""", worker_id, LEASE_SECONDS)
+      where id=(select id from public.media_processing_jobs where job_type=any($3::text[])
+        and ((status in ('queued','retry') and available_at<=now())
+          or (status='running' and lease_expires_at<now() and attempt_count<max_attempts))
+        order by available_at limit 1 for update skip locked)
+      returning *""", worker_id, LEASE_SECONDS, job_types or list(HANDLERS))
 
 
-async def finish(conn, job, status: str = "succeeded", error: str | None = None, delay: int = 0) -> None:
-    await conn.execute("""update public.media_processing_jobs set status=$2,lease_owner=null,lease_expires_at=null,last_error=$3,
+async def require_lease(conn, job) -> None:
+    """Call inside the transaction that records a result. Locks the job, so the lease cannot move before the commit."""
+    if not await conn.fetchval("""select true from public.media_processing_jobs
+      where id=$1::uuid and status='running' and lease_owner=$2::uuid for update""", job["id"], job["lease_owner"]):
+        raise LeaseLost(str(job["id"]))
+
+
+async def extend_lease(conn, job) -> bool:
+    return bool(await conn.fetchval("""update public.media_processing_jobs set lease_expires_at=now()+($3::int*interval '1 second'),updated_at=now()
+      where id=$1::uuid and status='running' and lease_owner=$2::uuid returning true""", job["id"], job["lease_owner"], LEASE_SECONDS))
+
+
+async def finish(conn, job, status: str = "succeeded", error: str | None = None, delay: int = 0) -> bool:
+    """Complete or reschedule the job. Returns False, and changes nothing, when this worker no longer holds the lease."""
+    done = await conn.fetchval("""update public.media_processing_jobs set status=$2,lease_owner=null,lease_expires_at=null,last_error=$3,
       available_at=now()+($4::int*interval '1 second'),completed_at=case when $2 in ('succeeded','dead_letter') then now() end,updated_at=now()
-      where id=$1::uuid""", job["id"], status, (error or "")[:1000] or None, delay)
+      where id=$1::uuid and status='running' and lease_owner=$5::uuid returning true""", job["id"], status, (error or "")[:1000] or None, delay,
+      job["lease_owner"])
+    if not done:
+        logger.warning("media_job_lease_lost", extra={"job_id": str(job["id"]), "job_type": job["job_type"]})
+    return bool(done)
+
+
+async def fail(conn, job, error: str) -> None:
+    dead = job["attempt_count"] >= job["max_attempts"]
+    async with conn.transaction():
+        if await finish(conn, job, "dead_letter" if dead else "retry", error, with_jitter(retry_delay_seconds(job["attempt_count"]))) and dead:
+            await release_version(conn, job, "validation_failed")
+            logger.error("media_job_dead_letter", extra={"job_id": str(job["id"]), "job_type": job["job_type"]})
+
+
+HANDLERS = {"validate": validate_version, "purge": purge}
+
+
+async def _heartbeat(pool, job) -> None:
+    """Returns only when the lease is lost. A failed attempt is retried: the lease is six heartbeats long."""
+    while True:
+        await asyncio.sleep(HEARTBEAT_SECONDS)
+        try:
+            async with pool.acquire() as conn:
+                if not await extend_lease(conn, job):
+                    return
+        except Exception:
+            logger.warning("media_job_heartbeat_failed", extra={"job_id": str(job["id"])}, exc_info=True)
+
+
+async def run_job(pool, job, storage: MediaStorage) -> None:
+    """Run the handler while the lease is held. If the lease is lost the handler is cancelled and LeaseLost is raised."""
+    work = asyncio.create_task(HANDLERS[job["job_type"]](pool, job, storage))
+    beat = asyncio.create_task(_heartbeat(pool, job))
+    try:
+        await asyncio.wait({work, beat}, return_when=asyncio.FIRST_COMPLETED)
+        if not work.done():
+            raise LeaseLost(str(job["id"]))
+        work.result()
+    finally:
+        for task in (work, beat):
+            task.cancel()
+        await asyncio.gather(work, beat, return_exceptions=True)
 
 
 async def run_media_worker() -> None:
@@ -249,27 +351,25 @@ async def run_media_worker() -> None:
                 async with pool.acquire() as conn:
                     async with conn.transaction():
                         await enqueue_due(conn)
+                        await bury_exhausted(conn)
                         job = await claim(conn, worker_id)
                 if not job:
                     await asyncio.sleep(max(1, settings.media_worker_poll_seconds))
                     continue
                 try:
                     storage = MediaStorage()
-                    if job["job_type"] == "validate":
-                        await validate_version(pool, job, storage)
-                    else:
-                        await purge(pool, job, storage)
+                    await run_job(pool, job, storage)
                     async with pool.acquire() as conn:
                         await finish(conn, job)
+                except LeaseLost:
+                    logger.warning("media_job_lease_lost", extra={"job_id": str(job["id"]), "job_type": job["job_type"]})
                 except (RetryLater, StorageUnavailable, StorageError) as exc:
                     async with pool.acquire() as conn:
-                        dead = job["attempt_count"] >= job["max_attempts"]
-                        await finish(conn, job, "dead_letter" if dead else "retry", str(exc), retry_delay_seconds(job["attempt_count"]))
+                        await fail(conn, job, str(exc))
                 except Exception as exc:  # unexpected: record and retry with backoff
                     logger.exception("media_job_failed", extra={"job_id": str(job["id"]), "job_type": job["job_type"]})
                     async with pool.acquire() as conn:
-                        dead = job["attempt_count"] >= job["max_attempts"]
-                        await finish(conn, job, "dead_letter" if dead else "retry", type(exc).__name__, retry_delay_seconds(job["attempt_count"]))
+                        await fail(conn, job, type(exc).__name__)
             except asyncio.CancelledError:
                 raise
             except Exception:
