@@ -42,13 +42,13 @@ Local, 2026-12-27, JDK 21, Android SDK 37.1:
 | `:app:assembleRelease` with R8, then `check-release-apk.sh` | Passed: no secrets or test keys, only the INTERNET permission, no backup, no cleartext |
 | Generated tokens and strings `--check` | Passed |
 
-Emulator tests and GitHub Actions: see section 6.
+Emulator tests: see section 6.
 
 ## 4. Gaps
 
 | Point | State |
 |---|---|
-| Sign-in against the real Supabase project and API | UNVERIFIED. Tests use an in-memory backend; the device endpoints are not deployed |
+| Sign-in against the real Supabase project and API | UNVERIFIED. Tests use an in-memory backend. The device endpoints are in production since 2026-12-27, but no signed-in request from an app has been made |
 | Hardware-backed Keystore, StrongBox, TalkBack and OEM behaviour | UNVERIFIED until OD-C1 supplies phones |
 | Play Integrity | Not built: needs the store identifier and Play project from OD-C2. The server reports `unavailable` and blocks nothing |
 | App telemetry | Not built: none of the contract's metrics has a source before the camera (C4) |
@@ -64,4 +64,9 @@ phone check. OD-C5 and OD-C6 block releasing real tasks, not the screens.
 
 ## 6. CI
 
-Pending when this file was first committed.
+GitHub Actions run 52184838754 on `ad14dbb`: all three jobs passed.
+
+- Build, unit tests, lint, unsigned release build and the release APK check.
+- Instrumented tests on emulators with Android 10 (API 29) and Android 16 (API 36): the Keystore key is not exportable and seals
+  the session, the database files hold no plain text and do not open without the key, and only the active account's data survives.
+- The earlier runs failed before any instrumented test started: first an outdated emulator action, then too little free disk.
