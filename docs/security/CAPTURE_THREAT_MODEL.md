@@ -38,7 +38,7 @@ Hosted database, read-only, 2026-12-27:
 - RLS is on for all 161 public tables. `anon` and `authenticated` have no table privileges and cannot execute any public function.
 - Every SECURITY DEFINER function pins `search_path`.
 - `media-raw-private` is private, with a 5 GiB limit and a video MIME allow-list. No storage policy opens it to browser roles.
-- API requests switch to `egvox_api` and workers to `egvox_worker`; neither role can bypass RLS. The login underneath them is a problem: see F0.
+- API requests switch to `egvox_api` and workers to `egvox_worker`; neither role can bypass RLS. The login underneath them was a problem until 2026-12-27: see F0.
 - The repository and hosted migration lists match (46 migrations, up to `20261224000200`). Capture tables planned for C2 and later do not exist yet.
 
 Code:
@@ -49,11 +49,11 @@ Code:
 
 ## 3. Findings in shared code that Capture will reuse
 
-F0 is live in production now. There are no media versions and no media jobs in the hosted database today, so F1–F8 have not affected real recordings.
+F0 was fixed by the owner on 2026-12-27; the old `postgres` password still has to be rotated. There are no media versions and no media jobs in the hosted database today, so F1–F8 have not affected real recordings.
 
 | ID | Severity | Finding | Evidence | Needed before |
 |---|---|---|---|---|
-| F0 | High | **The production API logs in to the database as `postgres`, not `egvox_app`.** Requests still switch to an RLS-bound role, but any flaw that lets an attacker undo that switch, or read `DATABASE_URL`, gives full access to all data, including the ledger. `DEPLOYMENT_RAILWAY.md` says it connects as `egvox_app` | Hosted `pg_stat_activity`: every `egvox-*` connection, API and workers, uses `postgres`, which has BYPASSRLS; none use `egvox_app`. Seen twice on 2026-12-27 | Now (owner) |
+| F0 | High (fixed) | **Until 2026-12-27 18:05 UTC the production API logged in to the database as `postgres`, not `egvox_app`.** Requests still switch to an RLS-bound role, but any flaw that lets an attacker undo that switch, or read `DATABASE_URL`, gives full access to all data, including the ledger. `DEPLOYMENT_RAILWAY.md` says it connects as `egvox_app` | Hosted `pg_stat_activity`: every `egvox-*` connection, API and workers, uses `postgres`, which has BYPASSRLS; none use `egvox_app`. Seen twice on 2026-12-27. After the owner's change and redeploy, all five `egvox-*` connections use `egvox_app`, with no database errors logged in the first six minutes | Password rotation: now (owner) |
 | F1 | High | **Videos over 100 MB cannot pass the malware scan.** The scanner service sets no size options, and ClamAV's default stream limit is 100 MB. Raising only that limit is worse: larger files are skipped and reported clean | Local ClamAV 1.5.5 with default limits, using our own client: 90 MB clean, 110 MB failed. With only `StreamMaxLength` raised, 110 MB **containing a test signature** returned clean. The production scanner itself was not tested. ClamAV documents a hard 2 GB file limit; our bucket allows 5 GiB | C5 |
 | F2 | High | **The media parser runs next to every server secret.** `ffprobe` processes hostile files inside the API container and inherits its environment, including the service-role key and `DATABASE_URL` | A stub `ffprobe` could read a dummy secret set in the parent | C5 |
 | F3 | High | **One temporary storage error strands a recording.** The version moves to `technical_validation` first; the retry sees that status, does nothing and marks the job succeeded. Admin revalidation refuses that status too | Reproduced with fakes: attempt 1 failed, attempt 2 "succeeded" without reading the file | C5 |
@@ -102,7 +102,7 @@ Two corrections to `CAPTURE_ENGINEERING_SPEC.md`:
 | SEC-DB-5 | No precise coordinates: no such column, and event payloads reject location keys | C3, C4 | pgTAP and pytest |
 | SEC-DB-6 | Capture earnings post only through a function that takes an acceptance record ID and works out the amount itself, with a unique constraint per record and direction | C11 | pgTAP: two concurrent postings give one credit |
 | SEC-DB-7 | CI runs every file in `supabase/tests` automatically instead of from a hand-written list | C2 | CI fails when a test file is skipped |
-| SEC-DB-8 | The API logs in as `egvox_app` and refuses to start when its login is a superuser or can bypass RLS. Add the startup check only after F0 is fixed, or production will not start | C2 | pytest; read-only check of `pg_stat_activity` |
+| SEC-DB-8 | The API logs in as `egvox_app` and refuses to start when its login is a superuser or can bypass RLS. The login is fixed, so the startup check can now be added | C2 | pytest; read-only check of `pg_stat_activity` |
 
 ### 4.3 Storage and upload
 
@@ -160,7 +160,7 @@ Two corrections to `CAPTURE_ENGINEERING_SPEC.md`:
 
 ## 5. Order of work
 
-1. Now: the owner fixes F0 with the steps in `../operations/DEPLOYMENT_RAILWAY.md` (set a password for `egvox_app`, update `DATABASE_URL` in Railway, deploy). Then confirm that every connection uses `egvox_app`, and rotate the `postgres` password.
+1. Now: the owner rotates the `postgres` password, which was in `DATABASE_URL` until 2026-12-27. The rest of F0 is done.
 2. Before C2 closes: SEC-API-1 to 4, SEC-DB-1, SEC-DB-7, SEC-APP-1, 2 and 7.
 3. Before C5 accepts any real upload: fix F1–F8.
 4. Before the Rust service is created: SEC-WK-1 to 3.
