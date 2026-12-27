@@ -81,4 +81,10 @@ C3 backend: signed profiles, tasks, the rights gate and reservations. OD-C5 and 
   only `super_admin` has `capture.device.manage`. The history row `20261228000100` holds the exact file (same MD5).
 - Supabase security advisor: nothing about the C2 objects. It still lists three older tables with RLS and no policy, and leaked
   password protection being off.
-- Railway: not deployed. `egvox-api` still runs `adca9fc`. Deploy only with the owner's authorization.
+- Railway: the owner approved the deploy on 2026-12-27. Deployment `074540cb` of `egvox-api` is pinned to `ab07091`, so pushes to
+  `main` do not deploy. The service had no source attached, so the repository was attached again with that pin. `web` and `admin`
+  were not touched.
+- After the deploy: health checks pass, the new startup login check passed, the database connections use `egvox_app`, two public
+  Marketplace reads returned 200, and nearly four hours of logs show no error.
+- UNVERIFIED in production: every C2 endpoint. `api.egvox.com` was not reachable from the build session, and no signed-in request
+  was made.
