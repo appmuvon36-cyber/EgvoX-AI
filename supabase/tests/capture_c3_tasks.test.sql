@@ -110,7 +110,8 @@ reset role;
 select is((select jsonb_object_agg(k,v) from seen),'{"own":"1/1/1","other":"0/0/0"}'::jsonb,'Rows are visible only to the assigned contributor');
 
 select pg_temp.be('c','aal2');
-select public.revoke_capture_task((select id from made),'Test revocation');
+-- Stored, because pg_prove would read the returned 'ok' as a test line.
+create temp table revoked as select public.revoke_capture_task((select id from made),'Test revocation');
 select is((select state from public.capture_task_reservations),'REVOKED_BY_OPS','Revoking the task ends the held slot');
 select * from finish();
 rollback;
