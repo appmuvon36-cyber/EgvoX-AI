@@ -28,6 +28,7 @@ These come from reading the migrations and workers, not only the documents.
 | E-8 | Hand keypoints cannot be verified by a human today. | `annotation_service_types.human_hand_pose` is inactive: "The workspace has no keypoint tool" | C9 proposes hands as boxes and segments only. |
 | E-9 | Railway has no GPU instances. | [Railway guide](https://railway.com/guides/ai-api-hosted-inference), updated 2026-11-24 | OD-C4 cannot be answered with "a GPU service on Railway". Options are in §6.3. |
 | E-10 | The detection state machine does not say what happens between `grace_ms` and `missing_threshold_ms`, or when an object never appears. | PRD §6.3 | Defined in §3.2. |
+| E-11 | A storage failure, or any unexpected error, during validation left the version in `technical_validation`. The retry skipped it and the job became `succeeded`, so the video never reached QA. | `validate_version()` returned early for any status but `quarantined`; reproduced locally | Fixed on 2026-12-27 (§5.4). |
 
 ---
 
@@ -220,7 +221,9 @@ without overwriting the old ones. An admin requeue resets a dead-letter job with
 
 ### 5.4 Queue rules
 
-Required before any new job type exists:
+Required before any new job type exists. **Implemented on 2026-12-27** in `backend/workers/media_pipeline.py`: rules 1, 3, 4,
+5 (heartbeat; one lease length for now) and 6. They are tested in `backend/tests/test_media_queue.py`. The alert of rule 3 is an
+error log, `media_job_dead_letter`. Rule 7 waits for the new job types of C8. It takes effect with the next deploy of `egvox-api`.
 
 1. **Claim by type.** A worker claims only the job types that it has handlers for. An unknown type raises an error. It never
    falls through to `purge`.
@@ -396,7 +399,7 @@ results, with a canonical hash. The same inputs must give the same class. A test
 |---|---|---|
 | C1 | Delivered in `90d9fbb` and `a06bbcf`: integers only, confidence in permille, event types, policy gates. | — |
 | C4 | Recording sidecar, §11.3: it cannot be rebuilt after the recording | — |
-| C5 | Queue fixes §5.4 (E-3, E-4, E-5). E-4 and E-5 can be fixed now, as they affect the running worker | — |
+| C5 | Queue fixes §5.4 (E-3, E-4, E-5, E-11): done, not deployed | — |
 | C6 | §3, hand requirement §11.3, model registry, shared test vectors | OD-C1 for thresholds and enablement |
 | C7 | §4 | OD-C1, OD-C6 |
 | C8 | §5, every-frame signals §11.4, derived bucket and purge | Backend decision on the service |

@@ -69,6 +69,11 @@ count and a confidence interval, so a set that is too small is visible.
 - The owner sets the thresholds from the report. They then go into a published profile or QA Policy with the report ID. Until
   then, detection and voice guidance stay disabled.
 
+The tool for this is `backend/scripts/capture_evaluate.py`. Its header describes the folder layout. `agreement` compares the two
+independent annotations. `measure` compares a model with the ground truth, per hand, per condition and per phone. It refuses a
+data set with a participant in both parts, names instead of codes, or missing files. It never picks a threshold, and it does not
+measure wrong prompts, delay, dropped frames, temperature or battery. Those come from the app in C4, C6 and C7.
+
 ## 6. Order
 
 | Step | When | Note |
