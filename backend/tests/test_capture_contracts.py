@@ -1,6 +1,7 @@
 """Phase C1: Capture JSON Schemas, canonical JSON and the Ed25519 envelope."""
 import copy
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -10,9 +11,10 @@ from referencing import Registry, Resource
 
 from domains.capture.catalog import canonical_sha256
 from domains.capture.contracts import (
-    SIGNED_TYPES, ContractError, build_envelope, canonical_bytes, missing_cooldowns, open_envelope, parse_canonical,
-    semantic_issues,
+    SIGNED_TYPES, TEST_PUBLIC_KEY, ContractError, build_envelope, canonical_bytes, missing_cooldowns, open_envelope,
+    parse_canonical, require_production_key, semantic_issues, specification_conflicts,
 )
+from domains.capture.schemas import DIRECTORY, document_issues
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMAS = ROOT / "packages/json-schemas/capture"
@@ -173,3 +175,47 @@ def test_other_keys_and_unsigned_types_are_rejected():
     assert exc.value.code == "signature_invalid"
     with pytest.raises(ContractError):
         build_envelope(example("qa-policy"), VECTORS["test_public_key_id"], other.sign)
+
+
+# ------------------------------------------------------------------------------------------------- C3 preparation
+def test_runtime_schema_copies_match_the_package():
+    copies = {p.name: p.read_bytes() for p in DIRECTORY.glob("*")}
+    assert copies == {p.name: p.read_bytes() for p in SCHEMAS.glob("*.schema.json")}, "run scripts/sync_capture_schemas.py"
+
+
+def test_runtime_validation_reports_paths_without_values():
+    profile = example("capture-profile")
+    assert document_issues("capture-profile", profile) == []
+    assert document_issues("capture-profile.published", profile) == [{"path": "/video/audio", "rule": "type"}]
+    profile["video"]["min_duration_ms"] = 60001
+    assert document_issues("capture-profile", profile) == [{"path": "/", "rule": "duration_range"}]
+    assert document_issues("capture-profile", "not an object") == [{"path": "/", "rule": "type"}]
+
+
+def test_pinned_production_keys_are_well_formed_and_never_the_test_key():
+    pinned = json.loads((SCHEMAS / "signing-keys.json").read_text())
+    assert set(pinned) == {"keys"}
+    assert TEST_PUBLIC_KEY.hex() == VECTORS["test_public_key_hex"]
+    for key_id, public_hex in pinned["keys"].items():
+        assert re.fullmatch(r"cap-[0-9]{6}-[0-9]{2}", key_id) and key_id != VECTORS["test_public_key_id"]
+        assert re.fullmatch(r"[0-9a-f]{64}", public_hex)
+        require_production_key(bytes.fromhex(public_hex))
+    with pytest.raises(ContractError) as caught:
+        require_production_key(TEST_PUBLIC_KEY)
+    assert caught.value.code == "test_key_refused"
+
+
+@pytest.mark.parametrize("key,value,conflict", [
+    ("resolution", "1080p", False), ("resolution", "2160p", True), ("fps", 29.97, False), ("fps", 60, True),
+    ("codec", ["h264", "hevc"], False), ("codec", ["h264"], True), ("container", ["mp4"], True), ("orientation", "landscape", False),
+    ("orientation", "portrait", True), ("min_clip_duration_seconds", 1, False), ("min_clip_duration_seconds", 2, True),
+    ("max_clip_duration_seconds", 60, False), ("max_clip_duration_seconds", 59.5, True), ("camera_mounting", ["head", "chest"], False),
+    ("camera_mounting", ["chest"], True), ("audio", "forbidden", False), ("audio", "optional", False), ("audio", "required", True),
+    ("gps_location_policy", "no_location", False), ("gps_location_policy", "precise_with_consent", True), ("lighting_environment", "x", False),
+])
+def test_profile_must_match_the_specification(key, value, conflict):
+    profile = example("capture-profile")
+    profile["video"]["audio"] = "off"
+    assert specification_conflicts(profile, {key: {"requirement": "required", "value": value}}) == ([key] if conflict else [])
+    assert specification_conflicts(profile, {key: {"requirement": "not_applicable", "value": value}}) == []
+    assert specification_conflicts(profile, {key: {"requirement": "optional", "value": None}}) == []

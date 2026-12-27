@@ -541,6 +541,7 @@ paths:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Id'
       - $ref: '#/components/parameters/DeviceId'
+      - $ref: '#/components/parameters/TextLocale'
       responses:
         '200':
           description: Success
@@ -661,6 +662,93 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /capture/tasks/{id}/consent:
+    post:
+      operationId: consentToCaptureTask
+      summary: After reserving, acknowledge the current specification and SOP and accept both legal documents; repeating it changes
+        nothing
+      tags:
+      - contributor
+      x-phase: C3
+      x-requirements:
+      - FR-C-16
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: task_not_eligible, device_revoked, HTTP_ERROR'
+          x-error-codes:
+          - task_not_eligible
+          - device_revoked
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Error codes: consent_outdated, reservation_expired'
+          x-error-codes:
+          - consent_outdated
+          - reservation_expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: 'Error codes: task_expired'
+          x-error-codes:
+          - task_expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'Error codes: VALIDATION_ERROR'
+          x-error-codes:
+          - VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentInput'
   /capture/reservations/{id}/release:
     post:
       operationId: releaseCaptureReservation
@@ -787,6 +875,15 @@ paths:
         '429':
           description: 'Error codes: HTTP_ERROR'
           x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 'Error codes: signing_unavailable, HTTP_ERROR'
+          x-error-codes:
+          - signing_unavailable
           - HTTP_ERROR
           content:
             application/json:
@@ -1024,10 +1121,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '422':
-          description: 'Error codes: owner_decision_unset, VALIDATION_ERROR'
+          description: 'Error codes: owner_decision_unset, profile_invalid, feature_not_available'
           x-error-codes:
           - owner_decision_unset
-          - VALIDATION_ERROR
+          - profile_invalid
+          - feature_not_available
           content:
             application/json:
               schema:
@@ -1041,8 +1139,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '503':
-          description: 'Error codes: HTTP_ERROR'
+          description: 'Error codes: signing_unavailable, HTTP_ERROR'
           x-error-codes:
+          - signing_unavailable
           - HTTP_ERROR
           content:
             application/json:
@@ -1130,6 +1229,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Error codes: profile_specification_mismatch'
+          x-error-codes:
+          - profile_specification_mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '422':
           description: 'Error codes: VALIDATION_ERROR'
           x-error-codes:
@@ -1199,9 +1306,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: 'Error codes: rights_gate_incomplete'
+          description: 'Error codes: rights_gate_incomplete, profile_specification_mismatch'
           x-error-codes:
           - rights_gate_incomplete
+          - profile_specification_mismatch
           content:
             application/json:
               schema:
@@ -1936,6 +2044,16 @@ components:
         - running
         - retry
         - dead_letter
+    TextLocale:
+      name: locale
+      in: query
+      required: false
+      description: Language of the legal documents. The default is en.
+      schema:
+        type: string
+        enum:
+        - en
+        - id
   schemas:
     Error:
       type: object
@@ -1960,11 +2078,25 @@ components:
               maxLength: 500
             details:
               type: object
+              description: 'task_not_eligible: reasons (IneligibleReason list). rights_gate_incomplete: missing (RightsGate item names).
+                profile_specification_mismatch: fields (specification field keys). owner_decision_unset and profile_invalid: issues
+                (path and rule). feature_not_available: fields (detection until C6, guidance until C7).'
         request_id:
           anyOf:
           - type: string
           - type: 'null'
       description: The existing EgvoX error envelope.
+    IneligibleReason:
+      type: string
+      enum:
+      - identity_not_verified
+      - country_not_allowed
+      - country_not_set
+      - work_order_not_active
+      - specification_changed
+      - specification_incompatible
+      - window_not_open
+      description: Shown on the task detail and sent in error.details.reasons for task_not_eligible. Treat an unknown value as not eligible.
     DeviceInput:
       type: object
       additionalProperties: false
@@ -2208,8 +2340,8 @@ components:
           minLength: 1
           maxLength: 200
       description: 'Play Integrity: pass the challenge string itself as requestHash (or nonce). App Attest: clientDataHash is the SHA-256
-        of the UTF-8 challenge string; token is the standard Base64 attestation object; key_id is required and is refused for
-        Play Integrity. Enrolment only: assertions with an increasing counter start with the first command that needs one.'
+        of the UTF-8 challenge string; token is the standard Base64 attestation object; key_id is required and is refused for Play Integrity.
+        Enrolment only: assertions with an increasing counter start with the first command that needs one.'
     TelemetryInput:
       type: object
       additionalProperties: false
@@ -2361,16 +2493,20 @@ components:
       allOf:
       - type: object
         required:
+        - purpose
         - steps
         - required_objects
-        - prohibited_scenes
+        - sop
+        - consent
         - audio
         - acceptance_criteria
         - binding_version
-        - acknowledged
         - profile_version_id
         - reservation
+        - ineligible_reasons
         properties:
+          purpose:
+            $ref: '#/components/schemas/LocalizedText'
           steps:
             type: array
             items:
@@ -2388,11 +2524,12 @@ components:
                   $ref: ../../json-schemas/capture/common.schema.json#/$defs/key
                 label:
                   $ref: '#/components/schemas/LocalizedText'
-          prohibited_scenes:
-            type: array
-            items:
-              $ref: '#/components/schemas/LocalizedText'
-            description: From the country legal configuration (OD-C5). Never a built-in list.
+          sop:
+            anyOf:
+            - $ref: '#/components/schemas/Sop'
+            - type: 'null'
+          consent:
+            $ref: '#/components/schemas/TaskConsent'
           audio:
             type: string
             enum:
@@ -2406,14 +2543,18 @@ components:
             type: integer
             minimum: 1
             maximum: 100
-          acknowledged:
-            type: boolean
           profile_version_id:
             $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
           reservation:
             anyOf:
             - $ref: '#/components/schemas/Reservation'
             - type: 'null'
+          ineligible_reasons:
+            type: array
+            uniqueItems: true
+            items:
+              $ref: '#/components/schemas/IneligibleReason'
+            description: Empty when the contributor may reserve now.
       - $ref: '#/components/schemas/TaskSummary'
     LocalizedText:
       type: object
@@ -2430,6 +2571,43 @@ components:
           type: string
           minLength: 1
           maxLength: 1000
+    LegalDocument:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - country_code
+      - locale
+      - version
+      - title
+      properties:
+        id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        kind:
+          type: string
+          enum:
+          - capture_consent
+          - capture_prohibited_scenes
+        country_code:
+          type: string
+          pattern: ^[A-Z]{2}$
+        locale:
+          type: string
+          enum:
+          - en
+          - id
+        version:
+          type: string
+          minLength: 1
+          maxLength: 20
+        title:
+          type: string
+          minLength: 3
+          maxLength: 200
+      description: Reference to a published country_legal_documents row for the contributor's own country (OD-C5). Read the text from
+        GET /global/legal/{kind} with this country and locale, and refuse to continue when the returned id differs. Show it as plain
+        text. The ZZ fallback country does not count.
     Reservation:
       type: object
       additionalProperties: false
@@ -2836,8 +3014,10 @@ components:
       required:
       - source
       - title
+      - content
       - profile_version_id
       - slots_total
+      - slots_per_contributor
       - window_start
       - window_end
       - allowed_countries
@@ -2874,12 +3054,19 @@ components:
           type: string
           minLength: 3
           maxLength: 180
+        content:
+          $ref: '#/components/schemas/TaskContent'
         profile_version_id:
           $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
         slots_total:
           type: integer
           minimum: 1
           maximum: 100000
+        slots_per_contributor:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: FR-C-12 limit. Not above slots_total; equal to it for a Work Order, which has one contributor.
         window_start:
           $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
         window_end:
@@ -3082,3 +3269,118 @@ components:
           - type: 'null'
     EventBatch:
       $ref: ../../json-schemas/capture/recording-event-log.schema.json
+    Sop:
+      type: object
+      additionalProperties: false
+      required:
+      - version_id
+      - version
+      - title
+      - body
+      - sha256
+      properties:
+        version_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        version:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        title:
+          type: string
+          minLength: 3
+          maxLength: 180
+        body:
+          type: string
+          minLength: 20
+          maxLength: 50000
+        sha256:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/sha256
+      description: The bound SOP version, readable before acknowledging. Untrusted text; show it as plain text.
+    TaskContent:
+      type: object
+      additionalProperties: false
+      required:
+      - purpose
+      - steps
+      - required_objects
+      - acceptance_criteria
+      properties:
+        purpose:
+          $ref: '#/components/schemas/LocalizedText'
+          description: Why the video is recorded. This is the evidence for purpose_recorded.
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/LocalizedText'
+        required_objects:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - key
+            - label
+            properties:
+              key:
+                $ref: ../../json-schemas/capture/common.schema.json#/$defs/key
+              label:
+                $ref: '#/components/schemas/LocalizedText'
+          maxItems: 50
+          description: The keys must equal detection.required_objects of the profile.
+        acceptance_criteria:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/LocalizedText'
+      description: Contributor-facing text in both languages, written by Data Operations. Specification fields exist in one language
+        only.
+    TaskConsent:
+      type: object
+      additionalProperties: false
+      required:
+      - accepted
+      - consent_document
+      - prohibited_scenes_document
+      - minimum_age
+      properties:
+        accepted:
+          type: boolean
+          description: True when the actor acknowledged the current binding and accepted the current version of both documents in either
+            language.
+        consent_document:
+          anyOf:
+          - $ref: '#/components/schemas/LegalDocument'
+          - type: 'null'
+        prohibited_scenes_document:
+          anyOf:
+          - $ref: '#/components/schemas/LegalDocument'
+          - type: 'null'
+        minimum_age:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          description: From the country configuration (OD-C5). null means it is not set, and recording is blocked.
+    ConsentInput:
+      type: object
+      additionalProperties: false
+      required:
+      - binding_version
+      - consent_document_id
+      - prohibited_scenes_document_id
+      - minimum_age_confirmed
+      properties:
+        binding_version:
+          type: integer
+          minimum: 1
+          maximum: 100
+        consent_document_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        prohibited_scenes_document_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        minimum_age_confirmed:
+          const: true
+      description: Exactly the binding and documents that the contributor saw. The server refuses anything that is not current.

@@ -61,6 +61,13 @@ def test_specified_error_codes_are_used():
             "task_expired", "rights_gate_incomplete"} <= used
 
 
+def test_consent_comes_before_the_bundle_and_carries_its_text_sources():
+    task = SPEC["components"]["schemas"]["Task"]["allOf"][0]
+    assert {"sop", "consent", "ineligible_reasons", "purpose"} <= set(task["required"])
+    assert "capture_acknowledgement_required" in OPERATIONS[("GET", "/capture/tasks/{id}/bundle")]["responses"]["409"]["x-error-codes"]
+    assert "consent_outdated" in OPERATIONS[("POST", "/capture/tasks/{id}/consent")]["responses"]["409"]["x-error-codes"]
+
+
 def test_requests_cannot_carry_money_or_location():
     schemas = SPEC["components"]["schemas"]
     for name in ("RecordingInput", "UploadSessionInput", "CompleteInput", "DeviceInput", "TelemetryInput", "AdminTaskInput"):

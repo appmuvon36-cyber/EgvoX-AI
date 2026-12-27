@@ -17,6 +17,10 @@
   `semantic_issues()`.
 - `test-vectors/signing.json`: canonical JSON and signature vectors for Python, Kotlin, Swift and any other backend language.
 
+- `signing-keys.json`: production public keys that the apps pin.
+
+The API image only contains `backend/`. After changing a schema, run `python scripts/sync_capture_schemas.py` from `backend/`.
+
 Run from `backend/`: `python -m pytest -q tests/test_capture_contracts.py tests/test_capture_openapi.py`
 
 A published schema version never changes meaning. A breaking change gets a new `schema_version` and a new `$id`.

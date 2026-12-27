@@ -20,6 +20,8 @@ MAX_DEPTH = 16
 MAX_PAYLOAD_BYTES = 1024 * 1024
 SIGNATURE_CONTEXT = b"egvox-capture-signature-v1\n"
 SIGNED_TYPES = frozenset({"capture_profile", "prompt_catalog", "task_bundle_manifest"})
+# Public key of test-vectors/signing.json.
+TEST_PUBLIC_KEY = bytes.fromhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
 _KEY = re.compile(r"[a-z][a-z0-9_]{0,63}")
 _KEY_ID = re.compile(r"cap-[0-9]{6}-[0-9]{2}")
 _ENVELOPE_KEYS = {"schema_version", "artifact_type", "alg", "key_id", "payload", "sha256", "signature"}
@@ -99,6 +101,12 @@ def signing_input(artifact_type: str, key_id: str, payload: bytes) -> bytes:
     return SIGNATURE_CONTEXT + artifact_type.encode() + b"\n" + key_id.encode() + b"\n" + payload
 
 
+def require_production_key(public_key: bytes) -> None:
+    """Refuse the RFC 8032 key of the test vectors: its private half is public (SEC-OPS-2). Call it when loading a signing key."""
+    if public_key == TEST_PUBLIC_KEY:
+        raise ContractError("test_key_refused", "the public test key cannot sign production artefacts")
+
+
 def build_envelope(document: Mapping[str, Any], key_id: str, sign: Callable[[bytes], bytes]) -> dict[str, str]:
     payload = canonical_bytes(dict(document))
     if len(payload) > MAX_PAYLOAD_BYTES:
@@ -172,3 +180,31 @@ def semantic_issues(document: Mapping[str, Any]) -> list[str]:
 def missing_cooldowns(profile: Mapping[str, Any], catalog: Mapping[str, Any]) -> list[str]:
     """Cooldown keys the catalog uses and the profile does not define. Must be empty before voice guidance is published."""
     return sorted({p["cooldown_key"] for p in catalog["prompts"]} - set(profile["guidance"]["cooldowns_ms"]))
+
+
+def specification_conflicts(profile: Mapping[str, Any], fields: Mapping[str, Any]) -> list[str]:
+    """Specification field keys that the profile contradicts. `fields` is capture_specification_versions.fields.
+
+    A field without a value, or marked not_applicable, sets no limit. Must be empty before a task is released.
+    """
+    def value(key: str) -> Any:
+        field = fields.get(key) or {}
+        return None if field.get("requirement") == "not_applicable" else field.get("value")
+
+    video = profile["video"]
+    lines, fps, codecs, containers = value("resolution"), value("fps"), value("codec"), value("container")
+    shortest, longest, mounting = value("min_clip_duration_seconds"), value("max_clip_duration_seconds"), value("camera_mounting")
+    checks = {
+        "resolution": lines is not None and min(video["min_width"], video["min_height"]) < int(str(lines).removesuffix("p")),
+        # Profiles store the nominal rate, so 29.97 in a specification is 30.
+        "fps": fps is not None and video["fps"] != round(fps),
+        "codec": codecs is not None and not set(video["codec"]) <= set(codecs),
+        "container": containers is not None and not set(video["container"]) <= set(containers),
+        "orientation": value("orientation") not in (None, video["orientation"]),
+        "min_clip_duration_seconds": shortest is not None and video["min_duration_ms"] < shortest * 1000,
+        "max_clip_duration_seconds": longest is not None and video["max_duration_ms"] > longest * 1000,
+        "camera_mounting": mounting is not None and not set(profile["mounting"]) <= set(mounting),
+        "audio": {"required": "on", "forbidden": "off"}.get(value("audio"), video["audio"]) != video["audio"],
+        "gps_location_policy": value("gps_location_policy") == "precise_with_consent",  # Capture never records coordinates
+    }
+    return [key for key, conflict in checks.items() if conflict]

@@ -54,6 +54,8 @@ manifest until C6 defines their own manifest. A QA Policy is hashed, stays on th
 
 ## 4. Keys
 
+- Production public keys are in `signing-keys.json` (`key_id` to hex), which both app builds read. It is empty until the server has a
+  key, and while it is empty every bundle is refused.
 - `key_id` is `cap-YYYYMM-NN`. The app pins a map of `key_id` to the raw 32-byte public key.
 - The private key exists only in the Railway secret store, set by the owner. It is never in git, chat, logs or CI.
 - **Rotation:** release an app that pins the old and the new public key; start signing with the new key when the minimum
