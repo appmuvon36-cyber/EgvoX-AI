@@ -1,0 +1,92 @@
+package ai.egvox.capture
+
+import ai.egvox.capture.core.auth.Session
+import ai.egvox.capture.core.auth.SessionStore
+import ai.egvox.capture.core.config.CaptureConfig
+import ai.egvox.capture.core.device.DeviceCapabilities
+import ai.egvox.capture.core.device.DeviceInput
+import ai.egvox.capture.data.CaptureDatabase
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CoroutineScope
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+
+/** Answers Supabase Auth and FastAPI calls in memory, keyed by "METHOD /path". Exists only in tests. */
+class FakeBackend : Interceptor {
+    val replies = ConcurrentHashMap<String, Pair<Int, String>>()
+    val requests = CopyOnWriteArrayList<String>()
+
+    init {
+        signInAs("user-a")
+        replies["POST /auth/v1/logout"] = 204 to ""
+        replies["GET /api/v1/verification/status"] = 200 to """{"items":[]}"""
+        replies["POST /api/v1/capture/devices"] = 200 to device("d1")
+    }
+
+    fun signInAs(userId: String, factors: String = "[]") {
+        replies["POST /auth/v1/token"] = 200 to token(userId, factors)
+        replies["GET /api/v1/me"] = 200 to
+            """{"user_id":"$userId","email":"$userId@example.com","profile":{"id":"$userId","display_name":"Name of $userId","status":"active"}}"""
+    }
+
+    fun token(userId: String, factors: String = "[]") =
+        """{"access_token":"access-$userId","refresh_token":"refresh-$userId","expires_in":3600,
+           "user":{"id":"$userId","email":"$userId@example.com","factors":$factors}}"""
+
+    private fun device(id: String) =
+        """{"id":"$id","install_id":"i","model":"Test Model","last_seen_at":"2026-12-27T00:00:00.000Z","revoked_at":null}"""
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val key = "${request.method} ${request.url.encodedPath}"
+        requests += key
+        val (status, body) = replies[key] ?: (404 to "{}")
+        return Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status).message("test")
+            .body(body.toResponseBody("application/json".toMediaType())).build()
+    }
+}
+
+class FakePlatform : Platform {
+    var savedSession: Session? = null
+    val deletions = CopyOnWriteArrayList<String?>()
+    val databases = CopyOnWriteArrayList<CaptureDatabase>()
+    @Volatile var renewals = 0
+
+    override val sessionStore = object : SessionStore {
+        override suspend fun load() = savedSession
+        override suspend fun save(session: Session) {
+            savedSession = session
+        }
+        override suspend fun clear() {
+            savedSession = null
+        }
+    }
+
+    override fun openDatabase(userId: String): CaptureDatabase =
+        Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), CaptureDatabase::class.java)
+            .build().also(databases::add)
+
+    override fun deleteDatabasesExcept(userId: String?) {
+        deletions += userId
+    }
+
+    override fun describeDevice() =
+        DeviceInput("i", "android", "Test Model", "16", "0.1.0", DeviceCapabilities(emptyList(), false, emptyList()))
+
+    override fun renewInstallId() {
+        renewals++
+    }
+}
+
+fun testContainer(backend: FakeBackend, platform: Platform, scope: CoroutineScope): AppContainer {
+    val config = CaptureConfig.parse("https://api.example.com", "https://auth.example.com", "sb_publishable_test")
+    val http = OkHttpClient.Builder().addInterceptor(backend).build()
+    return AppContainer((config as CaptureConfig.Result.Valid).config, http, platform, scope)
+}

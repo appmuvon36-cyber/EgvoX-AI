@@ -1,0 +1,4 @@
+# Copy to capture.properties (git-ignored). Publishable values only: never a service-role or secret key.
+EGVOX_API_URL=
+EGVOX_SUPABASE_URL=
+EGVOX_SUPABASE_PUBLISHABLE_KEY=

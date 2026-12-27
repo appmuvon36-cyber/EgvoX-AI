@@ -1,0 +1,205 @@
+package ai.egvox.capture.ui.components
+
+import ai.egvox.capture.R
+import ai.egvox.capture.core.net.ApiException
+import ai.egvox.capture.ui.theme.CaptureIcons
+import ai.egvox.capture.ui.theme.CaptureTheme
+import ai.egvox.capture.ui.theme.EgvoxTokens
+import ai.egvox.capture.ui.theme.Tone
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.delay
+
+@Composable
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.small,
+        modifier = modifier.fillMaxWidth().heightIn(min = EgvoxTokens.Size.PrimaryButton),
+    ) { Text(text, style = MaterialTheme.typography.titleMedium) }
+}
+
+@Composable
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedButton(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        border = BorderStroke(EgvoxTokens.Space.Xs / 4, MaterialTheme.colorScheme.outline),
+        modifier = modifier.heightIn(min = EgvoxTokens.Size.TouchTarget),
+    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+}
+
+@Composable
+fun CaptureCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(EgvoxTokens.Space.Xs / 4, CaptureTheme.colors.borderSubtle),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            Modifier.padding(EgvoxTokens.Space.Lg),
+            verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Sm),
+            content = content,
+        )
+    }
+}
+
+/** A status message. Screen readers announce it when it appears. */
+@Composable
+fun Notice(
+    title: String,
+    modifier: Modifier = Modifier,
+    body: String? = null,
+    tone: Tone = CaptureTheme.colors.danger,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
+) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = tone.surface,
+        contentColor = tone.text,
+        border = BorderStroke(EgvoxTokens.Space.Xs / 4, tone.border),
+        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(
+            Modifier.padding(EgvoxTokens.Space.Md),
+            horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
+        ) {
+            Icon(CaptureIcons.Alert, contentDescription = null, modifier = Modifier.size(EgvoxTokens.Size.Icon))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Xs)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium)
+                if (actionLabel != null) SecondaryButton(actionLabel, onAction)
+            }
+        }
+    }
+}
+
+@Composable
+fun ErrorNotice(error: ApiException, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    val (title, body) = when (error) {
+        is ApiException.Offline -> R.string.error_network_title to stringResource(R.string.error_network_body)
+        is ApiException.Rejected -> R.string.error_server_title to
+            (error.userMessage.takeIf { error.status == 403 || error.status == 429 } ?: serverErrorBody(error.requestId))
+        is ApiException.MalformedResponse -> R.string.error_server_title to serverErrorBody(error.requestId)
+        is ApiException.DeviceRevoked -> R.string.device_revoked_title to stringResource(R.string.error_device_revoked)
+        is ApiException.SignedOut -> R.string.session_expired_title to stringResource(R.string.session_expired_body)
+    }
+    Notice(stringResource(title), modifier, body, actionLabel = stringResource(R.string.action_retry), onAction = onRetry)
+}
+
+@Composable
+private fun serverErrorBody(requestId: String?) = stringResource(R.string.error_server_body, requestId ?: "-")
+
+/** Progress always says what is happening. */
+@Composable
+fun ProgressRow(label: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
+    ) {
+        CircularProgressIndicator(Modifier.size(EgvoxTokens.Size.Icon), strokeWidth = EgvoxTokens.Size.IconStroke)
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** Placeholder shapes for content that is still loading. Nothing is drawn at first, so fast answers do not flicker. */
+@Composable
+fun LoadingCard(modifier: Modifier = Modifier) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(LOADING_DELAY_MS)
+        visible = true
+    }
+    if (!visible) return
+    val label = stringResource(R.string.status_loading)
+    CaptureCard(modifier.semantics { contentDescription = label; liveRegion = LiveRegionMode.Polite }) {
+        for (width in listOf(0.6f, 0.9f)) {
+            Box(
+                Modifier.fillMaxWidth(width).height(EgvoxTokens.Space.Lg)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small),
+            )
+        }
+    }
+}
+
+private const val LOADING_DELAY_MS = 300L
+
+/** A full-screen explanation, for states where the screen has nothing else to show. */
+@Composable
+fun MessageScreen(
+    title: String,
+    body: String,
+    modifier: Modifier = Modifier,
+    actions: @Composable ColumnScope.() -> Unit = {},
+) {
+    Column(
+        modifier.fillMaxSize().semantics { paneTitle = title }.verticalScroll(rememberScrollState()).padding(EgvoxTokens.Space.Xl),
+        verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Sm, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            body,
+            style = MaterialTheme.typography.bodyLarge,
+            color = CaptureTheme.colors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
+        actions()
+    }
+}
+
+@Composable
+fun BackHeader(title: String, onBack: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) {
+            Icon(CaptureIcons.Back, contentDescription = stringResource(R.string.action_back))
+        }
+        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+    }
+}

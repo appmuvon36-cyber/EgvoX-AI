@@ -1,0 +1,35 @@
+package ai.egvox.capture.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+/** Line icons on a 24 px grid with a 1.75 stroke, the same set as docs/capture/mockups. */
+object CaptureIcons {
+    val Home = line("home", "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z")
+    val Tasks = line("tasks", "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01")
+    val Record = line("record", "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z")
+    val Production = line("production", "M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5")
+    val Earnings = line("earnings", "M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-4v4M17 13.5h.01")
+    val Account = line("account", "M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM4 20c1-4 4-6 8-6s7 2 8 6")
+    val Back = line("back", "M15 18L9 12l6-6", mirrored = true)
+    val Forward = line("forward", "M9 6l6 6-6 6", mirrored = true)
+    val Check = line("check", "M5 12l5 5 9-10")
+    val Alert = line("alert", "M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z")
+    val Phone = line("phone", "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2")
+
+    private fun line(name: String, path: String, mirrored: Boolean = false): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = mirrored)
+            .addPath(
+                pathData = addPathNodes(path),
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = EgvoxTokens.Size.IconStroke.value,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            .build()
+}
