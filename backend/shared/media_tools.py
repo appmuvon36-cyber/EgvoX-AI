@@ -3,17 +3,27 @@ on CPU, memory, file size and output (SEC-WK-6). The tools still share the conta
 from __future__ import annotations
 
 import asyncio
+import ctypes
+import logging
 import os
 import shutil
+import sys
 
 # Only real video containers. Playlist and concat formats, which can point at other files, are not listed.
 INPUT_OPTIONS = ["-protocol_whitelist", "file", "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm"]
 LIMITS = ["--as=4294967296", "--cpu=600", "--fsize=1073741824", "--nofile=64", "--core=0"]
 MAX_OUTPUT_BYTES = 4 * 1024 * 1024
+PR_SET_DUMPABLE = 4
 
 
 class ToolOutputTooLarge(RuntimeError):
     pass
+
+
+def hide_process_memory() -> None:
+    """Child tools run as the same user, so without this they could read the secrets of this process from /proc. Linux only."""
+    if sys.platform == "linux" and ctypes.CDLL(None, use_errno=True).prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0:
+        logging.getLogger("egvox.media_tools").error("process_memory_not_hidden")
 
 
 def tool_env() -> dict[str, str]:

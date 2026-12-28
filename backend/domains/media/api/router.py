@@ -289,6 +289,8 @@ async def download_url(version_id: UUID, payload: DownloadInput, _rate=Depends(r
         why = "media is no longer retained"
     elif v["scan_result"] == "infected":
         why = "the file failed the malware scan"  # for everyone, the uploader and break-glass access included
+    elif v["scan_result"] != "clean" and payload.purpose != "owner_review":
+        why = "the malware scan has not passed yet"  # QA, acceptance and delivery already require a clean scan
     elif payload.purpose == "owner_review":
         allowed = v["uploaded_by"] == actor.user_id
     elif payload.purpose == "qa_review":

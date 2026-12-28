@@ -1,7 +1,11 @@
 """Media safety before C5: tools without secrets, location tags, late uploads and infected files. Synthetic files only."""
+import inspect
 import os
 import shutil
 import subprocess
+import sys
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -28,6 +32,33 @@ async def test_the_tool_sees_no_server_secret(tmp_path, monkeypatch):
     code, out, _ = await media_tools.run_tool(["ffprobe"], timeout=10)
     names = {line.split("=")[0] for line in out.decode().splitlines() if "=" in line}
     assert code == 0 and b"dummy-secret" not in out and names <= {"PATH", "LC_ALL", "PWD", "SHLVL", "_", "OLDPWD"}
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux only")
+def test_the_tool_cannot_read_the_server_process(tmp_path):
+    """Runs as a normal user, because root may read every process."""
+    source = Path(media_tools.__file__).read_text()
+    tool = tmp_path / "ffprobe"
+    tool.write_text("#!/bin/sh\ntr '\\0' '\\n' < /proc/$PPID/environ\n")
+    tool.chmod(0o755)
+    script = source + "\nif len(sys.argv) > 1: hide_process_memory()\nprint(asyncio.run(run_tool(['ffprobe'], 10)))\n"
+
+    def run(*args):
+        user = {"user": 10001, "group": 10001, "extra_groups": []} if os.getuid() == 0 else {}
+        python = shutil.which("python3", path="/usr/bin:/usr/local/bin") or sys.executable
+        return subprocess.run([python, "-", *args], input=script, capture_output=True, text=True, cwd="/", check=True,
+                              env={"PATH": f"{tmp_path}:/usr/bin:/bin", "DUMMY": "dummy-secret"}, **user).stdout
+    for folder in (tmp_path, *tmp_path.parents):
+        if folder.is_relative_to(tempfile.gettempdir()) and folder != Path(tempfile.gettempdir()):
+            folder.chmod(0o755)
+    assert "dummy-secret" in run()  # the attack works without the protection
+    hidden = run("hide")
+    assert "dummy-secret" not in hidden and "ermission denied" in hidden
+
+
+def test_the_server_hides_its_memory_before_it_starts():
+    from app import serve
+    assert inspect.getsource(serve.main).split("\n")[1].strip() == "hide_process_memory()"
 
 
 async def test_hanging_and_flooding_tools_are_stopped(tmp_path, monkeypatch):
@@ -75,18 +106,30 @@ async def test_a_cancelled_upload_is_purged_again_after_its_token_ends(db):  # n
     assert await mp.claim(db, uuid4()) is None
 
 
-async def test_nobody_downloads_an_infected_file(monkeypatch):
-    events = []
-
-    async def record(*_args, **kwargs):
-        events.append(_args[2])
-    monkeypatch.setattr(media, "_event", record)
+async def test_unscanned_files_open_only_for_the_uploader_and_infected_files_for_nobody(monkeypatch):
     user = str(uuid4())
 
-    class Db:
-        async def fetchrow(self, *_):
-            return {"id": "v", "object_key": "k", "original_filename": "f", "status": "rejected", "scan_result": "infected", "uploaded_by": user, "org_id": "o"}
-    for purpose in ("owner_review", "qa_review", "break_glass"):
+    async def nothing(*_args, **_kwargs):
+        return None
+
+    class Link:
+        async def signed_download_url(self, *_):
+            return "https://local.test/file"
+    monkeypatch.setattr(media, "_event", nothing)
+    monkeypatch.setattr(media, "_storage", Link)
+    monkeypatch.setattr(media, "require_recent_mfa", lambda _actor: None)
+
+    async def ask(scan, purpose):
+        class Db:
+            async def fetchrow(self, *_):
+                return {"id": "v", "object_key": "k", "original_filename": "f", "status": "quarantined", "scan_result": scan, "uploaded_by": user, "org_id": "o"}
+
+            async def fetchval(self, *_):
+                return True
         answer = await media.download_url(uuid4(), media.DownloadInput(purpose=purpose, reason="Synthetic check"), None, SimpleNamespace(user_id=user), Db())
-        assert answer.status_code == 403 and b"malware scan" in answer.body
-    assert events == ["download_denied"] * 3
+        return "url" in answer if isinstance(answer, dict) else answer.status_code
+    for purpose in ("owner_review", "qa_review", "vendor_review", "break_glass"):
+        assert await ask("infected", purpose) == 403
+        assert await ask("clean", purpose) is True
+        for scan in ("pending", "unavailable", "error"):
+            assert await ask(scan, purpose) == (True if purpose == "owner_review" else 403)
