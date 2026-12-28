@@ -37,8 +37,12 @@
 | CaptureCore on Linux | 85 tests passed |
 | Compile check for slow expressions; syntax check of app and tests | Passed |
 | gitleaks on `apps/capture/ios` | No leaks |
-| Compilation and new tests on macOS | **PENDING** |
-| Full suite, release build, bundle scan | **PENDING** |
+| Full suite on macOS, on `1bad5bb` with the complete C5 app | [52261904232](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52261904232): 34 of 35 app and UI tests passed, all new C5 tests among them. The accessibility audit of the recording screen failed |
+| That audit after the fix in `78b0472` | **PENDING**. GitHub found no macOS runner within 15 minutes, twice ([52267149693](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52267149693), [52302332210](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52302332210)) |
+| Release build and bundle scan with C5 | **PENDING**, they follow the audit in the same job. Last passed with C4 in [52219828342](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52219828342) |
+
+The audit has failed on that screen since C4. The first fix, in `6953931`, left one finding: the recording status is only as high as its text.
+`78b0472` enlarges its touch area.
 
 Servers, accounts, recordings and keys in the tests are synthetic and exist only in the test sources and the debug build.
 
