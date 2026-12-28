@@ -189,6 +189,8 @@ def _at(document: Any, path: str) -> Any:
 
 def _check_publishable(profile: dict[str, Any]) -> None:
     waiting = [name for name, on in (("detection", profile["detection"]["enabled"]), ("guidance", profile["guidance"]["voice_enabled"])) if on]
+    # The apps refuse a field they do not know, so these wait until both released apps can read them.
+    waiting += [f"detection.{name}" for name in ("max_result_gap_ms", "hands") if name in profile["detection"]]
     if waiting:
         raise CaptureError(422, "feature_not_available", "Detection and voice guidance cannot be enabled yet", {"fields": waiting})
     issues = document_issues("capture-profile.published", profile)

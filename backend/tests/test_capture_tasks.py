@@ -441,7 +441,10 @@ async def test_publishing_waits_for_owner_decisions_and_later_phases(lab):
     enabled = profile_document()
     enabled["guidance"].update(voice_enabled=True, prompt_catalog_version_id=str(uuid4()), evaluation_report_id=str(uuid4()), global_cooldown_ms=1,
                                cooldowns_ms={"object_missing": 1})
-    for doc, expected in ((undecided, "owner_decision_unset"), (enabled, "feature_not_available")):
+    unreadable = [profile_document(), profile_document()]  # the released apps refuse these fields, also while detection is off
+    unreadable[0]["detection"]["max_result_gap_ms"] = 500
+    unreadable[1]["detection"]["hands"] = None
+    for doc, expected in ((undecided, "owner_decision_unset"), *((d, "feature_not_available") for d in (enabled, *unreadable))):
         assert (await lab.staff.call("POST", "/admin/capture/profiles", {"profile": doc})).status_code == 201
         assert code(await lab.staff.call("POST", f"/admin/capture/profiles/{doc['profile_version_id']}/publish")) == (422, expected)
 
