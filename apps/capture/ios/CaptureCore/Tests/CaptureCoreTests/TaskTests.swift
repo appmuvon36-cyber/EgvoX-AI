@@ -267,6 +267,14 @@ final class TaskTests: XCTestCase {
 
     func testProfileRefusesUndecidedAudioAndUnknownFields() {
         XCTAssertThrowsError(try Fixture.profile(audio: nil), "OD-C6 is still open in the example")
+        // Later rules of the optional detection open too; a misspelled field still does not.
+        func detection(_ name: String, _ value: Any) -> (inout [String: Any]) -> Void {
+            { $0["detection"] = ($0["detection"] as! [String: Any]).merging([name: value]) { $1 } }
+        }
+        XCTAssertNoThrow(try Fixture.profile(detection("max_result_gap_ms", 1500)))
+        XCTAssertNoThrow(try Fixture.profile(detection("hands", NSNull())))
+        XCTAssertNoThrow(try Fixture.profile(detection("hands", ["min_hands": 2])))
+        XCTAssertThrowsError(try Fixture.profile(detection("hand", NSNull())))
         XCTAssertThrowsError(try Fixture.profile { $0["extra"] = 1 })
         XCTAssertThrowsError(try Fixture.profile { $0["schema_version"] = "2.0" })
         XCTAssertThrowsError(try Fixture.profile { $0["mounting"] = [String]() })

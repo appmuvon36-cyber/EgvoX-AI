@@ -130,7 +130,7 @@ public struct CaptureProfile: Equatable, Sendable {
 
         requestsDetection = try DocumentReader(root.value("detection"), fields: [
             "enabled", "model_version_id", "evaluation_report_id", "sample_hz", "required_objects",
-        ]).bool("enabled")
+        ], optional: ["max_result_gap_ms", "hands"]).bool("enabled")
         requestsVoice = try DocumentReader(root.value("guidance"), fields: [
             "voice_enabled", "prompt_catalog_version_id", "evaluation_report_id", "prompts_in_audio_track", "global_cooldown_ms", "cooldowns_ms",
         ]).bool("voice_enabled")
