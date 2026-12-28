@@ -34,7 +34,7 @@ enum MP4 {
     static let boxHeader = 8
     private static let timescale: UInt32 = 1_000_000
 
-    static let start = box("ftyp", Data("mp42".utf8) + u32(0) + Data("mp42isom".utf8))
+    static let start = box("ftyp", Data("mp42".utf8), u32(0), Data("mp42isom".utf8))
 
     static func mediaHeader(_ group: FrameGroup) -> Data { u32(UInt32(group.storedSize)) + Data("mdat".utf8) }
 
@@ -46,15 +46,15 @@ enum MP4 {
         var matrix = Data()
         for value: UInt32 in [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x4000_0000] { matrix += u32(value) }
         let noDates = u64(0) + u64(0)
-        let movie = full("mvhd", version: 1, noDates + u32(timescale) + u64(duration) + u32(0x10000) + u16(0x100) + Data(count: 10) + matrix
-            + Data(count: 24) + u32(2))
-        let track = full("tkhd", version: 1, flags: 3, noDates + u32(1) + u32(0) + u64(duration) + Data(count: 16) + matrix
-            + u32(UInt32(width) << 16) + u32(UInt32(height) << 16))
-        let media = full("mdhd", version: 1, noDates + u32(timescale) + u64(duration) + u16(0x55C4) + u16(0))
-        let handler = full("hdlr", u32(0) + Data("vide".utf8) + Data(count: 12) + Data("EgvoX Capture\0".utf8))
-        let information = box("minf", full("vmhd", flags: 1, Data(count: 8)) + box("dinf", full("dref", u32(1) + full("url ", flags: 1, Data())))
-            + samples(formats, groups, times, frameDuration))
-        return box("moov", movie + box("trak", track + box("mdia", media + handler + information)))
+        let movie = full("mvhd", version: 1, noDates, u32(timescale), u64(duration), u32(0x10000), u16(0x100), Data(count: 10), matrix,
+                         Data(count: 24), u32(2))
+        let track = full("tkhd", version: 1, flags: 3, noDates, u32(1), u32(0), u64(duration), Data(count: 16), matrix,
+                         u32(UInt32(width) << 16), u32(UInt32(height) << 16))
+        let media = full("mdhd", version: 1, noDates, u32(timescale), u64(duration), u16(0x55C4), u16(0))
+        let handler = full("hdlr", u32(0), Data("vide".utf8), Data(count: 12), Data("EgvoX Capture\0".utf8))
+        let source = box("dinf", full("dref", u32(1), full("url ", flags: 1)))
+        let information = box("minf", full("vmhd", flags: 1, Data(count: 8)), source, samples(formats, groups, times, frameDuration))
+        return box("moov", movie, box("trak", track, box("mdia", media, handler, information)))
     }
 
     private static func samples(_ formats: [VideoFormat], _ groups: [FrameGroup], _ times: [Int64], _ frameDuration: Int64) -> Data {
@@ -75,28 +75,37 @@ enum MP4 {
             for key in group.keys { keys += u32(UInt32(frame + key + 1)) }
             frame += group.sizes.count
         }
-        return box("stbl", full("stsd", u32(UInt32(formats.count)) + formats.map(description).reduce(Data(), +))
-            + full("stts", u32(UInt32(durations.count)) + durations.reduce(into: Data()) { $0 += u32($1.count) + u32($1.value) })
-            + full("stss", u32(UInt32(keys.count / 4)) + keys)
-            + full("stsc", u32(UInt32(layout.count)) + layout.reduce(into: Data()) { $0 += u32($1.first) + u32($1.samples) + u32($1.format) })
-            + full("stsz", u32(0) + u32(UInt32(times.count)) + sizes)
-            + full("co64", u32(UInt32(groups.count)) + offsets))
+        var tables = Data()
+        tables += full("stsd", u32(UInt32(formats.count)), join(formats.map(description)))
+        tables += full("stts", u32(UInt32(durations.count)), join(durations.map { join([u32($0.count), u32($0.value)]) }))
+        tables += full("stss", u32(UInt32(keys.count / 4)), keys)
+        tables += full("stsc", u32(UInt32(layout.count)), join(layout.map { join([u32($0.first), u32($0.samples), u32($0.format)]) }))
+        tables += full("stsz", u32(0), u32(UInt32(times.count)), sizes)
+        tables += full("co64", u32(UInt32(groups.count)), offsets)
+        return box("stbl", tables)
     }
 
     private static func description(_ format: VideoFormat) -> Data {
-        let size = u16(UInt16(format.width)) + u16(UInt16(format.height))
-        let entry = Data(count: 6) + u16(1) + Data(count: 16) + size + u32(0x48_0000) + u32(0x48_0000) + u32(0) + u16(1)
-            + Data(count: 32) + u16(0x18) + u16(0xFFFF)
+        let entry = join([
+            Data(count: 6), u16(1), Data(count: 16), u16(UInt16(format.width)), u16(UInt16(format.height)), u32(0x48_0000), u32(0x48_0000), u32(0), u16(1),
+            Data(count: 32), u16(0x18), u16(0xFFFF),
+        ])
         return switch format.codec {
-        case .hevc: box("hvc1", entry + box("hvcC", format.configuration))
-        case .h264: box("avc1", entry + box("avcC", format.configuration))
+        case .hevc: box("hvc1", entry, box("hvcC", format.configuration))
+        case .h264: box("avc1", entry, box("avcC", format.configuration))
         }
     }
 
-    private static func box(_ type: String, _ contents: Data) -> Data { u32(UInt32(contents.count + boxHeader)) + Data(type.utf8) + contents }
+    // Lists of `Data` joined with `+` take the compiler seconds each.
+    private static func join(_ parts: [Data]) -> Data { parts.reduce(into: Data()) { $0.append($1) } }
 
-    private static func full(_ type: String, version: UInt8 = 0, flags: UInt32 = 0, _ contents: Data) -> Data {
-        box(type, u32(UInt32(version) << 24 | flags) + contents)
+    private static func box(_ type: String, _ contents: Data...) -> Data {
+        let size = contents.reduce(boxHeader) { $0 + $1.count }
+        return join([u32(UInt32(size)), Data(type.utf8)] + contents)
+    }
+
+    private static func full(_ type: String, version: UInt8 = 0, flags: UInt32 = 0, _ contents: Data...) -> Data {
+        box(type, join([u32(UInt32(version) << 24 | flags)] + contents))
     }
 
     private static func u16(_ value: UInt16) -> Data { withUnsafeBytes(of: value.bigEndian) { Data($0) } }

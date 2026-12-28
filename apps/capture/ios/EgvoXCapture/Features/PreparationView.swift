@@ -164,6 +164,7 @@ struct PreflightView: View {
     @Environment(AppModel.self) private var model
     @Environment(LanguageSettings.self) private var text
     @Environment(\.palette) private var palette
+    @Environment(\.verticalSizeClass) private var heightClass
 
     var body: some View {
         ActionScreen(title: .preflightTitle, onBack: { flow.step = .detail }) {
@@ -171,12 +172,14 @@ struct PreflightView: View {
                 let preflight = Preflight(profile: profile, conditions: recorder.conditions)
                 if recorder.isExpired { ErrorNotice(message: .text(.errorReservationExpired)) }
                 if case .ready(let files, let result) = recorder.test {
-                    SealedPlayer(key: result.startedAt, durationMS: result.durationMS) { files }
+                    SealedPlayer(key: result.startedAt, format: result.format, durationMS: result.durationMS) { files }
                 } else if let session = recorder.previewSession {
                     CameraPreview(session: session)
-                        .aspectRatio(3 / 4, contentMode: .fit)
+                        .overlay { HorizonGrid().stroke(CaptureTokens.Camera.barText.opacity(0.6), lineWidth: 1) }
+                        .aspectRatio(profile.aspectRatio, contentMode: .fit)
                         .background(CaptureTokens.Camera.barSurface)
                         .clipShape(RoundedRectangle(cornerRadius: CaptureTokens.Radius.card))
+                        .frame(maxWidth: .infinity, maxHeight: heightClass == .compact ? 240 : 480)
                         .accessibilityHidden(true)
                 }
                 if let reservation = flow.task?.value.summary.reservation {
@@ -230,8 +233,6 @@ struct PreflightView: View {
     /// The recorder writes MP4 without sound. The audio track waits for OD-C6.
     private var isSupported: Bool { !recorder.profile.recordsAudio && recorder.profile.containers.contains(.mp4) }
 
-    private var canStart: Bool { canRecord && (seesHands || !isHeadMounted) }
-
     @ViewBuilder
     private var test: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
@@ -279,6 +280,14 @@ struct PreflightView: View {
     }
 }
 
+private extension CaptureProfile {
+    /// Of the video it asks for, whichever way round the numbers are.
+    var aspectRatio: CGFloat {
+        let ratio = CGFloat(max(minWidth, minHeight)) / CGFloat(min(minWidth, minHeight))
+        return orientation == .landscape ? ratio : 1 / ratio
+    }
+}
+
 extension PhoneConditions.Thermal {
     var label: CaptureStringKey {
         switch self {
@@ -286,6 +295,22 @@ extension PhoneConditions.Thermal {
         case .fair: .preflightTemperatureFair
         case .serious: .preflightTemperatureSerious
         case .critical: .preflightTemperatureHigh
+        }
+    }
+}
+
+/// Thirds, with the horizon through the middle.
+private struct HorizonGrid: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            for part in [1.0 / 3, 0.5, 2.0 / 3] {
+                path.move(to: CGPoint(x: rect.minX, y: rect.minY + rect.height * part))
+                path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + rect.height * part))
+            }
+            for part in [1.0 / 3, 2.0 / 3] {
+                path.move(to: CGPoint(x: rect.minX + rect.width * part, y: rect.minY))
+                path.addLine(to: CGPoint(x: rect.minX + rect.width * part, y: rect.maxY))
+            }
         }
     }
 }

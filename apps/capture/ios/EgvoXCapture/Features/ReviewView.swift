@@ -23,7 +23,7 @@ struct ReviewView: View {
         ActionScreen(title: .reviewTitle, onBack: onClose) {
             Text(recording.taskTitle).textStyle(.title).foregroundStyle(palette.textPrimary).accessibilityAddTraits(.isHeader)
             if let staged = recording.staged {
-                SealedPlayer(key: recording.id, durationMS: staged.durationMS, marks: staged.interruptionMarks.map(\.position)) { try await files(recording) }
+                SealedPlayer(key: recording.id, format: staged.format, durationMS: staged.durationMS, marks: staged.interruptionMarks.map(\.position)) { try await files(recording) }
                 HStack(spacing: Space.sm) {
                     Icon(.success)
                     Text(text(.reviewIntegrityOk)).textStyle(.label)
@@ -56,7 +56,10 @@ struct ReviewView: View {
                 }
             }
             Button(text(.reviewKeep), role: .cancel) {}
-        } message: { _ in Text(text(.reviewDiscardBody, text.length(recording.staged?.durationMS ?? 0))) }
+        } message: { _ in
+            // The length of a file that could not be completed is unknown.
+            Text(recording.staged.map { text(.reviewDiscardBody, text.length($0.durationMS)) } ?? text(.reviewIntegrityFailed))
+        }
     }
 
     private func value(_ value: String) -> some View { Text(value).textStyle(.bodyStrong).foregroundStyle(palette.textPrimary) }
@@ -93,6 +96,7 @@ extension StagedRecording {
 /// Plays an encrypted video with a play button and a timeline.
 struct SealedPlayer: View {
     let key: AnyHashable
+    let format: VideoFormat
     let durationMS: Int
     var marks: [Int] = []
     let files: () async throws -> RecordingFiles
@@ -108,9 +112,10 @@ struct SealedPlayer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
             PlayerSurface(player: player)
-                .aspectRatio(16 / 9, contentMode: .fit)
+                .aspectRatio(CGFloat(format.width) / CGFloat(max(1, format.height)), contentMode: .fit)
                 .background(CaptureTokens.Camera.barSurface, in: RoundedRectangle(cornerRadius: CaptureTokens.Radius.card))
                 .clipShape(RoundedRectangle(cornerRadius: CaptureTokens.Radius.card))
+                .frame(maxWidth: .infinity, maxHeight: 480)
                 .accessibilityHidden(true)
             if isDamaged { Notice(kind: .warning, title: nil, message: text(.reviewIntegrityFailed)) }
             GeometryReader { geometry in

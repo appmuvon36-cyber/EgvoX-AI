@@ -28,11 +28,13 @@ struct RecorderView: View {
         }
         .onAppear(perform: open)
         .onDisappear {
+            AppDelegate.turn(to: .portrait)
             recorder?.close()
             recorder = nil
         }
         .onChange(of: scenePhase) { if scenePhase == .background { recorder?.appLeft(isInCall: CXCallObserver().calls.contains { !$0.hasEnded }) } }
         .onChange(of: recorder?.stage) { old, new in
+            if let recorder { AppDelegate.turn(to: recorder.showsCamera ? recorder.profile.orientation : .portrait) }
             if case .finished = new { Task { await model.loadRecordings() } }
             // Announcing a new screen over "Recording started" would cut that off.
             if old != nil, new != .recording { AccessibilityNotification.ScreenChanged().post() }
@@ -54,27 +56,54 @@ struct RecorderView: View {
 struct CountdownView: View {
     let recorder: Recorder
     let end: Date
+    @Environment(\.verticalSizeClass) private var heightClass
     @Environment(LanguageSettings.self) private var text
     @Environment(\.palette) private var palette
 
     var body: some View {
-        ActionScreen(title: .countdownTitle, onBack: nil) {
-            VStack(spacing: Space.lg) {
-                TimelineView(.periodic(from: end.addingTimeInterval(-Double(Recorder.countdownSeconds)), by: 1)) { context in
-                    let left = max(1, Int(end.timeIntervalSince(context.date).rounded(.up)))
-                    // Read from arm's length, so it does not follow the text size.
-                    Text(String(left)).font(.custom("Inter-Bold", fixedSize: 144)).monospacedDigit()
-                        .foregroundStyle(palette.textPrimary)
-                        .minimumScaleFactor(0.5)
+        if heightClass == .compact {
+            HStack(spacing: Space.xl) {
+                number.frame(maxWidth: .infinity)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Space.md) {
+                        SectionTitle(.countdownTitle)
+                        Paragraph(text(.countdownBody))
+                        actions
+                    }
+                    .padding(.vertical, Space.lg)
                 }
-                Paragraph(text(.countdownBody)).multilineTextAlignment(.center)
+                .defaultScrollAnchor(.center)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, Space.xxl)
-        } actions: {
-            Button(text(.preflightStart)) { Task { await recorder.skipCountdown() } }.buttonStyle(.primary)
-            Button(text(.actionCancel)) { recorder.cancelCountdown() }.buttonStyle(.secondary)
+            .padding(.horizontal, Space.lg)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(palette.surfaceBase.ignoresSafeArea())
+        } else {
+            ActionScreen(title: .countdownTitle, onBack: nil) {
+                VStack(spacing: Space.lg) {
+                    number
+                    Paragraph(text(.countdownBody)).multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Space.xxl)
+            } actions: { actions }
         }
+    }
+
+    private var number: some View {
+        TimelineView(.periodic(from: end.addingTimeInterval(-Double(Recorder.countdownSeconds)), by: 1)) { context in
+            let left = max(1, Int(end.timeIntervalSince(context.date).rounded(.up)))
+            // Read from arm's length, so it does not follow the text size.
+            Text(String(left)).font(.custom("Inter-Bold", fixedSize: 144)).monospacedDigit()
+                .foregroundStyle(palette.textPrimary)
+                .minimumScaleFactor(0.5)
+        }
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        Button(text(.preflightStart)) { Task { await recorder.skipCountdown() } }.buttonStyle(.primary)
+        Button(text(.actionCancel)) { recorder.cancelCountdown() }.buttonStyle(.secondary)
     }
 }
 
@@ -84,6 +113,7 @@ struct RecordingView: View {
     @State private var confirmsStop = false
     @Environment(LanguageSettings.self) private var text
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var heightClass
 
     private typealias Colors = CaptureTokens.Camera
 
@@ -130,18 +160,21 @@ struct RecordingView: View {
     }
 
     private var bottom: some View {
-        VStack(spacing: Space.md) {
+        let layout = heightClass == .compact ? AnyLayout(HStackLayout(spacing: Space.lg)) : AnyLayout(VStackLayout(spacing: Space.md))
+        return layout {
             VStack(spacing: Space.xs) {
                 if !isLarge { Text(text(.recordGuidanceOff)) }
                 Text(phone.joined(separator: " · ")).multilineTextAlignment(.center)
             }
             .textStyle(.bodySmall)
             .foregroundStyle(Colors.barTextSecondary)
+            .frame(maxWidth: .infinity)
             StopButton(onStop: stop) { confirmsStop = true }
         }
-        .padding(Space.lg)
+        .padding(.horizontal, Space.lg)
+        .padding(.vertical, heightClass == .compact ? Space.sm : Space.lg)
         .frame(maxWidth: .infinity)
-        .background(Colors.barSurface.opacity(Colors.barOpacity).ignoresSafeArea(edges: .bottom))
+        .background(Colors.barSurface.opacity(Colors.barOpacity).ignoresSafeArea())
     }
 
     /// Battery, temperature and storage.

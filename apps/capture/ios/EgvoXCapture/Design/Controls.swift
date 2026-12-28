@@ -171,6 +171,7 @@ struct ActionScreen<Content: View, Actions: View>: View {
     @ViewBuilder let actions: Actions
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var heightClass
 
     var body: some View {
         VStack(spacing: 0) {
@@ -184,7 +185,8 @@ struct ActionScreen<Content: View, Actions: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if !typeSize.isAccessibilitySize {
-                VStack(spacing: Space.sm) { actions }
+                let layout = heightClass == .compact ? AnyLayout(HStackLayout(spacing: Space.md)) : AnyLayout(VStackLayout(spacing: Space.sm))
+                layout { actions }
                     .padding(.horizontal, Space.lg)
                     .padding(.vertical, Space.md)
                     .frame(maxWidth: .infinity)

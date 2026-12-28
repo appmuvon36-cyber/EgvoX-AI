@@ -60,6 +60,14 @@ final class Recorder {
         self.library = library
     }
 
+    /// The live picture is on screen, or about to return.
+    var showsCamera: Bool {
+        switch stage {
+        case .preparing, .countdown, .recording, .paused, .finalizing: true
+        case .finished, .failed: false
+        }
+    }
+
     // MARK: Preparation
 
     /// Opens the camera once access is given, and follows the state of the phone.

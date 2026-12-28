@@ -56,19 +56,39 @@ struct PlayerSurface: UIViewRepresentable {
     func updateUIView(_ view: Surface, context: Context) { (view.layer as? AVPlayerLayer)?.player = player }
 }
 
-/// The live camera picture. Nothing is saved from it.
+/// The live camera picture, upright on the screen. Nothing is saved from it.
 struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
 
     final class Surface: UIView {
+        private var rotation: AVCaptureDevice.RotationCoordinator?
+        private var observation: NSKeyValueObservation?
+
         override static var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+
+        func show(_ session: AVCaptureSession) {
+            guard let preview = layer as? AVCaptureVideoPreviewLayer else { return }
+            preview.session = session
+            preview.videoGravity = .resizeAspect
+            guard let camera = (session.inputs.first as? AVCaptureDeviceInput)?.device else { return }
+            let rotation = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: preview)
+            self.rotation = rotation
+            turn()
+            observation = rotation.observe(\.videoRotationAngleForHorizonLevelPreview) { [weak self] _, _ in
+                Task { @MainActor in self?.turn() }
+            }
+        }
+
+        private func turn() {
+            guard let angle = rotation?.videoRotationAngleForHorizonLevelPreview,
+                  let connection = (layer as? AVCaptureVideoPreviewLayer)?.connection, connection.isVideoRotationAngleSupported(angle) else { return }
+            connection.videoRotationAngle = angle
+        }
     }
 
     func makeUIView(context: Context) -> Surface {
         let view = Surface()
-        let layer = view.layer as? AVCaptureVideoPreviewLayer
-        layer?.session = session
-        layer?.videoGravity = .resizeAspect
+        view.show(session)
         return view
     }
 

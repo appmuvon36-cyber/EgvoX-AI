@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct EgvoXCaptureApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model = AppModel()
     @State private var language = LanguageSettings()
 
