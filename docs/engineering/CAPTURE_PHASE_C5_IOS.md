@@ -54,10 +54,10 @@ Servers, accounts, recordings and keys in the tests are synthetic and exist only
 
 | Point | State |
 |---|---|
-| Upload to the real API and Supabase Storage, including the discard route | UNVERIFIED. The backend is live, but task bundles answer 503 until the signing key is set |
+| Upload to the real API and Supabase Storage, including the discard route | UNVERIFIED. The backend is live, but no real task has been recorded with this app |
 | Background transfer and background tasks on an iPhone | UNVERIFIED. iOS decides when they run, and the simulator does not show that |
 | File size | The app sets no limit of its own. Supabase Free refuses files above 50 MB |
-| Signed task bundles | No production key exists, so a real task cannot reach the recorder |
+| Signed task bundles | The production public key `cap-202612-01` is bundled since `d416a46`. No bundle signed with it has been opened on a phone yet |
 | Simulator screenshots | Not reviewed: the build session cannot reach GitHub's artifact storage |
 
 ## 6. Owner decisions
@@ -67,4 +67,4 @@ Servers, accounts, recordings and keys in the tests are synthetic and exist only
 
 ## 7. Next
 
-A first real upload once the signing key is set, then C6 iOS: signed model files and detection on the phone.
+A first real recording and upload from an iPhone (needs OD-C2), then C6 iOS: signed model files and detection on the phone.

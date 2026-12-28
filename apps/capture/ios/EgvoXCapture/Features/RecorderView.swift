@@ -152,6 +152,9 @@ struct RecordingView: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(text(.recordStatusA11y, text.length(recorder.durationMS)))
+            .accessibilityAddTraits([.isStaticText, .updatesFrequently])
+            // Easier to find by touch: the row itself is only as high as its text.
+            .contentShape(.accessibility, Rectangle().inset(by: -Space.lg))
             if !isLarge { Spacer(minLength: 0) }
             Text(recorder.durationMS >= recorder.profile.minDurationMS ? text(.recordMinimumReached)
                 : text(.recordTarget, text.clock(recorder.profile.minDurationMS), text.clock(recorder.profile.maxDurationMS)))
