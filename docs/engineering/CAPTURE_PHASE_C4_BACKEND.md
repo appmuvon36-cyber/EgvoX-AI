@@ -37,6 +37,7 @@ Contract changes: `POST /capture/recordings` can also return 409 `slot_already_r
 | pgTAP, 44 files | Passed after one correction in the new test file (18 checks for C4) |
 | Backend pytest | 526 passed, none failed (6 for C4: parallel registration, parallel event batches, refusals, foreign access) |
 | ruff, migration validation | Passed |
+| GitHub EgvoX CI, run 52216298528 on `b325024` (contains C4) | All jobs green |
 
 ## 4. Security notes
 
