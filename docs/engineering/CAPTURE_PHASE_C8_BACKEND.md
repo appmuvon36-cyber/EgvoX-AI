@@ -4,7 +4,9 @@ Scope: FR-C-60 (frames, normalized copy and per-frame signals; idempotent and re
 (`backend/domains/capture/analysis.py`) belongs to the engine thread; this report covers the queue, storage, purge and the worker process.
 
 - Dependencies: C5 uploads and the media queue.
-- Owner approval needed: the C8 migration, the next API deploy and **a new Railway service**. Nothing of C8 runs in production yet.
+- Production since 2026-12-28 14:27 UTC: the owner ran the migration (compared with the tested database, equal), and egvox-api runs `3182a7d` with it. The start log
+  shows no error, `/health` answers 200 and the media worker is connected.
+- Not in production: the analysis worker. The owner chose to create its Railway service later, so recordings wait and are analysed once it exists.
 
 ## 1. Python or Rust
 
@@ -78,4 +80,4 @@ The recording state does not change. C10 will use the result as evidence.
 
 ## 7. Next
 
-Run the migration, deploy egvox-api, then create the service with its own login. C9 needs OD-C4 (host for the models).
+Create the analysis service with its own login when the owner approves it. C9 needs OD-C4 (host for the models).
