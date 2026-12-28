@@ -16,6 +16,7 @@ import ai.egvox.capture.ui.components.ScreenWithActions
 import ai.egvox.capture.ui.prepare.MountingTutorial
 import ai.egvox.capture.ui.prepare.PrepareScreen
 import ai.egvox.capture.ui.production.ProductionScreen
+import ai.egvox.capture.ui.production.RecordingDetailScreen
 import ai.egvox.capture.ui.tasks.ActiveTask
 import ai.egvox.capture.ui.tasks.ListProblem
 import ai.egvox.capture.ui.tasks.TaskDetailScreen
@@ -80,6 +81,7 @@ private const val TUTORIAL = "mounting-tutorial"
 /** In-app routes only; the app opens no link from outside (SEC-APP-10). */
 private const val TASK = "task/{id}"
 private const val PREPARE = "prepare/{id}"
+private const val RECORDING = "recording/{id}"
 
 @Composable
 fun Shell(container: AppContainer, account: AccountScope, email: String) {
@@ -104,7 +106,8 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
             composable(Tab.HOME.route) {
                 HomeScreen(account.home, email, device, container::registerDevice, { navigation.navigate(ACCOUNT) }, inset,
                     account.taskList, { navigation.navigate("task/$it") }, { navigation.navigate("prepare/$it") },
-                    recorder.recordings, account.uploads, account.justSignedIn, { navigation.openTab(Tab.PRODUCTION) })
+                    recorder.recordings, account.uploads, account.justSignedIn, { navigation.openTab(Tab.PRODUCTION) },
+                    { navigation.navigate("recording/$it") })
             }
             composable(Tab.TASKS.route) {
                 TasksScreen(account.taskList, { navigation.navigate("task/$it") }, inset)
@@ -136,9 +139,17 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
                     modifier = inset,
                 )
             }
+            composable(RECORDING) { entry ->
+                RecordingDetailScreen(
+                    account.recording(entry.arguments?.getString("id").orEmpty()),
+                    onBack = navigation::popBackStack,
+                    onPrepare = { navigation.navigate("prepare/$it") },
+                    modifier = inset,
+                )
+            }
             composable(TUTORIAL) { MountingTutorial(navigation::popBackStack, navigation::popBackStack, inset) }
             composable(Tab.PRODUCTION.route) {
-                ProductionScreen(account.uploads, account.recorder, { navigation.navigate("prepare/$it") }, inset)
+                ProductionScreen(account.uploads, account.recorder, { navigation.navigate("prepare/$it") }, { navigation.navigate("recording/$it") }, inset)
             }
             // This section gets its API in C11. Until then the app cannot know whether data exists.
             composable(Tab.EARNINGS.route) {

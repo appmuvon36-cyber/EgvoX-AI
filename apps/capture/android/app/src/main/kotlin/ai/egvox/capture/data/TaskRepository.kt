@@ -1,6 +1,5 @@
 package ai.egvox.capture.data
 
-import ai.egvox.capture.core.net.wireJson
 import ai.egvox.capture.core.task.BundleRefusedException
 import ai.egvox.capture.core.task.LegalDocument
 import ai.egvox.capture.core.task.LegalReference
@@ -14,10 +13,7 @@ import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
-
-data class Saved<T>(val value: T, val at: Instant)
 
 /**
  * Tasks with an encrypted offline copy. The copy is for reading only: every decision is asked from the server, and a
@@ -36,7 +32,8 @@ class TaskRepository(
     suspend fun refreshList() {
         val tasks = api.list()
         save(LIST, LIST_SERIALIZER, tasks)
-        documents.deleteExcept(listOf(LIST) + tasks.flatMap { listOf(taskName(it.id), bundleName(it.id)) })
+        documents.deleteOthers(TASK, tasks.map { taskName(it.id) })
+        documents.deleteOthers(BUNDLE, tasks.map { bundleName(it.id) })
     }
 
     suspend fun refreshTask(id: String): Task = api.detail(id).also { save(taskName(id), Task.serializer(), it) }
@@ -76,19 +73,14 @@ class TaskRepository(
     }
 
     private suspend fun <T> save(name: String, serializer: KSerializer<T>, value: T) =
-        documents.save(CachedDocument(name, wireJson.encodeToString(serializer, value), now().toEpochMilli()))
-
-    /** A copy written by another app version may not be readable; it is then simply not there. */
-    private fun <T> CachedDocument.read(serializer: KSerializer<T>): Saved<T>? = try {
-        Saved(wireJson.decodeFromString(serializer, json), Instant.ofEpochMilli(savedAtEpochMillis))
-    } catch (_: SerializationException) {
-        null
-    }
+        documents.save(name, serializer, value, now())
 
     private companion object {
         const val LIST = "tasks"
         val LIST_SERIALIZER = ListSerializer(TaskSummary.serializer())
-        fun taskName(id: String) = "task:$id"
-        fun bundleName(id: String) = "bundle:$id"
+        const val TASK = "task:"
+        const val BUNDLE = "bundle:"
+        fun taskName(id: String) = TASK + id
+        fun bundleName(id: String) = BUNDLE + id
     }
 }

@@ -116,7 +116,7 @@ private fun Refused(log: RecordingLog, uploads: Uploads, recorder: Recorder) {
     // Trying again may not help with these, so the badge does not promise it.
     if (ended || late || damaged && registered != null) {
         UnsendableBadge()
-    } else if (damaged || problem.code == "slot_already_recorded" || problem.code == "task_not_eligible") {
+    } else if (damaged || problem.code == "slot_already_recorded" || problem.code == "other_slot_open" || problem.code == "task_not_eligible") {
         UnsentBadge()
     } else {
         StatusBadge(stringResource(R.string.upload_state_retry), CaptureTheme.colors.warning, CaptureIcons.Alert)

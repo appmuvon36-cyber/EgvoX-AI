@@ -14,6 +14,7 @@ import ai.egvox.capture.core.upload.TusClient
 import ai.egvox.capture.core.upload.mismatch
 import ai.egvox.capture.core.upload.retry
 import ai.egvox.capture.core.upload.send
+import ai.egvox.capture.data.RecordingRepository
 import ai.egvox.capture.record.Recorder
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -52,6 +53,7 @@ class Uploads(
     private val currentReservation: suspend (taskId: String) -> String?,
     /** The reservation of a task as it was last seen, also without a network. */
     private val savedReservation: (taskId: String) -> Flow<Reservation?>,
+    private val recordings: RecordingRepository,
 ) {
     data class State(
         /** Bytes of the recording being sent that have left the phone. */
@@ -60,7 +62,7 @@ class Uploads(
         val overMobile: Boolean = false,
         /** Recordings were already on their way when this account was opened. */
         val foundPending: Boolean = false,
-        /** Null until the server has answered once. */
+        /** As it was last seen, also without a network. Null until the server has answered once. */
         val history: List<ServerRecording>? = null,
         val refreshing: Boolean = false,
         val error: ApiException? = null,
@@ -81,6 +83,10 @@ class Uploads(
         mutableState.update { it.copy(foundPending = found) }
         schedule()
         while (true) pass()
+    }
+
+    init {
+        scope.launch { recordings.list.collect { list -> mutableState.update { it.copy(history = list) } } }
     }
 
     // Commands from the screens
@@ -169,8 +175,8 @@ class Uploads(
         mutableState.update { it.copy(refreshing = true) }
         scope.launch {
             try {
-                val history = api.list()
-                mutableState.update { it.copy(history = history, error = null) }
+                recordings.refreshList()
+                mutableState.update { it.copy(error = null) }
             } catch (e: ApiException) {
                 mutableState.update { it.copy(error = e) }
             } finally {

@@ -16,6 +16,7 @@ import ai.egvox.capture.core.model.ModelDevice
 import ai.egvox.capture.core.model.ModelStore
 import ai.egvox.capture.core.model.Models
 import ai.egvox.capture.core.net.ApiClient
+import ai.egvox.capture.core.qa.QaApi
 import ai.egvox.capture.core.signing.SignedArtifactVerifier
 import ai.egvox.capture.core.task.CaptureHardware
 import ai.egvox.capture.core.task.PhoneReadings
@@ -25,10 +26,12 @@ import ai.egvox.capture.core.upload.RecordingApi
 import ai.egvox.capture.core.upload.TusClient
 import ai.egvox.capture.data.AccountRepository
 import ai.egvox.capture.data.CaptureDatabase
+import ai.egvox.capture.data.RecordingRepository
 import ai.egvox.capture.data.TaskRepository
 import ai.egvox.capture.detect.Detection
 import ai.egvox.capture.record.Recorder
 import ai.egvox.capture.record.VoiceSettings
+import ai.egvox.capture.ui.production.RecordingModel
 import ai.egvox.capture.ui.shell.HomeModel
 import ai.egvox.capture.ui.tasks.TaskModel
 import ai.egvox.capture.ui.tasks.TasksModel
@@ -57,6 +60,7 @@ class AccountScope(
     val userId: String,
     accounts: AccountRepository,
     private val tasks: TaskRepository,
+    private val recordings: RecordingRepository,
     private val platform: Platform,
     private val device: StateFlow<DeviceState>,
     private val work: CoroutineScope,
@@ -73,6 +77,12 @@ class AccountScope(
 
     fun task(id: String): TaskModel = openTasks.getOrPut(id) {
         TaskModel(id, tasks, platform.hardware, device, work, taskList::refresh, detection::prepare)
+    }
+
+    private val openRecordings = ConcurrentHashMap<String, RecordingModel>()
+
+    fun recording(id: String): RecordingModel = openRecordings.getOrPut(id) {
+        RecordingModel(id, recordings, tasks, work, uploads::refresh)
     }
 
     internal suspend fun close() {
@@ -135,6 +145,7 @@ class AppContainer(
     private val deviceSession = DeviceSession(devices)
     private val taskApi = TaskApi(api, deviceSession) { AppLanguage.current().tag }
     private val recordingApi = RecordingApi(api, deviceSession)
+    private val qaApi = QaApi(api, deviceSession)
     private val storage = TusClient(http, config.supabaseUrl, io)
     private val bundles = TaskBundleVerifier(SignedArtifactVerifier(signingKeys))
 
@@ -189,15 +200,17 @@ class AppContainer(
         val work = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
         val recorder = platform.openRecorder(userId, work, io)
         val tasks = TaskRepository(taskApi, database.cachedDocuments(), bundles)
+        val recordings = RecordingRepository(recordingApi, qaApi, database.cachedDocuments())
         val uploads = Uploads(
             recorder, recordingApi, storage, platform, work, io,
             currentReservation = { taskId -> taskApi.detail(taskId).reservation?.takeIf { it.holdsSlot(Instant.now()) }?.id },
             savedReservation = { taskId -> tasks.task(taskId).map { it?.value?.reservation } },
+            recordings = recordings,
         )
         val models = withContext(io) { Models(api, deviceSession, http, config.supabaseUrl, platform.modelStore, platform.modelDevice, io) }
         val detection = Detection(models, recorder, platform, work)
         mutableAccount.value = AccountScope(
-            userId, accounts, tasks,
+            userId, accounts, tasks, recordings,
             platform, devices.state, work, database, recorder, uploads, detection, signedOutBefore,
         )
         detection.sync()

@@ -35,6 +35,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -82,8 +83,10 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
     private fun text(id: Int, vararg arguments: Any) =
         ApplicationProvider.getApplicationContext<Application>().getString(id, *arguments)
 
-    private fun waitFor(id: Int) =
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText(text(id))).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitFor(id: Int) = waitFor(text(id))
+
+    private fun waitFor(text: String) =
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
     private fun draw(screen: String, node: SemanticsNodeInteraction = compose.onRoot()) {
         val file = File("build/screens/$name-$screen.png").apply { parentFile!!.mkdirs() }
@@ -480,6 +483,96 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         waitFor(R.string.review_discard_title)
         compose.onNodeWithText(text(R.string.upload_discard_body, formatLength(128_000))).assertExists()
         draw("50-give-up-dialog", compose.onNode(isDialog()))
+    }
+
+    private fun openRecordingDetail(qa: FakeQa) {
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(qa.title(qa.first)))
+        compose.onNodeWithText(qa.title(qa.first)).performClick()
+        waitFor(R.string.production_step_validation)
+        compose.waitForIdle()
+    }
+
+    private fun reopenDetail(qa: FakeQa) {
+        compose.onNodeWithContentDescription(text(R.string.action_back)).performScrollTo().performClick()
+        openRecordingDetail(qa)
+    }
+
+    private fun tapLast(id: Int) {
+        val button = compose.onAllNodes(hasText(text(id))).onLast()
+        compose.waitUntil(10_000) { runCatching { button.assertIsEnabled() }.isSuccess }
+        if (runCatching { button.assertIsDisplayed() }.isFailure) button.performScrollTo()
+        button.assertIsDisplayed().performClick()
+    }
+
+    @Test
+    fun `human QA from sending to the result`() {
+        val qa = FakeQa(backend)
+        qa.milestones = listOf("k1" to "Synthetic milestone", "k2" to "Another synthetic milestone")
+        signIn()
+        waitFor(R.string.device_registered)
+        openTab(R.string.nav_production)
+        waitFor(R.string.production_segment_status)
+        compose.onNodeWithText(text(R.string.production_segment_status)).performClick()
+        waitFor(qa.title(qa.first))
+        draw("54-status-list")
+        openRecordingDetail(qa)
+        draw("55-ready")
+        tapLast(R.string.production_submit_action)
+        waitFor(R.string.production_submit_select)
+        draw("56-submit")
+        compose.onNodeWithText("1. Synthetic milestone").performScrollTo().performClick()
+        draw("57-submit-end")
+        tapLast(R.string.production_submit_action)
+        waitFor(R.string.production_withdraw_action)
+        draw("58-in-qa")
+        tapLast(R.string.production_withdraw_action)
+        waitFor(R.string.production_withdraw_title)
+        draw("59-withdraw-dialog", compose.onNode(isDialog()))
+        compose.onNodeWithText(text(R.string.production_withdraw_keep)).performClick()
+
+        qa.decide("rework")
+        qa.recordAgainUntil = Instant.parse("2027-01-05T03:00:00Z")
+        reopenDetail(qa)
+        waitFor(R.string.production_reason_unknown)
+        draw("60-revision")
+        compose.onNodeWithText(text(R.string.production_dispute)).performScrollTo()
+        draw("61-revision-end")
+        tapLast(R.string.production_dispute)
+        waitFor(R.string.production_dispute_claim)
+        draw("62-dispute")
+        compose.onNodeWithContentDescription(text(R.string.action_back)).performScrollTo().performClick()
+        qa.recordAgainUntil = null
+        qa.decide("rejected")
+        qa.dispute = qa.disputed("evidence_requested")
+        reopenDetail(qa)
+        waitFor(R.string.production_dispute_reply)
+        draw("63-rejected")
+        compose.onNodeWithText(text(R.string.production_dispute_reply)).performScrollTo()
+        draw("64-rejected-end")
+        qa.dispute = "null"
+        qa.decide("accepted")
+        reopenDetail(qa)
+        waitFor(R.string.production_result_accepted)
+        draw("65-accepted")
+        compose.onNodeWithContentDescription(text(R.string.action_back)).performScrollTo().performClick()
+        openTab(R.string.nav_home)
+        waitFor(R.string.home_latest_qa)
+        compose.onNodeWithText(qa.title(qa.first)).performScrollTo()
+        draw("66-home-results")
+    }
+
+    @Test
+    fun `a replacement that has to wait for another slot`() {
+        FakeUploads(backend).refusals += 409 to """"code":"other_slot_open""""
+        platform.staged("user-a", FakeTasks.ID) { it.send("res") }
+        signIn()
+        waitFor(R.string.device_registered)
+        openTab(R.string.nav_production)
+        waitFor(R.string.error_other_slot_open)
+        compose.onNodeWithText(text(R.string.upload_state_unsent)).assertExists()
+        compose.onNodeWithText(text(R.string.upload_state_retry)).assertDoesNotExist()
+        for (id in listOf(R.string.upload_retry, R.string.review_discard_action)) scrollTo(id)
+        draw("67-other-slot")
     }
 
     @Test

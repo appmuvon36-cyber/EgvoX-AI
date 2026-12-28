@@ -41,6 +41,11 @@ class FakeUploads(backend: FakeBackend) {
 
     /** Storage that takes the first chunk of the video and then no more. */
     @Volatile var stalled = false
+
+    /** What C10 adds to a recording in the list, and the answer to its detail. */
+    var taskId = "task"
+    @Volatile var extras: (Recording) -> String = { "" }
+    @Volatile var detail: (Recording) -> Pair<Int, String> = { 404 to "{}" }
     private val sessions = linkedMapOf<String, String>()
     private val files = linkedMapOf<String, Pair<Long, Long>>()
 
@@ -92,6 +97,7 @@ class FakeUploads(backend: FakeBackend) {
                     "endpoint":"https://auth.example.com/storage/v1/upload/resumable/sign","headers":{"x-signature":"token"},
                     "metadata":{"objectName":"$kind"},"chunk_size":$CHUNK}}"""
             }
+            recording?.id -> detail(recording!!)
             else -> {
                 val kind = body!!["upload_session_id"]!!.jsonPrimitive.content.substringBefore('-')
                 recording!!.state = if (kind == "video") "UPLOADED" else "UPLOADING"
@@ -112,9 +118,9 @@ class FakeUploads(backend: FakeBackend) {
         if (recording.verified) recording.state = "SERVER_REGISTERED"
     }
 
-    private fun json(it: Recording) = """{"id":"${it.id}","client_recording_id":${it.body["client_recording_id"]},"task_id":"task",
+    fun json(it: Recording) = """{"id":"${it.id}","client_recording_id":${it.body["client_recording_id"]},"task_id":"$taskId",
         "state":"${it.state}","sha256_verified":${it.verified},"pending_uploads":[${it.pending.joinToString(",") { name -> "\"$name\"" }}],
-        "last_event_seq":${it.events},"created_at":"2026-12-27T08:30:00.000Z"}"""
+        "last_event_seq":${it.events}${extras(it)},"created_at":"2026-12-27T08:30:00.000Z"}"""
 
     private fun storage(chain: Interceptor.Chain, path: String): Response {
         val request = chain.request()

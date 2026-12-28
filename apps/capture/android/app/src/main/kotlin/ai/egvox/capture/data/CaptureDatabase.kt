@@ -47,8 +47,9 @@ interface CachedDocumentDao {
     @Query("DELETE FROM cached_document WHERE name = :name")
     suspend fun delete(name: String)
 
-    @Query("DELETE FROM cached_document WHERE name NOT IN (:names)")
-    suspend fun deleteExcept(names: List<String>)
+    /** Of the documents whose name begins with [prefix], keeps only [names]. */
+    @Query("DELETE FROM cached_document WHERE substr(name, 1, length(:prefix)) = :prefix AND name NOT IN (:names)")
+    suspend fun deleteOthers(prefix: String, names: List<String>)
 }
 
 @Database(

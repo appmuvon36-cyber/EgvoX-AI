@@ -7,6 +7,7 @@ import ai.egvox.capture.record.VoiceSettings
 import ai.egvox.capture.ui.WebLinks
 import ai.egvox.capture.ui.components.BackHeader
 import ai.egvox.capture.ui.components.CaptureCard
+import ai.egvox.capture.ui.components.ChoiceRow
 import ai.egvox.capture.ui.components.ConfirmDialog
 import ai.egvox.capture.ui.components.LabelledRow
 import ai.egvox.capture.ui.components.PrimaryButton
@@ -26,14 +27,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -184,21 +183,6 @@ private fun StorageCard(recordings: List<RecordingLog>, usedBytes: () -> Long) {
         LabelledRow(stringResource(R.string.settings_storage)) {
             used?.let { Text(stringResource(R.string.settings_storage_used, formatBytes(it))) }
         }
-    }
-}
-
-@Composable
-private fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = EgvoxTokens.Size.TouchTarget),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

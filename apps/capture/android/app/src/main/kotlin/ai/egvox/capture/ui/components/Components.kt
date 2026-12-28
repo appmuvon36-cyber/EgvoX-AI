@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -33,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -97,6 +100,21 @@ fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
     ) {
         Checkbox(checked, onCheckedChange = null)
+        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    }
+}
+
+/** One of several choices, inside a [selectableGroup]. */
+@Composable
+fun ChoiceRow(text: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .selectable(selected, role = Role.RadioButton, onClick = onSelect)
+            .heightIn(min = EgvoxTokens.Size.TouchTarget),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
+    ) {
+        RadioButton(selected, onClick = null)
         Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
     }
 }
@@ -229,6 +247,7 @@ private val KNOWN_REFUSALS = mapOf(
     "rights_gate_incomplete" to R.string.error_rights_gate_incomplete,
     "capture_acknowledgement_required" to R.string.error_capture_acknowledgement_required,
     "consent_outdated" to R.string.error_consent_outdated,
+    "other_slot_open" to R.string.error_other_slot_open,
     "slot_already_recorded" to R.string.error_slot_already_recorded,
     "checksum_mismatch" to R.string.error_checksum_mismatch,
     "recording_not_discardable" to R.string.error_recording_not_discardable,

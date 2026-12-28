@@ -26,6 +26,12 @@ data class ServerRecording(
     @SerialName("pending_uploads") val pendingUploads: List<String> = emptyList(),
     @SerialName("last_event_seq") val lastEventSeq: Int = 0,
     @SerialName("created_at") val createdAt: String,
+    @SerialName("updated_at") val updatedAt: String = createdAt,
+    @SerialName("media_file_id") val mediaFileId: String? = null,
+    // The next three arrive with C10. A server before that leaves them out.
+    @SerialName("task_title") val taskTitle: String? = null,
+    @SerialName("work_order_id") val workOrderId: String? = null,
+    @SerialName("can_submit") val canSubmit: Boolean = false,
 )
 
 @Serializable

@@ -55,6 +55,8 @@ class FakeBackend : Interceptor {
     val dynamic = ConcurrentHashMap<String, () -> Pair<Int, String>>()
     val requests = CopyOnWriteArrayList<String>()
     val bodies = ConcurrentHashMap<String, String>()
+    /** The Idempotency-Key of every command, in order. */
+    val keys = ConcurrentHashMap<String, CopyOnWriteArrayList<String?>>()
     @Volatile var offline = false
     @Volatile var uploads: FakeUploads? = null
 
@@ -87,6 +89,7 @@ class FakeBackend : Interceptor {
         if (offline) throw IOException("offline")
         uploads?.answer(chain)?.let { return it }
         request.body?.let { bodies[key] = Buffer().also(it::writeTo).readUtf8() }
+        keys.getOrPut(key) { CopyOnWriteArrayList() } += request.header("Idempotency-Key")
         val (status, body) = dynamic[key]?.invoke() ?: replies[key] ?: (404 to "{}")
         return Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status).message("test")
             .body(body.toResponseBody("application/json".toMediaType())).build()

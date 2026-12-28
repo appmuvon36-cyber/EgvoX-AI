@@ -13,6 +13,7 @@ import ai.egvox.capture.ui.components.ProgressRow
 import ai.egvox.capture.ui.components.SecondaryButton
 import ai.egvox.capture.ui.components.StatusBadge
 import ai.egvox.capture.ui.formatInstant
+import ai.egvox.capture.ui.production.ArrivedCard
 import ai.egvox.capture.ui.tasks.ActiveTask
 import ai.egvox.capture.ui.tasks.EmptyTasks
 import ai.egvox.capture.ui.tasks.ListProblem
@@ -72,10 +73,14 @@ fun HomeScreen(
     uploads: Uploads,
     justSignedIn: Boolean,
     onUploads: () -> Unit,
+    onRecording: (String) -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val taskState by tasks.state.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { tasks.refresh() }
+    LaunchedEffect(Unit) {
+        tasks.refresh()
+        uploads.refresh()
+    }
     val now by rememberNow()
     val snapshot = state.snapshot
     Column(
@@ -108,6 +113,7 @@ fun HomeScreen(
             EmptyTasks()
         }
         UploadsCard(recordings, uploads, justSignedIn && device is DeviceState.Registered, onUploads)
+        LatestDecisions(uploads, onRecording)
         DeviceCard(device, onRegisterDevice)
         if (snapshot != null) VerificationCard(statusOf(snapshot.verification))
     }
@@ -151,6 +157,24 @@ private fun UploadsCard(recordings: List<RecordingLog>, uploads: Uploads, restor
         SecondaryButton(stringResource(R.string.signout_open_uploads), onOpen)
     }
 }
+
+/** The newest results of human QA. Nothing is shown before there is one. */
+@Composable
+private fun LatestDecisions(uploads: Uploads, onOpen: (String) -> Unit) {
+    val state by uploads.state.collectAsStateWithLifecycle()
+    // UTC times of one format sort as text.
+    val decided = state.history.orEmpty().filter { it.state in DECIDED }.sortedByDescending { it.updatedAt }.take(LATEST)
+    if (decided.isEmpty()) return
+    Text(
+        stringResource(R.string.home_latest_qa),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.semantics { heading() },
+    )
+    for (recording in decided) ArrivedCard(recording) { onOpen(recording.id) }
+}
+
+private val DECIDED = setOf("ACCEPTED", "REVISION_REQUIRED", "REJECTED")
+private const val LATEST = 3
 
 /** An older app version may read a snapshot written by a newer one. */
 private fun statusOf(name: String) =
