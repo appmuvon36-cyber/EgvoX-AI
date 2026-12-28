@@ -405,6 +405,66 @@ final class ContributorFlowTests: XCTestCase {
         signOut()
     }
 
+    private func startRecording() {
+        check("Both hands are in view")
+        tap("Start recording")
+        see("Recording starts in")
+        tap("Start recording")
+        XCTAssertTrue(app.buttons["record.stop"].waitForExistence(timeout: 10), String(app.debugDescription.prefix(6000)))
+    }
+
+    private func discardReviewed() {
+        tap("Discard recording")
+        app.alerts.buttons["Discard recording"].tap()
+        XCTAssertTrue(app.buttons["Open profile and settings"].waitForExistence(timeout: 2) || app.buttons["Back"].waitForExistence(timeout: 10))
+        if app.buttons["Back"].exists { app.buttons["Back"].tap() }
+        signOut()
+    }
+
+    func testCameraScreensAccessibilityAudit() throws {
+        server.reply("GET /api/v1/capture/tasks", 200, TaskFixture.list(reservation: "HELD"))
+        server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(reservation: "HELD", accepted: true))
+        signIn()
+        see("Under review")
+        openRecorder()
+        var findings = try audit("preparation")
+        startRecording()
+        findings += try audit("recording")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        see("Recording paused")
+        findings += try audit("paused")
+        tap("Finish and review")
+        XCTAssertTrue(app.staticTexts["Video file is complete"].waitForExistence(timeout: 30))
+        findings += try audit("review")
+        discardReviewed()
+        XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
+    }
+
+    func testCameraScreensDarkModeAndLargeText() throws {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launch()
+        server.reply("GET /api/v1/capture/tasks", 200, TaskFixture.list(reservation: "HELD"))
+        server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(reservation: "HELD", accepted: true))
+        signIn()
+        see("Under review")
+        openRecorder()
+        capture("50-preparation-dark-large")
+        startRecording()
+        capture("51-recording-dark-large")
+        XCTAssertTrue(app.buttons["record.stop"].isHittable)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(app.buttons["record.stop"].frame), "\(app.buttons["record.stop"].frame)")
+        app.buttons["record.stop"].tap()
+        app.alerts.buttons["Stop now"].tap()
+        XCTAssertTrue(app.staticTexts["Video file is complete"].waitForExistence(timeout: 30), String(app.debugDescription.prefix(6000)))
+        capture("52-review-dark-large")
+        discardReviewed()
+    }
+
     /// Screenshots for design review, and proof that the main actions stay reachable at a large text size.
     func testDarkModeAndLargeText() throws {
         XCUIDevice.shared.appearance = .dark
