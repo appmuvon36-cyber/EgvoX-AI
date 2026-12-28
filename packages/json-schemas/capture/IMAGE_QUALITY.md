@@ -11,6 +11,8 @@ Checks run at `sample_hz` on frames of the recording. All arithmetic is on 64-bi
 ## 2. Luma: `too_dark` and `too_bright`
 
 - Input is the 8-bit SDR luma plane of the frame. Any other format makes both checks unavailable.
+- The plane is the analysis copy of the frame: the whole field of view of the recorded video, long side 640 pixels or the nearest size that
+  the camera offers. Limits are measured on copies of this size, not on the full video, because scaling smooths small dark or bright spots.
 - Count the pixels whose x and y are divisible by 4, in the visible part of the plane. Skip row padding.
 - Video-range luma is converted first: `(min(max(y - 16, 0), 219) × 255 + 109) div 219`. Full-range luma is used as it is.
 - `too_dark` is bad when `1000 × (pixels with luma ≤ luma_max) ≥ pixels_permille × counted`.
