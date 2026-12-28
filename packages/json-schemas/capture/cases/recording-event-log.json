@@ -187,5 +187,114 @@
     "expect": {
       "semantic": "offset_order"
     }
+  },
+  {
+    "name": "hands cut off",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/events/-",
+        "value": {
+          "seq": 8,
+          "type": "hands_missing",
+          "offset_ms": 12000,
+          "at": "2026-01-01T00:00:12.000Z",
+          "data": {
+            "requirement": "framed",
+            "cause": "lost",
+            "model_version_id": "00000000-0000-4000-8000-000000000005"
+          }
+        }
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "hands back",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/events/-",
+        "value": {
+          "seq": 8,
+          "type": "hands_recovered",
+          "offset_ms": 12000,
+          "at": "2026-01-01T00:00:12.000Z",
+          "data": {
+            "requirement": "visible",
+            "missing_ms": 1,
+            "model_version_id": "00000000-0000-4000-8000-000000000005"
+          }
+        }
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "hands without the requirement",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/events/-",
+        "value": {
+          "seq": 8,
+          "type": "hands_missing",
+          "offset_ms": 12000,
+          "at": "2026-01-01T00:00:12.000Z",
+          "data": {
+            "cause": "lost",
+            "model_version_id": "00000000-0000-4000-8000-000000000005"
+          }
+        }
+      }
+    ],
+    "expect": {
+      "keyword": "required",
+      "path": "/events/7/data"
+    }
+  },
+  {
+    "name": "model of a signed bundle",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/events/-",
+        "value": {
+          "seq": 8,
+          "type": "model_activated",
+          "offset_ms": 12000,
+          "at": "2026-01-01T00:00:12.000Z",
+          "data": {
+            "model_version_id": "00000000-0000-4000-8000-000000000005",
+            "bundle_version_id": "00000000-0000-4000-8000-000000000005",
+            "accelerator": "cpu"
+          }
+        }
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "model without its bundle",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/events/-",
+        "value": {
+          "seq": 8,
+          "type": "model_activated",
+          "offset_ms": 12000,
+          "at": "2026-01-01T00:00:12.000Z",
+          "data": {
+            "model_version_id": "00000000-0000-4000-8000-000000000005",
+            "accelerator": "cpu"
+          }
+        }
+      }
+    ],
+    "expect": {
+      "keyword": "required",
+      "path": "/events/7/data"
+    }
   }
 ]

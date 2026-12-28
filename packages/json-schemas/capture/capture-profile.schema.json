@@ -239,6 +239,20 @@
               }
             }
           }
+        },
+        "max_result_gap_ms": {
+          "$ref": "common.schema.json#/$defs/positiveIntOrUnset",
+          "description": "A longer interval between two results counts as an outage, not as absence. Required when detection is enabled."
+        },
+        "hands": {
+          "if": {
+            "type": "null"
+          },
+          "then": true,
+          "else": {
+            "$ref": "#/$defs/hands"
+          },
+          "description": "Hand requirement. Left out or null: this task has none. MODEL_BUNDLE.md section 7."
         }
       },
       "description": "Advisory only; never decides acceptance.",
@@ -261,7 +275,6 @@
             "$ref": "common.schema.json#/$defs/positiveInt"
           },
           "required_objects": {
-            "minItems": 1,
             "items": {
               "properties": {
                 "grace_ms": {
@@ -277,6 +290,72 @@
                   "$ref": "common.schema.json#/$defs/permille"
                 }
               }
+            }
+          },
+          "max_result_gap_ms": {
+            "$ref": "common.schema.json#/$defs/positiveInt"
+          }
+        },
+        "required": [
+          "max_result_gap_ms"
+        ],
+        "if": {
+          "properties": {
+            "hands": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "hands"
+          ]
+        },
+        "then": {
+          "properties": {
+            "hands": {
+              "properties": {
+                "min_confidence_permille": {
+                  "$ref": "common.schema.json#/$defs/permille"
+                },
+                "edge_margin_permille": {
+                  "$ref": "common.schema.json#/$defs/permille"
+                },
+                "near_edge_margin_permille": {
+                  "$ref": "common.schema.json#/$defs/permille"
+                },
+                "visible": {
+                  "properties": {
+                    "grace_ms": {
+                      "$ref": "common.schema.json#/$defs/positiveInt"
+                    },
+                    "missing_threshold_ms": {
+                      "$ref": "common.schema.json#/$defs/positiveInt"
+                    },
+                    "recovery_ms": {
+                      "$ref": "common.schema.json#/$defs/positiveInt"
+                    }
+                  }
+                },
+                "framed": {
+                  "properties": {
+                    "grace_ms": {
+                      "$ref": "common.schema.json#/$defs/positiveInt"
+                    },
+                    "missing_threshold_ms": {
+                      "$ref": "common.schema.json#/$defs/positiveInt"
+                    },
+                    "recovery_ms": {
+                      "$ref": "common.schema.json#/$defs/positiveInt"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "required_objects": {
+              "minItems": 1
             }
           }
         }
@@ -377,6 +456,80 @@
         "chunk_bytes": {
           "description": "Fixed by Supabase Storage TUS (backend/domains/media/storage.py TUS_CHUNK_SIZE).",
           "const": 6291456
+        }
+      }
+    }
+  },
+  "$defs": {
+    "hands": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min_hands",
+        "min_confidence_permille",
+        "edge_margin_permille",
+        "near_edge_margin_permille",
+        "visible",
+        "framed"
+      ],
+      "properties": {
+        "min_hands": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "min_confidence_permille": {
+          "$ref": "common.schema.json#/$defs/permilleOrUnset"
+        },
+        "edge_margin_permille": {
+          "$ref": "common.schema.json#/$defs/permilleOrUnset",
+          "description": "Distance to the edge of the recorded video, in thousandths of its width or height."
+        },
+        "near_edge_margin_permille": {
+          "$ref": "common.schema.json#/$defs/permilleOrUnset",
+          "description": "Larger than edge_margin_permille. Visual cue only."
+        },
+        "visible": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "grace_ms",
+            "missing_threshold_ms",
+            "recovery_ms"
+          ],
+          "properties": {
+            "grace_ms": {
+              "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+            },
+            "missing_threshold_ms": {
+              "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+            },
+            "recovery_ms": {
+              "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+            }
+          },
+          "description": "At least min_hands hands are detected."
+        },
+        "framed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "grace_ms",
+            "missing_threshold_ms",
+            "recovery_ms"
+          ],
+          "properties": {
+            "grace_ms": {
+              "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+            },
+            "missing_threshold_ms": {
+              "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+            },
+            "recovery_ms": {
+              "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+            }
+          },
+          "description": "At least min_hands hands are detected and clear of the edge."
         }
       }
     }

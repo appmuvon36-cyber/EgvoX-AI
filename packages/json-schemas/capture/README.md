@@ -18,7 +18,7 @@
   `expect` is `null` for valid, `{keyword, path}` for the schema rule that must fail, or `{semantic}` for a rule from
   `semantic_issues()`.
 - `test-vectors/signing.json`: canonical JSON and signature vectors for Python, Kotlin, Swift and any other backend language.
-- `test-vectors/model-bundle.json` and `object-coverage.json`: model signature and choice, and the coverage machine (C6).
+- `test-vectors/model-bundle.json`, `object-coverage.json` and `hand-coverage.json`: model signature and choice, and the coverage machines (C6).
 - `signing-keys.json`: production public keys that the apps pin.
 
 The API image only contains `backend/`. After changing a schema, run `python scripts/sync_capture_schemas.py` from `backend/`.

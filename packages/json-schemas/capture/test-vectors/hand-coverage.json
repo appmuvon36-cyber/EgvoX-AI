@@ -1,0 +1,868 @@
+{
+  "note": "Synthetic test thresholds, not recommendations (OD-C1). Rules: MODEL_BUNDLE.md section 7. Boxes are left, top, right, bottom in thousandths of the recorded video.",
+  "hands": {
+    "min_hands": 2,
+    "min_confidence_permille": 500,
+    "edge_margin_permille": 20,
+    "near_edge_margin_permille": 60,
+    "visible": {
+      "grace_ms": 200,
+      "missing_threshold_ms": 500,
+      "recovery_ms": 300
+    },
+    "framed": {
+      "grace_ms": 200,
+      "missing_threshold_ms": 500,
+      "recovery_ms": 300
+    }
+  },
+  "max_result_gap_ms": 500,
+  "vectors": [
+    {
+      "name": "a hand is cut off, then back",
+      "steps": [
+        {
+          "at_ms": 0,
+          "input": "segment_started",
+          "visible": "UNKNOWN",
+          "framed": "UNKNOWN",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 100,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                600,
+                400,
+                800,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "VISIBLE",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 200,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                850,
+                400,
+                1000,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "GRACE",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 700,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                850,
+                400,
+                1000,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "MISSING",
+          "near_edge": false,
+          "trigger": "framing_off",
+          "events": [
+            {
+              "type": "hands_missing",
+              "cause": "lost",
+              "requirement": "framed"
+            }
+          ]
+        },
+        {
+          "at_ms": 800,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                600,
+                400,
+                800,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "RECOVERING",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 1100,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                600,
+                400,
+                800,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "VISIBLE",
+          "near_edge": false,
+          "trigger": null,
+          "events": [
+            {
+              "type": "hands_recovered",
+              "missing_ms": 400,
+              "requirement": "framed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a hand is gone: both are missing and the prompt is about visibility",
+      "steps": [
+        {
+          "at_ms": 0,
+          "input": "segment_started",
+          "visible": "UNKNOWN",
+          "framed": "UNKNOWN",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 100,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                600,
+                400,
+                800,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "VISIBLE",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 200,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            }
+          ],
+          "visible": "GRACE",
+          "framed": "GRACE",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 700,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            }
+          ],
+          "visible": "MISSING",
+          "framed": "MISSING",
+          "near_edge": false,
+          "trigger": "hands_not_visible",
+          "events": [
+            {
+              "type": "hands_missing",
+              "cause": "lost",
+              "requirement": "visible"
+            },
+            {
+              "type": "hands_missing",
+              "cause": "lost",
+              "requirement": "framed"
+            }
+          ]
+        },
+        {
+          "at_ms": 800,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                600,
+                400,
+                800,
+                700
+              ]
+            }
+          ],
+          "visible": "RECOVERING",
+          "framed": "RECOVERING",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 1100,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                600,
+                400,
+                800,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "VISIBLE",
+          "near_edge": false,
+          "trigger": null,
+          "events": [
+            {
+              "type": "hands_recovered",
+              "missing_ms": 400,
+              "requirement": "visible"
+            },
+            {
+              "type": "hands_recovered",
+              "missing_ms": 400,
+              "requirement": "framed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a hand flickers between cut off and gone: framed is still reported",
+      "steps": [
+        {
+          "at_ms": 0,
+          "input": "segment_started",
+          "visible": "UNKNOWN",
+          "framed": "UNKNOWN",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 100,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                600,
+                400,
+                800,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "VISIBLE",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 200,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                850,
+                400,
+                1000,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "GRACE",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 400,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            }
+          ],
+          "visible": "GRACE",
+          "framed": "GRACE",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 600,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                850,
+                400,
+                1000,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "GRACE",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 700,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            }
+          ],
+          "visible": "GRACE",
+          "framed": "MISSING",
+          "near_edge": false,
+          "trigger": "framing_off",
+          "events": [
+            {
+              "type": "hands_missing",
+              "cause": "lost",
+              "requirement": "framed"
+            }
+          ]
+        },
+        {
+          "at_ms": 900,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                850,
+                400,
+                1000,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "MISSING",
+          "near_edge": false,
+          "trigger": "framing_off",
+          "events": []
+        },
+        {
+          "at_ms": 1100,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            }
+          ],
+          "visible": "GRACE",
+          "framed": "MISSING",
+          "near_edge": false,
+          "trigger": "framing_off",
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "near the edge gives a cue only",
+      "steps": [
+        {
+          "at_ms": 0,
+          "input": "segment_started",
+          "visible": "UNKNOWN",
+          "framed": "UNKNOWN",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 100,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                700,
+                400,
+                950,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "VISIBLE",
+          "near_edge": true,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 300,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                700,
+                400,
+                980,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "VISIBLE",
+          "near_edge": true,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 800,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                700,
+                400,
+                980,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "VISIBLE",
+          "near_edge": true,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 900,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                700,
+                400,
+                981,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "GRACE",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        }
+      ]
+    },
+    {
+      "name": "a weak detection is not a hand",
+      "steps": [
+        {
+          "at_ms": 0,
+          "input": "segment_started",
+          "visible": "UNKNOWN",
+          "framed": "UNKNOWN",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 0,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 499,
+              "box_permille": [
+                600,
+                400,
+                800,
+                700
+              ]
+            }
+          ],
+          "visible": "UNKNOWN",
+          "framed": "UNKNOWN",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 500,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 499,
+              "box_permille": [
+                600,
+                400,
+                800,
+                700
+              ]
+            }
+          ],
+          "visible": "MISSING",
+          "framed": "MISSING",
+          "near_edge": false,
+          "trigger": "hands_not_visible",
+          "events": [
+            {
+              "type": "hands_missing",
+              "cause": "never_seen",
+              "requirement": "visible"
+            },
+            {
+              "type": "hands_missing",
+              "cause": "never_seen",
+              "requirement": "framed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an outage never causes a prompt",
+      "steps": [
+        {
+          "at_ms": 0,
+          "input": "segment_started",
+          "visible": "UNKNOWN",
+          "framed": "UNKNOWN",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 100,
+          "input": "hands",
+          "hands": [
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                200,
+                400,
+                400,
+                700
+              ]
+            },
+            {
+              "confidence_permille": 900,
+              "box_permille": [
+                600,
+                400,
+                800,
+                700
+              ]
+            }
+          ],
+          "visible": "VISIBLE",
+          "framed": "VISIBLE",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 200,
+          "input": "hands",
+          "hands": [],
+          "visible": "GRACE",
+          "framed": "GRACE",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 300,
+          "input": "unavailable",
+          "visible": "GRACE",
+          "framed": "GRACE",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 4000,
+          "input": "hands",
+          "hands": [],
+          "visible": "GRACE",
+          "framed": "GRACE",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 4499,
+          "input": "hands",
+          "hands": [],
+          "visible": "GRACE",
+          "framed": "GRACE",
+          "near_edge": false,
+          "trigger": null,
+          "events": []
+        },
+        {
+          "at_ms": 4500,
+          "input": "hands",
+          "hands": [],
+          "visible": "MISSING",
+          "framed": "MISSING",
+          "near_edge": false,
+          "trigger": "hands_not_visible",
+          "events": [
+            {
+              "type": "hands_missing",
+              "cause": "lost",
+              "requirement": "visible"
+            },
+            {
+              "type": "hands_missing",
+              "cause": "lost",
+              "requirement": "framed"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

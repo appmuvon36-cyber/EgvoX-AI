@@ -40,7 +40,8 @@ the app says so, and recording still works.
 - `GET /capture/model-revocations` returns the full list. The app calls it at start, when it returns to the foreground and before it prepares
   a recording. It stores the list and deletes the files of revoked models that no recording is using.
 - The server also leaves a revoked bundle out of new task bundles and answers `410 model_revoked` for its files.
-- A recording in progress finishes on the model it loaded and logs that version in `model_activated`.
+- A recording in progress finishes on the model it loaded and logs that version in `model_activated`, with `bundle_version_id`:
+  the signed manifest fixes the hash of every file.
 - Offline, the last stored list applies until the task bundle manifest expires. The app never removes an entry by itself.
 - A failed call changes nothing. It never makes a revoked model usable.
 
@@ -54,7 +55,7 @@ only resizes, and `mean_micro` and `std_micro` are informative.
 |---|---|
 | `boxes_scores_v1` | `boxes` float32 `[N, 4]` as x_min, y_min, x_max, y_max, from 0 to 1 of the model input; `scores` float32 `[N, C]` from 0 to 1, column = class `index`. Undo the letterbox before use. No suppression is needed: the model has done it |
 
-A new output format is a new decoder name in this table, added with its own vectors when a model is selected. Existing names never
+A decoder that uses more than one file names each required `files.name`. A new output format is a new decoder name in this table, added with its own vectors when a model is selected. Existing names never
 change meaning. An object counts as detected when its score × 1000 is at least `min_confidence_permille`.
 
 ## 6. Object coverage
@@ -62,18 +63,40 @@ change meaning. An object counts as detected when its score × 1000 is at least 
 One machine per required object, as in `CAPTURE_ENGINE_DESIGN.md` §3.2. `test-vectors/object-coverage.json` is the shared test for
 both apps. These rules make it exact:
 
+- The time of a result is the capture time of its frame on the recording clock. A frame older than the last one used, or than the
+  start of the segment, is dropped.
 - Inputs: `segment_started`, `detected`, `absent`, `unavailable`. The last one means that the engine has declared the detector stale or stopped.
 - A timer is the sum of the intervals between results of the same kind that follow each other. It starts at 0 with the first
-  such result. The interval that contains `unavailable` does not count, and the time already counted stays.
+  such result. An outage does not count, and the time already counted stays. An outage is an
+  interval that contains `unavailable`, or one longer than `detection.max_result_gap_ms`, so a silent stall is never absence.
 - `searching` is true in GRACE from `grace_ms` on. It changes only the overlay.
-- `object_recovered.missing_ms` is the time from the `object_missing` event to the `object_recovered` event.
-- `segment_started` (start, or resume after a pause) returns to UNKNOWN and clears the timers, without an event.
+- `object_recovered.missing_ms` is the time from the `object_missing` event to the `object_recovered` event, outages included. The server
+  subtracts the `guidance_degraded` periods.
+- `segment_started` (start, or resume after a pause) returns to UNKNOWN and clears the timers, without an event. An open missing
+  period ends at the interruption or at the end of the recording.
 - Prompt requests and cooldowns are C7.
 
-## 7. Not decided here
+## 7. Hands
+
+`detection.hands` is the hand requirement of a task. Left out or null means none. It runs two machines of §6, each with its own three
+thresholds, and shares `max_result_gap_ms`. `test-vectors/hand-coverage.json` is the shared test.
+
+| Machine | `detected` when |
+|---|---|
+| `visible` | At least `min_hands` hands have a score × 1000 of at least `min_confidence_permille` |
+| `framed` | At least `min_hands` of those hands are clear of the edge |
+
+- Any other healthy result is `absent` for that machine. A hand that is gone is therefore also not framed, so a hand that flickers between
+  cut off and gone is still reported.
+- Clear of the edge: every side of the box is at least `edge_margin_permille` from the edge of the **recorded video**, in thousandths of its
+  width for left and right and of its height for top and bottom. Map the box from the analysis image to the video first.
+- A hand that is clear, but by less than `near_edge_margin_permille`, gives a visual cue. It is not logged.
+- Events are `hands_missing` and `hands_recovered` with `requirement`. The prompt trigger is `hands_not_visible` while `visible` is MISSING,
+  and `framing_off` while only `framed` is MISSING.
+
+## 8. Not decided here
 
 | Open | Decided by |
 |---|---|
 | Thresholds, sampling rate, turning detection on | Owner, with results of the OD-C1 protocol |
 | Model, runtime per platform, extra decoders, classes | Engine evaluation (C6), then registry entries |
-| Hand requirement in the profile and hand events | Contract change in C6, with the engine design §11.3 |

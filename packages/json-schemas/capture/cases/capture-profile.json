@@ -41,6 +41,11 @@
         "op": "replace",
         "path": "/detection/required_objects/0/min_confidence_permille",
         "value": 1
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": 3
       }
     ],
     "expect": null
@@ -162,6 +167,11 @@
         "op": "replace",
         "path": "/detection/required_objects/0/min_confidence_permille",
         "value": 1
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": 3
       }
     ],
     "expect": {
@@ -211,6 +221,11 @@
         "op": "replace",
         "path": "/detection/required_objects/0/grace_ms",
         "value": 0
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": 3
       }
     ],
     "expect": {
@@ -255,6 +270,11 @@
         "op": "replace",
         "path": "/detection/required_objects/0/min_confidence_permille",
         "value": 1
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": 3
       }
     ],
     "expect": {
@@ -289,6 +309,11 @@
         "op": "replace",
         "path": "/detection/required_objects",
         "value": []
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": 3
       }
     ],
     "expect": {
@@ -479,6 +504,11 @@
         "op": "replace",
         "path": "/detection/required_objects/0/grace_ms",
         "value": 2
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": 3
       }
     ],
     "expect": null
@@ -525,6 +555,11 @@
         "op": "replace",
         "path": "/detection/required_objects/0/grace_ms",
         "value": 3
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": 3
       }
     ],
     "expect": {
@@ -560,6 +595,571 @@
     ],
     "expect": {
       "semantic": "duplicate_object_key"
+    }
+  },
+  {
+    "name": "enabled detection without a result gap limit",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/grace_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/missing_threshold_ms",
+        "value": 2
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/recovery_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/min_confidence_permille",
+        "value": 1
+      }
+    ],
+    "expect": {
+      "keyword": "required",
+      "path": "/detection"
+    }
+  },
+  {
+    "name": "enabled detection with only a hand requirement",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": 3
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects",
+        "value": []
+      },
+      {
+        "op": "add",
+        "path": "/detection/hands",
+        "value": {
+          "min_hands": 2,
+          "min_confidence_permille": 1,
+          "edge_margin_permille": 1,
+          "near_edge_margin_permille": 2,
+          "visible": {
+            "grace_ms": 1,
+            "missing_threshold_ms": 2,
+            "recovery_ms": 1
+          },
+          "framed": {
+            "grace_ms": 1,
+            "missing_threshold_ms": 2,
+            "recovery_ms": 1
+          }
+        }
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "enabled hand requirement with an unset threshold",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": 3
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects",
+        "value": []
+      },
+      {
+        "op": "add",
+        "path": "/detection/hands",
+        "value": {
+          "min_hands": 2,
+          "min_confidence_permille": 1,
+          "edge_margin_permille": 1,
+          "near_edge_margin_permille": 2,
+          "visible": {
+            "grace_ms": 1,
+            "missing_threshold_ms": 2,
+            "recovery_ms": 1
+          },
+          "framed": {
+            "grace_ms": 1,
+            "missing_threshold_ms": 2,
+            "recovery_ms": {
+              "owner_decision": "OD-C1",
+              "status": "unset"
+            }
+          }
+        }
+      }
+    ],
+    "expect": {
+      "keyword": "type",
+      "path": "/detection/hands/framed/recovery_ms"
+    }
+  },
+  {
+    "name": "null hands do not replace a required object",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": 3
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects",
+        "value": []
+      },
+      {
+        "op": "add",
+        "path": "/detection/hands",
+        "value": null
+      }
+    ],
+    "expect": {
+      "keyword": "minItems",
+      "path": "/detection/required_objects"
+    }
+  },
+  {
+    "name": "disabled hand requirement with unset thresholds",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/detection/hands",
+        "value": {
+          "min_confidence_permille": {
+            "owner_decision": "OD-C1",
+            "status": "unset"
+          },
+          "edge_margin_permille": {
+            "owner_decision": "OD-C1",
+            "status": "unset"
+          },
+          "near_edge_margin_permille": {
+            "owner_decision": "OD-C1",
+            "status": "unset"
+          },
+          "min_hands": 1,
+          "visible": {
+            "grace_ms": {
+              "owner_decision": "OD-C1",
+              "status": "unset"
+            },
+            "missing_threshold_ms": {
+              "owner_decision": "OD-C1",
+              "status": "unset"
+            },
+            "recovery_ms": {
+              "owner_decision": "OD-C1",
+              "status": "unset"
+            }
+          },
+          "framed": {
+            "grace_ms": {
+              "owner_decision": "OD-C1",
+              "status": "unset"
+            },
+            "missing_threshold_ms": {
+              "owner_decision": "OD-C1",
+              "status": "unset"
+            },
+            "recovery_ms": {
+              "owner_decision": "OD-C1",
+              "status": "unset"
+            }
+          }
+        }
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": {
+          "owner_decision": "OD-C1",
+          "status": "unset"
+        }
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "three hands",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/grace_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/missing_threshold_ms",
+        "value": 2
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/recovery_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/min_confidence_permille",
+        "value": 1
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": 3
+      },
+      {
+        "op": "add",
+        "path": "/detection/hands",
+        "value": {
+          "min_hands": 3,
+          "min_confidence_permille": 1,
+          "edge_margin_permille": 1,
+          "near_edge_margin_permille": 2,
+          "visible": {
+            "grace_ms": 1,
+            "missing_threshold_ms": 2,
+            "recovery_ms": 1
+          },
+          "framed": {
+            "grace_ms": 1,
+            "missing_threshold_ms": 2,
+            "recovery_ms": 1
+          }
+        }
+      }
+    ],
+    "expect": {
+      "keyword": "maximum",
+      "path": "/detection/hands/min_hands"
+    }
+  },
+  {
+    "name": "hand grace above the missing threshold",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/grace_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/missing_threshold_ms",
+        "value": 2
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/recovery_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/min_confidence_permille",
+        "value": 1
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": 3
+      },
+      {
+        "op": "add",
+        "path": "/detection/hands",
+        "value": {
+          "min_hands": 2,
+          "min_confidence_permille": 1,
+          "edge_margin_permille": 1,
+          "near_edge_margin_permille": 2,
+          "visible": {
+            "grace_ms": 3,
+            "missing_threshold_ms": 2,
+            "recovery_ms": 1
+          },
+          "framed": {
+            "grace_ms": 1,
+            "missing_threshold_ms": 2,
+            "recovery_ms": 1
+          }
+        }
+      }
+    ],
+    "expect": {
+      "semantic": "threshold_order"
+    }
+  },
+  {
+    "name": "near edge margin not above the edge margin",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/grace_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/missing_threshold_ms",
+        "value": 2
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/recovery_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/min_confidence_permille",
+        "value": 1
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": 3
+      },
+      {
+        "op": "add",
+        "path": "/detection/hands",
+        "value": {
+          "min_hands": 2,
+          "min_confidence_permille": 1,
+          "edge_margin_permille": 1,
+          "near_edge_margin_permille": 1,
+          "visible": {
+            "grace_ms": 1,
+            "missing_threshold_ms": 2,
+            "recovery_ms": 1
+          },
+          "framed": {
+            "grace_ms": 1,
+            "missing_threshold_ms": 2,
+            "recovery_ms": 1
+          }
+        }
+      }
+    ],
+    "expect": {
+      "semantic": "margin_order"
+    }
+  },
+  {
+    "name": "margins that leave no room",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/detection/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/detection/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000005"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/evaluation_report_id",
+        "value": "00000000-0000-4000-8000-000000000011"
+      },
+      {
+        "op": "replace",
+        "path": "/detection/sample_hz",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/grace_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/missing_threshold_ms",
+        "value": 2
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/recovery_ms",
+        "value": 1
+      },
+      {
+        "op": "replace",
+        "path": "/detection/required_objects/0/min_confidence_permille",
+        "value": 1
+      },
+      {
+        "op": "add",
+        "path": "/detection/max_result_gap_ms",
+        "value": 3
+      },
+      {
+        "op": "add",
+        "path": "/detection/hands",
+        "value": {
+          "min_hands": 2,
+          "min_confidence_permille": 1,
+          "edge_margin_permille": 1,
+          "near_edge_margin_permille": 500,
+          "visible": {
+            "grace_ms": 1,
+            "missing_threshold_ms": 2,
+            "recovery_ms": 1
+          },
+          "framed": {
+            "grace_ms": 1,
+            "missing_threshold_ms": 2,
+            "recovery_ms": 1
+          }
+        }
+      }
+    ],
+    "expect": {
+      "semantic": "margin_order"
     }
   }
 ]

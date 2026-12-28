@@ -51,6 +51,8 @@
               "interruption_ended",
               "object_missing",
               "object_recovered",
+              "hands_missing",
+              "hands_recovered",
               "prompt_shown",
               "prompt_suppressed",
               "guidance_degraded",
@@ -358,6 +360,44 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "hands_missing"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/hands_missing"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "hands_recovered"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/hands_recovered"
+                }
+              }
+            }
           }
         ]
       }
@@ -454,7 +494,8 @@
           "$ref": "common.schema.json#/$defs/uuid"
         },
         "missing_ms": {
-          "$ref": "common.schema.json#/$defs/nonNegativeInt"
+          "$ref": "common.schema.json#/$defs/nonNegativeInt",
+          "description": "Elapsed time since the missing event, outages included."
         }
       }
     },
@@ -549,15 +590,16 @@
       "additionalProperties": false,
       "required": [
         "model_version_id",
-        "model_sha256",
+        "bundle_version_id",
         "accelerator"
       ],
       "properties": {
         "model_version_id": {
           "$ref": "common.schema.json#/$defs/uuid"
         },
-        "model_sha256": {
-          "$ref": "common.schema.json#/$defs/sha256"
+        "bundle_version_id": {
+          "$ref": "common.schema.json#/$defs/uuid",
+          "description": "The signed bundle manifest fixes the hash of every file of the model."
         },
         "accelerator": {
           "enum": [
@@ -629,6 +671,59 @@
             "bluetooth",
             "none"
           ]
+        }
+      }
+    },
+    "hands_missing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirement",
+        "model_version_id",
+        "cause"
+      ],
+      "properties": {
+        "requirement": {
+          "enum": [
+            "visible",
+            "framed"
+          ],
+          "description": "visible: too few hands detected. framed: too few hands clear of the edge; also true when they are gone."
+        },
+        "model_version_id": {
+          "$ref": "common.schema.json#/$defs/uuid"
+        },
+        "cause": {
+          "description": "lost: seen before, then gone. never_seen: not seen since the recording or segment began.",
+          "enum": [
+            "lost",
+            "never_seen"
+          ]
+        }
+      }
+    },
+    "hands_recovered": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirement",
+        "model_version_id",
+        "missing_ms"
+      ],
+      "properties": {
+        "requirement": {
+          "enum": [
+            "visible",
+            "framed"
+          ],
+          "description": "visible: too few hands detected. framed: too few hands clear of the edge; also true when they are gone."
+        },
+        "model_version_id": {
+          "$ref": "common.schema.json#/$defs/uuid"
+        },
+        "missing_ms": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt",
+          "description": "Elapsed time since the missing event, outages included."
         }
       }
     }

@@ -260,6 +260,7 @@ def test_sidecar_rules(lines, path, rule):
 # ------------------------------------------------------------------------------------------------- C6 preparation: models
 MODELS = json.loads((SCHEMAS / "test-vectors/model-bundle.json").read_text())
 COVERAGE = json.loads((SCHEMAS / "test-vectors/object-coverage.json").read_text())["vectors"]
+HANDS = json.loads((SCHEMAS / "test-vectors/hand-coverage.json").read_text())
 
 
 def number(version):
@@ -282,19 +283,19 @@ def usable(bundle, device, revoked, role="objects"):
 
 def coverage(thresholds, steps):
     """Reference for MODEL_BUNDLE.md section 6."""
-    state, timer, last, missing_at = "UNKNOWN", 0, None, None  # last = (input, at_ms) of the previous result
+    state, timer, last, frame_at, missing_at = "UNKNOWN", 0, None, None, None  # last = [input, at_ms or None after an outage]
     for step in steps:
         at, kind, event = step["at_ms"], step["input"], None
         if kind == "segment_started":
-            state, timer, last = "UNKNOWN", 0, None
+            state, timer, last, frame_at = "UNKNOWN", 0, None, at
         elif kind == "unavailable":
             last = (last[0], None) if last else None
-        else:
+        elif frame_at is None or at >= frame_at:  # an older frame is dropped
             if last is None or last[0] != kind:
                 timer = 0
-            elif last[1] is not None:
+            elif last[1] is not None and at - last[1] <= thresholds["max_result_gap_ms"]:
                 timer += at - last[1]
-            last = (kind, at)
+            last, frame_at = (kind, at), at
             if kind == "detected":
                 if state in ("UNKNOWN", "GRACE"):
                     state = "VISIBLE"
@@ -311,6 +312,29 @@ def coverage(thresholds, steps):
                     event = {"type": "object_missing", "cause": "never_seen" if state == "UNKNOWN" else "lost"}
                     state, missing_at = "MISSING", at
         yield {"state": state, "searching": state == "GRACE" and timer >= thresholds["grace_ms"], "event": event}
+
+
+def hand_coverage(hands, max_result_gap_ms, steps):
+    """Reference for MODEL_BUNDLE.md section 7: two machines of section 6 and one near-edge cue."""
+    def clear(hand, margin):
+        left, top, right, bottom = hand["box_permille"]
+        return min(left, top, 1000 - right, 1000 - bottom) >= margin
+
+    inputs, cues = {"visible": [], "framed": []}, []
+    for step in steps:
+        found = [h for h in step.get("hands", []) if h["confidence_permille"] >= hands["min_confidence_permille"]]
+        framed = [h for h in found if clear(h, hands["edge_margin_permille"])]
+        cues.append(any(not clear(h, hands["near_edge_margin_permille"]) for h in framed))
+        for name, count in (("visible", len(found)), ("framed", len(framed))):
+            kind = step["input"] if step["input"] != "hands" else "detected" if count >= hands["min_hands"] else "absent"
+            inputs[name].append({"at_ms": step["at_ms"], "input": kind})
+    runs = [coverage({**hands[name], "max_result_gap_ms": max_result_gap_ms}, inputs[name]) for name in ("visible", "framed")]
+    for near_edge, *results in zip(cues, *runs):
+        events = [{**r["event"], "type": r["event"]["type"].replace("object", "hands"), "requirement": name}
+                  for name, r in zip(("visible", "framed"), results) if r["event"]]
+        visible, framed = (r["state"] for r in results)
+        trigger = "hands_not_visible" if visible == "MISSING" else "framing_off" if framed == "MISSING" else None
+        yield {"visible": visible, "framed": framed, "near_edge": near_edge, "trigger": trigger, "events": events}
 
 
 def test_model_bundle_signature_vectors():
@@ -333,8 +357,17 @@ def test_object_coverage_vectors(vector):
     assert list(coverage(vector["thresholds"], vector["steps"])) == expected
 
 
+@pytest.mark.parametrize("vector", HANDS["vectors"], ids=lambda v: v["name"])
+def test_hand_coverage_vectors(vector):
+    expected = [{key: step[key] for key in ("visible", "framed", "near_edge", "trigger", "events")} for step in vector["steps"]]
+    assert list(hand_coverage(HANDS["hands"], HANDS["max_result_gap_ms"], vector["steps"])) == expected
+
+
 def test_every_required_object_needs_a_model_on_both_platforms():
     profile, bundle = example("capture-profile"), example("model-bundle-manifest")
     assert missing_model_classes(profile, bundle) == []
     bundle["models"].pop()
     assert missing_model_classes(profile, bundle) == ["ios target_component"]
+    profile["detection"]["hands"] = HANDS["hands"]
+    bundle["models"][0]["role"] = "hands"
+    assert missing_model_classes(profile, bundle) == ["android target_component", "ios target_component", "ios hands"]

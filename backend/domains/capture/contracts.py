@@ -157,10 +157,15 @@ def semantic_issues(document: Mapping[str, Any]) -> list[str]:
             issues.append("duration_range")
         objects = document["detection"]["required_objects"]
         _unique((o["key"] for o in objects), "duplicate_object_key", issues)
-        for o in objects:
+        hands = document["detection"].get("hands")
+        for o in objects + ([hands["visible"], hands["framed"]] if hands else []):
             grace, missing = o["grace_ms"], o["missing_threshold_ms"]
             if isinstance(grace, int) and isinstance(missing, int) and grace > missing:
                 issues.append("threshold_order")
+        if hands:
+            edge, near = hands["edge_margin_permille"], hands["near_edge_margin_permille"]
+            if isinstance(near, int) and (near >= 500 or (isinstance(edge, int) and edge >= near)):
+                issues.append("margin_order")
     elif kind == "prompt_catalog":
         _unique((p["key"] for p in document["prompts"]), "duplicate_prompt_key", issues)
     elif kind == "qa_policy":
@@ -190,10 +195,13 @@ def semantic_issues(document: Mapping[str, Any]) -> list[str]:
 
 
 def missing_model_classes(profile: Mapping[str, Any], bundle: Mapping[str, Any]) -> list[str]:
-    """"platform object_key" for each required object without an objects model that knows it. Must be empty before detection is published."""
+    """What the profile requires and the bundle cannot detect: "platform object_key", or "platform hands". Must be empty before detection is published."""
+    detection, platforms = profile["detection"], ("android", "ios")
     known = {(m["platform"], c["key"]) for m in bundle["models"] if m["role"] == "objects" for c in m["classes"]}
-    return [f"{platform} {o['key']}" for platform in ("android", "ios") for o in profile["detection"]["required_objects"]
-            if (platform, o["key"]) not in known]
+    missing = [f"{p} {o['key']}" for p in platforms for o in detection["required_objects"] if (p, o["key"]) not in known]
+    if detection.get("hands"):
+        missing += [f"{p} hands" for p in platforms if not any((m["platform"], m["role"]) == (p, "hands") for m in bundle["models"])]
+    return missing
 
 
 def missing_cooldowns(profile: Mapping[str, Any], catalog: Mapping[str, Any]) -> list[str]:

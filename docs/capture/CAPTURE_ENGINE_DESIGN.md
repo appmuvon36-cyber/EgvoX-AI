@@ -108,8 +108,8 @@ engine:
 
 After a recording pause, all objects return to UNKNOWN and the absence timer restarts.
 
-**Time rules.** [MODEL_BUNDLE.md §6](../../packages/json-schemas/capture/MODEL_BUNDLE.md) defines how timers count. Three rules
-complete it, and still have to be added to the contract:
+**Time rules.** [MODEL_BUNDLE.md §6](../../packages/json-schemas/capture/MODEL_BUNDLE.md) defines how timers count. It
+includes these three rules:
 
 - The time of a result is the capture time of its frame on the recording clock, not the moment inference finished. A result
   whose frame is older than the last one used is dropped.
