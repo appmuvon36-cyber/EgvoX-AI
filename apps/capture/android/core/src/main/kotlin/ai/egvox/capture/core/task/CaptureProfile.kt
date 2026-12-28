@@ -2,6 +2,10 @@ package ai.egvox.capture.core.task
 
 import ai.egvox.capture.core.model.CoverageThresholds
 import ai.egvox.capture.core.model.HandRules
+import ai.egvox.capture.core.model.LumaLimit
+import ai.egvox.capture.core.model.QualityRules
+import ai.egvox.capture.core.model.TurningLimit
+import ai.egvox.capture.core.model.WarningTimes
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -29,6 +33,8 @@ data class CaptureProfile(
     val detection: Detection,
     val guidance: Guidance,
     val upload: Upload,
+    /** Left out or null means no checks of the picture. */
+    val quality: Quality? = null,
 ) {
     @Serializable
     data class Video(
@@ -146,6 +152,62 @@ data class CaptureProfile(
                 cooldownsMs.isNotEmpty() && cooldowns().size == cooldownsMs.size
     }
 
+    /** Raw for the same reason as [Detection]. The rules are those of IMAGE_QUALITY.md. */
+    @Serializable
+    data class Quality(
+        val enabled: Boolean,
+        @SerialName("evaluation_report_id") val evaluationReportId: String?,
+        @SerialName("sample_hz") val sampleHz: JsonElement,
+        @SerialName("max_result_gap_ms") val maxResultGapMs: JsonElement,
+        @SerialName("too_dark") val tooDark: JsonObject?,
+        @SerialName("too_bright") val tooBright: JsonObject?,
+        @SerialName("camera_unstable") val cameraUnstable: JsonObject?,
+    ) {
+        /** Null while the checks are off. @throws SerializationException when they are on with something undecided or impossible. */
+        fun rules(): QualityRules? {
+            if (!enabled) return null
+            val rules = QualityRules(
+                decided(sampleHz).toInt(),
+                decided(maxResultGapMs),
+                tooDark?.let { strict.decodeFromJsonElement(RawDark.serializer(), it).limit() },
+                tooBright?.let { strict.decodeFromJsonElement(RawBright.serializer(), it).limit() },
+                cameraUnstable?.let { strict.decodeFromJsonElement(RawUnstable.serializer(), it).limit() },
+            )
+            if (evaluationReportId == null || !rules.usable) throw SerializationException("the quality rules are not usable")
+            return rules
+        }
+    }
+
+    @Serializable
+    private data class RawDark(
+        @SerialName("luma_max") val lumaMax: Int,
+        @SerialName("pixels_permille") val pixelsPermille: Int,
+        @SerialName("onset_ms") val onsetMs: Long,
+        @SerialName("clear_ms") val clearMs: Long,
+    ) {
+        fun limit() = LumaLimit(lumaMax, pixelsPermille, WarningTimes(onsetMs, clearMs))
+    }
+
+    @Serializable
+    private data class RawBright(
+        @SerialName("luma_min") val lumaMin: Int,
+        @SerialName("pixels_permille") val pixelsPermille: Int,
+        @SerialName("onset_ms") val onsetMs: Long,
+        @SerialName("clear_ms") val clearMs: Long,
+    ) {
+        fun limit() = LumaLimit(lumaMin, pixelsPermille, WarningTimes(onsetMs, clearMs))
+    }
+
+    @Serializable
+    private data class RawUnstable(
+        @SerialName("speed_mrad_s") val speedMradS: Int,
+        @SerialName("window_ms") val windowMs: Int,
+        @SerialName("onset_ms") val onsetMs: Long,
+        @SerialName("clear_ms") val clearMs: Long,
+    ) {
+        fun limit() = TurningLimit(speedMradS, windowMs, WarningTimes(onsetMs, clearMs))
+    }
+
     @Serializable
     data class Upload(val network: Network, @SerialName("chunk_bytes") val chunkBytes: Long)
 
@@ -163,7 +225,7 @@ data class CaptureProfile(
             (this as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it in 1..Int.MAX_VALUE }
 
         private fun decided(value: JsonElement?): Long =
-            value.positive() ?: throw SerializationException("a detection value is undecided")
+            value.positive() ?: throw SerializationException("a value is undecided")
 
         /** @throws SerializationException when the document is not a usable published profile. */
         fun parse(document: JsonObject): CaptureProfile {
@@ -179,6 +241,8 @@ data class CaptureProfile(
                 profile.upload.chunkBytes > 0 && profile.guidance.usable
             if (!usable) throw SerializationException("the capture profile is not usable")
             profile.detection.rules()
+            val quality = profile.quality?.rules()
+            if (quality?.unstable != null && !profile.sensors.imu) throw SerializationException("stability needs the motion sensors")
             return profile
         }
     }

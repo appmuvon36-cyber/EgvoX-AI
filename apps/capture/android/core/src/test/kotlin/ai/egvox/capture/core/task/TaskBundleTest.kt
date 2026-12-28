@@ -1,5 +1,9 @@
 package ai.egvox.capture.core.task
 
+import kotlinx.serialization.json.JsonElement
+import ai.egvox.capture.core.record.RecordingTerms
+import ai.egvox.capture.core.model.WarningTimes
+import ai.egvox.capture.core.model.LumaLimit
 import ai.egvox.capture.core.prompt.PromptTerms
 import ai.egvox.capture.core.signing.SignedArtifactVerifier
 import ai.egvox.capture.core.task.BundleFixture.plus
@@ -118,6 +122,37 @@ class TaskBundleTest {
         )
         for (json in broken) assertEquals("bundle format", refusal(fixture.bundle(profile = profileWith(json))))
         open(fixture.bundle(profile = profileWith(broken[1].replace("\"enabled\":true", "\"enabled\":false"))))
+    }
+
+    /** Synthetic values, not recommendations (OD-C1). */
+    @Test
+    fun `picture checks are optional and need every value once they are on`() {
+        val quality = """{"enabled":true,"evaluation_report_id":"$BUNDLE","sample_hz":5,"max_result_gap_ms":600,
+            "too_dark":{"luma_max":20,"pixels_permille":500,"onset_ms":500,"clear_ms":300},"too_bright":null,
+            "camera_unstable":{"speed_mrad_s":1000,"window_ms":200,"onset_ms":500,"clear_ms":300}}"""
+        val sensing = fixture.profile + ("sensors" to Json.parseToJsonElement("""{"imu":true}"""))
+        fun with(json: String, profile: Map<String, JsonElement> = sensing) =
+            fixture.bundle(profile = JsonObject(profile + ("quality" to Json.parseToJsonElement(json))))
+        val rules = RecordingTerms.of(open(with(quality))).quality!!
+        assertEquals(LumaLimit(20, 500, WarningTimes(500, 300)), rules.tooDark)
+        assertNull(rules.tooBright)
+        assertEquals(1_000, rules.unstable!!.speedMradS)
+        assertNull(open(fixture.bundle()).profile.quality)
+        assertNull(open(with("null")).profile.quality)
+
+        val unset = """{"owner_decision":"OD-C1","status":"unset"}"""
+        val off = quality.replace("\"enabled\":true", "\"enabled\":false")
+        assertNull(RecordingTerms.of(open(with(off.replace(":5,", ":$unset,").replace(":20,", ":$unset,")))).quality)
+        for (json in listOf(
+            quality.replace("\"sample_hz\":5", "\"sample_hz\":$unset"),
+            quality.replace("\"luma_max\":20", "\"luma_max\":$unset"),
+            quality.replace("\"luma_max\":20", "\"luma_max\":256"),
+            quality.replace("\"window_ms\":200", "\"window_ms\":2001"),
+            quality.replace("\"evaluation_report_id\":\"$BUNDLE\"", "\"evaluation_report_id\":null"),
+            quality.replace("\"too_bright\":null,", ""),
+        )) assertEquals("bundle format", refusal(with(json)))
+        val still = sensing + ("sensors" to Json.parseToJsonElement("""{"imu":false}"""))
+        assertEquals("bundle format", refusal(with(quality, still)))
     }
 
     @Test

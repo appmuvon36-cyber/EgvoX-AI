@@ -1,5 +1,6 @@
 package ai.egvox.capture.record
 
+import ai.egvox.capture.core.model.QualityRules
 import ai.egvox.capture.core.record.CaptureSettings
 import ai.egvox.capture.core.record.Interruption
 import ai.egvox.capture.core.record.SidecarLine.DropReason
@@ -9,7 +10,6 @@ import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
-import android.os.SystemClock
 import android.util.Range
 import android.util.Size
 import android.view.Surface
@@ -20,6 +20,7 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
+import androidx.camera.core.UseCase
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -100,31 +101,44 @@ class PhoneCamera(private val context: Context) : SegmentSource {
         files: SegmentFiles,
         zeroUs: Long?,
         settings: CaptureSettings,
+        quality: QualityRules?,
         listener: SegmentListener,
     ): SegmentSource.Running {
         val used = checkNotNull(session) { "The camera is closed" }
-        val recorder = SegmentRecorder(context, settings, files, zeroUs, listener)
-        return Segment(used, recorder, listener)
+        val recorder = SegmentRecorder(context, settings, files, zeroUs, quality, listener)
+        return Segment(used, recorder, quality, listener)
     }
 
     private inner class Segment(
         private val session: Session,
         private val recorder: SegmentRecorder,
+        quality: QualityRules?,
         listener: SegmentListener,
     ) : SegmentSource.Running {
         private val released = CompletableDeferred<Unit>()
-        private var output: Preview? = null
+        private val light = quality?.takeIf { it.needsPicture }?.let { LightMeter(it, session.settings, listener) }
+        private var outputs = emptyList<UseCase>()
 
         private val binding = main.launch {
             val (provider, _) = session.camera.await() ?: return@launch listener.failed(Interruption.CAMERA_UNAVAILABLE)
             try {
                 val preview = encoderOutput(session.settings, recorder)
                 preview.setSurfaceProvider(DIRECT) { provide(it) }
-                output = preview
-                provider.bindToLifecycle(session, CameraSelector.DEFAULT_BACK_CAMERA, preview)
+                bind(provider, listOfNotNull(preview, light?.useCase))
             } catch (_: Exception) {
-                output = null
+                outputs = emptyList()
                 listener.failed(Interruption.CAMERA_UNAVAILABLE)
+            }
+        }
+
+        /** A phone that cannot deliver the extra pictures records without the light checks. */
+        private fun bind(provider: ProcessCameraProvider, wanted: List<UseCase>) {
+            outputs = wanted
+            try {
+                provider.bindToLifecycle(session, CameraSelector.DEFAULT_BACK_CAMERA, *wanted.toTypedArray())
+            } catch (e: IllegalArgumentException) {
+                if (wanted.size == 1) throw e
+                bind(provider, wanted.take(1))
             }
         }
 
@@ -142,14 +156,14 @@ class PhoneCamera(private val context: Context) : SegmentSource {
         override suspend fun stop(): Long? {
             withContext(Dispatchers.Main) {
                 binding.join()
-                val preview = output
                 val provider = session.camera.await()?.first
-                if (preview != null && provider != null) {
-                    provider.unbind(preview)
+                if (outputs.isNotEmpty() && provider != null) {
+                    provider.unbind(*outputs.toTypedArray())
                     // The encoder's surface may be closed only when the camera no longer draws on it.
                     withTimeoutOrNull(RELEASE_TIMEOUT_MS) { released.await() }
                 }
             }
+            light?.close()
             return recorder.stop()
         }
     }
@@ -168,8 +182,7 @@ class PhoneCamera(private val context: Context) : SegmentSource {
             override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
                 val sensorUs = (result[CaptureResult.SENSOR_TIMESTAMP] ?: return) / 1_000
                 val exposureUs = (result[CaptureResult.SENSOR_EXPOSURE_TIME] ?: return) / 1_000
-                val sleptUs = if (settings.clockAligned) 0 else (SystemClock.elapsedRealtimeNanos() - System.nanoTime()) / 1_000
-                recorder.exposure(sensorUs + sleptUs, exposureUs)
+                recorder.exposure(settings.elapsedUs(sensorUs), exposureUs)
             }
 
             override fun onCaptureBufferLost(session: CameraCaptureSession, request: CaptureRequest, target: Surface, frameNumber: Long) =

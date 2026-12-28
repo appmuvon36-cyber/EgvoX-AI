@@ -1,6 +1,11 @@
 package ai.egvox.capture.record
 
 import ai.egvox.capture.core.crypto.StagedFile
+import ai.egvox.capture.core.model.FrameSampler
+import ai.egvox.capture.core.model.QualityCheck
+import ai.egvox.capture.core.model.QualityResult
+import ai.egvox.capture.core.model.QualityRules
+import ai.egvox.capture.core.model.TurningWindow
 import ai.egvox.capture.core.record.CaptureSettings
 import ai.egvox.capture.core.record.ExposureMatcher
 import ai.egvox.capture.core.record.FrameTimebase
@@ -9,6 +14,7 @@ import ai.egvox.capture.core.record.SidecarLine
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaFormat
+import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
@@ -39,6 +45,7 @@ class SegmentRecorder(
     private val settings: CaptureSettings,
     private val files: SegmentFiles,
     private val zeroUs: Long?,
+    quality: QualityRules?,
     private val listener: SegmentListener,
 ) {
     private val thread = HandlerThread("segment").apply { start() }
@@ -47,7 +54,13 @@ class SegmentRecorder(
 
     private val video = MediaCodec.createEncoderByType(EncoderFormats.mime(settings.codec))
     private val audio = if (settings.audio) AudioEncoder(handler, ::audioFormat, ::audioSample, ::fail) else null
-    private val motion = if (settings.imu) MotionRecorder(context, handler) { measure(it) } else null
+    private val turning = quality?.unstable?.let(::TurningWindow)
+    private val sampler = FrameSampler(quality?.sampleHz ?: 1)
+    private val motion = if (settings.imu) {
+        MotionRecorder(context, handler, turned = { at, x, y, z -> turning?.add(at, x, y, z) }) { measure(it) }
+    } else {
+        null
+    }
     private val measurements = files.measurements?.let { StagedFile.Writer(it.outputStream(), files.key) }
     private val frameUs = 1_000_000L / settings.fps
     private val matcher = ExposureMatcher(frameUs) { measure(it) }
@@ -68,6 +81,8 @@ class SegmentRecorder(
     private var timebase: FrameTimebase? = null
     private var firstFrameUs = 0L
     private var lastPtsUs = -1L
+    private var lastKeyFrameUs = 0L
+    private var keyFrameWanted = false
     private var frames = 0
     private var failed = false
     private var closed = false
@@ -160,9 +175,27 @@ class SegmentRecorder(
         val ptsUs = timeUs - firstFrameUs
         if (ptsUs <= lastPtsUs) return
         lastPtsUs = ptsUs
+        wantKeyFrame(info.keyFrame(), ptsUs)
         write(Sample(false, data, BufferInfo(ptsUs, info.size, if (info.keyFrame()) BUFFER_KEY_FRAME else 0)))
         matcher.frame(SidecarLine.Frame(frames++, timeUs - zero(), ptsUs, null))
         listener.progress(durationMs())
+        if (turning != null && sampler.take(timeUs)) {
+            listener.checked(QualityResult(QualityCheck.CAMERA_UNSTABLE, turning.unstable(timeUs - zero()), timeUs))
+        }
+    }
+
+    /**
+     * A fragment can only end at a key frame. Some encoders count frames instead of time, so on a slow camera the next key
+     * frame would be late, and with it the moment from which the video outlives the app.
+     */
+    private fun wantKeyFrame(isKeyFrame: Boolean, ptsUs: Long) {
+        if (isKeyFrame) {
+            lastKeyFrameUs = ptsUs
+            keyFrameWanted = false
+        } else if (!keyFrameWanted && ptsUs - lastKeyFrameUs >= FRAGMENT_MS * 1_000) {
+            keyFrameWanted = true
+            video.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
+        }
     }
 
     private fun MediaCodec.BufferInfo.keyFrame() = flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0

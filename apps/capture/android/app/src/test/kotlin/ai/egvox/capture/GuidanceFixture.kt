@@ -8,6 +8,9 @@ import ai.egvox.capture.core.model.DetectedObject
 import ai.egvox.capture.core.model.DetectorReport
 import ai.egvox.capture.core.model.GuidanceTerms
 import ai.egvox.capture.core.model.HandRules
+import ai.egvox.capture.core.model.LumaLimit
+import ai.egvox.capture.core.model.QualityRules
+import ai.egvox.capture.core.model.WarningTimes
 import ai.egvox.capture.core.prompt.Prompt
 import ai.egvox.capture.core.prompt.PromptPriority
 import ai.egvox.capture.core.prompt.PromptTerms
@@ -50,12 +53,15 @@ object GuidanceFixture {
         },
     )
 
+    val quality = QualityRules(5, 5_000, LumaLimit(20, 500, WarningTimes(500, 300)), null, null)
+
     /** Synthetic cooldowns. The sentences are those of the shared example. */
     val prompts = PromptTerms(
         "00000000-0000-4000-8000-000000000071",
         listOf(
             prompt("target_object_not_visible", PromptTrigger.OBJECT_MISSING, PromptPriority.HIGH, "Target object is not visible.", "Objek target tidak terlihat."),
             prompt("show_both_hands", PromptTrigger.HANDS_NOT_VISIBLE, PromptPriority.MEDIUM, "Show both hands.", "Tunjukkan kedua tangan."),
+            prompt("too_dark", PromptTrigger.TOO_DARK, PromptPriority.MEDIUM, "Too dark. Add more light.", "Kamera terlalu gelap. Tambah cahaya."),
             prompt("stopped", PromptTrigger.RECORDING_STOPPED, PromptPriority.CRITICAL, "Recording stopped.", "Rekaman berhenti."),
         ),
         globalCooldownMs = 1_000, cooldownsMs = mapOf("any" to 5_000), voice = true,

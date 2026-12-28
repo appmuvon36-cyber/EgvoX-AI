@@ -1,6 +1,10 @@
 package ai.egvox.capture
 
 import ai.egvox.capture.core.crypto.StagedFile
+import ai.egvox.capture.core.model.LumaLimit
+import ai.egvox.capture.core.model.QualityCheck
+import ai.egvox.capture.core.model.QualityRules
+import ai.egvox.capture.core.model.WarningTimes
 import ai.egvox.capture.core.record.CaptureSettings
 import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.record.RecordingState
@@ -19,6 +23,7 @@ import ai.egvox.capture.security.KeystoreKey
 import android.Manifest
 import android.content.Context
 import android.graphics.ImageFormat
+import android.hardware.HardwareBuffer
 import android.media.ImageReader
 import android.media.MediaMetadataRetriever
 import android.os.Handler
@@ -72,12 +77,15 @@ class RecordingTest {
 
     private val views = mutableListOf<ImageReader>()
 
-    /** Stands in for the viewfinder: CameraX starts no camera until every output has a surface. */
+    /**
+     * Stands in for the viewfinder: CameraX starts no camera until every output has a surface. It is read by the GPU like the
+     * real one. The camera of the API 29 emulator accepts any other kind only once and refuses it when an output is added.
+     */
     private fun PhoneCamera.shown() = also {
         scope.launch {
             viewfinder.filterNotNull().collect { request ->
                 val size = request.resolution
-                val view = ImageReader.newInstance(size.width, size.height, ImageFormat.PRIVATE, 3)
+                val view = ImageReader.newInstance(size.width, size.height, ImageFormat.PRIVATE, 3, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE)
                 view.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, Handler(Looper.getMainLooper()))
                 views += view
                 request.provideSurface(view.surface, Runnable::run) {}
@@ -190,12 +198,31 @@ class RecordingTest {
         val next = recorder(store)
         val found = next.wait("the recovery") { it.loaded }.log()
         assertEquals(RecordingState.PAUSED_INTERRUPTED, found.state)
-        assertTrue("Only ${found.savedMs} ms of 5 s are left", found.savedMs >= 2_500)
+        assertTrue("Only ${found.savedMs} ms of 5 s are left in ${store.segmentVideo(found.id, 0).length()} bytes", found.savedMs >= 2_500)
         next.finish(found.id)
         val done = next.wait("the end") {
             it.recordings.single().state in setOf(RecordingState.STAGED_ENCRYPTED, RecordingState.FINALIZE_FAILED)
         }.log()
         check(store, done, SidecarLine.Closed.RECOVERED)
+        Unit
+    }
+
+    /** Every picture is brighter than nothing, so this limit warns on any phone that delivers the extra pictures. */
+    @Test
+    fun thePictureIsCheckedWhileRecording() = runBlocking {
+        val store = store("a")
+        val recorder = recorder(store)
+        val always = QualityRules(5, 5_000, null, LumaLimit(0, 1, WarningTimes(500, 500)), null)
+        recorder.openCamera(settings(audio = false))
+        recorder.start(terms.copy(quality = always), settings(audio = false))
+        val warned = recorder.wait("the warning") { state -> state.running?.qualityMoments()?.isNotEmpty() == true }.log()
+        assertEquals(listOf(QualityCheck.TOO_BRIGHT), warned.qualityMoments().map { it.check })
+        recorder.wait("2 s of video") { it.runningMs >= 2_000 }
+        recorder.finish(warned.id)
+        val done = recorder.wait("the end") {
+            it.recordings.single().state in setOf(RecordingState.STAGED_ENCRYPTED, RecordingState.FINALIZE_FAILED)
+        }.log()
+        check(store, done, SidecarLine.Closed.NORMAL)
         Unit
     }
 

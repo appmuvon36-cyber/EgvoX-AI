@@ -1,6 +1,8 @@
 package ai.egvox.capture.record
 
 import ai.egvox.capture.core.model.DetectorReport
+import ai.egvox.capture.core.model.QualityResult
+import ai.egvox.capture.core.model.QualityRules
 import ai.egvox.capture.core.record.CaptureSettings
 import ai.egvox.capture.core.record.Interruption
 import androidx.camera.core.SurfaceRequest
@@ -22,6 +24,9 @@ interface SegmentListener {
     /** Advice about the picture. A source without a detector never calls it. */
     fun detected(report: DetectorReport) = Unit
 
+    /** Advice about light and movement, only for the checks that were asked for. */
+    fun checked(result: QualityResult) = Unit
+
     /** Nothing more can be written. [Running.stop] must still be called. A null [reason] is a fault of the encoder. */
     fun failed(reason: Interruption?)
 }
@@ -38,9 +43,9 @@ interface SegmentSource {
 
     /**
      * Records until [Running.stop]. [zeroUs] is the zero of the recording clock, or null when the first frame of this
-     * segment defines it.
+     * segment defines it. Without [quality] the picture is not looked at.
      */
-    fun start(files: SegmentFiles, zeroUs: Long?, settings: CaptureSettings, listener: SegmentListener): Running
+    fun start(files: SegmentFiles, zeroUs: Long?, settings: CaptureSettings, quality: QualityRules?, listener: SegmentListener): Running
 
     interface Running {
         /** Closes the files. Returns the length of the video in milliseconds, or null when it has to be measured. */

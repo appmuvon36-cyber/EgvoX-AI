@@ -12,6 +12,7 @@ import ai.egvox.capture.ui.components.LabelledRow
 import ai.egvox.capture.ui.components.PrimaryButton
 import ai.egvox.capture.ui.components.SecondaryButton
 import ai.egvox.capture.ui.formatBytes
+import ai.egvox.capture.ui.tasks.SecondaryText
 import ai.egvox.capture.ui.theme.CaptureIcons
 import ai.egvox.capture.ui.theme.CaptureTheme
 import ai.egvox.capture.ui.theme.EgvoxTokens
@@ -155,7 +156,10 @@ private fun VoiceCard(settings: VoiceSettings) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
         ) {
-            Text(stringResource(R.string.settings_voice), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_voice), style = MaterialTheme.typography.titleMedium)
+                SecondaryText(stringResource(R.string.settings_voice_note))
+            }
             Switch(on, onCheckedChange = null)
         }
         if (on) {

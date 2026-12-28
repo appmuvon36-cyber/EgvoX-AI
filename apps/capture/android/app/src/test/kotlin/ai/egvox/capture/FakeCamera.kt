@@ -1,5 +1,6 @@
 package ai.egvox.capture
 
+import ai.egvox.capture.core.model.QualityRules
 import ai.egvox.capture.core.record.CaptureSettings
 import ai.egvox.capture.core.record.Clock
 import ai.egvox.capture.core.record.RecordingLog
@@ -24,7 +25,7 @@ class FakeCamera : SegmentSource {
     /** Whether the encoder still knows the length when it is stopped. */
     @Volatile var writable = true
 
-    inner class Segment(val files: SegmentFiles, val listener: SegmentListener) : SegmentSource.Running {
+    inner class Segment(val files: SegmentFiles, val quality: QualityRules?, val listener: SegmentListener) : SegmentSource.Running {
         @Volatile private var ms = 0L
         fun film(durationMs: Long) {
             ms = durationMs
@@ -46,9 +47,9 @@ class FakeCamera : SegmentSource {
         opened = null
     }
 
-    override fun start(files: SegmentFiles, zeroUs: Long?, settings: CaptureSettings, listener: SegmentListener): Segment {
+    override fun start(files: SegmentFiles, zeroUs: Long?, settings: CaptureSettings, quality: QualityRules?, listener: SegmentListener): Segment {
         check(available && opened != null)
-        return Segment(files, listener).also { segment = it }
+        return Segment(files, quality, listener).also { segment = it }
     }
 }
 

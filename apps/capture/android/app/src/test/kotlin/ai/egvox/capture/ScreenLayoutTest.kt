@@ -6,6 +6,9 @@ import ai.egvox.capture.core.model.DetectorReport
 import ai.egvox.capture.core.model.GuidanceTerms
 import ai.egvox.capture.core.prompt.PromptTerms
 import ai.egvox.capture.core.model.Outage
+import ai.egvox.capture.core.model.QualityCheck
+import ai.egvox.capture.core.model.QualityResult
+import ai.egvox.capture.core.model.QualityRules
 import ai.egvox.capture.core.upload.send
 import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.UploadProblem
@@ -210,10 +213,10 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
     }
 
     /** Starts from a stored recording, as after the app was closed: the recording screens do not need the task. */
-    private fun openRecording(savedMs: Long = 42_000, guidance: GuidanceTerms? = null, prompts: PromptTerms? = null) {
+    private fun openRecording(savedMs: Long = 42_000, guidance: GuidanceTerms? = null, prompts: PromptTerms? = null, quality: QualityRules? = null) {
         tasks.reserve()
         tasks.accepted = true
-        platform.interrupted("user-a", FakeTasks.ID, savedMs, guidance, prompts)
+        platform.interrupted("user-a", FakeTasks.ID, savedMs, guidance, prompts, quality)
         signIn()
         waitFor(R.string.record_interrupted_title)
     }
@@ -258,7 +261,7 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
 
     @Test
     fun `a prompt while recording and its mark in the review`() {
-        openRecording(guidance = GuidanceFixture.terms, prompts = GuidanceFixture.prompts)
+        openRecording(guidance = GuidanceFixture.terms, prompts = GuidanceFixture.prompts, quality = GuidanceFixture.quality)
         tap(R.string.record_resume)
         compose.waitUntil(10_000) { platform.camera.segment != null }
         val listener = platform.camera.segment!!.listener
@@ -274,11 +277,20 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         compose.onNodeWithText(sentence).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.record_hold_to_stop)).assertIsDisplayed()
         draw("51-prompt")
+        // One banner: the warning stays, and the prompt takes the place of its explanation.
+        platform.phone = platform.phone.copy(thermalState = ThermalState.SERIOUS)
+        waitFor(R.string.record_alert_temperature)
+        compose.onNodeWithText(sentence, substring = true).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.record_alert_temperature_body)).assertDoesNotExist()
+        draw("54-prompt-with-alert")
+        listener.checked(QualityResult(QualityCheck.TOO_DARK, true, from + 2_000_000))
+        listener.checked(QualityResult(QualityCheck.TOO_DARK, true, from + 3_000_000))
         platform.clock.ms += 20_000
         compose.onNodeWithContentDescription(text(R.string.record_hold_to_stop)).performClick()
         waitFor(R.string.record_stop_title)
         compose.onNodeWithText(text(R.string.record_stop_now)).performClick()
         waitFor(R.string.review_title)
+        compose.onNodeWithText(text(R.string.review_too_dark)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(sentence).performScrollTo().assertIsDisplayed()
         draw("52-review-prompt")
     }

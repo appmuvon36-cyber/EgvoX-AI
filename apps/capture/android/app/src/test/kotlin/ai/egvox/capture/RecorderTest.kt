@@ -4,6 +4,8 @@ import ai.egvox.capture.core.model.DetectorReport
 import ai.egvox.capture.core.model.Outage
 import ai.egvox.capture.core.record.CaptureSettings
 import ai.egvox.capture.core.record.Interruption
+import ai.egvox.capture.core.model.QualityCheck
+import ai.egvox.capture.core.model.QualityResult
 import ai.egvox.capture.core.record.ObjectMoment
 import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.record.RecordingState
@@ -214,6 +216,38 @@ class RecorderTest {
         recorder.finish(paused.of("res")!!.id)
         val done = reach(RecordingState.STAGED_ENCRYPTED)
         assertEquals(listOf("target_object_not_visible", "stopped"), done.spokenPrompts().map { it.key })
+    }
+
+    @Test
+    fun `a dark picture is asked about, logged, and marked in the video`() = test {
+        recorder.openCamera(settings)
+        recorder.start(terms.copy(quality = GuidanceFixture.quality, prompts = GuidanceFixture.prompts), settings)
+        until { camera.segment != null && recorder.state.value.starting }
+        assertEquals(GuidanceFixture.quality, camera.segment!!.quality)
+        val listener = camera.segment!!.listener
+        val zero = clock.elapsedUs()
+        fun dark(ms: Long, bad: Boolean?) {
+            clock.ms = maxOf(clock.ms, (zero / 1_000) + ms)
+            listener.checked(QualityResult(QualityCheck.TOO_DARK, bad, zero + ms * 1_000))
+        }
+        listener.started(zero)
+        reach(RecordingState.RECORDING)
+        dark(0, true)
+        dark(1_000, true)
+        assertEquals("too_dark", recorder.state.first { it.prompt != null }.prompt!!.prompt.key)
+        dark(1_500, null)
+        dark(2_000, false)
+        dark(2_300, false)
+        recorder.state.first { it.prompt == null }
+        camera.segment!!.film(20_000)
+        clock.ms += 20_000
+        recorder.finish(recorder.state.value.running!!.id)
+        val done = reach(RecordingState.STAGED_ENCRYPTED)
+        val logged = done.events.filter { "quality" in it.type }.map { "${it.type} ${it.data}" }
+        assertEquals(
+            listOf("quality_warning {\"kind\":\"too_dark\"}", "quality_recovered {\"kind\":\"too_dark\",\"warning_ms\":1300}"), logged,
+        )
+        assertEquals(listOf(QualityCheck.TOO_DARK), done.qualityMoments().map { it.check })
     }
 
     @Test

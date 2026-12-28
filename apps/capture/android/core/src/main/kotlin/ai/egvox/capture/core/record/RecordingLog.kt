@@ -1,6 +1,8 @@
 package ai.egvox.capture.core.record
 
 import ai.egvox.capture.core.model.GuidanceTerms
+import ai.egvox.capture.core.model.QualityCheck
+import ai.egvox.capture.core.model.QualityRules
 import ai.egvox.capture.core.prompt.PromptTerms
 import ai.egvox.capture.core.prompt.PromptChannel
 import ai.egvox.capture.core.task.CaptureProfile
@@ -51,6 +53,8 @@ data class RecordingTerms(
     val guidance: GuidanceTerms? = null,
     /** Null when the task has no prompts. */
     val prompts: PromptTerms? = null,
+    /** Null when the picture is not checked. */
+    val quality: QualityRules? = null,
 ) {
     companion object {
         fun of(bundle: TaskBundle, guidance: GuidanceTerms? = null): RecordingTerms = with(bundle.profile) {
@@ -61,6 +65,7 @@ data class RecordingTerms(
                 maxDurationMs = video.maxDurationMs,
                 guidance = guidance,
                 prompts = PromptTerms.of(bundle.profile, bundle.prompts),
+                quality = quality?.rules(),
             )
         }
     }
@@ -84,6 +89,8 @@ data class StagedResult(
 
 /** A prompt that was spoken. */
 data class PromptMoment(val key: String, val videoMs: Long)
+
+data class QualityMoment(val check: QualityCheck, val videoMs: Long)
 
 data class ObjectMoment(val key: String, val missing: Boolean, val videoMs: Long)
 
@@ -157,6 +164,12 @@ data class RecordingLog(
         if (!missing && event.type != "object_recovered") return@mapNotNull null
         val key = (event.data["object_key"] as? JsonPrimitive)?.content ?: return@mapNotNull null
         ObjectMoment(key, missing, videoMs(event.offsetMs))
+    }
+
+    /** When the picture was dark, bright or shaking for a while, in video time. Advice, never a verdict. */
+    fun qualityMoments(): List<QualityMoment> = events.filter { it.type == "quality_warning" }.mapNotNull { event ->
+        val kind = (event.data["kind"] as? JsonPrimitive)?.content
+        QualityCheck.entries.firstOrNull { it.wire == kind }?.let { QualityMoment(it, videoMs(event.offsetMs)) }
     }
 
     /** Where the phone spoke, in video time. */

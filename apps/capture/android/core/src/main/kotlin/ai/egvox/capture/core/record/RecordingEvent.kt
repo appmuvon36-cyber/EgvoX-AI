@@ -3,6 +3,7 @@ package ai.egvox.capture.core.record
 import ai.egvox.capture.core.model.Accelerator
 import ai.egvox.capture.core.model.HandRequirement
 import ai.egvox.capture.core.model.Outage
+import ai.egvox.capture.core.model.QualityCheck
 import ai.egvox.capture.core.prompt.PromptChannel
 import ai.egvox.capture.core.prompt.PromptResolver
 import ai.egvox.capture.core.task.ThermalState
@@ -76,6 +77,10 @@ sealed class EventContent(val type: String, content: JsonObjectBuilder.() -> Uni
     data class GuidanceDegraded(val cause: Outage) : EventContent("guidance_degraded", { put("cause", cause.wire) })
     data object VoiceUnavailable : EventContent("guidance_degraded", { put("cause", "voice_unavailable") })
     data class GuidanceRestored(val degradedMs: Long) : EventContent("guidance_restored", { put("degraded_ms", degradedMs) })
+
+    data class QualityWarning(val check: QualityCheck) : EventContent("quality_warning", { put("kind", check.wire) })
+    data class QualityRecovered(val check: QualityCheck, val warningMs: Long) :
+        EventContent("quality_recovered", { put("kind", check.wire); put("warning_ms", warningMs) })
 
     data class PromptShown(val key: String, val catalogVersionId: String, val channels: List<PromptChannel>) :
         EventContent("prompt_shown", {

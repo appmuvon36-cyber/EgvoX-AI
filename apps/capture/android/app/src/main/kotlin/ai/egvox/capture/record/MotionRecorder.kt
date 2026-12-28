@@ -10,8 +10,16 @@ import android.hardware.SensorManager
 import android.os.Handler
 import kotlinx.serialization.json.JsonArray
 
-/** Acceleration and rotation at 100 Hz, in the phone's portrait axes. [emit] runs on [handler]. */
-class MotionRecorder(context: Context, private val handler: Handler, private val emit: (SidecarLine.Imu) -> Unit) : SensorEventListener {
+/**
+ * Acceleration and rotation at 100 Hz, in the phone's portrait axes. [emit] and [turned] run on [handler]; [turned] gets
+ * every sample of the gyroscope at once, as it goes into the sidecar.
+ */
+class MotionRecorder(
+    context: Context,
+    private val handler: Handler,
+    private val turned: (timeUs: Long, x: Long, y: Long, z: Long) -> Unit,
+    private val emit: (SidecarLine.Imu) -> Unit,
+) : SensorEventListener {
     private val sensors = context.getSystemService(SensorManager::class.java)
     private val batches = MotionSensor.entries.associateWith { mutableListOf<JsonArray>() }
 
@@ -35,6 +43,7 @@ class MotionRecorder(context: Context, private val handler: Handler, private val
         val timeUs = event.timestamp / 1_000 - zeroUs
         if (timeUs < 0) return
         val (x, y, z) = event.values.map { Math.round(it * MICRO) }
+        if (sensor == MotionSensor.GYROSCOPE) turned(timeUs, x, y, z)
         val batch = batches.getValue(sensor)
         batch += SidecarLine.sample(timeUs, x, y, z)
         if (batch.size == BATCH) flush(sensor)

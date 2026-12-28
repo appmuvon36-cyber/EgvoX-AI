@@ -3,6 +3,9 @@ package ai.egvox.capture.record
 import ai.egvox.capture.core.crypto.StagedFile
 import ai.egvox.capture.core.model.DetectorReport
 import ai.egvox.capture.core.model.Guidance
+import ai.egvox.capture.core.model.QualityResult
+import ai.egvox.capture.core.model.QualityRules
+import ai.egvox.capture.core.model.QualityWarnings
 import ai.egvox.capture.core.prompt.Need
 import ai.egvox.capture.core.prompt.PromptResolver
 import ai.egvox.capture.core.prompt.PromptTerms
@@ -95,6 +98,7 @@ class Recorder(
         val startedAtUs = CompletableDeferred<Long>()
         @Volatile var ms = 0L
         var guidance: Guidance? = null
+        var quality: QualityWarnings? = null
     }
 
     /** The prompts of one recording. They outlive a pause, because their cooldowns do. */
@@ -205,7 +209,7 @@ class Recorder(
                 }
             }
         }
-        testRun = startOrNull(SegmentFiles(testFile, null, key), null, settings.copy(imu = false), listener)
+        testRun = startOrNull(SegmentFiles(testFile, null, key), null, settings.copy(imu = false), null, listener)
         if (testRun == null) stopTest(keep = false)
     }
 
@@ -331,7 +335,7 @@ class Recorder(
         val index = log.segments.size
         val files = SegmentFiles(store.segmentVideo(log.id, index), store.segmentMeasurements(log.id, index), store.key(log.id)!!)
         val started = CompletableDeferred<Segment>()
-        val running = startOrNull(files, log.zeroUs, log.settings, object : SegmentListener {
+        val running = startOrNull(files, log.zeroUs, log.settings, log.terms.quality, object : SegmentListener {
             @Volatile private var ended = false
 
             override fun started(firstFrameUs: Long) = enqueue {
@@ -340,7 +344,9 @@ class Recorder(
                 current.startedAtUs.complete(firstFrameUs)
                 val begun = find(log.id)!!.let { if (it.zeroUs == null) it.begin(firstFrameUs, clock) else it.resume(firstFrameUs, clock) }
                 put(begun)
-                current.guidance = begun.terms.guidance?.let { Guidance(it, begun.segments.last().startOffsetMs) }
+                val from = begun.segments.last().startOffsetMs
+                current.guidance = begun.terms.guidance?.let { Guidance(it, from) }
+                current.quality = begun.terms.quality?.let { QualityWarnings(it, from) }
                 val rules = begun.terms.prompts
                 if (prompts?.id != log.id) prompts = rules?.let { Prompts(log.id, it) }
                 if (rules?.voice == true) prompter.open()
@@ -353,6 +359,10 @@ class Recorder(
 
             override fun detected(report: DetectorReport) = enqueue {
                 if (segment?.id == log.id && segment?.index == index) advise(report)
+            }
+
+            override fun checked(result: QualityResult) = enqueue {
+                if (segment?.id == log.id && segment?.index == index) warn(result)
             }
 
             override fun progress(durationMs: Long) {
@@ -380,8 +390,14 @@ class Recorder(
         }
     }
 
-    private fun startOrNull(files: SegmentFiles, zeroUs: Long?, settings: CaptureSettings, listener: SegmentListener) = try {
-        source.start(files, zeroUs, settings, listener)
+    private fun startOrNull(
+        files: SegmentFiles,
+        zeroUs: Long?,
+        settings: CaptureSettings,
+        quality: QualityRules?,
+        listener: SegmentListener,
+    ) = try {
+        source.start(files, zeroUs, settings, quality, listener)
     } catch (_: IOException) {
         null
     } catch (_: IllegalStateException) {
@@ -469,6 +485,13 @@ class Recorder(
         consider()
     }
 
+    private fun warn(result: QualityResult) {
+        val current = segment ?: return
+        val log = find(current.id)?.takeIf { it.state == RecordingState.RECORDING } ?: return
+        current.quality?.next(result, log.zeroUs ?: return)?.let { put(log.record(it, clock)) }
+        consider()
+    }
+
     /** Lets the prompts of the running recording follow what is known now. */
     private fun consider(speechFinished: Boolean = false) {
         val current = prompts ?: return
@@ -479,7 +502,11 @@ class Recorder(
             is Alert.Storage -> PromptTrigger.STORAGE_LOW
             Alert.Battery, null -> null
         }
-        val needs = if (running == null) ended else running.guidance?.needs().orEmpty() + listOfNotNull(alert?.let { Need(it) })
+        val needs = if (running == null) {
+            ended
+        } else {
+            running.guidance?.needs().orEmpty() + running.quality?.needs(log.offset(clock)).orEmpty() + listOfNotNull(alert?.let { Need(it) })
+        }
         if (running != null) ended = emptyList()
         tell(current, log, needs, speechFinished)
         val shown = current.resolver.current?.takeIf { it.prompt.trigger !in WITH_OWN_BANNER && running != null }

@@ -89,8 +89,8 @@ fun RecordScreen(log: RecordingLog, state: Recorder.State, recorder: Recorder, m
         Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             Column {
                 TopBar(log, state.runningMs)
-                state.alert?.let { AlertBanner(it) }
-                state.prompt?.let { PromptBanner(it) }
+                val alert = state.alert
+                if (alert != null) AlertBanner(alert, state.prompt) else state.prompt?.let { PromptBanner(it) }
             }
             BottomBar(state.phone, state.guidance, state.voice, onStop = stop, onAsk = { asking = true })
         }
@@ -161,15 +161,16 @@ private fun RecordDot() {
     )
 }
 
+/** There is only ever one banner. A [prompt] takes the place of the explanation, never of the warning itself. */
 @Composable
-private fun AlertBanner(alert: Recorder.Alert) {
+private fun AlertBanner(alert: Recorder.Alert, prompt: PromptResolver.Outcome.Shown?) {
     val (title, body) = when (alert) {
         Recorder.Alert.Temperature -> R.string.record_alert_temperature to stringResource(R.string.record_alert_temperature_body)
         is Recorder.Alert.Storage ->
             R.string.record_alert_storage to stringResource(R.string.record_alert_storage_body, formatLength(alert.remainingMs))
         Recorder.Alert.Battery -> R.string.record_alert_battery to null
     }
-    Banner(stringResource(title), body, Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
+    Banner(stringResource(title), prompt?.prompt?.text?.shown() ?: body, Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
 }
 
 /** The sentence of the signed catalog. A screen reader reads it out only when the phone has not just said it. */
