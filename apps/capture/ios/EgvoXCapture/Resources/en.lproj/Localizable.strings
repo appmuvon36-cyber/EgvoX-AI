@@ -304,6 +304,9 @@
 "review_pause" = "Pause video";
 "review_integrity_ok" = "Video file is complete";
 "review_integrity_failed" = "The video file is damaged. Record again.";
+"preflight_max_length" = "On this phone, a recording of this task can be up to %1$@ because of the video size limit.";
+"preflight_blocked_length" = "This phone cannot record this task right now. A video of the minimum duration would be over the size limit.";
+"review_ended_size" = "Recording ended because the video reached the size limit. %1$@ is saved on this phone.";
 "review_duration" = "Duration";
 "review_interruptions" = "Interruptions";
 "review_send" = "Send recording";

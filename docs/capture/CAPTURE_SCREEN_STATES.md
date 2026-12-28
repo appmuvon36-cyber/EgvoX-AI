@@ -197,6 +197,17 @@ Aturan layar C4:
   langsung kembali ke persiapan tanpa `review_discard_*`, karena tidak ada video yang dihapus.
 - **`review_send_later`:** hanya sampai C5. Setelah itu diganti tombol utama `review_send`.
 
+**Batas ukuran video** (`Bundle.max_video_bytes`, C5). Aplikasi memperkirakan durasi terpanjang dari bit rate, lalu:
+
+| Perkiraan | Tampilan |
+|---|---|
+| Sama dengan atau lebih dari `max_duration_ms` | Tidak ada teks tambahan |
+| Di antara minimum dan maksimum | `preflight_max_length` di layar persiapan, sebagai informasi. `{max}` pada `record_target` memakai batas ponsel ini |
+| Kurang dari `min_duration_ms` | "Mulai rekam" nonaktif dengan `preflight_blocked_length`, didahulukan dari alasan lain. Aksi: `record_no_task_action` dan `phones_action` bila daftar ponsel tersedia |
+
+Durasi di `preflight_max_length` dan `{max}` dibulatkan ke bawah, supaya tidak menjanjikan lebih. Bila rekaman berakhir karena batas ini,
+layar Tinjau terbuka seperti biasa dengan `review_ended_size` sebagai informasi, bukan galat. Pembaca layar mengumumkannya.
+
 #### 4.3.1 Pendaftaran rekaman ditolak
 
 `POST /capture/recordings` dikirim setelah rekaman selesai, jadi videonya sudah ada di ponsel. Penolakan apa pun
@@ -418,16 +429,16 @@ Memakai `GET /payments/{region}/payouts/eligibility`, `GET .../payout-accounts`,
 dan diubah hanya di web, dengan `verification_action_web`. Aplikasi tidak meminta nomor rekening.
 
 `eligible` dari server yang menentukan. `reason` dan `notice` hanya berbahasa Inggris, jadi tidak ditampilkan. Bila `eligible` = false,
-formulir diganti satu alasan, yaitu yang pertama cocok:
+formulir diganti satu alasan menurut `reason_code`:
 
-| Data | Teks |
+| `reason_code` | Teks |
 |---|---|
-| `payable_minor` = 0 atau kurang | `withdraw_block_nothing` |
-| Tidak ada rekening dengan `status` = `active` | `withdraw_block_account` + `verification_action_web` |
-| `payout_hold_until` belum lewat | `withdraw_block_hold` |
-| `open_payout_id` terisi | `withdraw_block_open` |
-| `payable_minor` di bawah `min_amount_minor` | `withdraw_block_minimum` |
-| Lainnya, atau 403 | `withdraw_block_other` + `verification_action_web` |
+| `nothing_payable` | `withdraw_block_nothing` |
+| `payout_account_missing` | `withdraw_block_account` + `verification_action_web` |
+| `destination_cooling_off` | `withdraw_block_hold` dengan `payout_hold_until` |
+| `payout_open` | `withdraw_block_open` |
+| `below_minimum` | `withdraw_block_minimum` dengan `min_amount_minor` |
+| Kode lain, tidak ada kode, atau 403 | `withdraw_block_other` + `verification_action_web` |
 
 - Formulir: saldo tersedia, `withdraw_amount` yang awalnya kosong, `withdraw_minimum` bila `min_amount_minor` terisi, `withdraw_to` dengan
   `display_hint`, dan `withdraw_review_note`. Galat jumlah tampil di bawah kolomnya. IDR hanya rupiah bulat (`amount_minor` kelipatan
