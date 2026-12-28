@@ -152,8 +152,10 @@ async def bench(desk, tmp_path, monkeypatch):  # noqa: F811
     await d.upload("video")
     await d.upload("sidecar")
     assert sorted(await drain(d)) == ["capture_sidecar", "validate"] and (await d.recording())["state"] == "SERVER_REGISTERED"
-    # The owner of a Supabase database is no superuser: it created the role, but may become it only after this grant.
-    await desk.lab.raw("grant egvox_analysis to current_user")
+    # The owner of a Supabase database is no superuser: it created the role, but may become it only after this grant. The owner is named,
+    # because `to current_user` ends the server process of the local Supabase stack.
+    owner = await desk.lab.pool.fetchval("select quote_ident(current_user)")
+    await desk.lab.pool.execute(f"grant egvox_analysis to {owner}")
     pool = await asyncpg.create_pool(URL, min_size=1, max_size=2, init=lambda c: c.execute("set role egvox_analysis"))
     yield Bench(d, pool)
     await pool.close()
