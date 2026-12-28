@@ -116,7 +116,7 @@ These tables are reused as they are:
 | `capture_sessions` | Nullable `capture_task_id`, `reservation_id`, `device_id`, `profile_version_id`. Existing state guard unchanged | C3/C4 |
 | `media_upload_sessions` | Nullable `capture_recording_id`. Existing `capture_session_id` kept | C5 |
 | `media_processing_jobs.job_type` check | Add `probe`, `integrity`, `frames`, `normalize`, `temporal`, `annotate`, `auto_qa`. A new check constraint replaces the old one in a reviewed migration | C5/C8 |
-| `qa_review_items.technical_results` | Carries automated evidence references (`capture_qa_evaluations.id`). No change to decision columns | C10 |
+| `qa_review_items.technical_results` | Unchanged. Automated evidence stays in `capture_qa_evaluations` and reaches only the reviewer (engine design §7.2) | C10 |
 | `annotation_submissions` | Provenance stays in a NEW side table (`annotation_proposals`). Human submissions keep their current meaning | C9 |
 
 ### 4.3 New tables (by phase)

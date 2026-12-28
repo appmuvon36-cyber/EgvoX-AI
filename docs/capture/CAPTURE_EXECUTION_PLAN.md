@@ -15,8 +15,8 @@ AGENTS.md yang berlaku. Bukti inspeksi live ada di `../engineering/CAPTURE_PHASE
 5. **Worker.** Antrean `media_processing_jobs` dengan lease. Worker menghasilkan bukti, tidak pernah keputusan QA atau uang.
 6. **Tabel dipakai ulang.** Identitas dan verifikasi, Work Order dan termin, spesifikasi/SOP/acknowledgement, media dan validasi,
    `qa_*`, `acceptance_records`, `annotation_*`, `ledger_*`, payout, hak, retensi, audit, dan idempotensi.
-7. **Tabel diperluas.** `capture_sessions`, `media_upload_sessions`, `media_processing_jobs`, `device_push_tokens`, dan
-   `qa_review_items.technical_results`. Semuanya aditif.
+7. **Tabel diperluas.** `capture_sessions`, `media_upload_sessions`, `media_processing_jobs`, dan
+   `device_push_tokens`. Semuanya aditif.
 8. **Tabel baru.** C2: `capture_devices`, `capture_device_attestations`. C3: `capture_profile_versions`, `capture_tasks`,
    `capture_task_reservations`. C4: `capture_recordings`, `capture_recording_events`. C6: `model_versions`. C7:
    `capture_prompt_catalog_versions`. C9: `inference_jobs`, `annotation_proposals`. C10: `capture_qa_policy_versions`,
