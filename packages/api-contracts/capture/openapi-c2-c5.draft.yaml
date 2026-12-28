@@ -6425,11 +6425,11 @@ components:
           anyOf:
           - $ref: '#/components/schemas/LocalizedText'
           - type: 'null'
-          description: Why the camera suits Capture, from the maker's specification or our own test.
+          description: Why the camera suits Capture, from a published specification or our own test.
         verification:
           type: string
           enum:
-          - maker_specification
+          - published_specification
           - team_tested
           description: team_tested only when staff recorded a test report. The app must not call another phone tested.
       description: 'An entry of the phone list, kept on the server so that phones are added without an app release. It is advice: the
@@ -6483,7 +6483,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/LocalizedText'
           - type: 'null'
-          description: Why the camera suits Capture, from the maker's specification or our own test.
+          description: Why the camera suits Capture, from a published specification or our own test.
         identifiers:
           type: array
           minItems: 1
@@ -6561,7 +6561,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/LocalizedText'
           - type: 'null'
-          description: Why the camera suits Capture, from the maker's specification or our own test.
+          description: Why the camera suits Capture, from a published specification or our own test.
         identifiers:
           type: array
           minItems: 1
