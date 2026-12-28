@@ -306,6 +306,7 @@
     "review_discard_body": {"phase": "C4", "en": "The {duration} video is deleted from this phone. This cannot be undone.", "id": "Video {duration} dihapus dari ponsel ini. Tindakan ini tidak dapat dibatalkan."},
     "review_discard_action": {"phase": "C4", "en": "Discard recording", "id": "Buang rekaman"},
     "review_keep": {"phase": "C4", "en": "Keep recording", "id": "Simpan rekaman"},
+    "review_send_note": {"phase": "C5", "en": "After you send it, this recording can no longer be discarded in the app.", "id": "Setelah dikirim, rekaman ini tidak dapat dibuang lagi dari aplikasi."},
     "home_uploads": {"phase": "C5", "en": "Uploads", "id": "Antrean upload"},
     "home_uploads_waiting_wifi": {"phase": "C5", "en": "Waiting for Wi-Fi: {count}", "id": "Menunggu Wi-Fi: {count}"},
     "production_segment_upload": {"phase": "C5", "en": "Uploads", "id": "Upload"},

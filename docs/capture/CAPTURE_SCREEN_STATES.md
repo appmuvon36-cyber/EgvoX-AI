@@ -193,6 +193,14 @@ Aturan layar C4:
 | Pendapatan | C11 | `/capture/earnings/summary` | Alasan tidak bisa menarik dana berasal dari server. Pending selalu diberi "Estimasi, belum final" |
 | Tarik dana | C11 | `/payments/{region}/payouts` (sudah ada) | Meminta, menunggu tinjauan, dibayar, gagal |
 
+Aturan C5:
+
+- `review_send_note` tampil di atas `review_send`. Setelah server mencatat rekaman, `review_discard_action` dan `review_retake`
+  hilang; slotnya sudah terpakai. `upload_pause` tetap tersedia. Bila server menolak pencatatan, §4.3.1 berlaku dan rekaman masih
+  dapat dibuang.
+- Tab Produksi berisi `production_segment_upload` (antrean ponsel ini) dan `production_segment_status` (riwayat server).
+- Sampai C10, status server memakai `upload_state_uploaded` dan `upload_state_server_check` saja. Hasil QA tidak ditebak.
+
 ---
 
 ## 5. Pemetaan status rekaman ke teks
