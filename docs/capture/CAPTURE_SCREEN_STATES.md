@@ -333,6 +333,10 @@ diatur di profil. Lama jeda juga diatur di profil dan menunggu OD-C1.
 | `recording_stopped` | critical | Recording stopped. Check your phone. | Rekaman berhenti. Periksa ponsel Anda. |
 
 - Nama objek tidak disebut dalam teks. Chip objek menampilkannya di layar.
+- Hanya ada satu spanduk. Bila peringatan suhu, penyimpanan, atau baterai sedang tampil, judulnya tetap di baris pertama dan teks
+  panduan menggantikan isi (`*_body`) di baris kedua, sampai panduannya selesai. Tidak ada dua spanduk bertumpuk.
+- `record_voice_on` / `record_voice_off` hanya tampil bila profil task mengizinkan suara.
+- Pengaturan suara selalu ada di Profil, dengan `settings_voice_note` di bawah judulnya.
 - `storage_low`, `thermal_warning`, dan `recording_stopped` sudah punya pesan layar sejak C4 (`record_alert_*`,
   `record_interrupted_*`). Pesan itu tetap dipakai di layar; teks katalog hanya untuk suara, supaya tidak tampil dua kali.
 

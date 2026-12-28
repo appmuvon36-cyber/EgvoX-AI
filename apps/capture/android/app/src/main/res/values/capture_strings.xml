@@ -366,6 +366,7 @@
     <string name="review_object_coverage">Required object in view</string>
     <string name="settings_voice">Voice guidance</string>
     <string name="settings_voice_volume">Voice volume</string>
+    <string name="settings_voice_note">Used only in tasks that allow voice guidance.</string>
     <string name="record_voice_on">Voice on</string>
     <string name="record_voice_off">Voice off</string>
     <string name="review_marker_prompt">Voice prompt</string>

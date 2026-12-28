@@ -368,6 +368,7 @@
     "review_object_coverage": {"phase": "C6", "en": "Required object in view", "id": "Objek wajib terlihat"},
     "settings_voice": {"phase": "C7", "en": "Voice guidance", "id": "Panduan suara"},
     "settings_voice_volume": {"phase": "C7", "en": "Voice volume", "id": "Volume suara"},
+    "settings_voice_note": {"phase": "C7", "en": "Used only in tasks that allow voice guidance.", "id": "Hanya dipakai pada task yang mengizinkan panduan suara."},
     "record_voice_on": {"phase": "C7", "en": "Voice on", "id": "Suara aktif"},
     "record_voice_off": {"phase": "C7", "en": "Voice off", "id": "Suara nonaktif"},
     "review_marker_prompt": {"phase": "C7", "en": "Voice prompt", "id": "Prompt suara"},
