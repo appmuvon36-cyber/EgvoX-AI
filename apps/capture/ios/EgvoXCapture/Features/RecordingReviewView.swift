@@ -221,7 +221,7 @@ private struct NextRecordingCard: View {
     }
 }
 
-/// Everything that is ready is ticked. Only a single milestone chooses itself.
+/// The price decides what is sent together. Only a single milestone chooses itself.
 private struct SubmitView: View {
     let review: RecordingReview
     let batch: ReviewBatch
