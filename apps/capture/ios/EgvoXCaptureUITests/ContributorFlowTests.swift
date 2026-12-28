@@ -408,8 +408,8 @@ final class ContributorFlowTests: XCTestCase {
         let second = try findings(on: screen)
         print("Audit repeated: \(first.map { $0.text }), then \(second.map { $0.text })")
         guard second.contains(where: { $0.isGone }) else { return second.map { $0.text } }
-        let sizes = app.buttons.allElementsBoundByIndex.map { "\($0.label): \($0.frame)" }
-        return second.map { $0.text } + ["\(screen), buttons: \(sizes)"]
+        let sizes = app.descendants(matching: .any).allElementsBoundByIndex.filter { !$0.label.isEmpty && $0.frame.height < 44 }
+        return second.map { $0.text } + ["\(screen), low elements: \(sizes.map { "\($0.elementType.rawValue) \($0.label): \($0.frame)" })"]
     }
 
     private func findings(on screen: String) throws -> [(text: String, isGone: Bool)] {

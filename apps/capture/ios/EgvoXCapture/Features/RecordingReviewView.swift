@@ -248,6 +248,8 @@ private struct SubmitView: View {
             }
         } actions: {
             Text(text(.productionSubmitNote)).textStyle(.bodySmall).foregroundStyle(palette.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
+                // One line of small text right above a button is hard to find by touch.
+                .contentShape(.accessibility, Rectangle().inset(by: -Space.md))
             Button(text(.productionSubmitAction)) { if let target { Task { await review.submit(to: target) } } }
                 .buttonStyle(.primary)
                 .disabled(target == nil || !review.isReady)
