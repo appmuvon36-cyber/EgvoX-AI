@@ -86,8 +86,10 @@ public struct RecordingRecord: Codable, Equatable, Identifiable, Sendable {
     public internal(set) var upload: Upload?
     /// The profile forbids mobile data, whatever the contributor chooses. Nil in recordings made before C5.
     public let needsWiFi: Bool?
+    /// Set at the start when the phone gives advice. Nil in recordings made before C6.
+    public let guidance: GuidanceTerms?
 
-    public init(id: UUID = UUID(), task: CaptureTask, reservation: Reservation, profile: CaptureProfile, specificationVersionID: UUID, mediaKey: Data,
+    public init(id: UUID = UUID(), task: CaptureTask, reservation: Reservation, profile: CaptureProfile, specificationVersionID: UUID, mediaKey: Data, guidance: GuidanceTerms? = nil,
                 timeZone: TimeZone = .current, now: Date = Date()) {
         self.id = id
         taskID = task.id
@@ -105,6 +107,7 @@ public struct RecordingRecord: Codable, Equatable, Identifiable, Sendable {
         timezoneOffsetMinutes = timeZone.secondsFromGMT(for: now) / 60
         self.mediaKey = mediaKey
         needsWiFi = profile.uploadNetwork == .wifiOnly
+        self.guidance = guidance
     }
 
     public mutating func become(_ next: RecordingState) throws(InvalidTransition) {

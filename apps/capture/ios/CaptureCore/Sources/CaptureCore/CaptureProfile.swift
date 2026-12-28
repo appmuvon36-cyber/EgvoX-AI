@@ -33,6 +33,11 @@ struct DocumentReader {
         return Int(number)
     }
 
+    func nonNegative(_ key: String, max: Int64) throws -> Int {
+        guard case .integer(let number)? = fields[key], (0...max).contains(number) else { throw Invalid(field: key) }
+        return Int(number)
+    }
+
     func uuid(_ key: String) throws -> UUID {
         guard let id = UUID(uuidString: try string(key)) else { throw Invalid(field: key) }
         return id
@@ -87,8 +92,9 @@ public struct CaptureProfile: Equatable, Sendable {
     public let minFreeStorageBytes: Int?
     public let minBatteryPercent: Int?
     public let maxThermalState: ThermalLimit?
-    /// Advisory detection, voice and image quality checks belong to C6 and C7. This version records without them, whatever the profile says.
-    public let requestsDetection: Bool
+    /// Nil while detection is off. It is advice and needs a usable model.
+    public let detection: DetectionRules?
+    /// Voice and image quality checks belong to C7. This version records without them, whatever the profile says.
     public let requestsVoice: Bool
     public let uploadNetwork: UploadNetwork
     public let uploadChunkBytes: Int
@@ -128,9 +134,9 @@ public struct CaptureProfile: Equatable, Sendable {
         minBatteryPercent = preflight.has("min_battery_percent") ? try preflight.positive("min_battery_percent", max: 100) : nil
         maxThermalState = preflight.has("max_thermal_state") ? try preflight.choice("max_thermal_state") : nil
 
-        requestsDetection = try DocumentReader(root.value("detection"), fields: [
+        detection = try DetectionRules(DocumentReader(root.value("detection"), fields: [
             "enabled", "model_version_id", "evaluation_report_id", "sample_hz", "required_objects",
-        ], optional: ["max_result_gap_ms", "hands"]).bool("enabled")
+        ], optional: ["max_result_gap_ms", "hands"]))
         requestsVoice = try DocumentReader(root.value("guidance"), fields: [
             "voice_enabled", "prompt_catalog_version_id", "evaluation_report_id", "prompts_in_audio_track", "global_cooldown_ms", "cooldowns_ms",
         ]).bool("voice_enabled")

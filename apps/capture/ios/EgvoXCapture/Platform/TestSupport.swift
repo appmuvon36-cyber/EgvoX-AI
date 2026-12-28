@@ -17,6 +17,38 @@ enum TestSupport {
 
     /// Drawn frames in place of the camera.
     static func source(fps: Int) -> (any FrameSource)? { value("CAMERA") == nil ? nil : DrawnFrames(fps: fps) }
+
+    /// Names a runtime that the app does not have, so that the signed models of a test are delivered.
+    static func modelDevice(_ version: Int) -> ModelDevice? {
+        value("DETECTOR") == nil ? nil : .iOS(version, runtimes: ["scripted": "1.0"], decoders: [BoxesScoresV1.name], accelerators: [.cpu])
+    }
+
+    static func detector() -> (any Detector)? { value("DETECTOR") == nil ? nil : ScriptedDetector() }
+}
+
+/// Reports a towel and one hand for eight seconds, then neither for eight seconds, and so on.
+final class ScriptedDetector: Detector, @unchecked Sendable {
+    private let queue = DispatchQueue(label: "capture.detector.scripted")
+    private var timer: (any DispatchSourceTimer)?
+
+    func start(_ report: @escaping @Sendable (DetectorReport) -> Void) {
+        let started = PhoneClock.now
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now(), repeating: 0.2)
+        timer.setEventHandler {
+            let now = PhoneClock.now
+            let isThere = (now - started) / 8_000_000_000 % 2 == 0
+            let box = DetectionBox(left: 0.3, top: 0.3, right: 0.6, bottom: 0.7)
+            report(.objects(isThere ? [DetectedObject(key: "towel", score: 0.9, box: box)] : [], frame: now))
+            report(.hands(isThere ? [DetectedHand(score: 0.9, box: box)] : [], frame: now))
+        }
+        report(.loaded(.objects))
+        report(.loaded(.hands))
+        timer.resume()
+        queue.async { self.timer = timer }
+    }
+
+    func stop() { queue.async { self.timer?.cancel(); self.timer = nil } }
 }
 
 final class DrawnFrames: FrameSource, @unchecked Sendable {

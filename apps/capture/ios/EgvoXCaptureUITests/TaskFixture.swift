@@ -22,6 +22,10 @@ enum TaskFixture {
         case "POST /api/v1/capture/tasks/\(id)/reservations": return (201, text(reservation("HELD")))
         case "POST /api/v1/capture/tasks/\(id)/consent": return (200, detail(reservation: "HELD", accepted: true))
         case bundleRoute: return (200, bundle())
+        case "GET /api/v1/capture/model-revocations": return (200, text(["checked_at": time(0), "revoked": [String]()]))
+        case "GET /api/v1/capture/model-files/\(modelHash)":
+            return (200, text(["sha256": modelHash, "size_bytes": model.utf8.count, "url": "http://localhost:8099\(modelPath)", "expires_at": time(300)]))
+        case "GET \(modelPath)": return (200, model)
         default:
             guard let (kind, id) = documents.first(where: { route == "GET /api/v1/global/legal/\($0.0)" }) else { return nil }
             return (200, text(["id": id, "document_kind": kind, "title": "Test document", "body": "Synthetic text of \(kind) for tests."]))
@@ -90,13 +94,47 @@ enum TaskFixture {
                 "sha256": hex(SHA256.hash(data: payload)), "signature": base64URL(signature)]
     }
 
-    static func bundle(tampered: Bool = false) -> String {
+    // MARK: Guidance. Every value is synthetic and says nothing about OD-C1.
+
+    private static let model = "synthetic model"
+    private static let modelHash = hex(SHA256.hash(data: Data(model.utf8)))
+    private static let modelPath = "/storage/v1/object/sign/capture-models/test"
+    private static let modelBundleID = "00000000-0000-4000-8000-000000000020"
+    private static let reportID = "00000000-0000-4000-8000-000000000021"
+
+    private static var detection: [String: Any] {
+        // Long enough for a slow test machine.
+        let times: [String: Any] = ["grace_ms": 300, "missing_threshold_ms": 1000, "recovery_ms": 500]
+        return [
+            "enabled": true, "model_version_id": modelBundleID, "evaluation_report_id": reportID, "sample_hz": 5, "max_result_gap_ms": 3000,
+            "required_objects": [times.merging(["key": "towel", "min_confidence_permille": 500]) { $1 }],
+            "hands": ["min_hands": 1, "min_confidence_permille": 500, "edge_margin_permille": 20, "near_edge_margin_permille": 60, "visible": times, "framed": times] as [String: Any],
+        ]
+    }
+
+    private static var modelBundle: [String: String] {
+        func entry(_ role: String, _ version: String, _ key: String) -> [String: Any] {
+            ["model_version_id": version, "role": role, "platform": "ios", "evaluation_report_id": reportID, "decoder": "boxes_scores_v1",
+             "runtime": ["name": "scripted", "min_version": "1.0", "min_os": 17, "accelerators": ["cpu"]] as [String: Any],
+             "files": [["name": "main", "format": "mlmodel", "sha256": modelHash, "size_bytes": model.utf8.count] as [String: Any]],
+             "input": ["width": 320, "height": 320, "tensor": "uint8", "layout": "nhwc", "channels": "rgb", "resize": "letterbox", "pad_value": 0,
+                       "mean_micro": [0, 0, 0], "std_micro": [1, 1, 1]] as [String: Any],
+             "classes": [["index": 0, "key": key] as [String: Any]]]
+        }
+        return envelope([
+            "schema_version": "1.0", "artifact_type": "model_bundle_manifest", "bundle_version_id": modelBundleID, "bundle_key": "ui-test", "version": 1,
+            "models": [entry("objects", "00000000-0000-4000-8000-000000000022", "towel"), entry("hands", "00000000-0000-4000-8000-000000000023", "hand")],
+        ])
+    }
+
+    static func bundle(tampered: Bool = false, guided: Bool = false) -> String {
+        let models = guided ? [modelBundle] : []
         let profile = envelope([
             "schema_version": "1.0", "artifact_type": "capture_profile", "profile_version_id": profileID, "profile_key": "ui-test", "version": 1,
             "video": ["min_width": 640, "min_height": 360, "orientation": "landscape", "fps": 30, "codec": ["hevc", "h264"], "container": ["mp4", "mov"],
                       "min_duration_ms": 60_000, "max_duration_ms": 120_000, "audio": "off"] as [String: Any],
             "sensors": ["imu": false], "mounting": ["head"], "preflight": [String: Any](),
-            "detection": ["enabled": false, "model_version_id": NSNull(), "evaluation_report_id": NSNull(), "sample_hz": NSNull(), "required_objects": [Any]()] as [String: Any],
+            "detection": guided ? detection : ["enabled": false, "model_version_id": NSNull(), "evaluation_report_id": NSNull(), "sample_hz": NSNull(), "required_objects": [Any]()] as [String: Any],
             "guidance": ["voice_enabled": false, "prompt_catalog_version_id": NSNull(), "evaluation_report_id": NSNull(), "prompts_in_audio_track": false,
                          "global_cooldown_ms": NSNull(), "cooldowns_ms": [String: Any]()] as [String: Any],
             "upload": ["network": "wifi_only", "chunk_bytes": 6_291_456] as [String: Any],
@@ -105,11 +143,12 @@ enum TaskFixture {
         var manifest = envelope([
             "schema_version": "1.0", "artifact_type": "task_bundle_manifest", "task_id": id, "reservation_id": reservationID, "work_order_id": workOrder,
             "binding_version": 1, "device_id": StubServer.deviceID, "issued_at": time(-60), "expires_at": time(7200),
-            "specification": ["version_id": specificationID, "sha256": hash], "sop": NSNull(), "prompt_catalog": NSNull(), "models": [Any](),
+            "specification": ["version_id": specificationID, "sha256": hash], "sop": NSNull(), "prompt_catalog": NSNull(),
+            "models": models.map { ["version_id": modelBundleID, "sha256": $0["sha256"]!] },
             "capture_profile": ["version_id": profileID, "sha256": profile["sha256"]!],
         ])
         if tampered { manifest["signature"] = base64URL(Data(repeating: 1, count: 64)) }
-        return text(["manifest": manifest, "capture_profile": profile, "prompt_catalog": NSNull(), "sop": NSNull(), "models": [Any](),
+        return text(["manifest": manifest, "capture_profile": profile, "prompt_catalog": NSNull(), "sop": NSNull(), "models": models,
                      "specification": ["version_id": specificationID, "sha256": hash, "content": base64URL(content)]])
     }
 }

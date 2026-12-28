@@ -7,17 +7,14 @@ public struct TaskBundleResponse: Codable, Equatable, Sendable {
         let sha256: String
         let content: String
     }
-    struct Model: Codable, Equatable, Sendable {
-        let version_id: String
-        let sha256: String
-    }
 
     let manifest: [String: String]
     let capture_profile: [String: String]
     let prompt_catalog: [String: String]?
     let specification: Document
     let sop: Document?
-    let models: [Model]
+    /// Signed model bundles, at most one.
+    let models: [[String: String]]
 }
 
 #if canImport(CryptoKit)
@@ -37,6 +34,8 @@ public struct TaskBundle: Equatable, Sendable {
     }
 
     public let profile: CaptureProfile
+    /// Nil when detection is off, or when its bundle cannot be trusted. Recording works without it.
+    public let models: ModelBundle?
     public let specificationVersionID: UUID
     public let bindingVersion: Int
     public let expiresAt: Date
@@ -68,20 +67,26 @@ public struct TaskBundle: Equatable, Sendable {
         guard expiresAt > now else { throw .expired }
 
         let specification: Reference
+        let modelReferences: [Reference]
         do {
             specification = try Reference(manifest.value("specification"))
             let profileReference = try Reference(manifest.value("capture_profile"))
-            let models = try manifest.array("models").map(Reference.init)
+            modelReferences = try manifest.array("models").map(Reference.init)
             guard profileReference.versionID == profile.versionID, profileReference.sha256 == response.capture_profile["sha256"],
                   specification.matches(response.specification),
                   try Self.matches(manifest.value("sop"), response.sop.map { document in { $0.matches(document) } }),
-                  try Self.matches(manifest.value("prompt_catalog"), response.prompt_catalog.map { catalog in { $0.sha256 == catalog["sha256"] } }),
-                  models.count == response.models.count,
-                  zip(models, response.models).allSatisfy({ $0.versionID == UUID(uuidString: $1.version_id) && $0.sha256 == $1.sha256 })
+                  try Self.matches(manifest.value("prompt_catalog"), response.prompt_catalog.map { catalog in { $0.sha256 == catalog["sha256"] } })
             else { throw Failure.contentMismatch }
         } catch let failure as Failure { throw failure } catch { throw .invalidDocument }
 
         self.profile = profile
+        models = profile.detection.flatMap { rules in
+            guard let envelope = response.models.first, response.models.count == 1, modelReferences.count == 1,
+                  modelReferences[0].versionID == rules.bundleVersionID, modelReferences[0].sha256 == envelope["sha256"],
+                  let document = try? verifier.open(envelope, as: .modelBundleManifest), let bundle = try? ModelBundle(document),
+                  bundle.versionID == rules.bundleVersionID else { return nil }
+            return bundle
+        }
         specificationVersionID = specification.versionID
     }
 

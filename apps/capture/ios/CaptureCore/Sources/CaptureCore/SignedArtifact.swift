@@ -5,7 +5,10 @@ import Foundation
 /// Opens signed envelopes from the server. Order and rules: CANONICAL_JSON_AND_SIGNING.md §3, steps 1–7. Fails closed.
 /// Schema rules and bundle checks (steps 8 and 9) are in `CaptureProfile` and `TaskBundle`.
 public struct SignedArtifactVerifier: Sendable {
-    public enum Kind: String, Sendable { case captureProfile = "capture_profile", promptCatalog = "prompt_catalog", taskBundleManifest = "task_bundle_manifest" }
+    public enum Kind: String, Sendable {
+        case captureProfile = "capture_profile", promptCatalog = "prompt_catalog", taskBundleManifest = "task_bundle_manifest"
+        case modelBundleManifest = "model_bundle_manifest"
+    }
 
     /// Raw values are the error names of the shared contract.
     public enum Failure: String, Error, Sendable {

@@ -37,6 +37,7 @@ struct ReviewView: View {
                         Text(verbatim: "\(text.clock(mark.position)) · \(text(mark.reason.label))").textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
                     }
                 }
+                AdvisoryCard(recording: recording, staged: staged)
             } else {
                 Notice(kind: .warning, title: nil, message: text(.reviewIntegrityFailed))
             }
@@ -91,18 +92,27 @@ struct ReviewView: View {
 }
 
 extension StagedRecording {
-    /// Where interruptions fall in the video, which does not contain the pauses themselves.
     var interruptionMarks: [(position: Int, reason: RecordingEvent.Interruption)] {
-        var gaps = 0
-        var marks: [(position: Int, reason: RecordingEvent.Interruption)] = []
-        for event in events {
-            switch event.kind {
-            case .interruptionBegan(let reason): marks.append((min(durationMS, event.offsetMS - gaps), reason))
-            case .interruptionEnded(let gap): gaps += gap
-            default: break
+        positions.compactMap { position, kind in if case .interruptionBegan(let reason) = kind { (position, reason) } else { nil } }
+    }
+
+    var objectMoments: [(position: Int, key: String, isMissing: Bool)] {
+        positions.compactMap { position, kind in
+            switch kind {
+            case .objectMissing(let key, _, _): (position, key, true)
+            case .objectRecovered(let key, _, _): (position, key, false)
+            default: nil
             }
         }
-        return marks
+    }
+
+    /// Where events fall in the video, which does not contain the pauses themselves.
+    private var positions: [(Int, RecordingEvent.Kind)] {
+        var gaps = 0
+        return events.map { event in
+            if case .interruptionEnded(let gap) = event.kind { gaps += gap }
+            return (max(0, min(durationMS, event.offsetMS - gaps)), event.kind)
+        }
     }
 }
 

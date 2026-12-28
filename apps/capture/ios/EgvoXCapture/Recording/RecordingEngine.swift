@@ -6,6 +6,8 @@ import CoreMotion
 final class RecordingEngine: @unchecked Sendable {
     enum Update: Sendable, Equatable {
         case progress(durationMS: Int, bytes: Int)
+        /// Nil while no part of the recording runs. Aspect is width by height of the recorded picture.
+        case guidance(Guidance.View?, aspect: Double)
         case paused(RecordingEvent.Interruption)
         case reachedMaximum
         case failed
@@ -19,19 +21,24 @@ final class RecordingEngine: @unchecked Sendable {
     private let record: RecordingRecord
     private let files: RecordingFiles
     private let motion: CMMotionManager?
+    private let detector: (any Detector)?
     private let report: AsyncStream<Update>.Continuation
 
     private var writer: RecordingWriter?
     private var encoder: VideoEncoder?
+    private var guidance: Guidance?
+    private var aspect = 1.0
     private var isRunning = false
     private var lastTime = Int64.min
     private var hostOffset: Int64 = 0
 
-    init(source: any FrameSource, codecs: [DeviceRegistration.VideoMode.Codec], needsMotion: Bool, record: RecordingRecord, files: RecordingFiles) {
+    init(source: any FrameSource, codecs: [DeviceRegistration.VideoMode.Codec], needsMotion: Bool, record: RecordingRecord, files: RecordingFiles,
+         detector: (any Detector)? = nil) {
         self.source = source
         self.codecs = codecs
         self.record = record
         self.files = files
+        self.detector = record.guidance == nil ? nil : detector
         let motion = CMMotionManager()
         self.motion = needsMotion && motion.isAccelerometerAvailable && motion.isGyroAvailable ? motion : nil
         (updates, report) = AsyncStream.makeStream()
@@ -110,6 +117,29 @@ final class RecordingEngine: @unchecked Sendable {
         motion?.stopGyroUpdates()
         encoder?.finish()
         encoder = nil
+        guard guidance != nil else { return }
+        detector?.stop()
+        guidance = nil
+        report.yield(.guidance(nil, aspect: aspect))
+    }
+
+    /// Begins with the first saved frame, which is the zero of the recording clock or the end of a pause.
+    private func startGuidance(at time: Int64) {
+        guard isRunning, guidance == nil, let detector, let terms = record.guidance, let zero = writer?.zero else { return }
+        let guidance = Guidance(terms, startMS: Int((time - zero) / 1_000_000))
+        self.guidance = guidance
+        report.yield(.guidance(guidance.view, aspect: aspect))
+        detector.start { [weak self] result in
+            guard let self else { return }
+            source.queue.async { self.advise(result) }
+        }
+    }
+
+    /// Advice never stops a recording, so an event that cannot be saved is only missing from the log.
+    private func advise(_ result: DetectorReport) {
+        guard isRunning, let writer, let zero = writer.zero, let before = guidance?.view else { return }
+        for event in guidance?.next(result, zero: zero) ?? [] { try? writer.note(event) }
+        if let view = guidance?.view, view != before { report.yield(.guidance(view, aspect: aspect)) }
     }
 
     private func pause(_ reason: RecordingEvent.Interruption) {
@@ -134,7 +164,10 @@ final class RecordingEngine: @unchecked Sendable {
         }
         lastTime = time
         do {
-            if encoder == nil { encoder = try makeEncoder(image) }
+            if encoder == nil {
+                encoder = try makeEncoder(image)
+                aspect = Double(CVPixelBufferGetWidth(image)) / Double(max(1, CVPixelBufferGetHeight(image)))
+            }
             try encoder?.encode(image, time: time, exposureUS: exposure)
         } catch { pause(.cameraUnavailable) }
     }
@@ -159,6 +192,7 @@ final class RecordingEngine: @unchecked Sendable {
             do {
                 let before = writer.durationMS / 1000
                 try writer.add(frame)
+                startGuidance(at: time)
                 if writer.durationMS / 1000 != before { report.yield(.progress(durationMS: writer.durationMS, bytes: writer.bytes)) }
             } catch RecordingWriter.Failure.storageFull {
                 // The writer keeps the frame and saves it with the pause.

@@ -13,7 +13,7 @@ private actor MemoryCache: CaptureCache {
     func cache(_ data: Data?, for key: String) { entries[key] = data }
 }
 
-private enum Fixture {
+enum Fixture {
     static let device = UUID(uuidString: "00000000-0000-4000-8000-000000000009")!
     static let task = UUID(uuidString: "00000000-0000-4000-8000-000000000006")!
     static let reservationID = "00000000-0000-4000-8000-000000000007"
@@ -261,7 +261,7 @@ final class TaskTests: XCTestCase {
         let profile = try Fixture.profile()
         XCTAssertEqual(profile.fps, 30)
         XCTAssertEqual(profile.codecs, [.hevc, .h264])
-        XCTAssertFalse(profile.recordsAudio || profile.requestsDetection || profile.requestsVoice)
+        XCTAssertFalse(profile.recordsAudio || profile.requestsVoice)
         XCTAssertNil(profile.minFreeStorageBytes)
     }
 
@@ -382,7 +382,7 @@ final class TaskTests: XCTestCase {
         XCTAssertEqual(try open(Self.bundle(specification: "[]")), .contentMismatch)
         XCTAssertEqual(try open(Self.bundle { $0["sop"] = ["version_id": Fixture.document, "sha256": "00"] }), .contentMismatch)
         XCTAssertEqual(try open(Self.bundle { $0["capture_profile"] = ["version_id": Fixture.document, "sha256": "00"] }), .contentMismatch)
-        XCTAssertEqual(try open(Self.bundle { $0["models"] = [["version_id": Fixture.document, "sha256": "00"]] }), .contentMismatch)
+        XCTAssertNil(try open(Self.bundle { $0["models"] = [["version_id": Fixture.document, "sha256": "00"]] }), "A model never stops a recording")
         XCTAssertEqual(try open(Self.bundle { $0["extra"] = 1 }), .invalidDocument)
         var tampered = try Self.bundle()
         tampered["capture_profile"] = tampered["manifest"]

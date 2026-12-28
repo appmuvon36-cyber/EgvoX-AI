@@ -349,3 +349,16 @@
 "settings_upload_mobile" = "Wi-Fi and mobile data";
 "settings_storage" = "Recordings on this phone";
 "settings_storage_used" = "%1$@ used";
+"record_object_visible" = "%1$@, visible";
+"record_object_missing" = "%1$@, not visible";
+"record_hands_visible" = "Hands in view: %1$@";
+"record_hands_near_edge" = "Hands near the edge of the picture";
+"record_objects_more" = "Other objects: %1$@";
+"review_marker_missing" = "Object not visible";
+"review_marker_recovered" = "Object visible again";
+"review_blur" = "Blur";
+"review_unstable" = "Unstable camera";
+"review_too_dark" = "Too dark";
+"review_too_bright" = "Too bright";
+"review_exposure" = "Exposure";
+"review_object_coverage" = "Required object in view";

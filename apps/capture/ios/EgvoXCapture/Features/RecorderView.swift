@@ -50,7 +50,7 @@ struct RecorderView: View {
             if recorder == nil { flow.step = .detail }
             return
         }
-        let created = Recorder(task: task, bundle: bundle, reservation: reservation, library: library)
+        let created = Recorder(task: task, bundle: bundle, reservation: reservation, library: library, detection: model.detection)
         created.open()
         recorder = created
     }
@@ -124,6 +124,7 @@ struct RecordingView: View {
         ZStack {
             Colors.barSurface.ignoresSafeArea()
             if let session = recorder.previewSession { CameraPreview(session: session).ignoresSafeArea().accessibilityHidden(true) }
+            if let guidance { ObjectBoxes(objects: guidance.objects, aspect: recorder.aspect).ignoresSafeArea() }
             VStack(spacing: 0) {
                 top
                 if let alert = recorder.alert { banner(alert) }
@@ -141,6 +142,9 @@ struct RecordingView: View {
     }
 
     private var isLarge: Bool { typeSize > .xxxLarge }
+
+    /// Nil without a model, and while it gives no results.
+    private var guidance: Guidance.View? { recorder.guidance.flatMap { $0.outage == nil ? $0 : nil } }
 
     private var top: some View {
         let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs)) : AnyLayout(HStackLayout(spacing: Space.md))
@@ -171,8 +175,11 @@ struct RecordingView: View {
         let layout = heightClass == .compact ? AnyLayout(HStackLayout(spacing: Space.lg)) : AnyLayout(VStackLayout(spacing: Space.md))
         return layout {
             VStack(spacing: Space.xs) {
-                if !isLarge { Text(text(.recordGuidanceOff)) }
-                Text(phone.joined(separator: " · ")).multilineTextAlignment(.center)
+                if let guidance { GuidanceChips(view: guidance, limit: isLarge || heightClass == .compact ? 2 : 4) } else if !isLarge {
+                    Text(text(.recordGuidanceOff))
+                }
+                // Both together would cover the middle of the picture at a large text size. Problems of the phone still show at the top.
+                if guidance == nil || !isLarge { Text(phone.joined(separator: " · ")).multilineTextAlignment(.center) }
             }
             .textStyle(.bodySmall)
             .foregroundStyle(Colors.barTextSecondary)

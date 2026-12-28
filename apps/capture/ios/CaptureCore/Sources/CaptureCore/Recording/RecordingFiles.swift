@@ -23,7 +23,8 @@ extension RecordingCrypto {
         func hex() -> String { hash.finalize().map { String(format: "%02x", $0) }.joined() }
     }
 
-    public init(key: Data) { self.init(cipher: .aesGCM(key: key)) { Hash() } }
+    static let makeHash: @Sendable () -> any ContentHash = { Hash() }
+    public init(key: Data) { self.init(cipher: .aesGCM(key: key), makeHash: Self.makeHash) }
     public static func newKey() -> Data { SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) } }
 }
 #endif

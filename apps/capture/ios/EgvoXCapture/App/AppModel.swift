@@ -30,6 +30,7 @@ final class AppModel {
     /// Recordings of this account on this phone. Set with `tasks`.
     private(set) var library: RecordingLibrary?
     private(set) var uploads: UploadQueue?
+    private(set) var detection: Detection?
     /// Recordings that were already waiting when the contributor signed in again.
     private(set) var restored = 0
     private var hasSignedIn = false
@@ -100,6 +101,7 @@ final class AppModel {
     func setActive(_ isActive: Bool) {
         guard let services else { return }
         services.chunks.setBackground(!isActive)
+        if isActive { Task { await detection?.sync() } }
         if isActive { services.chunks.time.end() } else if uploads?.isIdle == false { services.chunks.time.begin() }
         if !isActive, recordings.contains(where: \.state.isUnderway) { AppDelegate.scheduleUploads() }
     }
@@ -136,6 +138,7 @@ final class AppModel {
             let uploads = uploads
             self.uploads = nil
             library = nil
+            detection = nil
             restored = 0
             hasSignedIn = true
             await uploads?.close()
@@ -189,6 +192,9 @@ final class AppModel {
         guard library == nil, let userID else { return }
         let library = RecordingLibrary(support: services.support, account: userID, keychain: services.keychain)
         self.library = library
+        let detection = Detection(delivery: ModelDelivery(api: api, project: services.configuration.supabaseURL, transport: FileDownloader(),
+                                                          store: services.models, device: Detection.device), library: library)
+        self.detection = detection
         // iOS ends an app whose camera access is withdrawn in Settings.
         let cause: RecordingEvent.Interruption = PhoneState.access(.video) == .denied ? .permissionRevoked : .processKilled
         let tasks = tasks
@@ -201,6 +207,7 @@ final class AppModel {
         Task {
             try? await library.recover(closedBy: cause)
             await uploads.reload()
+            Task { await detection.sync() }
             guard self.uploads === uploads else { return }
             if hasSignedIn { restored = recordings.count { $0.state.isUnderway } }
             uploads.start()

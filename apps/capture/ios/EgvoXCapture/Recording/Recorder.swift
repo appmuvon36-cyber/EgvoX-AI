@@ -36,6 +36,10 @@ final class Recorder {
     private(set) var conditions = PhoneState.conditions()
     private(set) var alert: Alert?
     private(set) var isCameraMissing = false
+    /// Nil while there is no guidance. An outage is part of the view.
+    private(set) var guidance: Guidance.View?
+    /// Width by height of the recorded picture.
+    private(set) var aspect = 1.0
     /// Confirmed by the contributor for the next recording; a cancelled countdown does not undo it.
     var seesHands = false
     /// The task or its instructions ended before the recording could start.
@@ -46,6 +50,10 @@ final class Recorder {
 
     private let reservation: Reservation
     private let library: RecordingLibrary
+    private let detection: Detection?
+    /// What the next recording may use. Nil until the models are ready, and always without them.
+    private var terms: GuidanceTerms?
+    private var modelPreparation: Task<Void, Never>?
     private var source: (any FrameSource)?
     private let current = CurrentEngine()
     private var record: RecordingRecord?
@@ -55,11 +63,12 @@ final class Recorder {
     private var loggedThermal: PhoneConditions.Thermal?
     private var loggedStorage = false
 
-    init(task: CaptureTask, bundle: TaskBundle, reservation: Reservation, library: RecordingLibrary) {
+    init(task: CaptureTask, bundle: TaskBundle, reservation: Reservation, library: RecordingLibrary, detection: Detection?) {
         self.task = task
         self.bundle = bundle
         self.reservation = reservation
         self.library = library
+        self.detection = detection
     }
 
     /// The live picture is on screen, or about to return.
@@ -91,6 +100,16 @@ final class Recorder {
             }
         }
         openCamera()
+        prepareModels()
+    }
+
+    private func prepareModels() {
+        modelPreparation?.cancel()
+        terms = nil
+        modelPreparation = Task { [weak self, detection, task, bundle] in
+            let terms = await detection?.terms(for: task, bundle)
+            if !Task.isCancelled { self?.terms = terms }
+        }
     }
 
     private func openCamera() {
@@ -110,6 +129,7 @@ final class Recorder {
     func close() {
         watcher?.cancel()
         watcher = nil
+        modelPreparation?.cancel()
         cancelCountdown()
         Task {
             if stage == .recording || isPaused { await stop() }
@@ -174,8 +194,10 @@ final class Recorder {
         guard stage == .preparing, source != nil, !isTesting else { return }
         discardTest()
         guard checkTask() else { return }
+        // Nothing is downloaded while the camera records.
+        modelPreparation?.cancel()
         var record = RecordingRecord(task: task, reservation: reservation, profile: profile, specificationVersionID: bundle.specificationVersionID,
-                                     mediaKey: RecordingCrypto.newKey())
+                                     mediaKey: RecordingCrypto.newKey(), guidance: terms)
         do {
             try record.become(.preflightPassed)
             try await library.save(record)
@@ -212,6 +234,7 @@ final class Recorder {
         guard let id = record?.id else { return }
         record = nil
         Task { [library] in try? await library.delete(id) }
+        if terms == nil, watcher != nil { prepareModels() }
     }
 
     private func checkTask() -> Bool {
@@ -230,7 +253,8 @@ final class Recorder {
         bytes = 0
         loggedThermal = conditions.thermal
         do {
-            let engine = RecordingEngine(source: source, codecs: profile.codecs, needsMotion: profile.needsMotionSensor, record: record, files: try await library.files(for: record))
+            let engine = RecordingEngine(source: source, codecs: profile.codecs, needsMotion: profile.needsMotionSensor, record: record,
+                                         files: try await library.files(for: record), detector: Detection.detector())
             current.set(engine)
             try record.become(.recording)
             try await library.save(record)
@@ -247,6 +271,7 @@ final class Recorder {
                 guard let self else { return }
                 switch update {
                 case .progress(let duration, let size): (durationMS, bytes) = (duration, size)
+                case .guidance(let view, let aspect): (guidance, self.aspect) = (view, aspect)
                 case .paused(let reason):
                     guard stage == .recording else { continue }
                     stage = .paused(reason)
@@ -321,6 +346,7 @@ final class Recorder {
         seesHands = false
         stage = .preparing
         durationMS = 0
+        prepareModels()
     }
 
     private func become(_ state: RecordingState) async {

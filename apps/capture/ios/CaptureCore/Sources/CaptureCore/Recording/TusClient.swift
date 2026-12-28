@@ -82,14 +82,8 @@ struct TusClient: Sendable {
         }
     }
 
-    /// `project.supabase.co`, or the host beside it that Supabase recommends for large files.
     private func trusted(_ url: URL?) throws -> URL {
-        guard let url, let host = url.host(), let own = project.host(), url.scheme == project.scheme, url.port == project.port, url.user() == nil else {
-            throw APIError.invalidResponse(requestID: nil)
-        }
-        let parts = own.split(separator: ".", maxSplits: 1)
-        let direct = own.hasSuffix(".supabase.co") && parts.count == 2 ? "\(parts[0]).storage.\(parts[1])" : own
-        guard host == own || host == direct else { throw APIError.invalidResponse(requestID: nil) }
+        guard let url, url.isStorage(of: project) else { throw APIError.invalidResponse(requestID: nil) }
         return url
     }
 }

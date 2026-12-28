@@ -349,3 +349,16 @@
 "settings_upload_mobile" = "Wi-Fi dan data seluler";
 "settings_storage" = "Rekaman di ponsel ini";
 "settings_storage_used" = "%1$@ terpakai";
+"record_object_visible" = "%1$@, terlihat";
+"record_object_missing" = "%1$@, tidak terlihat";
+"record_hands_visible" = "Tangan terlihat: %1$@";
+"record_hands_near_edge" = "Tangan di tepi gambar";
+"record_objects_more" = "Objek lain: %1$@";
+"review_marker_missing" = "Objek tidak terlihat";
+"review_marker_recovered" = "Objek terlihat lagi";
+"review_blur" = "Blur";
+"review_unstable" = "Kamera tidak stabil";
+"review_too_dark" = "Terlalu gelap";
+"review_too_bright" = "Terlalu terang";
+"review_exposure" = "Eksposur";
+"review_object_coverage" = "Objek wajib terlihat";

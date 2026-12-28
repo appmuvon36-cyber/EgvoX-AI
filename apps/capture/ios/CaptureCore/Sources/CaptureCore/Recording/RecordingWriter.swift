@@ -40,7 +40,7 @@ public final class RecordingWriter {
     private let clock: () -> (date: Date, time: Int64)
 
     /// Time of the first frame, the zero of the recording clock.
-    private var zero: Int64?
+    public private(set) var zero: Int64?
     private var startedAt = Date()
     private var lastFrame: (time: Int64, presentation: Int64)?
     private var continuesRun = false

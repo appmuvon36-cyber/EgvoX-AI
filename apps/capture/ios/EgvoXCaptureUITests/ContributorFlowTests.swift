@@ -528,6 +528,36 @@ final class ContributorFlowTests: XCTestCase {
         signOut()
     }
 
+    /// The signed models are fetched for real; only what they would see is scripted.
+    func testGuidanceIsShownAndReviewed() throws {
+        app.terminate()
+        app.launchEnvironment["EGVOX_TEST_DETECTOR"] = "1"
+        app.launch()
+        server.reply("GET /api/v1/capture/tasks", 200, TaskFixture.list(reservation: "HELD"))
+        server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(reservation: "HELD", accepted: true))
+        server.reply(TaskFixture.bundleRoute, 200, TaskFixture.bundle(guided: true))
+        signIn()
+        see("Under review")
+        openRecorder()
+        sleep(3)
+        startRecording()
+        see("Towel, visible")
+        see("Hands in view: 1")
+        XCTAssertTrue(app.staticTexts["Phone suggestion"].exists)
+        capture("53-guidance-visible")
+        see("Towel, not visible")
+        capture("54-guidance-missing")
+        var findings = try audit("guidance")
+        app.buttons["record.stop"].press(forDuration: 1.5)
+        see("Video file is complete")
+        see("Phone suggestion. EgvoX QA makes the final decision.")
+        see("Towel · Object not visible")
+        capture("55-guidance-review")
+        findings += try audit("guidance review")
+        discardReviewed()
+        XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
+    }
+
     func testCameraScreensDarkModeAndLargeText() throws {
         XCUIDevice.shared.appearance = .dark
         defer { XCUIDevice.shared.appearance = .light }

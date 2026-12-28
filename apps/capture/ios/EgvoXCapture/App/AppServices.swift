@@ -14,6 +14,7 @@ struct AppServices: Sendable {
     let verifier: SignedArtifactVerifier
     let transport: URLSessionTransport
     let chunks: ChunkSender
+    let models: ModelStore
 
     init(bundle: Bundle = .main) throws {
         #if DEBUG
@@ -27,6 +28,7 @@ struct AppServices: Sendable {
         try InstallationGuard(directory: support, keychain: keychain).purgeLeftoversOfRemovedInstall()
 
         transport = URLSessionTransport()
+        models = ModelStore(folder: support.appending(path: "Models", directoryHint: .isDirectory))
         chunks = ChunkSender(support: support, time: BackgroundTime())
         sessions = SessionManager(auth: AuthClient(configuration: configuration, transport: transport), store: keychain)
         api = APIClient(configuration: configuration, sessions: sessions, transport: transport, language: { AppLanguage.saved.rawValue })
