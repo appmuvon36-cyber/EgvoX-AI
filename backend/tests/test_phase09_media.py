@@ -47,6 +47,15 @@ def test_clamd_reply_parsing():
     assert not found.clean and found.signature == "Eicar-Test-Signature"
     with pytest.raises(storage.ScanUnavailable):
         storage.parse_clamd_reply(b"INSTREAM size limit exceeded. ERROR\x00")
+    with pytest.raises(storage.ScanUnavailable):
+        storage.parse_clamd_reply(b"stream: Heuristics.Limits.Exceeded.MaxFileSize FOUND\x00")
+
+
+def test_upload_limit_never_exceeds_what_the_scanner_can_read(monkeypatch):
+    monkeypatch.setattr(storage.settings, "media_max_upload_bytes", 5 * 1024**3)
+    assert storage.max_upload_bytes() == storage.SCAN_MAX_BYTES < 2000 * 1024**2
+    monkeypatch.setattr(storage.settings, "media_max_upload_bytes", 1000)
+    assert storage.max_upload_bytes() == 1000
 
 
 def test_clamd_instream_protocol():

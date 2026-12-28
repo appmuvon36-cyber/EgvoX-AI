@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from domains.media.storage import (
-    BUCKET, EXTENSIONS, MediaStorage, StorageError, StorageUnavailable, public_upload_contract, scanner_configured,
+    BUCKET, EXTENSIONS, MediaStorage, StorageError, StorageUnavailable, max_upload_bytes, public_upload_contract, scanner_configured,
     storage_configured,
 )
 from shared.config import settings
@@ -111,7 +111,7 @@ VERSION_COLS = """v.id,v.media_file_id,v.version,v.original_filename,v.size_byte
 @router.get("/media/config")
 async def media_config(actor: Actor = Depends(require_actor)):
     return {"storage_configured": storage_configured(), "scanner_configured": scanner_configured(),
-            "max_upload_bytes": settings.media_max_upload_bytes, "allowed_mime_types": list(EXTENSIONS),
+            "max_upload_bytes": max_upload_bytes(), "allowed_mime_types": list(EXTENSIONS),
             "session_ttl_seconds": settings.media_upload_session_ttl_seconds,
             "notice": "Raw video is stored privately. Uploads enter quarantine and are validated before review."}
 
@@ -134,8 +134,8 @@ async def create_upload_session(work_order_id: UUID, payload: UploadSessionInput
     from domains.capture.api.router import acknowledged_binding
     if not await acknowledged_binding(db, work_order_id, actor.user_id):
         raise HTTPException(409, "Acknowledge the Work Order's current capture specification before uploading")
-    if payload.size_bytes > settings.media_max_upload_bytes:
-        raise HTTPException(413, f"File exceeds the {settings.media_max_upload_bytes} byte upload limit")
+    if payload.size_bytes > max_upload_bytes():
+        raise HTTPException(413, f"File exceeds the {max_upload_bytes()} byte upload limit")
     ext = EXTENSIONS[payload.mime_type]
     if not safe_filename(payload.filename).lower().endswith("." + ext) and not (ext == "mov" and payload.filename.lower().endswith(".qt")):
         raise HTTPException(422, f"File extension must match {payload.mime_type} (.{ext})")

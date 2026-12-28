@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     media_worker_poll_seconds: int = 5
     clamav_host: str | None = None
     clamav_port: int = 3310
-    clamav_timeout_seconds: int = 600
+    clamav_timeout_seconds: int = 1260  # longer than MaxScanTime (20 minutes) on the scanner, so the scanner stops first
     lifecycle_worker_enabled: bool = True
     push_worker_enabled: bool = True
     push_worker_poll_seconds: int = 5

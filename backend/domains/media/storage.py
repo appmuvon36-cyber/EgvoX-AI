@@ -16,6 +16,8 @@ import httpx
 from shared.config import settings
 
 BUCKET = "media-raw-private"
+# The scanner accepts 2000 MiB and ClamAV cannot go past 2 GiB. A larger file could never pass the scan, so it is refused before the upload.
+SCAN_MAX_BYTES = 1_900_000_000
 TUS_CHUNK_SIZE = 6 * 1024 * 1024  # Supabase Storage requires exactly 6 MiB TUS chunks
 EXTENSIONS = {"video/mp4": "mp4", "video/quicktime": "mov", "video/x-matroska": "mkv", "video/webm": "webm"}
 
@@ -47,6 +49,10 @@ def tus_endpoint() -> str:
         ref = host.split(".")[0]
         return f"https://{ref}.storage.supabase.co/storage/v1/upload/resumable/sign"
     return f"{base}/storage/v1/upload/resumable/sign"
+
+
+def max_upload_bytes() -> int:
+    return min(settings.media_max_upload_bytes, SCAN_MAX_BYTES)
 
 
 @dataclass
@@ -141,8 +147,11 @@ def parse_clamd_reply(reply: bytes) -> ScanResult:
     if text.endswith("OK"):
         return ScanResult(True, None)
     if text.endswith("FOUND"):
-        body = text.rsplit(":", 1)[-1].strip()
-        return ScanResult(False, body[: -len("FOUND")].strip()[:120])
+        signature = text.rsplit(":", 1)[-1].strip()[: -len("FOUND")].strip()[:120]
+        if signature.startswith("Heuristics.Limits.Exceeded"):
+            # AlertExceedsMax: part of the file was not scanned. That is neither clean nor proof of malware.
+            raise ScanUnavailable("Malware scan stopped at a scanner limit: " + signature)
+        return ScanResult(False, signature)
     raise ScanUnavailable("clamd returned an error: " + text[:120])
 
 

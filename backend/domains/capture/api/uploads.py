@@ -20,7 +20,7 @@ from domains.capture.contracts import canonical_bytes
 from domains.capture.errors import CaptureError
 from domains.contracts.api.router import _require_key
 from domains.media.storage import BUCKET as MEDIA_BUCKET
-from domains.media.storage import MediaStorage, StorageError, StorageUnavailable, public_upload_contract
+from domains.media.storage import MediaStorage, StorageError, StorageUnavailable, max_upload_bytes, public_upload_contract
 from shared.config import settings
 from shared.security import Actor, db_connection, rate_limit, require_actor, require_permission
 
@@ -94,7 +94,7 @@ async def open_upload(id: UUID, payload: UploadSessionInput, idempotency_key: st
     """The same key returns the same session with a fresh token while the session is open. Device, reservation and Work Order are checked each time."""
     key = _require_key(idempotency_key)
     await require_permission(db, actor, WORK)
-    if payload.size_bytes > settings.media_max_upload_bytes:
+    if payload.size_bytes > max_upload_bytes():
         raise _invalid("The file is larger than the server accepts")
     storage = _storage()
     s = await db.fetchrow("select * from public.open_capture_upload($1::uuid,$2::uuid,$3,$4,$5,$6,$7)", id, device,
