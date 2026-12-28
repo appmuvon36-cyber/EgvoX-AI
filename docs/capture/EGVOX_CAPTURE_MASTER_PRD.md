@@ -340,6 +340,9 @@ HELD → (rekaman pertama dimulai) ACTIVE → SUBMITTED → CLOSED
      → EXPIRED | RELEASED_BY_USER | REVOKED_BY_OPS
 ```
 
+- Satu slot berisi satu rekaman. Rekaman pengganti hanya boleh bila rekaman sebelumnya berakhir `REVISION_REQUIRED`, `REJECTED`,
+  `POLICY_BLOCKED`, atau `PROCESSING_FAILED`.
+
 ### 6.3 Deteksi objek wajib (per objek)
 
 ```text
