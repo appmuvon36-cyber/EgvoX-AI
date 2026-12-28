@@ -31,6 +31,7 @@ router = APIRouter(tags=["data QA and acceptance"])
 FUNDED = ("funding_confirmed", "active")
 OPEN_REVIEW = ("submitted", "in_review")
 ACTIVE_ASSIGNMENT = ("assigned", "reviewing")
+DISPUTE_STAFF = ("assigned_to", "decided_by")
 
 
 # --------------------------------------------------------------------------------------------------- contracts
@@ -271,6 +272,13 @@ async def _active_assignment(db, review_id) -> dict | None:
     a = await db.fetchrow("""select id::text,reviewer_user_id::text,reviewer_type,qa_work_order_id::text,status,created_at from public.qa_assignments
       where review_id=$1::uuid and status in ('assigned','reviewing')""", review_id)
     return dict(a) if a else None
+
+
+def _for_contributor(rows: list[dict] | dict, *staff: str) -> Any:
+    """The contributor is a party to the review but does not learn which staff member reviewed or decided."""
+    if isinstance(rows, list):
+        return [_for_contributor(r, *staff) for r in rows]
+    return {k: v for k, v in rows.items() if k not in staff}
 
 
 def _key_hash_payload(model: BaseModel) -> dict:
@@ -661,13 +669,17 @@ async def get_review(review_id: UUID, actor: Actor = Depends(require_actor), db=
       from public.acceptance_records where review_id=$1::uuid and kind='batch_acceptance'""", review_id)
     can_decide = bool(assignment and assignment["reviewer_user_id"] == actor.user_id and review["status"] in OPEN_REVIEW)
     pending = sum(1 for i in items if i["active"] and i["status"] == "pending")
+    can_finalize = review["status"] in OPEN_REVIEW and pending == 0 and await _finalize_authority(db, actor, review, assignment)
+    if review["contributor_user_id"] == actor.user_id:
+        decisions = _for_contributor(decisions, "reviewer_user_id")
+        assignment = _for_contributor(assignment, "reviewer_user_id", "qa_work_order_id") if assignment else None
     return {**review, "work_order": {"id": wo["id"], "code": wo["code"], "currency": wo["currency"]},
             "terms": {"acceptance_criteria": wo["terms"].get("acceptance_criteria", []), "revision_limit": review["revision_limit"],
                       "price_basis": wo["terms"].get("price_basis"), "units": wo["terms"].get("units")},
             "specification": spec,
             "items": items, "decisions": decisions, "assignment": assignment, "assignment_history": history,
             "acceptance_record": dict(record) if record else None, "can_decide": can_decide,
-            "can_finalize": review["status"] in OPEN_REVIEW and pending == 0 and await _finalize_authority(db, actor, review, assignment)}
+            "can_finalize": can_finalize}
 
 
 @router.post("/qa/reviews/{review_id}/decisions", status_code=201)
@@ -955,7 +967,7 @@ async def list_disputes(work_order_id: UUID | None = None, actor: Actor = Depend
         rows = await db.fetch("select * from public.disputes where work_order_id=$1::uuid order by created_at desc", work_order_id)
     else:
         rows = await db.fetch("select * from public.disputes where contributor_user_id=$1::uuid or opened_by=$1::uuid order by created_at desc limit 200", actor.user_id)
-    return {"items": [_row(r) for r in rows]}
+    return {"items": [_for_contributor(d, *DISPUTE_STAFF) if d["contributor_user_id"] == actor.user_id else d for d in map(_row, rows)]}
 
 
 @router.get("/qa/disputes/{dispute_id}")
@@ -967,7 +979,8 @@ async def get_dispute(dispute_id: UUID, actor: Actor = Depends(require_actor), d
     role = await _dispute_role(db, actor, d)
     if not role:
         raise HTTPException(404, "Dispute not found")
-    return {**await _dispute_detail(db, d), "viewer_role": role}
+    detail = await _dispute_detail(db, d)
+    return {**(_for_contributor(detail, *DISPUTE_STAFF) if role == "contributor" else detail), "viewer_role": role}
 
 
 @router.post("/qa/disputes/{dispute_id}/evidence", status_code=201)

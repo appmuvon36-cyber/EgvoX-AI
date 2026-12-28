@@ -80,10 +80,13 @@ async def test_submitting_and_withdrawing_follow_the_batch(bench, tmp_path):
     first = (await b.submit()).json()["id"]
     d = await b.detail()
     assert (d["state"], d["qa"]["can_submit"], d["qa"]["review"]["id"], d["qa"]["review"]["status"]) == ("QA_PENDING", False, first, "submitted")
+    assert d["qa"]["review"]["item_id"] and d["qa"]["dispute"] is None
     assert (await b.submit()).status_code == 409
     assert (await b.person.call("POST", f"/qa/reviews/{first}/withdraw")).status_code == 200
     d = await b.detail()
     assert (d["state"], d["qa"]["can_submit"], d["qa"]["review"]) == ("SERVER_REGISTERED", True, None)
+    row = await b.recording()
+    assert (row["task_title"], row["work_order_id"], row["can_submit"]) == ("Record a kitchen", b.wo, True)
     assert (await b.submit()).status_code == 201
     # Another contributor cannot see it.
     other = await b.lab.contributor()
@@ -98,6 +101,10 @@ async def test_an_accepted_recording_ends_the_slot(bench, tmp_path):
     assert (d["state"], d["reason_codes"], d["qa"]["decision"]["decision"], d["qa"]["record_again_until"]) == ("ACCEPTED", [], "accepted", None)
     assert str(b.lab.staff.user) not in json.dumps(d)
     assert await b.reservation() == "CLOSED"
+    # The existing QA route answers both sides, and only the staff side learns who decided.
+    seen, staff = [(await p.call("GET", f"/qa/reviews/{b.batch}")).json() for p in (b.person, b.lab.staff)]
+    assert b.lab.staff.user not in json.dumps(seen) and seen["items"][0]["technical_results"] == staff["items"][0]["technical_results"]
+    assert staff["decisions"][0]["reviewer_user_id"] == staff["assignment"]["reviewer_user_id"] == b.lab.staff.user
     assert code(await send(b.person, {**b.body, "client_recording_id": str(uuid4())})) == (409, "slot_already_recorded")
 
 
@@ -150,6 +157,13 @@ async def test_a_rejection_is_final_until_a_dispute_overturns_it(bench, tmp_path
     d = await b.detail()
     assert (d["state"], d["qa"]["decision"]["decision"], d["qa"]["decision"]["reason_codes"]) == ("ACCEPTED", "accepted", ["dispute_decision"])
     assert d["qa"]["decision"]["decided_at"]
+    assert d["qa"]["dispute"] == {"id": dispute, "status": "resolved", "includes_recording": True}
+    for path in ("/qa/disputes", f"/qa/disputes/{dispute}", f"/qa/disputes?work_order_id={b.wo}"):
+        r = await b.person.call("GET", path)
+        assert r.status_code == 200 and dispute in r.text and b.lab.staff.user not in r.text
+    # Staff still see it.
+    super_admin = await b.lab.world.session(staff="super_admin")
+    assert b.lab.staff.user in (await super_admin.call("GET", f"/admin/disputes/{dispute}")).text
     codes = {c["code"]: c for c in (await b.person.call("GET", "/qa/reason-codes")).json()["items"]}
     assert codes["dispute_decision"]["label_id"] and codes["dispute_decision"]["decisions"] == []
 

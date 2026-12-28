@@ -17,9 +17,10 @@ select is((select status from public.qa_reason_codes where code='dispute_decisio
 create function pg_temp.u(p text) returns uuid language sql as $$ select ('ca000000-0000-0000-0000-'||lpad(p,12,'0'))::uuid $$;
 create function pg_temp.rec(p text,s text,t interval) returns void language sql as $$
  insert into public.capture_recordings(id,client_recording_id,device_id,contributor_user_id,task_id,reservation_id,capture_session_id,profile_version_id,spec_version_id,
-  started_at,timezone_offset_minutes,duration_ms,width,height,fps_milli,video_codec,has_audio,orientation,sidecar_sha256,sidecar_size_bytes,request_hash,state,created_at)
+  started_at,timezone_offset_minutes,duration_ms,width,height,fps_milli,video_codec,has_audio,orientation,sidecar_sha256,sidecar_size_bytes,request_hash,state,created_at,
+  media_file_id,video_verified_at,sidecar_verified_at)
  values(pg_temp.u(p),pg_temp.u(p),pg_temp.u('1'),pg_temp.u('2'),pg_temp.u('3'),pg_temp.u('4'),pg_temp.u('5'),pg_temp.u('6'),pg_temp.u('7'),now(),0,1000,1920,1080,30000,
-  'hevc',false,'landscape',repeat('a',64),10,repeat('b',64),s,now()+t) $$;
+  'hevc',false,'landscape',repeat('a',64),10,repeat('b',64),s,now()+t,pg_temp.u(p),now(),now()) $$;
 set local session_replication_role=replica;
 insert into public.capture_task_reservations(id,task_id,work_order_id,contributor_user_id,device_id,state,expires_at)
  values(pg_temp.u('4'),pg_temp.u('3'),pg_temp.u('8'),pg_temp.u('2'),pg_temp.u('1'),'SUBMITTED',now()+interval '1 hour');

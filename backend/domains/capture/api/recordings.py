@@ -64,6 +64,10 @@ def _invalid(message: str, issues: list[dict[str, str]] | None = None) -> Captur
 COLUMNS = """id,client_recording_id,task_id,reservation_id,capture_session_id,state,media_file_id,last_event_seq,reason_codes,
   video_verified_at,sidecar_verified_at,created_at,updated_at"""
 
+_C_COLUMNS = ",".join("c." + x.strip() for x in COLUMNS.split(","))
+CAN_SUBMIT = """(c.state='SERVER_REGISTERED' and exists(select 1 from public.media_files m join public.media_file_versions n on n.media_file_id=m.id
+  and n.version=m.current_version where m.id=c.media_file_id and n.status='human_review'))"""
+
 
 def _shape(r) -> dict[str, Any]:
     pending = [kind for kind in ("video", "sidecar") if r[f"{kind}_verified_at"] is None]
@@ -120,10 +124,12 @@ async def list_recordings(state: State | None = Query(None), cursor: str | None 
     """Every recording of the account, also from another phone, newest first."""
     await require_permission(db, actor, WORK)
     at, last_id = parse_cursor(cursor)
-    rows = await db.fetch(f"""select {COLUMNS} from public.capture_recordings where contributor_user_id=$1::uuid and ($2::text is null or state=$2)
-      and ($3::timestamptz is null or (created_at,id)<($3::timestamptz,$4::uuid)) order by created_at desc,id desc limit $5""",
+    rows = await db.fetch(f"""select {_C_COLUMNS},t.title,r.work_order_id,{CAN_SUBMIT} can_submit from public.capture_recordings c
+      join public.capture_tasks t on t.id=c.task_id join public.capture_task_reservations r on r.id=c.reservation_id
+      where c.contributor_user_id=$1::uuid and ($2::text is null or c.state=$2)
+      and ($3::timestamptz is null or (c.created_at,c.id)<($3::timestamptz,$4::uuid)) order by c.created_at desc,c.id desc limit $5""",
       actor.user_id, state, at, last_id, limit + 1)
-    return {"items": [_shape(r) for r in rows[:limit]],
+    return {"items": [{**_shape(r), "task_title": r["title"], "work_order_id": str(r["work_order_id"]), "can_submit": r["can_submit"]} for r in rows[:limit]],
             "next_cursor": page_cursor(rows[limit - 1]["created_at"], rows[limit - 1]["id"]) if len(rows) > limit else None}
 
 
@@ -132,8 +138,8 @@ async def recording_detail(id: UUID, _rate=Depends(rate_limit("capture.recording
                            device: UUID = Depends(require_capture_device), db=Depends(db_connection)):
     """The recording with its place in human QA (FR-C-65). Who reviews it stays private. Submitting uses the QA routes of the Work Order."""
     await require_permission(db, actor, WORK)
-    row = await db.fetchrow(f"""select {",".join("c." + x.strip() for x in COLUMNS.split(","))},t.title,r.work_order_id,v.id version_id,v.status version_status,
-      wt.terms,q.id review_id,q.status review_status,q.submitted_at,q.review_due_at,q.revision_limit,i.status item_status,x.resolved_at,d.decision,d.reason_codes decision_reasons,d.notes,d.evidence,
+    row = await db.fetchrow(f"""select {_C_COLUMNS},t.title,r.work_order_id,v.id version_id,{CAN_SUBMIT} can_submit,
+      wt.terms,q.id review_id,q.status review_status,q.submitted_at,q.review_due_at,q.revision_limit,i.id item_id,i.status item_status,x.resolved_at,y.id dispute_id,y.status dispute_status,y.mine dispute_mine,d.decision,d.reason_codes decision_reasons,d.notes,d.evidence,
       d.created_at decided_at,public.qa_reworks_used(c.media_file_id) revisions_used,
       case when c.state='REVISION_REQUIRED' and public.capture_revision_requested(r.id) and not exists(select 1 from public.capture_recordings n
         where n.reservation_id=r.id and n.created_at>c.created_at) then {RECORD_UNTIL} end again_until
@@ -145,6 +151,8 @@ async def recording_detail(id: UUID, _rate=Depends(rate_limit("capture.recording
       left join public.qa_reviews q on q.id=i.review_id left join public.qa_decisions d on d.item_id=i.id
       left join lateral (select s.resolved_at from public.disputes s where s.review_id=q.id and s.status='resolved' and i.id=any(s.decision_item_ids)
         order by s.resolved_at desc limit 1) x on true
+      left join lateral (select s.id,s.status,exists(select 1 from public.dispute_items m where m.dispute_id=s.id and m.item_id=i.id) mine from public.disputes s
+        where s.review_id=q.id order by s.status in ('resolved','withdrawn'),s.created_at desc limit 1) y on true
       where c.id=$1::uuid and c.contributor_user_id=$2::uuid""", id, actor.user_id)
     if not row:
         raise HTTPException(404, "Capture recording not found")
@@ -159,10 +167,11 @@ async def recording_detail(id: UUID, _rate=Depends(rate_limit("capture.recording
     again = row["again_until"] if row["again_until"] and row["again_until"] > datetime.now(timezone.utc) else None
     return {**_shape(row), "work_order_id": str(row["work_order_id"]), "task_title": row["title"],
             "media_version_id": str(row["version_id"]) if row["version_id"] else None,
-            "qa": {"can_submit": row["state"] == "SERVER_REGISTERED" and row["version_status"] == "human_review",
-                   "review": {"id": str(row["review_id"]), "status": row["review_status"], "submitted_at": _utc(row["submitted_at"]),
+            "qa": {"can_submit": row["can_submit"],
+                   "review": {"id": str(row["review_id"]), "item_id": str(row["item_id"]), "status": row["review_status"], "submitted_at": _utc(row["submitted_at"]),
                               "due_at": _utc(row["review_due_at"])} if row["review_id"] else None,
                    "decision": decision,
+                   "dispute": {"id": str(row["dispute_id"]), "status": row["dispute_status"], "includes_recording": row["dispute_mine"]} if row["dispute_id"] else None,
                    "revisions_used": row["revisions_used"], "revision_limit": limit, "record_again_until": _utc(again)}}
 
 
