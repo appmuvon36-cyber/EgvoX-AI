@@ -66,7 +66,7 @@ FastAPI `/api/v1` stays the only client API. Workers expose no public endpoint.
 
 1. **Sampler.** Takes frames at `sample_hz` from the profile. It keeps only the newest frame. If inference is slow, frames
    are skipped, never queued. Recording always has priority over inference.
-2. **Quality checks.** Blur and exposure, on the same sampled frames.
+2. **Quality checks.** Light and camera stability (§3.6).
 3. **Detectors.** Required objects and hands, from the signed model bundle. The hand requirement is in §11.3.
 4. **Tracker.** Gives each object a stable identity between detections.
 5. **Coverage state machine.** One instance per required object (§3.2).
@@ -151,6 +151,32 @@ recordings are not training data (AGENTS_CAPTURE §7).
 
 iOS needs its own runtime comparison (Core ML against LiteRT) in C6. The same model on two runtimes is two registry entries
 with separate evaluations.
+
+### 3.6 Image quality checks
+
+They need no model, so they have their own profile section `quality` and work while `detection.enabled` is false. Each check is
+optional and runs its own instance of the §3.2 machine: a bad sample is `absent`, a good one is `detected`. The warning starts after
+`onset_ms` of bad samples (in place of `missing_threshold_ms`) and ends after `clear_ms` of good ones (in place of `recovery_ms`).
+There is no grace state to show.
+
+| Check | A sample is bad when |
+|---|---|
+| `too_dark` | At least `pixels_permille` of the pixels have luma ≤ `luma_max` |
+| `too_bright` | At least `pixels_permille` of the pixels have luma ≥ `luma_min` |
+| `camera_unstable` | The root mean square of the gyroscope speed over the last `window_ms` is at least `speed_mrad_s` |
+
+- Luma is the 8-bit SDR luma plane of the sampled frame, on the full range 0 to 255. Video-range input (16 to 235) is converted first.
+  Pixels with x and y divisible by 4 are counted. Other formats make the check unavailable.
+- A share of pixels is used instead of the mean, because automatic exposure pulls the mean to the middle and hides a lost area.
+- Stability uses the samples of the sidecar, so it needs `sensors.imu`. Without a gyroscope sample in both halves of the window the
+  check is unavailable. It measures turning, including a fast deliberate pan; it does not see sideways shaking. Head and chest
+  mounts move more, so its limit must be evaluated per mounting.
+- Comparisons use integers: `bad × 1000 ≥ pixels_permille × counted`, and the sum of squares against `speed² × samples`. Both apps then
+  agree on every vector.
+- Warnings are logged as `quality_warning` and `quality_recovered`. They are advice; the server measures every frame itself (§11.4).
+- All limits stay unset until measured with the OD-C1 recordings.
+- **Blur stays open.** Sharpness measures depend on scene texture and resolution, so a plain table looks blurred. The evaluation has to
+  choose the measure first. It has no prompt trigger today; the event kind `blur` stays reserved.
 
 ---
 
