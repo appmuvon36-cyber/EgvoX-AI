@@ -336,6 +336,10 @@ diatur di profil. Lama jeda juga diatur di profil dan menunggu OD-C1.
 - Hanya ada satu spanduk. Bila peringatan suhu, penyimpanan, atau baterai sedang tampil, judulnya tetap di baris pertama dan teks
   panduan menggantikan isi (`*_body`) di baris kedua, sampai panduannya selesai. Tidak ada dua spanduk bertumpuk.
 - `record_voice_on` / `record_voice_off` hanya tampil bila profil task mengizinkan suara.
+- Pembaca layar mengumumkan judul peringatan dan teks panduan secara terpisah. Teks yang baru diucapkan aplikasi tidak dibacakan lagi.
+- Pada teks besar, bila chip panduan tampil, bacaan baterai, suhu, dan penyimpanan disembunyikan karena masalahnya sudah punya
+  spanduk, dan status suara cukup ikon dengan nama untuk pembaca layar. Gambar kamera harus tetap terlihat.
+- Di Tinjau, semua momen saran (objek, gelap, terang, goyang, prompt) berada dalam satu daftar menurut waktu.
 - Pengaturan suara selalu ada di Profil, dengan `settings_voice_note` di bawah judulnya.
 - `storage_low`, `thermal_warning`, dan `recording_stopped` sudah punya pesan layar sejak C4 (`record_alert_*`,
   `record_interrupted_*`). Pesan itu tetap dipakai di layar; teks katalog hanya untuk suara, supaya tidak tampil dua kali.
