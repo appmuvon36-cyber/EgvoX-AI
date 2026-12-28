@@ -6414,7 +6414,7 @@ components:
           type: string
           minLength: 1
           maxLength: 120
-          description: The name that people know, for example the one on the box.
+          description: The name that people know. When one code is sold under several names, all of them, separated by " / ".
         recommendation:
           type: string
           enum:
@@ -6472,7 +6472,7 @@ components:
           type: string
           minLength: 1
           maxLength: 120
-          description: The name that people know, for example the one on the box.
+          description: The name that people know. When one code is sold under several names, all of them, separated by " / ".
         recommendation:
           type: string
           enum:
@@ -6491,10 +6491,12 @@ components:
           uniqueItems: true
           items:
             type: string
-            minLength: 2
+            minLength: 3
             maxLength: 120
-          description: The values of DeviceInput.model that mean this phone, one per regional variant. Compared whole, without case
-            and outer spaces. An active entry shares none with another active entry of the platform.
+          description: 'The model codes of this phone, one per regional variant. iOS: the whole of DeviceInput.model. Android: Build.MODEL
+            alone; it matches when DeviceInput.model is equal to it or ends with a space and it, so the manufacturer does not matter.
+            Never a part of a code. Without case and outer spaces; the longest match wins. An active entry shares none with another
+            active entry of the platform.'
         source_url:
           anyOf:
           - type: string
@@ -6548,7 +6550,7 @@ components:
           type: string
           minLength: 1
           maxLength: 120
-          description: The name that people know, for example the one on the box.
+          description: The name that people know. When one code is sold under several names, all of them, separated by " / ".
         recommendation:
           type: string
           enum:
@@ -6567,10 +6569,12 @@ components:
           uniqueItems: true
           items:
             type: string
-            minLength: 2
+            minLength: 3
             maxLength: 120
-          description: The values of DeviceInput.model that mean this phone, one per regional variant. Compared whole, without case
-            and outer spaces. An active entry shares none with another active entry of the platform.
+          description: 'The model codes of this phone, one per regional variant. iOS: the whole of DeviceInput.model. Android: Build.MODEL
+            alone; it matches when DeviceInput.model is equal to it or ends with a space and it, so the manufacturer does not matter.
+            Never a part of a code. Without case and outer spaces; the longest match wins. An active entry shares none with another
+            active entry of the platform.'
         source_url:
           anyOf:
           - type: string
