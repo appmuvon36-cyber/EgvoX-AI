@@ -47,6 +47,16 @@ Local, 2026-12-28:
 | `:app:assembleRelease`, `check-release-apk.sh` | Passed |
 | Generated files `--check` (C11) | Passed |
 
+CI and what it found:
+
+- Run 52359813457 (477e51d, with the video size limit but before earnings): build, API 29 and API 36 passed.
+- Run 52358730797 (ddb1397) failed on API 36: a killed app had left no motion samples. They were stored per 200, so a slow sensor could lose
+  many seconds. They are now also stored every two seconds (6084988).
+- Run 52363268428 (408ae75, with C11) failed in one layout test, so the emulator jobs did not start. The test reported video before the
+  recorder had taken up the first frame. A real camera goes on reporting; the test now waits. It failed in one of three local runs before
+  and in none of six afterwards.
+- A CI run that passes with C11 is still outstanding.
+
 ## 4. Security notes
 
 - No new permission, address or key. Every call goes to FastAPI.

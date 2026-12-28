@@ -47,6 +47,7 @@ class TaskFlowTest {
     private val backend = FakeBackend()
     private val tasks = FakeTasks(backend)
     private val platform = FakePlatform()
+    private lateinit var container: AppContainer
 
     @After fun stop() = scope.cancel()
 
@@ -60,7 +61,7 @@ class TaskFlowTest {
     private fun tap(@StringRes id: Int) = compose.onNodeWithText(text(id)).performClick()
 
     private fun signIn(keys: Map<String, ByteArray> = BundleFixture.keys, settled: Boolean = true) {
-        val container = testContainer(backend, platform, scope, keys)
+        container = testContainer(backend, platform, scope, keys)
         container.start()
         compose.setContent { CaptureTheme { CaptureRoot(container) } }
         waitFor(R.string.signin_subtitle)
@@ -92,6 +93,9 @@ class TaskFlowTest {
         waitUntilEnabled(R.string.consent_action)
         button.performClick()
     }
+
+    /** The recorder takes up the first frame on its own thread; a real camera goes on reporting, the fake one reports once. */
+    private fun waitUntilRecording() = compose.waitUntil(10_000) { !container.account.value!!.recorder.state.value.starting }
 
     @Test
     fun `a contributor reserves, consents, passes the phone check and records`() {
@@ -125,6 +129,7 @@ class TaskFlowTest {
         compose.waitUntil(10_000) { platform.camera.segment != null }
         platform.camera.segment!!.run {
             listener.started(platform.clock.elapsedUs())
+            waitUntilRecording()
             film(1_000)
         }
         val stop = hasContentDescription(text(R.string.record_hold_to_stop))

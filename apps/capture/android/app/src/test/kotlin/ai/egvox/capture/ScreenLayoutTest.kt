@@ -124,6 +124,9 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
 
     private fun tap(id: Int) = reach(id).performClick()
 
+    /** The recorder takes up the first frame on its own thread; a real camera goes on reporting, the fake one reports once. */
+    private fun waitUntilRecording() = compose.waitUntil(10_000) { !container.account.value!!.recorder.state.value.starting }
+
     private fun openTask() {
         signIn()
         waitFor(R.string.device_registered)
@@ -266,6 +269,7 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         val listener = platform.camera.segment!!.listener
         val from = platform.clock.elapsedUs()
         listener.started(from)
+        waitUntilRecording()
         platform.camera.segment!!.film(20_000)
         val others = arrayOf("wrench", "bolt", "gasket", "cover")
         listener.detected(GuidanceFixture.objects(from, "panel", *others))
@@ -304,6 +308,7 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         val listener = platform.camera.segment!!.listener
         val from = platform.clock.elapsedUs()
         listener.started(from)
+        waitUntilRecording()
         platform.camera.segment!!.film(20_000)
         listener.detected(GuidanceFixture.objects(from, "wrench", "panel"))
         listener.detected(GuidanceFixture.hands(from, 2))
@@ -341,6 +346,7 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         compose.waitUntil(10_000) { platform.camera.segment != null }
         platform.camera.segment!!.run {
             listener.started(platform.clock.elapsedUs())
+            waitUntilRecording()
             film(63_000)
         }
         val stop = hasContentDescription(text(R.string.record_hold_to_stop))
@@ -371,6 +377,7 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         compose.waitUntil(10_000) { platform.camera.segment != null }
         platform.camera.segment!!.run {
             listener.started(platform.clock.elapsedUs())
+            waitUntilRecording()
             film(50_000, bytes = 98_000_000)
         }
         waitFor(text(R.string.review_ended_size, formatLength(92_000)))
