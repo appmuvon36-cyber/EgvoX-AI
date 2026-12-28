@@ -291,6 +291,7 @@
     "error_slot_already_recorded": {"phase": "C4", "en": "This reservation already has a recording. This video was not sent and stays on this phone.", "id": "Reservasi ini sudah memiliki rekaman. Video ini belum terkirim dan tetap ada di ponsel ini."},
     "record_failed_title": {"phase": "C4", "en": "The recording could not be completed", "id": "Rekaman tidak dapat diselesaikan"},
     "record_failed_body": {"phase": "C4", "en": "Saved parts: {duration}. Review them or record again.", "id": "Bagian yang tersimpan: {duration}. Tinjau atau rekam ulang."},
+    "record_failed_empty_body": {"phase": "C4", "en": "No video was saved. Record again.", "id": "Tidak ada video yang tersimpan. Rekam ulang."},
     "review_title": {"phase": "C4", "en": "Review recording", "id": "Tinjau rekaman"},
     "review_play": {"phase": "C4", "en": "Play video", "id": "Putar video"},
     "review_pause": {"phase": "C4", "en": "Pause video", "id": "Jeda video"},

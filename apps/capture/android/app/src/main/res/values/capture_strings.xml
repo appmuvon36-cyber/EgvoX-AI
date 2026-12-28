@@ -285,6 +285,7 @@
     <string name="error_slot_already_recorded">This reservation already has a recording. This video was not sent and stays on this phone.</string>
     <string name="record_failed_title">The recording could not be completed</string>
     <string name="record_failed_body">Saved parts: %1$s. Review them or record again.</string>
+    <string name="record_failed_empty_body">No video was saved. Record again.</string>
     <string name="review_title">Review recording</string>
     <string name="review_play">Play video</string>
     <string name="review_pause">Pause video</string>

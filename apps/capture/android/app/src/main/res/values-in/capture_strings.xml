@@ -285,6 +285,7 @@
     <string name="error_slot_already_recorded">Reservasi ini sudah memiliki rekaman. Video ini belum terkirim dan tetap ada di ponsel ini.</string>
     <string name="record_failed_title">Rekaman tidak dapat diselesaikan</string>
     <string name="record_failed_body">Bagian yang tersimpan: %1$s. Tinjau atau rekam ulang.</string>
+    <string name="record_failed_empty_body">Tidak ada video yang tersimpan. Rekam ulang.</string>
     <string name="review_title">Tinjau rekaman</string>
     <string name="review_play">Putar video</string>
     <string name="review_pause">Jeda video</string>

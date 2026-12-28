@@ -163,6 +163,16 @@ Dokumen diminta dengan `kind` `capture_consent` dan `capture_prohibited_scenes`,
 | Terjeda | C4 | Lokal | Satu teks per `reason`: lihat §6. Selalu menyebut durasi yang tersimpan |
 | Tinjau | C4 | Lokal | Menyimpan, siap, berkas rusak, buang dengan konfirmasi. Rekaman yang sudah terkirim tidak dapat dibuang |
 
+Aturan layar C4:
+
+- **"Mulai rekam" nonaktif:** alasannya tertulis tepat di atas tombol (`preflight_blocked_*`), bukan hanya di daftar yang dapat
+  tergulir. Bila ada beberapa, tampilkan yang pertama menurut urutan daftar; daftar tetap memuat semuanya.
+- **Hitung mundur:** angkanya terbaca dari jarak lengan, 144 dp/pt dan tidak ikut membesar dengan ukuran teks. Pada layar
+  mendatar, angka di kiri, teks dan dua tombol di kanan.
+- **Rekaman gagal tanpa bagian tersimpan:** `record_failed_empty_body`, bukan `record_failed_body` dengan 00:00. "Rekam ulang"
+  langsung kembali ke persiapan tanpa `review_discard_*`, karena tidak ada video yang dihapus.
+- **`review_send_later`:** hanya sampai C5. Setelah itu diganti tombol utama `review_send`.
+
 #### 4.3.1 Pendaftaran rekaman ditolak
 
 `POST /capture/recordings` dikirim setelah rekaman selesai, jadi videonya sudah ada di ponsel. Penolakan apa pun
