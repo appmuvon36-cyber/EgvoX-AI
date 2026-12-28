@@ -38,7 +38,7 @@ No earlier migration has a table for model files, bundles or revocations.
 | pgTAP `capture_c6_models.test.sql` | 20 of 20 |
 | All 46 pgTAP files | Passed |
 | ruff, static migration check, migration applied twice | Passed |
-| GitHub EgvoX CI | Pending |
+| GitHub EgvoX CI | Green on `c6d753d` (run 52257593925) |
 
 ## 4. Security notes
 
