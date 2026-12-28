@@ -22,15 +22,17 @@ class FakeCamera : SegmentSource {
     @Volatile var segment: Segment? = null
     @Volatile var lose: () -> Unit = {}
     @Volatile var available = true
+    @Volatile var bytesPerSecond = 1_000_000L
+    override fun bytesPerSecond(settings: CaptureSettings) = bytesPerSecond
 
     /** Whether the encoder still knows the length when it is stopped. */
     @Volatile var writable = true
 
     inner class Segment(val files: SegmentFiles, val quality: QualityRules?, val listener: SegmentListener) : SegmentSource.Running {
         @Volatile private var ms = 0L
-        fun film(durationMs: Long) {
+        fun film(durationMs: Long, bytes: Long = 0) {
             ms = durationMs
-            listener.progress(durationMs)
+            listener.progress(durationMs, bytes)
         }
         override suspend fun stop(): Long? {
             segment = null

@@ -151,11 +151,11 @@ class FakePlatform : Platform {
     /** A recording that was interrupted by a call after [savedMs], stored by an earlier run of the app. */
     fun interrupted(
         userId: String, taskId: String, savedMs: Long = 42_000, guidance: GuidanceTerms? = null, prompts: PromptTerms? = null,
-        quality: QualityRules? = null,
+        quality: QualityRules? = null, maxVideoBytes: Long = 1_900_000_000,
     ) {
         val terms = RecordingTerms(
             taskId, "earlier", "profile", "spec", true, minDurationMs = 60_000, maxDurationMs = 720_000, guidance = guidance, prompts = prompts,
-            quality = quality)
+            quality = quality, maxVideoBytes = maxVideoBytes)
         val log = RecordingLog(
             "00000000-0000-4000-8000-0000000000f1", terms,
             CaptureSettings(1920, 1080, 30, "h264", false, true, 1, true), RecordingState.PREFLIGHT_PASSED, timezoneOffsetMinutes = 420)

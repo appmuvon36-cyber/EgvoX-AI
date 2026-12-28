@@ -55,6 +55,7 @@ data class RecordingTerms(
     val prompts: PromptTerms? = null,
     /** Null when the picture is not checked. */
     val quality: QualityRules? = null,
+    val maxVideoBytes: Long = VideoSize.LARGEST_BYTES,
 ) {
     companion object {
         fun of(bundle: TaskBundle, guidance: GuidanceTerms? = null): RecordingTerms = with(bundle.profile) {
@@ -66,6 +67,7 @@ data class RecordingTerms(
                 guidance = guidance,
                 prompts = PromptTerms.of(bundle.profile, bundle.prompts),
                 quality = quality?.rules(),
+                maxVideoBytes = bundle.maxVideoBytes,
             )
         }
     }
@@ -120,6 +122,8 @@ data class RecordingLog(
     val result: StagedResult? = null,
     /** Set once the person has sent the recording. */
     val upload: Upload? = null,
+    /** The app ended it, because the video would have become too large to send. */
+    val endedBySize: Boolean = false,
 ) {
     val savedMs: Long get() = segments.sumOf { it.durationMs ?: 0 }
 

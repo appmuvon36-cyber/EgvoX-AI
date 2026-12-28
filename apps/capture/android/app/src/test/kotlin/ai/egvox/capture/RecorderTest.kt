@@ -110,7 +110,26 @@ class RecorderTest {
     @Test
     fun `the longest duration ends the recording by itself`() = test {
         record(60_000)
-        assertEquals(60_000, reach(RecordingState.STAGED_ENCRYPTED).savedMs)
+        val done = reach(RecordingState.STAGED_ENCRYPTED)
+        assertEquals(60_000, done.savedMs)
+        assertFalse(done.endedBySize)
+    }
+
+    @Test
+    fun `a video that gets too large to send ends like the longest duration`() = test {
+        val limited = terms.copy(maxVideoBytes = 30_000_000)
+        assertEquals(27_000, recorder.longestMs(limited, settings))
+        assertEquals("the task is shorter", 60_000, recorder.longestMs(terms, settings))
+        recorder.openCamera(settings)
+        recorder.start(limited, settings)
+        film(20_000)
+        camera.segment!!.film(26_000, 26_000_000)
+        assertEquals(RecordingState.RECORDING, recorder.state.value.of("res")!!.state)
+        camera.segment!!.film(27_000, 27_000_000)
+        val done = reach(RecordingState.STAGED_ENCRYPTED)
+        assertTrue(done.endedBySize)
+        assertEquals(emptyList<Interruption>(), done.interruptions())
+        assertEquals(27_000, done.savedMs)
     }
 
     @Test

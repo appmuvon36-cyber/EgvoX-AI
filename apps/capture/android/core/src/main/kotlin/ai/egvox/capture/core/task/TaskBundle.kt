@@ -2,6 +2,7 @@ package ai.egvox.capture.core.task
 
 import ai.egvox.capture.core.model.ModelBundle
 import ai.egvox.capture.core.prompt.PromptCatalog
+import ai.egvox.capture.core.record.VideoSize
 import ai.egvox.capture.core.signing.ArtifactType
 import ai.egvox.capture.core.signing.SignedArtifactException
 import ai.egvox.capture.core.signing.SignedArtifactVerifier
@@ -29,6 +30,8 @@ class TaskBundle internal constructor(
     val models: ModelBundle?,
     /** Null when the profile names none. */
     val prompts: PromptCatalog? = null,
+    /** The largest video that the server takes. */
+    val maxVideoBytes: Long = VideoSize.LARGEST_BYTES,
 )
 
 /**
@@ -65,9 +68,10 @@ class TaskBundleVerifier(private val artifacts: SignedArtifactVerifier) {
         demand((bundle.sop == null) == (manifest.sop == null), "procedure missing")
         if (bundle.sop != null && manifest.sop != null) verify(bundle.sop, manifest.sop)
 
+        demand(bundle.maxVideoBytes > 0, "video size")
         TaskBundle(
             manifest.taskId, manifest.reservationId, manifest.expiresAt, manifest.specification.versionId, profile,
-            models(bundle.models, manifest.models, profile), prompts,
+            models(bundle.models, manifest.models, profile), prompts, bundle.maxVideoBytes.coerceAtMost(VideoSize.LARGEST_BYTES),
         )
     } catch (e: SignedArtifactException) {
         throw BundleRefusedException(e.error.wire)
@@ -111,6 +115,7 @@ class TaskBundleVerifier(private val artifacts: SignedArtifactVerifier) {
         val sop: HashedDocument?,
         /** None or one. */
         val models: List<JsonObject>,
+        @SerialName("max_video_bytes") val maxVideoBytes: Long = VideoSize.LARGEST_BYTES,
     )
 
     @Serializable

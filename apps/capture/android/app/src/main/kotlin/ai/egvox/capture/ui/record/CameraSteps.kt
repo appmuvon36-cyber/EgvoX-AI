@@ -17,9 +17,12 @@ import ai.egvox.capture.ui.components.ProgressRow
 import ai.egvox.capture.ui.components.ScreenWithActions
 import ai.egvox.capture.ui.components.SecondaryButton
 import ai.egvox.capture.ui.components.lowScreen
+import ai.egvox.capture.ui.formatLength
 import ai.egvox.capture.ui.prepare.Checklist
 import ai.egvox.capture.ui.prepare.blockedReason
 import ai.egvox.capture.ui.tasks.SecondaryText
+import ai.egvox.capture.ui.theme.CaptureIcons
+import ai.egvox.capture.ui.theme.CaptureTheme
 import ai.egvox.capture.ui.theme.EgvoxTokens
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
@@ -69,6 +72,7 @@ fun CameraSteps(
     recorder: Recorder,
     detection: Detection,
     onBack: () -> Unit,
+    onChooseTask: () -> Unit,
     modifier: Modifier,
 ) {
     val profile = bundle.profile
@@ -80,7 +84,9 @@ fun CameraSteps(
     var hands by rememberSaveable(bundle.reservationId) { mutableStateOf(false) }
     var counting by remember { mutableStateOf(false) }
     val preflight = Preflight.evaluate(profile, phone, mountingConfirmed = hands)
-    val ready = preflight.ready && settings != null && !state.cameraLost && state.test != Recorder.Test.RECORDING
+    val longestMs = remember(terms, settings) { settings?.let { recorder.longestMs(terms, it) } }
+    val tooShort = longestMs != null && longestMs < terms.minDurationMs
+    val ready = preflight.ready && !tooShort && settings != null && !state.cameraLost && state.test != Recorder.Test.RECORDING
 
     FollowOrientation(terms.landscape, locked = counting || state.starting)
     LifecycleStartEffect(settings, terms.quality) {
@@ -103,8 +109,10 @@ fun CameraSteps(
     ScreenWithActions(
         modifier,
         actions = {
-            blockedReason(profile, phone, preflight)?.let { SecondaryText(it) }
+            val reason = if (tooShort) stringResource(R.string.preflight_blocked_length) else blockedReason(profile, phone, preflight)
+            reason?.let { SecondaryText(it) }
             GradientButton(stringResource(R.string.preflight_start), { counting = true }, enabled = ready)
+            if (tooShort) SecondaryButton(stringResource(R.string.record_no_task_action), onChooseTask, Modifier.fillMaxWidth())
         },
     ) {
         BackHeader(stringResource(R.string.preflight_title), onBack)
@@ -120,6 +128,13 @@ fun CameraSteps(
                 ClipFrame(aspect) { Viewfinder(recorder, Modifier.matchParentSize(), grid = true) }
             }
             TestClip(state.test, recorder, aspect)
+        }
+        if (longestMs != null && !tooShort && longestMs < terms.maxDurationMs) {
+            Notice(
+                stringResource(R.string.preflight_max_length, formatLength(longestMs)),
+                tone = CaptureTheme.colors.info,
+                icon = CaptureIcons.Info,
+            )
         }
         CheckRow(stringResource(R.string.preflight_mounting_confirm), hands) { hands = it }
         Checklist(profile, phone, preflight)

@@ -46,6 +46,9 @@ object EncoderFormats {
         return (bitsPerPixel * pixels * settings.fps).toInt()
     }
 
+    fun bytesPerSecond(settings: CaptureSettings): Long =
+        (bitRate(settings).toLong() + if (settings.audio) AUDIO_BIT_RATE else 0) / 8
+
     private val QUALITIES = listOf(
         CamcorderProfile.QUALITY_480P, CamcorderProfile.QUALITY_720P, CamcorderProfile.QUALITY_1080P, CamcorderProfile.QUALITY_2160P,
     )

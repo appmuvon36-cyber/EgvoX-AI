@@ -79,6 +79,7 @@ import kotlinx.coroutines.launch
 fun RecordScreen(log: RecordingLog, state: Recorder.State, recorder: Recorder, modifier: Modifier) {
     var asking by remember { mutableStateOf(false) }
     val stop = { recorder.finish(log.id) }
+    val longestMs = remember(log.id) { recorder.longestMs(log.terms, log.settings) }
     KeepScreenOn()
     FullScreen()
     BackHandler { asking = true }
@@ -88,7 +89,7 @@ fun RecordScreen(log: RecordingLog, state: Recorder.State, recorder: Recorder, m
         state.guidance?.let { ObjectBoxes(it, log.settings.aspect(log.terms.landscape), Modifier.fillMaxSize()) }
         Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             Column {
-                TopBar(log, state.runningMs)
+                TopBar(log, state.runningMs, longestMs)
                 val alert = state.alert
                 if (alert != null) AlertBanner(alert, state.prompt) else state.prompt?.let { PromptBanner(it) }
             }
@@ -106,7 +107,7 @@ private fun Bar(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
 ) { content() }
 
 @Composable
-private fun TopBar(log: RecordingLog, runningMs: Long) = Bar {
+private fun TopBar(log: RecordingLog, runningMs: Long, longestMs: Long) = Bar {
     val length = formatLength(runningMs)
     val spoken = stringResource(R.string.record_status_a11y, length)
     // Two lines when the text is large, one when everything fits.
@@ -125,7 +126,7 @@ private fun TopBar(log: RecordingLog, runningMs: Long) = Bar {
         }
         if (runningMs < log.terms.minDurationMs) {
             CameraText(
-                stringResource(R.string.record_target, formatLength(log.terms.minDurationMs), formatLength(log.terms.maxDurationMs)),
+                stringResource(R.string.record_target, formatLength(log.terms.minDurationMs), formatLength(longestMs)),
             )
         } else {
             Row(

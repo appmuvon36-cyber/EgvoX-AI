@@ -105,7 +105,7 @@ fun PrepareScreen(
         else -> when (val instructions = state.instructions) {
             is TaskModel.Instructions.Ready ->
                 if (instructions.check.passed && state.phoneCheckSeen) {
-                    ReadySteps(instructions.bundle, platform, recorder, detection, onBack, modifier)
+                    ReadySteps(instructions.bundle, platform, recorder, detection, onBack, onChooseTask, modifier)
                 } else {
                     PhoneCheckStep(task, state, instructions.check, model, onBack, onChooseTask, modifier)
                 }
@@ -195,6 +195,7 @@ private fun ReadySteps(
     recorder: Recorder,
     detection: Detection,
     onBack: () -> Unit,
+    onChooseTask: () -> Unit,
     modifier: Modifier,
 ) {
     val profile = bundle.profile
@@ -217,7 +218,7 @@ private fun ReadySteps(
             onBack = onBack,
             modifier = modifier,
         )
-        else -> CameraSteps(bundle, phone, platform.hardware, recorder, detection, onBack, modifier)
+        else -> CameraSteps(bundle, phone, platform.hardware, recorder, detection, onBack, onChooseTask, modifier)
     }
 }
 

@@ -86,6 +86,15 @@ class TaskBundleTest {
         assertEquals("bundle format", refusal(fixture.bundle(profile = JsonObject(fixture.profile - "preflight"))))
     }
 
+    @Test
+    fun `the server can lower the largest video, and one from before the field does not name it`() {
+        fun limited(bytes: Long) = fixture.bundle(changeBundle = { it + ("max_video_bytes" to JsonPrimitive(bytes)) })
+        assertEquals(50_000_000, RecordingTerms.of(open(limited(50_000_000))).maxVideoBytes)
+        assertEquals(1_900_000_000, RecordingTerms.of(open(fixture.bundle())).maxVideoBytes)
+        assertEquals(1_900_000_000, open(limited(5_000_000_000)).maxVideoBytes)
+        assertEquals("video size", refusal(limited(0)))
+    }
+
     private val detection = """{"enabled":true,"model_version_id":"$BUNDLE","evaluation_report_id":"$BUNDLE","sample_hz":5,
         "max_result_gap_ms":600,"required_objects":[{"key":"target_component","grace_ms":200,"missing_threshold_ms":500,
         "recovery_ms":300,"min_confidence_permille":600}],"hands":null}"""

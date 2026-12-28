@@ -18,6 +18,7 @@ import ai.egvox.capture.core.record.Interruption
 import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.RecordingStore
+import ai.egvox.capture.core.record.VideoSize
 import ai.egvox.capture.core.record.RecordingTerms
 import ai.egvox.capture.core.record.UploadKind
 import ai.egvox.capture.core.task.PhoneReadings
@@ -93,7 +94,16 @@ class Recorder(
         fun of(reservationId: String): RecordingLog? = recordings.lastOrNull { it.terms.reservationId == reservationId }
     }
 
-    private class Segment(val id: String, val index: Int, val running: SegmentSource.Running, val before: Long, val file: File) {
+    private class Segment(
+        val id: String,
+        val index: Int,
+        val running: SegmentSource.Running,
+        val before: Long,
+        val file: File,
+        /** Size of the parts before this one. */
+        val bytesBefore: Long,
+        val bytesPerSecond: Long,
+    ) {
         val startedAtUs = CompletableDeferred<Long>()
         @Volatile var ms = 0L
         var guidance: Guidance? = null
@@ -200,7 +210,7 @@ class Recorder(
         val listener = object : SegmentListener {
             @Volatile private var done = false
             override fun started(firstFrameUs: Long) = Unit
-            override fun progress(durationMs: Long) = end(durationMs >= TEST_MS, keep = true)
+            override fun progress(durationMs: Long, bytes: Long) = end(durationMs >= TEST_MS, keep = true)
             override fun failed(reason: Interruption?) = end(true, keep = false)
             private fun end(now: Boolean, keep: Boolean) {
                 if (now && !done) {
@@ -249,10 +259,16 @@ class Recorder(
     fun canResume(log: RecordingLog): Boolean = log.canResume(clock)
 
     /** Ends the recording, or completes one that is paused or could not be completed before. */
-    fun finish(id: String) {
+    fun finish(id: String) = finish(id, bySize = false)
+
+    private fun finish(id: String, bySize: Boolean) {
         val now = moment()
-        enqueue { complete(id, now) }
+        enqueue { complete(id, now, bySize) }
     }
+
+    /** How long a recording can get on this phone before the video is too large to send, or the longest duration of the task. */
+    fun longestMs(terms: RecordingTerms, settings: CaptureSettings): Long =
+        minOf(terms.maxDurationMs, VideoSize.longestMs(terms.maxVideoBytes, source.bytesPerSecond(settings)))
 
     fun discard(id: String) = enqueue {
         find(id)?.let { if (it.canDiscard) remove(it) }
@@ -366,16 +382,18 @@ class Recorder(
                 if (segment?.id == log.id && segment?.index == index) warn(result)
             }
 
-            override fun progress(durationMs: Long) {
+            override fun progress(durationMs: Long, bytes: Long) {
                 if (!started.isCompleted) return
                 @Suppress("OPT_IN_USAGE") val current = started.getCompleted()
                 val shownBefore = (current.before + current.ms) / 1_000
                 current.ms = durationMs
                 val total = current.before + durationMs
                 if (total / 1_000 != shownBefore) mutableState.update { it.copy(runningMs = total) }
-                if (total >= log.terms.maxDurationMs && !ended) {
+                if (ended) return
+                val full = VideoSize.reached(log.terms.maxVideoBytes, current.bytesPerSecond, current.bytesBefore, bytes, durationMs)
+                if (full || total >= log.terms.maxDurationMs) {
                     ended = true
-                    finish(log.id)
+                    finish(log.id, bySize = total < log.terms.maxDurationMs)
                 }
             }
 
@@ -387,7 +405,9 @@ class Recorder(
         if (running == null) {
             notStarted(log.id)
         } else {
-            segment = Segment(log.id, index, running, log.savedMs, files.video).also(started::complete)
+            val earlier = log.segments.sumOf { store.segmentVideo(log.id, it.index).length() }
+            segment = Segment(log.id, index, running, log.savedMs, files.video, earlier, source.bytesPerSecond(log.settings))
+                .also(started::complete)
         }
     }
 
@@ -448,7 +468,7 @@ class Recorder(
         cameraFor = null
     }
 
-    private suspend fun complete(id: String, now: Clock) {
+    private suspend fun complete(id: String, now: Clock, bySize: Boolean) {
         val stopped = stopSegment()
         source.close()
         cameraFor = null
@@ -457,7 +477,7 @@ class Recorder(
         prompts = null
         val log = find(id) ?: return
         val finalizing = when (log.state) {
-            RecordingState.RECORDING -> log.finish(stopped!!.second, now)
+            RecordingState.RECORDING -> log.finish(stopped!!.second, now).copy(endedBySize = bySize)
             RecordingState.PAUSED_INTERRUPTED, RecordingState.RECORDING_FAILED -> log.finish(null, now)
             RecordingState.FINALIZE_FAILED -> log.to(RecordingState.FINALIZING)
             else -> return
@@ -571,7 +591,7 @@ class Recorder(
         val joining = if (current.index == 0) 0 else bytesPerSecond * (current.before + ms) / 1_000
         val share = if (current.index == 0) 1 else 2
         val lastsMs = maxOf(freeBytes - joining, 0) * 1_000 / bytesPerSecond / share
-        return if (lastsMs < log.terms.maxDurationMs - current.before - ms) Alert.Storage(lastsMs) else null
+        return if (lastsMs < longestMs(log.terms, log.settings) - current.before - ms) Alert.Storage(lastsMs) else null
     }
 
     private suspend fun stopTest(keep: Boolean) {

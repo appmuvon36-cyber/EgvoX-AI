@@ -99,6 +99,8 @@ class PhoneCamera(private val context: Context, private val onCopy: (PictureCopy
         }
     }
 
+    override fun bytesPerSecond(settings: CaptureSettings): Long = EncoderFormats.bytesPerSecond(settings)
+
     override suspend fun close() = withContext(Dispatchers.Main) { end() }
 
     private suspend fun end() {

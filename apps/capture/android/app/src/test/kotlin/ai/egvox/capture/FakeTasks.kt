@@ -1,14 +1,17 @@
 package ai.egvox.capture
 
 import ai.egvox.capture.core.task.BundleFixture
+import ai.egvox.capture.core.task.BundleFixture.plus
 import ai.egvox.capture.core.task.BundleFixture.stamp
 import java.time.Instant
+import kotlinx.serialization.json.JsonPrimitive
 
 /** One task with the behaviour that the C3 contract describes. Exists only in tests. */
 class FakeTasks(backend: FakeBackend) {
     var reasons = emptyList<String>()
     var legalPublished = true
     var accepted = false
+    var maxVideoBytes = 1_900_000_000L
     private var reservation: String? = null
 
     /** As the server sends it, or null. */
@@ -37,7 +40,7 @@ class FakeTasks(backend: FakeBackend) {
             200 to released
         }
         backend.dynamic["POST $base/$ID/consent"] = { accepted = true; 200 to detail() }
-        backend.dynamic["GET $base/$ID/bundle"] = { 200 to BundleFixture.bundle(from = Instant.now()) }
+        backend.dynamic["GET $base/$ID/bundle"] = { 200 to BundleFixture.bundle(from = Instant.now(), changeBundle = { it + ("max_video_bytes" to JsonPrimitive(maxVideoBytes)) }) }
         for ((kind, id) in listOf("capture_consent" to "doc-consent", "capture_prohibited_scenes" to "doc-scenes")) {
             backend.replies["GET /api/v1/global/legal/$kind"] =
                 200 to """{"id":"$id","title":"Test document $kind","body":"Synthetic text for tests only."}"""

@@ -164,6 +164,13 @@ private fun Review(log: RecordingLog, recorder: Recorder, uploads: Uploads, onBa
         },
     ) {
         BackHeader(title, onBack)
+        if (log.endedBySize) {
+            Notice(
+                stringResource(R.string.review_ended_size, formatLength(result.durationMs)),
+                tone = CaptureTheme.colors.info,
+                icon = CaptureIcons.Info,
+            )
+        }
         // Moments in the video, which has no gaps: an interruption lies where one part ends and the next begins.
         val marks = remember(log) { log.segments.dropLast(1).runningFold(0L) { sum, part -> sum + (part.durationMs ?: 0) }.drop(1) }
         val moments = remember(log) { log.moments() }

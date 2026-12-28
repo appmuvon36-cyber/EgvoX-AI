@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -211,15 +212,47 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         draw("24-countdown")
     }
 
+    @Test
+    fun `a video size limit that shortens the task, or leaves no room for it`() {
+        // At 1 MB per second: 40 seconds less the reserve, between the shortest and the longest of the profile.
+        tasks.maxVideoBytes = 40_000_000
+        openChecklist()
+        waitFor(text(R.string.preflight_max_length, formatLength(37_000)))
+        compose.onNodeWithText(text(R.string.preflight_blocked_length)).assertDoesNotExist()
+        reach(R.string.preflight_storage)
+        compose.onNodeWithText(text(R.string.preflight_max_length, formatLength(37_000))).performScrollTo()
+        draw("22-size-limit")
+        platform.camera.bytesPerSecond = 20_000_000
+        compose.onNodeWithContentDescription(text(R.string.action_back)).performScrollTo().performClick()
+        tap(R.string.task_prepare)
+        tap(R.string.action_continue)
+        waitFor(R.string.preflight_blocked_length)
+        reach(R.string.preflight_mounting_confirm).performClick()
+        reach(R.string.preflight_start).assertIsNotEnabled()
+        draw("22-size-blocked")
+        tap(R.string.record_no_task_action)
+        waitFor(FakeTasks.TITLE)
+    }
+
+    private fun openChecklist() {
+        tasks.reserve()
+        tasks.accepted = true
+        platform.mountingTutorialSeen = true
+        openPreparation()
+        waitFor(R.string.compat_ok)
+        tap(R.string.action_continue)
+        waitFor(R.string.preflight_storage)
+    }
+
     private fun waitUntilEnabled(id: Int) = compose.waitUntil(10_000) {
         runCatching { compose.onNodeWithText(text(id)).assertIsEnabled() }.isSuccess
     }
 
     /** Starts from a stored recording, as after the app was closed: the recording screens do not need the task. */
-    private fun openRecording(savedMs: Long = 42_000, guidance: GuidanceTerms? = null, prompts: PromptTerms? = null, quality: QualityRules? = null) {
+    private fun openRecording(savedMs: Long = 42_000, guidance: GuidanceTerms? = null, prompts: PromptTerms? = null, quality: QualityRules? = null, maxVideoBytes: Long = 1_900_000_000) {
         tasks.reserve()
         tasks.accepted = true
-        platform.interrupted("user-a", FakeTasks.ID, savedMs, guidance, prompts, quality)
+        platform.interrupted("user-a", FakeTasks.ID, savedMs, guidance, prompts, quality, maxVideoBytes)
         signIn()
         waitFor(R.string.record_interrupted_title)
     }
@@ -328,6 +361,19 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         tap(R.string.review_discard_action)
         waitFor(R.string.review_discard_title)
         draw("30-discard-dialog", compose.onNode(isDialog()))
+    }
+
+    @Test
+    fun `a recording that the size limit ended`() {
+        openRecording(maxVideoBytes = 100_000_000)
+        tap(R.string.record_resume)
+        compose.waitUntil(10_000) { platform.camera.segment != null }
+        platform.camera.segment!!.run {
+            listener.started(platform.clock.elapsedUs())
+            film(50_000, bytes = 98_000_000)
+        }
+        waitFor(text(R.string.review_ended_size, formatLength(92_000)))
+        draw("28-review-size")
     }
 
     @Test

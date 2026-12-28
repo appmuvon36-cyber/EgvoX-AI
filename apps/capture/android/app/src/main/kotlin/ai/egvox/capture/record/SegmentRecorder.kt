@@ -84,6 +84,7 @@ class SegmentRecorder(
     private var lastKeyFrameUs = 0L
     private var keyFrameWanted = false
     private var frames = 0
+    private var bytes = 0L
     private var failed = false
     private var closed = false
 
@@ -178,7 +179,7 @@ class SegmentRecorder(
         wantKeyFrame(info.keyFrame(), ptsUs)
         write(Sample(false, data, BufferInfo(ptsUs, info.size, if (info.keyFrame()) BUFFER_KEY_FRAME else 0)))
         matcher.frame(SidecarLine.Frame(frames++, timeUs - zero(), ptsUs, null))
-        listener.progress(durationMs())
+        listener.progress(durationMs(), bytes)
         if (turning != null && sampler.take(timeUs)) {
             listener.checked(QualityResult(QualityCheck.CAMERA_UNSTABLE, turning.unstable(timeUs - zero()), timeUs))
         }
@@ -235,6 +236,7 @@ class SegmentRecorder(
     private fun write(sample: Sample) {
         val open = muxer
         if (open != null) {
+            bytes += sample.info.size + SAMPLE_OVERHEAD
             open.writeSampleData(if (sample.audio) audioTrackId else videoTrackId, sample.data, sample.info)
             keep()
         } else {
@@ -285,6 +287,8 @@ class SegmentRecorder(
 
     companion object {
         private const val FRAGMENT_MS = 1_000L
+        /** More than the container needs for one sample, so that its other parts are covered too. */
+        private const val SAMPLE_OVERHEAD = 32
         private const val STOP_TIMEOUT_MS = 3_000L
         private const val BUFFER_KEY_FRAME = androidx.media3.common.C.BUFFER_FLAG_KEY_FRAME
 
