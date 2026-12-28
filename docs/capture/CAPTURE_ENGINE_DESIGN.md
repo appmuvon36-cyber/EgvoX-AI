@@ -375,7 +375,7 @@ it at the grant level.
 ### 6.2 Proposal contract
 
 - The payload uses the Phase 12 item structure and, after conversion, must pass `validate_data()` against the task's schema version, except for
-  required attributes and the minimum item count, which the annotator completes. The
+  required attributes, full coverage and the minimum item count, which the annotator completes. The
   schema's labels are the only labels allowed.
 - The proposal envelope uses integers only: confidence in permille, as in C1, and box coordinates in parts per million. They
   are converted to the 0..1 values of Phase 12 when a draft is created. The schema and the conversion are in

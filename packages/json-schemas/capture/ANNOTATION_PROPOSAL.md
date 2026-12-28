@@ -35,4 +35,6 @@ A draft is only made when `annotation_schema_version_id` is the task's schema ve
 | `track_id` | unchanged. `null` cannot become a draft when the schema has `allow_tracks` |
 | classification | only when the proposal's range equals the task's range |
 
-Confidence, hands and evidence frames stay in the proposal and are looked up by ID. Attributes start empty.
+Confidence, hands and evidence frames stay in the proposal and are looked up by ID. Attributes start empty,
+with one exception: when the schema has `coverage: "per_hand"`, a segment gets `hand` = `left`, `right`, or `both` for two hands.
+It stays empty when `hands` is empty, or when there are two and the schema has no option `both`.

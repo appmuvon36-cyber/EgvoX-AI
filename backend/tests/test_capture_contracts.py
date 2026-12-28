@@ -11,7 +11,7 @@ from referencing import Registry, Resource
 
 from domains.capture.catalog import canonical_sha256
 from domains.capture.contracts import (
-    SIGNED_TYPES, TEST_PUBLIC_KEY, ContractError, build_envelope, canonical_bytes, missing_cooldowns, missing_model_classes,
+    HUMAN_LABELS, SIGNED_TYPES, TEST_PUBLIC_KEY, ContractError, build_envelope, canonical_bytes, missing_cooldowns, missing_model_classes,
     open_envelope, parse_canonical, require_production_key, semantic_issues, specification_conflicts,
 )
 from domains.capture.schemas import DIRECTORY, document_issues, sidecar_issues
@@ -524,3 +524,8 @@ def test_gyroscope_vectors(case):
 def test_quality_warning_vectors(vector):
     expected = [{key: step[key] for key in ("state", "event")} for step in vector["steps"]]
     assert list(quality_warnings(QUALITY["limits"], vector["steps"])) == expected
+
+
+def test_labels_reserved_for_people_match_the_annotation_domain():
+    from domains.annotation.rules import COVERAGE_LABELS
+    assert HUMAN_LABELS == set(COVERAGE_LABELS)
