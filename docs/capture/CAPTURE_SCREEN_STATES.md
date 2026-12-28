@@ -99,7 +99,8 @@ didukung" untuk ponsel yang tidak ada di daftar.
 - Sumber: `team_tested` memakai `phone_source_tested`; semua nilai lain `phone_source_published`. Kata "teruji" tidak dipakai di tempat lain.
 - Bila `name` sudah diawali `brand`, `brand` tidak diulang. Ponsel lain di layar Perangkat hanya memakai namanya, tanpa lencana.
   Konfirmasi pencabutan juga memakai nama itu.
-- Kartu "Ponsel ini terdaftar" di Beranda menambah nama ponsel, tanpa lencana atau catatan.
+- Kartu "Ponsel ini terdaftar" di Beranda Android menambah nama ponsel, tanpa lencana atau catatan. iOS tidak punya kartu itu dan
+  tidak perlu menambahnya.
 - `phones_action` membuka daftar dari dua tempat: layar Perangkat, dan layar pemeriksaan ponsel di bawah `compat_blocked`.
 - Layar daftar: `phones_title`, `phones_body`, lalu pilihan `phones_android` dan `phones_iphone`. Pilihan awal mengikuti ponsel ini.
   Dikelompokkan per merek menurut urutan server; tiap baris memuat nama, `camera_note`, dan sumber. Ponsel ini ditandai
