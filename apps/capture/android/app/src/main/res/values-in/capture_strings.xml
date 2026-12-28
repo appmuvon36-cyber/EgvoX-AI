@@ -313,6 +313,9 @@
     <string name="production_empty_title">Belum ada rekaman</string>
     <string name="production_empty_body">Rekaman muncul di sini setelah Anda menyelesaikan task.</string>
     <string name="upload_item_title">Rekaman %1$s, %2$s</string>
+    <string name="upload_state_unsent">Belum dikirim</string>
+    <string name="upload_state_unsendable">Tidak dapat dikirim</string>
+    <string name="upload_damaged_registered">Berkas video di ponsel ini rusak. Hubungi EgvoX tentang reservasi ini. Referensi: %1$s</string>
     <string name="upload_state_waiting">Menunggu</string>
     <string name="upload_state_uploading">Mengunggah</string>
     <string name="upload_state_paused">Dijeda</string>

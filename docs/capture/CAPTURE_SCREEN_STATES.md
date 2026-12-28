@@ -198,6 +198,14 @@ Aturan C5:
 - `review_send_note` tampil di atas `review_send`. Setelah server mencatat rekaman, `review_discard_action` dan `review_retake`
   hilang; slotnya sudah terpakai. `upload_pause` tetap tersedia. Bila server menolak pencatatan, §4.3.1 berlaku dan rekaman masih
   dapat dibuang.
+- Judul kartu upload: `upload_item_title` dengan `{date}` tanggal dan `{time}` **jam mulai rekam**. Durasi berada di baris sendiri
+  dengan label `review_duration`, supaya tidak terbaca sebagai jam.
+- Rekaman yang selesai tetapi belum dikirim ikut tampil dengan `upload_state_unsent` dan tombol `review_title`.
+- `slot_already_recorded` dan `task_not_eligible` memakai lencana `upload_state_unsent`, bukan `upload_state_retry`. Aksinya
+  `upload_retry` (manual) dan `review_discard_action`.
+- Berkas ponsel rusak **sebelum** server mencatat: `review_integrity_failed` dan `review_discard_action`. **Sesudah** server mencatat:
+  lencana `upload_state_unsendable`, `upload_damaged_registered` dengan ID rekaman server, dan tombol ke Bantuan. Tidak ada
+  "Rekam ulang", "Ulangi upload", atau "Buang", karena slotnya sudah terpakai.
 - Tab Produksi berisi `production_segment_upload` (antrean ponsel ini) dan `production_segment_status` (riwayat server).
 - Sampai C10, status server memakai `upload_state_uploaded` dan `upload_state_server_check` saja. Hasil QA tidak ditebak.
 

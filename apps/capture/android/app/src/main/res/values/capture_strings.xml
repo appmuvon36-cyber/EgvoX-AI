@@ -313,6 +313,9 @@
     <string name="production_empty_title">No recordings yet</string>
     <string name="production_empty_body">Recordings appear here after you finish a task.</string>
     <string name="upload_item_title">Recorded %1$s, %2$s</string>
+    <string name="upload_state_unsent">Not sent yet</string>
+    <string name="upload_state_unsendable">Cannot be sent</string>
+    <string name="upload_damaged_registered">The video file on this phone is damaged. Contact EgvoX about this reservation. Reference: %1$s</string>
     <string name="upload_state_waiting">Waiting</string>
     <string name="upload_state_uploading">Uploading</string>
     <string name="upload_state_paused">Paused</string>
