@@ -29,7 +29,7 @@ Voice and picture checks run only when a signed profile switches them on. None d
 - **Leaving the app or taking a call** says nothing. Every other stop is announced.
 - **The voice is silent** when the media volume is at zero. It lowers other sound and does not stop it.
 - **Light is measured on small copies** (about 640 × 360) of the recorded frames. Thresholds have to be evaluated at that size.
-  A phone that cannot deliver a third picture stream records without these checks.
+  They need a third picture stream beside the screen and the video. Most phones will refuse it and record without them (§6).
 - **Results that stop coming** never open a warning and suspend the prompt of an open one.
 
 ## 3. Also changed in C4
@@ -63,7 +63,8 @@ Local, 2026-12-28:
 | Whether speech or vibration can be heard in the audio track or seen in the motion data | UNVERIFIED. TalkBack speaking through the loudspeaker could be recorded too (OD-C6) |
 | TalkBack | UNVERIFIED on a device. Labels and live regions exist |
 | Catalog signed by the server | UNVERIFIED. The app contains the production key since d416a46, but nothing signed with it has been opened yet |
-| Light checks on phones: a third stream, colour range before Android 13, effect on heat | UNVERIFIED |
+| Light checks (too dark, too bright) | **Do not run yet on most phones.** CameraX refused the third stream on both emulators: "No supported surface combination". Its lists of guaranteed combinations have none with two private outputs and one YUV output at any hardware level. The rules are tested, the source of frames is not. A detector (C6) needs the same frames. To be solved before OD-C1 switches either on |
+| Stability check | UNVERIFIED on a phone. It uses the gyroscope and needs no picture |
 | Rate of false prompts and warnings | Not measured. Needs the OD-C1 recordings |
 
 ## 7. Owner decisions
@@ -74,7 +75,9 @@ Local, 2026-12-28:
 
 ## 8. CI
 
-Pending for 3846370.
+Run 52302492127 (b962ac3): build, unit tests, lint and release check passed. On API 29 and on API 36 the 7 earlier phone tests
+passed. The eighth, new test failed on both, because it expected a warning from the light checks (§6). The recording itself ran.
+The test now checks only that such a phone records normally; its run is pending.
 
 ## 9. Next
 

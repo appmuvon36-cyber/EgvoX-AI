@@ -11,7 +11,6 @@ import android.graphics.ImageFormat
 import android.hardware.DataSpace
 import android.os.Build
 import android.os.SystemClock
-import android.util.Log
 import android.util.Size
 import androidx.annotation.OptIn
 import androidx.camera.core.ExperimentalGetImage
@@ -25,12 +24,13 @@ import java.util.concurrent.Executors
 /**
  * Measures how dark and how bright the picture is, on small copies of the frames that are recorded. It never holds the
  * camera up: a frame that arrives while the last one is measured is dropped.
+ *
+ * This is a third output beside the screen and the encoder. Android guarantees no such combination, and CameraX refuses it on
+ * many phones, which then record without these checks.
  */
 class LightMeter(private val rules: QualityRules, private val settings: CaptureSettings, private val listener: SegmentListener) {
     private val executor = Executors.newSingleThreadExecutor()
     private val sampler = FrameSampler(rules.sampleHz)
-
-    private var seen = false
 
     val useCase: ImageAnalysis = ImageAnalysis.Builder()
         .setTargetRotation(settings.displayRotation)
@@ -53,10 +53,6 @@ class LightMeter(private val rules: QualityRules, private val settings: CaptureS
     }
 
     private fun measure(image: ImageProxy) {
-        if (!seen) {
-            seen = true
-            Log.i(TAG, "First picture: ${image.width}x${image.height}, format ${image.format}")
-        }
         val frameUs = settings.elapsedUs(image.imageInfo.timestamp / 1_000)
         if (!sampler.take(frameUs)) return
         val count = videoRange(image)?.let { videoRange ->

@@ -79,13 +79,14 @@ warning.
 
 ## 8. CI
 
-Run 52259465511 (76414d4): build, unit tests, lint and release check passed. On the API 36 emulator all 7 phone tests passed,
-including the recovery of a recording after the app was killed. On API 29, 4 of 7 passed:
+Run 52302492127 (b962ac3): build, unit tests, lint and release check passed. All 3 recording tests and 4 storage tests of this phase
+and C2 passed on the API 29 and API 36 emulators, including the recovery of a recording after the app was killed. The run as a
+whole failed on one new C7 test (`CAPTURE_PHASE_C7_ANDROID.md` §8).
 
-- Two failed because the emulator's camera refused the stand-in for the screen when the recording was added. Its source
-  (`EmulatedFakeCamera3.cpp`, Android 10) turns an output that is not read by the GPU into a format that it does not accept again.
-  The real screen is read by the GPU; the stand-in now is too.
-- The recovery test kept 0 ms of 5 s. The likely cause, not confirmed, is a late key frame at a low frame rate. The encoder is now
-  asked for one every second.
+Two faults were found on the way:
 
-Both changes are in 3846370; its run is pending.
+- A killed app could lose the whole recording. The encrypted file is now written out after each fragment, and the encoder is asked
+  for a key frame every second.
+- On API 29 the emulator's camera refused the test's stand-in for the screen. Its source (`EmulatedFakeCamera3.cpp`, Android 10)
+  turns an output that the GPU does not read into a format that it does not accept again. The real screen is read by the GPU, and
+  the stand-in now is too.
