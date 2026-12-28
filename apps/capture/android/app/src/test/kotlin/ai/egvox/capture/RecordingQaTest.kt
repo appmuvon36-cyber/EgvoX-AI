@@ -262,6 +262,8 @@ class RecordingQaTest {
     @Test
     fun `without a network the last status stays and nothing can be sent`() {
         open()
+        // Enabled once the first visit has its whole answer. Leaving earlier would let the next visit use that answer.
+        compose.waitUntil(10_000) { runCatching { button(R.string.production_submit_action).assertIsEnabled() }.isSuccess }
         back()
         backend.offline = true
         openDetail()
