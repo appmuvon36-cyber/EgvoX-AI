@@ -39,7 +39,7 @@ AGENTS.md yang berlaku. Bukti inspeksi live ada di `../engineering/CAPTURE_PHASE
 |---|---|---|---|
 | OD-C1 | Protokol evaluasi internal dan ambang | Pengaktifan C6 dan C7, matriks perangkat C4, angka akurasi C10 | Kode dan tes state machine, semua fitur nonaktif |
 | OD-C2 | Akun Apple/Google dan id aplikasi | Build store, App Attest, Play Integrity | Build lokal dan CI dengan id sementara |
-| OD-C3 | Dasar Production Unit per jenis proyek | Posting earning C11 | Semua sebelum C11 |
+| OD-C3 | Dasar Production Unit. **Diputuskan 2026-12-28:** mengikuti `price_basis` tiap Work Order | Tidak ada lagi | C11 |
 | OD-C4 | Host GPU | Inferensi C9 | Tabel, antrean, dan alur anotasi manusia |
 | OD-C5 | Usia minimum dan adegan terlarang per negara | Rilis task nyata di C3 | Mekanisme konfigurasi dan gate-nya |
 | OD-C6 | Default kebijakan audio | Rilis task nyata di C3 | Skema: profil tanpa keputusan audio tidak dapat dipublikasikan |
@@ -62,7 +62,7 @@ AGENTS.md yang berlaku. Bukti inspeksi live ada di `../engineering/CAPTURE_PHASE
 | 12 | Katalog spesifikasi masih menawarkan `precise_with_consent` | Bertentangan dengan larangan GPS | C3 menolak spesifikasi itu |
 | 13 | Handler error global selalu mengembalikan `HTTP_ERROR` | Kode seperti `device_revoked` tidak sampai ke aplikasi | C2: handler tambahan yang aditif |
 | 14 | Hadiah per unit tidak selalu bulat dalam minor unit | Aplikasi dapat menampilkan angka salah | API mengirim total dan volume; aplikasi menandainya estimasi |
-| 15 | Contoh UI "per menit diterima" tidak punya `price_basis` yang cocok | Layar earning | Masuk OD-C3; dasar yang ada antara lain jam video, klip, dan task |
+| 15 | Contoh UI "per menit diterima" tidak punya `price_basis` yang cocok | Layar earning | Layar menampilkan `price_basis` Work Order-nya (OD-C3), antara lain jam video, klip, atau task |
 | 16 | Nilai audio berbeda: `off/on` di profil, `required/optional/forbidden` di katalog | Profil dan spesifikasi bisa bertentangan | C3 memeriksa kecocokannya saat rilis task |
 | 17 | Image `egvox-api` hanya berisi `/backend` | Skema tidak tersedia saat runtime | C3: salinan yang dijaga tes sinkronisasi |
 | 18 | Spec tidak memuat daftar perangkat, challenge attestation, serta daftar profil dan task admin | FR-C-04, 03, 90, 91 tidak terpenuhi | Ditambahkan di OpenAPI dengan tanda `x-proposed` |

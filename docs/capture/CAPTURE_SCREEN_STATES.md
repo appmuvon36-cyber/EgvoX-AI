@@ -468,7 +468,7 @@ di splash dalam aplikasi, sehingga peralihannya tidak berkedip.
 | Foto asli tutorial headstrap | Aset dari owner |
 | Logo monokrom putih, juga untuk ikon bertema Android | Master artwork dari owner (U5) |
 | Deteksi, kotak objek, dan suara | OD-C1 |
-| Basis unit yang ditampilkan di Pendapatan | OD-C3 |
+| Basis unit yang ditampilkan di Pendapatan | Diputuskan (OD-C3): `price_basis` tiap Work Order |
 | Adegan terlarang dan dokumen per negara | OD-C5 |
 | Kebijakan audio per jenis task | OD-C6 |
 | Clarification untuk task | `structured_clarifications` yang ada hanya berlaku pada penawaran yang sedang dinegosiasikan. Perlu rancangan backend sebelum tombolnya ditampilkan |

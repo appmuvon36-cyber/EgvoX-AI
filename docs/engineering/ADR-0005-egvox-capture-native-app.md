@@ -75,7 +75,7 @@ The architecture document proposes the following. Each item conflicts with AGENT
 |---|---|---|
 | OD-C1 | **Decided 2026-12-27: allowed.** Consenting team members record on physical devices to build the ground-truth set and the device matrix, with no customer data, no transactions and no public pilot. The recordings measure and set thresholds and never train models. See `docs/capture/CAPTURE_EVALUATION_PROTOCOL.md` and AGENTS §15. | Still blocks: C6 and C7 thresholds and the C4 device matrix gate, until results exist |
 | OD-C2 | Apple Developer and Google Play accounts for a second app (`ai.egvox.capture`), App Attest and Play Integrity enrolment | C2 store builds |
-| OD-C3 | Production-unit basis per project type: accepted minutes or hours, accepted clips, or accepted tasks | C11 |
+| OD-C3 | Production-unit basis. **Decided 2026-12-28: each Work Order keeps its own agreed `price_basis`.** No rate table, no amounts set here | C11 |
 | OD-C4 | GPU inference host for C9 and C10. A new Railway service or an external provider needs a cost and data-processing review. | C9, C10 |
 | OD-C5 | Minimum contributor age and prohibited-scene baseline per country. These must come from country legal configuration, never be invented. | C3 release of tasks |
 | OD-C6 | Audio policy default (record audio or not) per task type | C3, C4 |

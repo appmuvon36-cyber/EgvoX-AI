@@ -479,8 +479,8 @@ transaksi nyata (AGENTS §9). Skenario yang memerlukan perangkat fisik bergantun
 
 ## 13. Keputusan owner yang masih terbuka
 
-Lihat ADR-0005: **OD-C1** (protokol evaluasi internal), **OD-C2** (akun store dan ID app), **OD-C3** (basis Production
-Unit), **OD-C4** (host GPU), **OD-C5** (usia minimum dan adegan terlarang per negara), **OD-C6** (kebijakan audio).
+Lihat ADR-0005: **OD-C1** (protokol evaluasi internal), **OD-C2** (akun store dan ID app), **OD-C4** (host GPU), **OD-C5** (usia minimum dan adegan terlarang per negara), **OD-C6** (kebijakan audio).
+OD-C3 sudah diputuskan pada 2026-12-28: dasar satuan bayar mengikuti `price_basis` tiap Work Order.
 
 ## 14. Riwayat versi
 
