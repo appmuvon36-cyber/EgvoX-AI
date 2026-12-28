@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.egvox.com/capture/1.0/model-bundle-manifest.schema.json",
+  "title": "Model bundle manifest",
+  "description": "Signed list of the on-device models of one detection release, for both platforms. Advisory detection only (see MODEL_BUNDLE.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "artifact_type",
+    "bundle_version_id",
+    "bundle_key",
+    "version",
+    "models"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schemaVersion"
+    },
+    "artifact_type": {
+      "const": "model_bundle_manifest"
+    },
+    "bundle_version_id": {
+      "$ref": "common.schema.json#/$defs/uuid",
+      "description": "The value of detection.model_version_id in the Capture Profile."
+    },
+    "bundle_key": {
+      "$ref": "common.schema.json#/$defs/slug"
+    },
+    "version": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "models": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/model"
+      }
+    }
+  },
+  "$defs": {
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_version_id",
+        "role",
+        "platform",
+        "runtime",
+        "files",
+        "input",
+        "decoder",
+        "classes",
+        "evaluation_report_id"
+      ],
+      "properties": {
+        "model_version_id": {
+          "$ref": "common.schema.json#/$defs/uuid",
+          "description": "Registry entry. The same network on two runtimes is two entries with separate evaluations."
+        },
+        "role": {
+          "enum": [
+            "objects",
+            "hands"
+          ]
+        },
+        "platform": {
+          "enum": [
+            "android",
+            "ios"
+          ]
+        },
+        "runtime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "min_version",
+            "min_os",
+            "accelerators"
+          ],
+          "properties": {
+            "name": {
+              "enum": [
+                "litert",
+                "mediapipe",
+                "coreml"
+              ]
+            },
+            "min_version": {
+              "type": "string",
+              "pattern": "^[0-9]{1,4}(\\.[0-9]{1,4}){0,2}$"
+            },
+            "min_os": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Android API level or iOS major version."
+            },
+            "accelerators": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "cpu",
+                  "gpu",
+                  "npu",
+                  "neural_engine"
+                ]
+              },
+              "description": "Evaluated accelerators in order of preference. The app uses no other."
+            }
+          }
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "format",
+              "sha256",
+              "size_bytes"
+            ],
+            "properties": {
+              "name": {
+                "$ref": "common.schema.json#/$defs/key"
+              },
+              "format": {
+                "enum": [
+                  "tflite",
+                  "task",
+                  "mlmodel",
+                  "mlpackage_aar"
+                ]
+              },
+              "sha256": {
+                "$ref": "common.schema.json#/$defs/sha256"
+              },
+              "size_bytes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 268435456
+              }
+            }
+          }
+        },
+        "input": {
+          "description": "Per channel, for pixel values 0 to 255: (pixel - mean) / std, with mean and std in millionths.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "width",
+            "height",
+            "tensor",
+            "layout",
+            "channels",
+            "resize",
+            "pad_value",
+            "mean_micro",
+            "std_micro"
+          ],
+          "properties": {
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096
+            },
+            "tensor": {
+              "enum": [
+                "uint8",
+                "int8",
+                "float16",
+                "float32"
+              ]
+            },
+            "layout": {
+              "enum": [
+                "nhwc",
+                "nchw",
+                "image"
+              ]
+            },
+            "channels": {
+              "enum": [
+                "rgb",
+                "bgr"
+              ]
+            },
+            "resize": {
+              "enum": [
+                "stretch",
+                "letterbox"
+              ]
+            },
+            "pad_value": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "mean_micro": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "integer",
+                "minimum": -1000000000,
+                "maximum": 1000000000
+              }
+            },
+            "std_micro": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000000
+              }
+            }
+          }
+        },
+        "decoder": {
+          "$ref": "common.schema.json#/$defs/key",
+          "description": "Name of an output format in MODEL_BUNDLE.md. A model with a decoder the app does not have is unusable."
+        },
+        "classes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "index",
+              "key"
+            ],
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9999
+              },
+              "key": {
+                "$ref": "common.schema.json#/$defs/key"
+              }
+            }
+          }
+        },
+        "evaluation_report_id": {
+          "$ref": "common.schema.json#/$defs/uuid"
+        }
+      }
+    }
+  }
+}

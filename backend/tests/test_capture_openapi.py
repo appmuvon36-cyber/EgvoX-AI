@@ -10,7 +10,7 @@ from domains.contracts.api.router import PriceBasis
 DRAFT = Path(__file__).resolve().parents[2] / "packages/api-contracts/capture/openapi-c2-c5.draft.yaml"
 SPEC = yaml.safe_load(DRAFT.read_text())
 OPERATIONS = {(method.upper(), path): op for path, item in SPEC["paths"].items() for method, op in item.items()}
-# CAPTURE_ENGINEERING_SPEC.md section 5, phases C2-C5.
+# CAPTURE_ENGINEERING_SPEC.md section 5, phases C2-C6.
 REQUIRED = {
     ("POST", "/capture/devices"): "C2", ("POST", "/capture/devices/{id}/attestation"): "C2", ("DELETE", "/capture/devices/{id}"): "C2",
     ("POST", "/capture/telemetry"): "C2", ("GET", "/admin/capture/devices"): "C2", ("POST", "/admin/capture/devices/{id}/revoke"): "C2",
@@ -23,6 +23,7 @@ REQUIRED = {
     ("POST", "/capture/recordings/{id}/upload-session"): "C5", ("POST", "/capture/recordings/{id}/complete"): "C5",
     ("GET", "/capture/recordings"): "C5", ("GET", "/admin/capture/processing"): "C5",
     ("POST", "/admin/capture/processing/jobs/{id}/requeue"): "C5",
+    ("GET", "/capture/model-files/{sha256}"): "C6", ("GET", "/capture/model-revocations"): "C6",
 }
 IDEMPOTENT = {"reserveCaptureTask", "createCaptureRecording", "appendCaptureRecordingEvents", "createCaptureUploadSession",
               "completeCaptureUpload"}

@@ -1,0 +1,161 @@
+[
+  {
+    "name": "a decoder that this version does not know is valid; the app skips the model",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/models/0/decoder",
+        "value": "another_format_v1"
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "a download address does not belong in the signed manifest",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/models/0/files/0/url",
+        "value": "https://example.com"
+      }
+    ],
+    "expect": {
+      "keyword": "additionalProperties",
+      "path": "/models/0/files/0"
+    }
+  },
+  {
+    "name": "a model needs an evaluation report",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/models/0/evaluation_report_id",
+        "value": null
+      }
+    ],
+    "expect": {
+      "keyword": "type",
+      "path": "/models/0/evaluation_report_id"
+    }
+  },
+  {
+    "name": "fractional normalization is refused",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/models/0/input/mean_micro/0",
+        "value": 0.5
+      }
+    ],
+    "expect": {
+      "keyword": "type",
+      "path": "/models/0/input/mean_micro/0"
+    }
+  },
+  {
+    "name": "a scale of zero is refused",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/models/0/input/std_micro/0",
+        "value": 0
+      }
+    ],
+    "expect": {
+      "keyword": "minimum",
+      "path": "/models/0/input/std_micro/0"
+    }
+  },
+  {
+    "name": "unknown role",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/models/0/role",
+        "value": "faces"
+      }
+    ],
+    "expect": {
+      "keyword": "enum",
+      "path": "/models/0/role"
+    }
+  },
+  {
+    "name": "two models for one role and platform",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/models/1/platform",
+        "value": "android"
+      },
+      {
+        "op": "replace",
+        "path": "/models/1/runtime/name",
+        "value": "litert"
+      },
+      {
+        "op": "replace",
+        "path": "/models/1/files/0/format",
+        "value": "tflite"
+      }
+    ],
+    "expect": {
+      "semantic": "duplicate_model_role"
+    }
+  },
+  {
+    "name": "one registry entry used twice",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/models/1/model_version_id",
+        "value": "00000000-0000-4000-8000-000000000021"
+      }
+    ],
+    "expect": {
+      "semantic": "duplicate_model_version"
+    }
+  },
+  {
+    "name": "Core ML on Android",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/models/0/runtime/name",
+        "value": "coreml"
+      }
+    ],
+    "expect": {
+      "semantic": "runtime_mismatch"
+    }
+  },
+  {
+    "name": "a file format of another runtime",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/models/0/files/0/format",
+        "value": "mlmodel"
+      }
+    ],
+    "expect": {
+      "semantic": "runtime_mismatch"
+    }
+  },
+  {
+    "name": "one class index used twice",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/models/0/classes/-",
+        "value": {
+          "index": 0,
+          "key": "other_part"
+        }
+      }
+    ],
+    "expect": {
+      "semantic": "duplicate_model_class"
+    }
+  }
+]

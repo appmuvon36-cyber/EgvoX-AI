@@ -19,7 +19,8 @@ MAX_SAFE_INTEGER = 2**53 - 1
 MAX_DEPTH = 16
 MAX_PAYLOAD_BYTES = 1024 * 1024
 SIGNATURE_CONTEXT = b"egvox-capture-signature-v1\n"
-SIGNED_TYPES = frozenset({"capture_profile", "prompt_catalog", "task_bundle_manifest"})
+SIGNED_TYPES = frozenset({"capture_profile", "prompt_catalog", "task_bundle_manifest", "model_bundle_manifest"})
+_MODEL_FORMATS = {"litert": {"tflite"}, "mediapipe": {"task"}, "coreml": {"mlmodel", "mlpackage_aar"}}
 # Public key of test-vectors/signing.json.
 TEST_PUBLIC_KEY = bytes.fromhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
 _KEY = re.compile(r"[a-z][a-z0-9_]{0,63}")
@@ -174,7 +175,25 @@ def semantic_issues(document: Mapping[str, Any]) -> list[str]:
     elif kind == "task_bundle_manifest":
         if document["expires_at"] <= document["issued_at"]:  # fixed-width UTC strings sort chronologically
             issues.append("validity_range")
+    elif kind == "model_bundle_manifest":
+        models = document["models"]
+        _unique((m["model_version_id"] for m in models), "duplicate_model_version", issues)
+        _unique((f"{m['platform']} {m['role']}" for m in models), "duplicate_model_role", issues)
+        for m in models:
+            runtime = m["runtime"]["name"]
+            if (runtime == "coreml" and m["platform"] != "ios") or any(f["format"] not in _MODEL_FORMATS[runtime] for f in m["files"]):
+                issues.append("runtime_mismatch")
+            _unique((f["name"] for f in m["files"]), "duplicate_model_file", issues)
+            _unique((c["key"] for c in m["classes"]), "duplicate_model_class", issues)
+            _unique((str(c["index"]) for c in m["classes"]), "duplicate_model_class", issues)
     return issues
+
+
+def missing_model_classes(profile: Mapping[str, Any], bundle: Mapping[str, Any]) -> list[str]:
+    """"platform object_key" for each required object without an objects model that knows it. Must be empty before detection is published."""
+    known = {(m["platform"], c["key"]) for m in bundle["models"] if m["role"] == "objects" for c in m["classes"]}
+    return [f"{platform} {o['key']}" for platform in ("android", "ios") for o in profile["detection"]["required_objects"]
+            if (platform, o["key"]) not in known]
 
 
 def missing_cooldowns(profile: Mapping[str, Any], catalog: Mapping[str, Any]) -> list[str]:

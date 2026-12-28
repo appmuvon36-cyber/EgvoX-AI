@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0",
+  "artifact_type": "model_bundle_manifest",
+  "bundle_version_id": "00000000-0000-4000-8000-000000000020",
+  "bundle_key": "example-synthetic-bundle",
+  "version": 1,
+  "models": [
+    {
+      "model_version_id": "00000000-0000-4000-8000-000000000021",
+      "role": "objects",
+      "platform": "android",
+      "runtime": {
+        "name": "litert",
+        "min_version": "1.0",
+        "min_os": 29,
+        "accelerators": [
+          "gpu",
+          "cpu"
+        ]
+      },
+      "files": [
+        {
+          "name": "main",
+          "format": "tflite",
+          "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "size_bytes": 1000
+        }
+      ],
+      "input": {
+        "width": 320,
+        "height": 320,
+        "tensor": "float32",
+        "layout": "nhwc",
+        "channels": "rgb",
+        "resize": "letterbox",
+        "pad_value": 0,
+        "mean_micro": [
+          0,
+          0,
+          0
+        ],
+        "std_micro": [
+          255000000,
+          255000000,
+          255000000
+        ]
+      },
+      "decoder": "boxes_scores_v1",
+      "classes": [
+        {
+          "index": 0,
+          "key": "target_component"
+        }
+      ],
+      "evaluation_report_id": "00000000-0000-4000-8000-000000000051"
+    },
+    {
+      "model_version_id": "00000000-0000-4000-8000-000000000022",
+      "role": "objects",
+      "platform": "ios",
+      "runtime": {
+        "name": "coreml",
+        "min_version": "1.0",
+        "min_os": 17,
+        "accelerators": [
+          "neural_engine",
+          "cpu"
+        ]
+      },
+      "files": [
+        {
+          "name": "main",
+          "format": "mlpackage_aar",
+          "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "size_bytes": 1000
+        }
+      ],
+      "input": {
+        "width": 320,
+        "height": 320,
+        "tensor": "float32",
+        "layout": "image",
+        "channels": "rgb",
+        "resize": "letterbox",
+        "pad_value": 0,
+        "mean_micro": [
+          0,
+          0,
+          0
+        ],
+        "std_micro": [
+          255000000,
+          255000000,
+          255000000
+        ]
+      },
+      "decoder": "boxes_scores_v1",
+      "classes": [
+        {
+          "index": 0,
+          "key": "target_component"
+        }
+      ],
+      "evaluation_report_id": "00000000-0000-4000-8000-000000000052"
+    }
+  ]
+}

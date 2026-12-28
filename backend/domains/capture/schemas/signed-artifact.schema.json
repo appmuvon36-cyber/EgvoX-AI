@@ -21,6 +21,7 @@
     "artifact_type": {
       "enum": [
         "capture_profile",
+        "model_bundle_manifest",
         "prompt_catalog",
         "task_bundle_manifest"
       ]

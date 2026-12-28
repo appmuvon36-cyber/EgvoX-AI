@@ -2005,6 +2005,111 @@ paths:
               $ref: '#/components/schemas/RevokeInput'
       x-permission: capture.processing.manage
       x-requires-recent-mfa: true
+  /capture/model-files/{sha256}:
+    get:
+      operationId: getCaptureModelFile
+      summary: A short-lived download address for one model file of a bundle in my active reservation
+      tags:
+      - contributor
+      x-phase: C6
+      x-requirements:
+      - FR-C-41
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Sha256'
+      - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelFile'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: device_revoked, HTTP_ERROR'
+          x-error-codes:
+          - device_revoked
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: 'Error codes: model_revoked'
+          x-error-codes:
+          - model_revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /capture/model-revocations:
+    get:
+      operationId: listCaptureModelRevocations
+      summary: Model versions the app must stop using at this sync
+      tags:
+      - contributor
+      x-phase: C6
+      x-requirements:
+      - FR-C-45
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelRevocations'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: device_revoked, HTTP_ERROR'
+          x-error-codes:
+          - device_revoked
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     supabaseJwt:
@@ -2135,6 +2240,13 @@ components:
         enum:
         - en
         - id
+    Sha256:
+      name: sha256
+      in: path
+      required: true
+      description: File hash from the signed model bundle manifest.
+      schema:
+        $ref: ../../json-schemas/capture/common.schema.json#/$defs/sha256
   schemas:
     Error:
       type: object
@@ -2826,25 +2938,10 @@ components:
         models:
           type: array
           items:
-            type: object
-            additionalProperties: false
-            required:
-            - version_id
-            - sha256
-            - url
-            - expires_at
-            properties:
-              version_id:
-                $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
-              sha256:
-                $ref: ../../json-schemas/capture/common.schema.json#/$defs/sha256
-              url:
-                type: string
-                format: uri
-              expires_at:
-                $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
-          maxItems: 10
-          description: Always empty before C6.
+            $ref: ../../json-schemas/capture/signed-artifact.schema.json
+          maxItems: 1
+          description: The signed model bundle manifest that the profile names. Empty while detection is off, or when the bundle is
+            revoked.
     HashedDocument:
       type: object
       additionalProperties: false
@@ -3682,3 +3779,40 @@ components:
         minimum_age_confirmed:
           const: true
       description: Exactly the binding and documents that the contributor saw. The server refuses anything that is not current.
+    ModelFile:
+      type: object
+      additionalProperties: false
+      required:
+      - sha256
+      - size_bytes
+      - url
+      - expires_at
+      properties:
+        sha256:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/sha256
+        size_bytes:
+          type: integer
+          minimum: 1
+          maximum: 268435456
+        url:
+          type: string
+          format: uri
+          description: Short-lived private storage URL. Never log it.
+        expires_at:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+    ModelRevocations:
+      type: object
+      additionalProperties: false
+      required:
+      - checked_at
+      - revoked
+      properties:
+        checked_at:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+        revoked:
+          type: array
+          uniqueItems: true
+          maxItems: 10000
+          items:
+            $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+      description: The full list of revoked bundle_version_id and model_version_id values.

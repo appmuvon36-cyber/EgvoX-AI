@@ -11,14 +11,14 @@ from referencing import Registry, Resource
 
 from domains.capture.catalog import canonical_sha256
 from domains.capture.contracts import (
-    SIGNED_TYPES, TEST_PUBLIC_KEY, ContractError, build_envelope, canonical_bytes, missing_cooldowns, open_envelope,
-    parse_canonical, require_production_key, semantic_issues, specification_conflicts,
+    SIGNED_TYPES, TEST_PUBLIC_KEY, ContractError, build_envelope, canonical_bytes, missing_cooldowns, missing_model_classes,
+    open_envelope, parse_canonical, require_production_key, semantic_issues, specification_conflicts,
 )
 from domains.capture.schemas import DIRECTORY, document_issues, sidecar_issues
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMAS = ROOT / "packages/json-schemas/capture"
-NAMES = ("capture-profile", "prompt-catalog", "qa-policy", "recording-event-log", "task-bundle-manifest")
+NAMES = ("capture-profile", "model-bundle-manifest", "prompt-catalog", "qa-policy", "recording-event-log", "task-bundle-manifest")
 VECTORS = json.loads((SCHEMAS / "test-vectors/signing.json").read_text())
 FILES = {p.name: json.loads(p.read_text()) for p in SCHEMAS.glob("*.schema.json")}
 REGISTRY = Registry().with_resources((s["$id"], Resource.from_contents(s)) for s in FILES.values())
@@ -255,3 +255,86 @@ def test_sidecar_example_is_valid_whole_cut_off_or_torn():
 ])
 def test_sidecar_rules(lines, path, rule):
     assert sidecar_issues(lines) == [{"path": path, "rule": rule}]
+
+
+# ------------------------------------------------------------------------------------------------- C6 preparation: models
+MODELS = json.loads((SCHEMAS / "test-vectors/model-bundle.json").read_text())
+COVERAGE = json.loads((SCHEMAS / "test-vectors/object-coverage.json").read_text())["vectors"]
+
+
+def number(version):
+    parts = [int(part) for part in version.split(".")]
+    return parts + [0] * (3 - len(parts))
+
+
+def usable(bundle, device, revoked, role="objects"):
+    """Reference for MODEL_BUNDLE.md section 2, rules 2 to 5."""
+    for m in bundle["models"]:
+        runtime = m["runtime"]
+        if (m["platform"], m["role"]) != (device["platform"], role) or {bundle["bundle_version_id"], m["model_version_id"]} & set(revoked):
+            continue
+        accelerator = next((a for a in runtime["accelerators"] if a in device["accelerators"]), None)
+        if (runtime["name"] in device["runtimes"] and number(device["runtimes"][runtime["name"]]) >= number(runtime["min_version"])
+                and device["os"] >= runtime["min_os"] and m["decoder"] in device["decoders"] and accelerator):
+            return {"model_version_id": m["model_version_id"], "accelerator": accelerator}
+    return None
+
+
+def coverage(thresholds, steps):
+    """Reference for MODEL_BUNDLE.md section 6."""
+    state, timer, last, missing_at = "UNKNOWN", 0, None, None  # last = (input, at_ms) of the previous result
+    for step in steps:
+        at, kind, event = step["at_ms"], step["input"], None
+        if kind == "segment_started":
+            state, timer, last = "UNKNOWN", 0, None
+        elif kind == "unavailable":
+            last = (last[0], None) if last else None
+        else:
+            if last is None or last[0] != kind:
+                timer = 0
+            elif last[1] is not None:
+                timer += at - last[1]
+            last = (kind, at)
+            if kind == "detected":
+                if state in ("UNKNOWN", "GRACE"):
+                    state = "VISIBLE"
+                elif state == "MISSING":
+                    state = "RECOVERING"
+                if state == "RECOVERING" and timer >= thresholds["recovery_ms"]:
+                    state, event = "VISIBLE", {"type": "object_recovered", "missing_ms": at - missing_at}
+            else:
+                if state == "VISIBLE":
+                    state = "GRACE"
+                elif state == "RECOVERING":
+                    state = "MISSING"
+                if state in ("UNKNOWN", "GRACE") and timer >= thresholds["missing_threshold_ms"]:
+                    event = {"type": "object_missing", "cause": "never_seen" if state == "UNKNOWN" else "lost"}
+                    state, missing_at = "MISSING", at
+        yield {"state": state, "searching": state == "GRACE" and timer >= thresholds["grace_ms"], "event": event}
+
+
+def test_model_bundle_signature_vectors():
+    assert open_envelope(MODELS["envelope"], TRUSTED, "model_bundle_manifest") == example("model-bundle-manifest")
+    assert errors("signed-artifact.schema.json", MODELS["envelope"]) == []
+    for vector in MODELS["rejected_envelopes"]:
+        with pytest.raises(ContractError) as error:
+            open_envelope(vector["envelope"], TRUSTED, "model_bundle_manifest")
+        assert error.value.code == vector["error"], vector["name"]
+
+
+@pytest.mark.parametrize("vector", MODELS["usable_models"], ids=lambda v: v["name"])
+def test_usable_model_vectors(vector):
+    assert usable(example("model-bundle-manifest"), vector["device"], vector["revoked"]) == vector["expect"]
+
+
+@pytest.mark.parametrize("vector", COVERAGE, ids=lambda v: v["name"])
+def test_object_coverage_vectors(vector):
+    expected = [{key: step[key] for key in ("state", "searching", "event")} for step in vector["steps"]]
+    assert list(coverage(vector["thresholds"], vector["steps"])) == expected
+
+
+def test_every_required_object_needs_a_model_on_both_platforms():
+    profile, bundle = example("capture-profile"), example("model-bundle-manifest")
+    assert missing_model_classes(profile, bundle) == []
+    bundle["models"].pop()
+    assert missing_model_classes(profile, bundle) == ["ios target_component"]

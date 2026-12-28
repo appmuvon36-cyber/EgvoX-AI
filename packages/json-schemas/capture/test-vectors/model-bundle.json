@@ -1,0 +1,223 @@
+{
+  "note": "Test data. Signed with the public RFC 8032 key of signing.json. Files are the exact bytes of file_text.",
+  "envelope": {
+    "schema_version": "1.0",
+    "artifact_type": "model_bundle_manifest",
+    "alg": "Ed25519",
+    "key_id": "cap-000000-00",
+    "payload": "eyJhcnRpZmFjdF90eXBlIjoibW9kZWxfYnVuZGxlX21hbmlmZXN0IiwiYnVuZGxlX2tleSI6ImV4YW1wbGUtc3ludGhldGljLWJ1bmRsZSIsImJ1bmRsZV92ZXJzaW9uX2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDIwIiwibW9kZWxzIjpbeyJjbGFzc2VzIjpbeyJpbmRleCI6MCwia2V5IjoidGFyZ2V0X2NvbXBvbmVudCJ9XSwiZGVjb2RlciI6ImJveGVzX3Njb3Jlc192MSIsImV2YWx1YXRpb25fcmVwb3J0X2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDUxIiwiZmlsZXMiOlt7ImZvcm1hdCI6InRmbGl0ZSIsIm5hbWUiOiJtYWluIiwic2hhMjU2IjoiY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjYyIsInNpemVfYnl0ZXMiOjEwMDB9XSwiaW5wdXQiOnsiY2hhbm5lbHMiOiJyZ2IiLCJoZWlnaHQiOjMyMCwibGF5b3V0Ijoibmh3YyIsIm1lYW5fbWljcm8iOlswLDAsMF0sInBhZF92YWx1ZSI6MCwicmVzaXplIjoibGV0dGVyYm94Iiwic3RkX21pY3JvIjpbMjU1MDAwMDAwLDI1NTAwMDAwMCwyNTUwMDAwMDBdLCJ0ZW5zb3IiOiJmbG9hdDMyIiwid2lkdGgiOjMyMH0sIm1vZGVsX3ZlcnNpb25faWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMjEiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJyb2xlIjoib2JqZWN0cyIsInJ1bnRpbWUiOnsiYWNjZWxlcmF0b3JzIjpbImdwdSIsImNwdSJdLCJtaW5fb3MiOjI5LCJtaW5fdmVyc2lvbiI6IjEuMCIsIm5hbWUiOiJsaXRlcnQifX0seyJjbGFzc2VzIjpbeyJpbmRleCI6MCwia2V5IjoidGFyZ2V0X2NvbXBvbmVudCJ9XSwiZGVjb2RlciI6ImJveGVzX3Njb3Jlc192MSIsImV2YWx1YXRpb25fcmVwb3J0X2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDUyIiwiZmlsZXMiOlt7ImZvcm1hdCI6Im1scGFja2FnZV9hYXIiLCJuYW1lIjoibWFpbiIsInNoYTI1NiI6ImRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGQiLCJzaXplX2J5dGVzIjoxMDAwfV0sImlucHV0Ijp7ImNoYW5uZWxzIjoicmdiIiwiaGVpZ2h0IjozMjAsImxheW91dCI6ImltYWdlIiwibWVhbl9taWNybyI6WzAsMCwwXSwicGFkX3ZhbHVlIjowLCJyZXNpemUiOiJsZXR0ZXJib3giLCJzdGRfbWljcm8iOlsyNTUwMDAwMDAsMjU1MDAwMDAwLDI1NTAwMDAwMF0sInRlbnNvciI6ImZsb2F0MzIiLCJ3aWR0aCI6MzIwfSwibW9kZWxfdmVyc2lvbl9pZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAyMiIsInBsYXRmb3JtIjoiaW9zIiwicm9sZSI6Im9iamVjdHMiLCJydW50aW1lIjp7ImFjY2VsZXJhdG9ycyI6WyJuZXVyYWxfZW5naW5lIiwiY3B1Il0sIm1pbl9vcyI6MTcsIm1pbl92ZXJzaW9uIjoiMS4wIiwibmFtZSI6ImNvcmVtbCJ9fV0sInNjaGVtYV92ZXJzaW9uIjoiMS4wIiwidmVyc2lvbiI6MX0",
+    "sha256": "5833b6f5cdd8d0186bbb51ad7e71e03f6e52d766ea6a56ee5969a563579d288e",
+    "signature": "mXvHNv5sXnPlMhb9JqnTE8sn3FBm_wLWxkPPGhHwRRPtl5_tGdr9Gm658w5fYej9iDn_8DMi9y8p7cJWTDfSAg"
+  },
+  "rejected_envelopes": [
+    {
+      "name": "payload of another version with this signature",
+      "error": "signature_invalid",
+      "envelope": {
+        "schema_version": "1.0",
+        "artifact_type": "model_bundle_manifest",
+        "alg": "Ed25519",
+        "key_id": "cap-000000-00",
+        "payload": "eyJhcnRpZmFjdF90eXBlIjoibW9kZWxfYnVuZGxlX21hbmlmZXN0IiwiYnVuZGxlX2tleSI6ImV4YW1wbGUtc3ludGhldGljLWJ1bmRsZSIsImJ1bmRsZV92ZXJzaW9uX2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDIwIiwibW9kZWxzIjpbeyJjbGFzc2VzIjpbeyJpbmRleCI6MCwia2V5IjoidGFyZ2V0X2NvbXBvbmVudCJ9XSwiZGVjb2RlciI6ImJveGVzX3Njb3Jlc192MSIsImV2YWx1YXRpb25fcmVwb3J0X2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDUxIiwiZmlsZXMiOlt7ImZvcm1hdCI6InRmbGl0ZSIsIm5hbWUiOiJtYWluIiwic2hhMjU2IjoiY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjYyIsInNpemVfYnl0ZXMiOjEwMDB9XSwiaW5wdXQiOnsiY2hhbm5lbHMiOiJyZ2IiLCJoZWlnaHQiOjMyMCwibGF5b3V0Ijoibmh3YyIsIm1lYW5fbWljcm8iOlswLDAsMF0sInBhZF92YWx1ZSI6MCwicmVzaXplIjoibGV0dGVyYm94Iiwic3RkX21pY3JvIjpbMjU1MDAwMDAwLDI1NTAwMDAwMCwyNTUwMDAwMDBdLCJ0ZW5zb3IiOiJmbG9hdDMyIiwid2lkdGgiOjMyMH0sIm1vZGVsX3ZlcnNpb25faWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMjEiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJyb2xlIjoib2JqZWN0cyIsInJ1bnRpbWUiOnsiYWNjZWxlcmF0b3JzIjpbImdwdSIsImNwdSJdLCJtaW5fb3MiOjI5LCJtaW5fdmVyc2lvbiI6IjEuMCIsIm5hbWUiOiJsaXRlcnQifX0seyJjbGFzc2VzIjpbeyJpbmRleCI6MCwia2V5IjoidGFyZ2V0X2NvbXBvbmVudCJ9XSwiZGVjb2RlciI6ImJveGVzX3Njb3Jlc192MSIsImV2YWx1YXRpb25fcmVwb3J0X2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDUyIiwiZmlsZXMiOlt7ImZvcm1hdCI6Im1scGFja2FnZV9hYXIiLCJuYW1lIjoibWFpbiIsInNoYTI1NiI6ImRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGQiLCJzaXplX2J5dGVzIjoxMDAwfV0sImlucHV0Ijp7ImNoYW5uZWxzIjoicmdiIiwiaGVpZ2h0IjozMjAsImxheW91dCI6ImltYWdlIiwibWVhbl9taWNybyI6WzAsMCwwXSwicGFkX3ZhbHVlIjowLCJyZXNpemUiOiJsZXR0ZXJib3giLCJzdGRfbWljcm8iOlsyNTUwMDAwMDAsMjU1MDAwMDAwLDI1NTAwMDAwMF0sInRlbnNvciI6ImZsb2F0MzIiLCJ3aWR0aCI6MzIwfSwibW9kZWxfdmVyc2lvbl9pZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAyMiIsInBsYXRmb3JtIjoiaW9zIiwicm9sZSI6Im9iamVjdHMiLCJydW50aW1lIjp7ImFjY2VsZXJhdG9ycyI6WyJuZXVyYWxfZW5naW5lIiwiY3B1Il0sIm1pbl9vcyI6MTcsIm1pbl92ZXJzaW9uIjoiMS4wIiwibmFtZSI6ImNvcmVtbCJ9fV0sInNjaGVtYV92ZXJzaW9uIjoiMS4wIiwidmVyc2lvbiI6Mn0",
+        "sha256": "91b87d68a4ca6532640f0877f2c0eb165e6ef02cf008114dcb498c3360238f24",
+        "signature": "mXvHNv5sXnPlMhb9JqnTE8sn3FBm_wLWxkPPGhHwRRPtl5_tGdr9Gm658w5fYej9iDn_8DMi9y8p7cJWTDfSAg"
+      }
+    },
+    {
+      "name": "presented as another artefact type",
+      "error": "artifact_type_mismatch",
+      "envelope": {
+        "schema_version": "1.0",
+        "artifact_type": "prompt_catalog",
+        "alg": "Ed25519",
+        "key_id": "cap-000000-00",
+        "payload": "eyJhcnRpZmFjdF90eXBlIjoibW9kZWxfYnVuZGxlX21hbmlmZXN0IiwiYnVuZGxlX2tleSI6ImV4YW1wbGUtc3ludGhldGljLWJ1bmRsZSIsImJ1bmRsZV92ZXJzaW9uX2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDIwIiwibW9kZWxzIjpbeyJjbGFzc2VzIjpbeyJpbmRleCI6MCwia2V5IjoidGFyZ2V0X2NvbXBvbmVudCJ9XSwiZGVjb2RlciI6ImJveGVzX3Njb3Jlc192MSIsImV2YWx1YXRpb25fcmVwb3J0X2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDUxIiwiZmlsZXMiOlt7ImZvcm1hdCI6InRmbGl0ZSIsIm5hbWUiOiJtYWluIiwic2hhMjU2IjoiY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjYyIsInNpemVfYnl0ZXMiOjEwMDB9XSwiaW5wdXQiOnsiY2hhbm5lbHMiOiJyZ2IiLCJoZWlnaHQiOjMyMCwibGF5b3V0Ijoibmh3YyIsIm1lYW5fbWljcm8iOlswLDAsMF0sInBhZF92YWx1ZSI6MCwicmVzaXplIjoibGV0dGVyYm94Iiwic3RkX21pY3JvIjpbMjU1MDAwMDAwLDI1NTAwMDAwMCwyNTUwMDAwMDBdLCJ0ZW5zb3IiOiJmbG9hdDMyIiwid2lkdGgiOjMyMH0sIm1vZGVsX3ZlcnNpb25faWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMjEiLCJwbGF0Zm9ybSI6ImFuZHJvaWQiLCJyb2xlIjoib2JqZWN0cyIsInJ1bnRpbWUiOnsiYWNjZWxlcmF0b3JzIjpbImdwdSIsImNwdSJdLCJtaW5fb3MiOjI5LCJtaW5fdmVyc2lvbiI6IjEuMCIsIm5hbWUiOiJsaXRlcnQifX0seyJjbGFzc2VzIjpbeyJpbmRleCI6MCwia2V5IjoidGFyZ2V0X2NvbXBvbmVudCJ9XSwiZGVjb2RlciI6ImJveGVzX3Njb3Jlc192MSIsImV2YWx1YXRpb25fcmVwb3J0X2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDUyIiwiZmlsZXMiOlt7ImZvcm1hdCI6Im1scGFja2FnZV9hYXIiLCJuYW1lIjoibWFpbiIsInNoYTI1NiI6ImRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGQiLCJzaXplX2J5dGVzIjoxMDAwfV0sImlucHV0Ijp7ImNoYW5uZWxzIjoicmdiIiwiaGVpZ2h0IjozMjAsImxheW91dCI6ImltYWdlIiwibWVhbl9taWNybyI6WzAsMCwwXSwicGFkX3ZhbHVlIjowLCJyZXNpemUiOiJsZXR0ZXJib3giLCJzdGRfbWljcm8iOlsyNTUwMDAwMDAsMjU1MDAwMDAwLDI1NTAwMDAwMF0sInRlbnNvciI6ImZsb2F0MzIiLCJ3aWR0aCI6MzIwfSwibW9kZWxfdmVyc2lvbl9pZCI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAyMiIsInBsYXRmb3JtIjoiaW9zIiwicm9sZSI6Im9iamVjdHMiLCJydW50aW1lIjp7ImFjY2VsZXJhdG9ycyI6WyJuZXVyYWxfZW5naW5lIiwiY3B1Il0sIm1pbl9vcyI6MTcsIm1pbl92ZXJzaW9uIjoiMS4wIiwibmFtZSI6ImNvcmVtbCJ9fV0sInNjaGVtYV92ZXJzaW9uIjoiMS4wIiwidmVyc2lvbiI6MX0",
+        "sha256": "5833b6f5cdd8d0186bbb51ad7e71e03f6e52d766ea6a56ee5969a563579d288e",
+        "signature": "mXvHNv5sXnPlMhb9JqnTE8sn3FBm_wLWxkPPGhHwRRPtl5_tGdr9Gm658w5fYej9iDn_8DMi9y8p7cJWTDfSAg"
+      }
+    }
+  ],
+  "usable_models": [
+    {
+      "name": "android with a GPU",
+      "device": {
+        "platform": "android",
+        "os": 34,
+        "runtimes": {
+          "litert": "1.4.0"
+        },
+        "decoders": [
+          "boxes_scores_v1"
+        ],
+        "accelerators": [
+          "cpu",
+          "gpu"
+        ]
+      },
+      "revoked": [],
+      "expect": {
+        "model_version_id": "00000000-0000-4000-8000-000000000021",
+        "accelerator": "gpu"
+      }
+    },
+    {
+      "name": "without a GPU the next evaluated accelerator is used",
+      "device": {
+        "platform": "android",
+        "os": 34,
+        "runtimes": {
+          "litert": "1.4.0"
+        },
+        "decoders": [
+          "boxes_scores_v1"
+        ],
+        "accelerators": [
+          "cpu"
+        ]
+      },
+      "revoked": [],
+      "expect": {
+        "model_version_id": "00000000-0000-4000-8000-000000000021",
+        "accelerator": "cpu"
+      }
+    },
+    {
+      "name": "operating system too old",
+      "device": {
+        "platform": "android",
+        "os": 28,
+        "runtimes": {
+          "litert": "1.4.0"
+        },
+        "decoders": [
+          "boxes_scores_v1"
+        ],
+        "accelerators": [
+          "cpu"
+        ]
+      },
+      "revoked": [],
+      "expect": null
+    },
+    {
+      "name": "runtime too old",
+      "device": {
+        "platform": "android",
+        "os": 34,
+        "runtimes": {
+          "litert": "0.9"
+        },
+        "decoders": [
+          "boxes_scores_v1"
+        ],
+        "accelerators": [
+          "cpu"
+        ]
+      },
+      "revoked": [],
+      "expect": null
+    },
+    {
+      "name": "runtime versions compare by number",
+      "device": {
+        "platform": "android",
+        "os": 34,
+        "runtimes": {
+          "litert": "1"
+        },
+        "decoders": [
+          "boxes_scores_v1"
+        ],
+        "accelerators": [
+          "cpu"
+        ]
+      },
+      "revoked": [],
+      "expect": {
+        "model_version_id": "00000000-0000-4000-8000-000000000021",
+        "accelerator": "cpu"
+      }
+    },
+    {
+      "name": "unknown decoder",
+      "device": {
+        "platform": "android",
+        "os": 34,
+        "runtimes": {
+          "litert": "1.4.0"
+        },
+        "decoders": [],
+        "accelerators": [
+          "cpu"
+        ]
+      },
+      "revoked": [],
+      "expect": null
+    },
+    {
+      "name": "revoked model",
+      "device": {
+        "platform": "android",
+        "os": 34,
+        "runtimes": {
+          "litert": "1.4.0"
+        },
+        "decoders": [
+          "boxes_scores_v1"
+        ],
+        "accelerators": [
+          "cpu"
+        ]
+      },
+      "revoked": [
+        "00000000-0000-4000-8000-000000000021"
+      ],
+      "expect": null
+    },
+    {
+      "name": "revoking the bundle stops all its models",
+      "device": {
+        "platform": "ios",
+        "os": 18,
+        "runtimes": {
+          "coreml": "18.0"
+        },
+        "decoders": [
+          "boxes_scores_v1"
+        ],
+        "accelerators": [
+          "cpu",
+          "neural_engine"
+        ]
+      },
+      "revoked": [
+        "00000000-0000-4000-8000-000000000020"
+      ],
+      "expect": null
+    },
+    {
+      "name": "revoking the Android model leaves iOS alone",
+      "device": {
+        "platform": "ios",
+        "os": 18,
+        "runtimes": {
+          "coreml": "18.0"
+        },
+        "decoders": [
+          "boxes_scores_v1"
+        ],
+        "accelerators": [
+          "cpu",
+          "neural_engine"
+        ]
+      },
+      "revoked": [
+        "00000000-0000-4000-8000-000000000021"
+      ],
+      "expect": {
+        "model_version_id": "00000000-0000-4000-8000-000000000022",
+        "accelerator": "neural_engine"
+      }
+    }
+  ]
+}

@@ -193,7 +193,8 @@
           "then": true,
           "else": {
             "$ref": "common.schema.json#/$defs/uuid"
-          }
+          },
+          "description": "bundle_version_id of the model bundle manifest. The bundle names the model versions per platform."
         },
         "evaluation_report_id": {
           "if": {

@@ -1,0 +1,462 @@
+{
+ "note": "Synthetic test thresholds, not recommendations (OD-C1). Rules: MODEL_BUNDLE.md section 6.",
+ "vectors": [
+  {
+   "name": "lost and recovered",
+   "thresholds": {
+    "grace_ms": 200,
+    "missing_threshold_ms": 500,
+    "recovery_ms": 300
+   },
+   "steps": [
+    {
+     "at_ms": 0,
+     "input": "segment_started",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 100,
+     "input": "detected",
+     "state": "VISIBLE",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 200,
+     "input": "absent",
+     "state": "GRACE",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 399,
+     "input": "absent",
+     "state": "GRACE",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 400,
+     "input": "absent",
+     "state": "GRACE",
+     "searching": true,
+     "event": null
+    },
+    {
+     "at_ms": 699,
+     "input": "absent",
+     "state": "GRACE",
+     "searching": true,
+     "event": null
+    },
+    {
+     "at_ms": 700,
+     "input": "absent",
+     "state": "MISSING",
+     "searching": false,
+     "event": {
+      "type": "object_missing",
+      "cause": "lost"
+     }
+    },
+    {
+     "at_ms": 800,
+     "input": "detected",
+     "state": "RECOVERING",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 1099,
+     "input": "detected",
+     "state": "RECOVERING",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 1100,
+     "input": "detected",
+     "state": "VISIBLE",
+     "searching": false,
+     "event": {
+      "type": "object_recovered",
+      "missing_ms": 400
+     }
+    }
+   ]
+  },
+  {
+   "name": "never seen counts from the first absent result",
+   "thresholds": {
+    "grace_ms": 200,
+    "missing_threshold_ms": 500,
+    "recovery_ms": 300
+   },
+   "steps": [
+    {
+     "at_ms": 0,
+     "input": "segment_started",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 100,
+     "input": "absent",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 599,
+     "input": "absent",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 600,
+     "input": "absent",
+     "state": "MISSING",
+     "searching": false,
+     "event": {
+      "type": "object_missing",
+      "cause": "never_seen"
+     }
+    }
+   ]
+  },
+  {
+   "name": "seen again within the grace time",
+   "thresholds": {
+    "grace_ms": 200,
+    "missing_threshold_ms": 500,
+    "recovery_ms": 300
+   },
+   "steps": [
+    {
+     "at_ms": 0,
+     "input": "segment_started",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 100,
+     "input": "detected",
+     "state": "VISIBLE",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 200,
+     "input": "absent",
+     "state": "GRACE",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 300,
+     "input": "detected",
+     "state": "VISIBLE",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 400,
+     "input": "absent",
+     "state": "GRACE",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 850,
+     "input": "absent",
+     "state": "GRACE",
+     "searching": true,
+     "event": null
+    }
+   ]
+  },
+  {
+   "name": "recovery that is not stable starts again and logs nothing",
+   "thresholds": {
+    "grace_ms": 200,
+    "missing_threshold_ms": 500,
+    "recovery_ms": 300
+   },
+   "steps": [
+    {
+     "at_ms": 0,
+     "input": "segment_started",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 0,
+     "input": "absent",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 500,
+     "input": "absent",
+     "state": "MISSING",
+     "searching": false,
+     "event": {
+      "type": "object_missing",
+      "cause": "never_seen"
+     }
+    },
+    {
+     "at_ms": 600,
+     "input": "detected",
+     "state": "RECOVERING",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 800,
+     "input": "absent",
+     "state": "MISSING",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 900,
+     "input": "detected",
+     "state": "RECOVERING",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 1100,
+     "input": "detected",
+     "state": "RECOVERING",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 1200,
+     "input": "detected",
+     "state": "VISIBLE",
+     "searching": false,
+     "event": {
+      "type": "object_recovered",
+      "missing_ms": 700
+     }
+    }
+   ]
+  },
+  {
+   "name": "an outage freezes the timers",
+   "thresholds": {
+    "grace_ms": 200,
+    "missing_threshold_ms": 500,
+    "recovery_ms": 300
+   },
+   "steps": [
+    {
+     "at_ms": 0,
+     "input": "segment_started",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 100,
+     "input": "detected",
+     "state": "VISIBLE",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 200,
+     "input": "absent",
+     "state": "GRACE",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 400,
+     "input": "absent",
+     "state": "GRACE",
+     "searching": true,
+     "event": null
+    },
+    {
+     "at_ms": 450,
+     "input": "unavailable",
+     "state": "GRACE",
+     "searching": true,
+     "event": null
+    },
+    {
+     "at_ms": 5000,
+     "input": "absent",
+     "state": "GRACE",
+     "searching": true,
+     "event": null
+    },
+    {
+     "at_ms": 5299,
+     "input": "absent",
+     "state": "GRACE",
+     "searching": true,
+     "event": null
+    },
+    {
+     "at_ms": 5300,
+     "input": "absent",
+     "state": "MISSING",
+     "searching": false,
+     "event": {
+      "type": "object_missing",
+      "cause": "lost"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a recording pause returns to unknown",
+   "thresholds": {
+    "grace_ms": 200,
+    "missing_threshold_ms": 500,
+    "recovery_ms": 300
+   },
+   "steps": [
+    {
+     "at_ms": 0,
+     "input": "segment_started",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 0,
+     "input": "absent",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 500,
+     "input": "absent",
+     "state": "MISSING",
+     "searching": false,
+     "event": {
+      "type": "object_missing",
+      "cause": "never_seen"
+     }
+    },
+    {
+     "at_ms": 600,
+     "input": "segment_started",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 700,
+     "input": "absent",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 1199,
+     "input": "absent",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 1200,
+     "input": "absent",
+     "state": "MISSING",
+     "searching": false,
+     "event": {
+      "type": "object_missing",
+      "cause": "never_seen"
+     }
+    }
+   ]
+  },
+  {
+   "name": "an outage while recovering keeps the time already counted",
+   "thresholds": {
+    "grace_ms": 200,
+    "missing_threshold_ms": 500,
+    "recovery_ms": 300
+   },
+   "steps": [
+    {
+     "at_ms": 0,
+     "input": "segment_started",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 0,
+     "input": "absent",
+     "state": "UNKNOWN",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 500,
+     "input": "absent",
+     "state": "MISSING",
+     "searching": false,
+     "event": {
+      "type": "object_missing",
+      "cause": "never_seen"
+     }
+    },
+    {
+     "at_ms": 600,
+     "input": "detected",
+     "state": "RECOVERING",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 800,
+     "input": "detected",
+     "state": "RECOVERING",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 850,
+     "input": "unavailable",
+     "state": "RECOVERING",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 2000,
+     "input": "detected",
+     "state": "RECOVERING",
+     "searching": false,
+     "event": null
+    },
+    {
+     "at_ms": 2100,
+     "input": "detected",
+     "state": "VISIBLE",
+     "searching": false,
+     "event": {
+      "type": "object_recovered",
+      "missing_ms": 1600
+     }
+    }
+   ]
+  }
+ ]
+}

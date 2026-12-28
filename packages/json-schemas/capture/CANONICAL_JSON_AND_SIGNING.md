@@ -49,8 +49,8 @@ The prefix stops a signature from being reused for another artefact type, key or
 
 Any failure means the recording cannot start. The app reports `profile_signature_invalid`.
 
-Signed: `capture_profile`, `prompt_catalog`, `task_bundle_manifest`. Model bundles (C6) are covered by the hash in the
-manifest until C6 defines their own manifest. A QA Policy is hashed, stays on the server and is never signed for clients.
+Signed: `capture_profile`, `prompt_catalog`, `task_bundle_manifest` and, from C6, `model_bundle_manifest` (`MODEL_BUNDLE.md`). A model
+bundle that fails turns detection off; it does not stop the recording. A QA Policy is hashed, stays on the server and is never signed for clients.
 
 ## 4. Keys
 

@@ -189,6 +189,8 @@ Existing endpoints that are reused: `/capture/spec-versions/{id}`, `/work-orders
 | POST | `/capture/recordings/{id}/complete` | Verifies the checksum against the storage object, registers the media version, enqueues `probe` | C5 |
 | POST | `/capture/recordings/{id}/events` | Batch append of the local event log; dedupe by `seq` | C4/C7 |
 | GET | `/capture/recordings?state=` | My recordings with server state | C5 |
+| GET | `/capture/model-files/{sha256}` | Short-lived address of a model file in my bundle | C6 |
+| GET | `/capture/model-revocations` | Revoked model bundles and versions | C6 |
 | GET | `/capture/recordings/{id}` | Detail: processing, QA decision class, reason codes, revision allowance | C10 |
 | GET | `/capture/earnings/summary` | Pending, approved, available and paid balances from the ledger, as read models | C11 |
 

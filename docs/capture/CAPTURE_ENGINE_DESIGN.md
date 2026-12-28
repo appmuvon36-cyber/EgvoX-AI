@@ -116,6 +116,8 @@ if a published task policy says that live detection is mandatory.
 
 ### 3.4 Model bundle
 
+Contract, usability rules and shared vectors: [MODEL_BUNDLE.md](../../packages/json-schemas/capture/MODEL_BUNDLE.md).
+
 - The app loads a model only if the signed manifest verifies, the file hash matches, the runtime is compatible and the
   version is not revoked.
 - Revocation reaches the device at the next sync. A recording in progress finishes on the loaded model and logs its version.
