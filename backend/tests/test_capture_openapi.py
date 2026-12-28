@@ -83,7 +83,7 @@ def test_requests_cannot_carry_money_or_location():
 def test_only_the_implemented_phases_exist_in_the_api():
     from app.main import app
     existing = {(m.upper(), path.removeprefix("/api/v1")) for path, item in app.openapi()["paths"].items() for m in item}
-    assert existing & set(OPERATIONS) == {key for key, op in OPERATIONS.items() if op["x-phase"] in ("C2", "C3")}
+    assert existing & set(OPERATIONS) == {key for key, op in OPERATIONS.items() if op["x-phase"] in ("C2", "C3", "C4")}
 
 
 def test_recording_is_bound_to_its_sidecar_and_the_server_owns_the_session():

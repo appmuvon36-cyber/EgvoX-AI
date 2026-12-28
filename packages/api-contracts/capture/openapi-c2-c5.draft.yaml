@@ -1488,8 +1488,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: 'Error codes: device_revoked, HTTP_ERROR'
+          description: 'Error codes: task_not_eligible, device_revoked, HTTP_ERROR'
           x-error-codes:
+          - task_not_eligible
           - device_revoked
           - HTTP_ERROR
           content:
@@ -1497,10 +1498,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: 'Error codes: idempotency_key_conflict, reservation_expired, capture_acknowledgement_required'
+          description: 'Error codes: idempotency_key_conflict, reservation_expired, slot_already_recorded, capture_acknowledgement_required'
           x-error-codes:
           - idempotency_key_conflict
           - reservation_expired
+          - slot_already_recorded
           - capture_acknowledgement_required
           content:
             application/json:

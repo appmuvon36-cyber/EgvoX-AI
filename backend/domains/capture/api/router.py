@@ -481,9 +481,11 @@ async def create_session(work_order_id: UUID, payload: SessionInput, _rate=Depen
 
 @router.post("/capture-sessions/{session_id}/status")
 async def update_session_status(session_id: UUID, payload: SessionStatus, actor: Actor = Depends(require_actor), db=Depends(db_connection)):
-    s = await db.fetchrow("select status,contributor_user_id::text from public.capture_sessions where id=$1::uuid for update", session_id)
+    s = await db.fetchrow("select status,contributor_user_id::text,reservation_id from public.capture_sessions where id=$1::uuid for update", session_id)
     if not s or s["contributor_user_id"] != actor.user_id:
         raise HTTPException(404, "Capture session not found")
+    if s["reservation_id"]:
+        raise HTTPException(409, "The EgvoX Capture app manages this session")
     allowed = {"planned": {"in_progress", "canceled"}, "in_progress": {"completed", "canceled"}}
     if payload.status not in allowed.get(s["status"], set()):
         raise HTTPException(409, f"Cannot move a {s['status']} session to {payload.status}")

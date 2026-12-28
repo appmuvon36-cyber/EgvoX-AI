@@ -21,6 +21,7 @@ from domains.payments.api.router import router as payments_router
 from domains.media.api.router import router as media_router
 from domains.capture.api.router import router as capture_router
 from domains.capture.api.devices import router as capture_devices_router
+from domains.capture.api.recordings import router as capture_recordings_router
 from domains.capture.api.tasks import router as capture_tasks_router
 from domains.capture.api.admin_tasks import router as capture_admin_tasks_router
 from domains.qa.api.router import router as qa_router
@@ -160,6 +161,9 @@ MAX_BODY_BYTES = 26 * 1024 * 1024
 # Capture bodies from phones are small and sent often, so they get their own ceiling.
 SMALL_BODY_BYTES = 64 * 1024
 SMALL_BODY_PREFIXES = ("/api/v1/capture/devices", "/api/v1/capture/telemetry", "/api/v1/capture/tasks", "/api/v1/capture/reservations")
+# An event batch holds up to 500 events.
+EVENT_BODY_BYTES = 256 * 1024
+EVENT_BODY_PREFIX = "/api/v1/capture/recordings"
 API_SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -182,7 +186,9 @@ class BodyLimitMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        limit = min(self.limit, SMALL_BODY_BYTES) if scope.get("path", "").startswith(SMALL_BODY_PREFIXES) else self.limit
+        path = scope.get("path", "")
+        limit = min(self.limit, SMALL_BODY_BYTES if path.startswith(SMALL_BODY_PREFIXES) else
+                    EVENT_BODY_BYTES if path.startswith(EVENT_BODY_PREFIX) else self.limit)
         declared = dict(scope.get("headers") or []).get(b"content-length")
         if declared is not None and (not declared.isdigit() or int(declared) > limit):
             # A proxy that is still sending turns an early answer into a 502, so a moderate body is read and dropped first.
@@ -307,6 +313,7 @@ app.include_router(capture_router, prefix="/api/v1")
 app.include_router(capture_devices_router, prefix="/api/v1")
 app.include_router(capture_tasks_router, prefix="/api/v1")
 app.include_router(capture_admin_tasks_router, prefix="/api/v1")
+app.include_router(capture_recordings_router, prefix="/api/v1")
 app.include_router(qa_router, prefix="/api/v1")
 app.include_router(annotation_router, prefix="/api/v1")
 app.include_router(delivery_router, prefix="/api/v1")
