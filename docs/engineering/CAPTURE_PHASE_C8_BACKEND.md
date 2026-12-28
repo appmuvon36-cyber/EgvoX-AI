@@ -55,7 +55,7 @@ The recording state does not change. C10 will use the result as evidence.
 | Capture and media tests, Python 3.12, not root | 421 passed |
 | pgTAP | All 48 files pass; `capture_c8_analysis.test.sql` 17 of 17 |
 | ruff, static migration check, migration applied twice | Passed |
-| GitHub EgvoX CI | Pending |
+| GitHub EgvoX CI | Passed on `3182a7d` (run 52306380196). Earlier runs failed: the tests assumed a superuser, then a grant to `current_user` ended the local database |
 
 ## 5. Security notes
 
