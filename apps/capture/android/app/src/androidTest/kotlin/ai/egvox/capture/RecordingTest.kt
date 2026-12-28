@@ -231,6 +231,14 @@ class RecordingTest {
             return both / sqrt(mine.sumOf { (it - m) * (it - m) } * theirs.sumOf { (it - t) * (it - t) })
         }
 
+        /** The grid in the log, from dark 0 to bright F, because a phone test's pictures cannot be fetched from everywhere. */
+        fun log(name: String) = repeat(GRID) { row ->
+            val line = (0 until GRID).joinToString("") { column ->
+                (mean((column + 0.5) / GRID, (row + 0.5) / GRID) / 16).toInt().coerceIn(0, 15).toString(16)
+            }
+            Log.i("egvox.light", "$name $line")
+        }
+
         private fun mean(x: Double, y: Double): Double {
             fun around(at: Double, size: Int) = ((at - 0.5 / GRID) * size).toInt().coerceAtLeast(0)..((at + 0.5 / GRID) * size).toInt().coerceAtMost(size - 1)
             return around(y, height).flatMap { row -> around(x, width).map { luma[row * width + it] } }.average()
@@ -292,6 +300,8 @@ class RecordingTest {
         )
         val found = "${copies.size} copies, $apartUs us apart, likeness $same, $others"
         Log.i("egvox.light", found)
+        video.log("video")
+        copy.log("copy ")
         assertTrue(found, apartUs <= 40_000 && same > 0.9 && others.values.all { it < same })
     }
 
