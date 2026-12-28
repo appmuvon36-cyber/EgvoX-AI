@@ -43,8 +43,8 @@
 | CaptureCore on Linux | 123 tests passed, 16 of them new (`ReviewTests`, `EndpointTests`, `RecordingFileTests`) |
 | Secret scan of `apps/capture/ios` | No leaks |
 | Generated files `--check` (C10) | Passed |
-| macOS: compilation, `testRecordingGoesThroughQA`, `testRecommendedPhones`, `testVideoSizeLimitIsSaidBeforeRecording`, `testRecordingEndsAtTheSizeLimit`, `testDarkModeAndLargeText`, release build and bundle scan | **PENDING** |
-| Complete suite with C10 | **PENDING** |
+| Complete macOS suite with C10, run 52363171596 (`8a01d57`) | 38 of 40 tests passed. `testRecordingGoesThroughQA` found a touch area that was too small, and `testVideoSizeLimitIsSaidBeforeRecording` did not expect the headstrap tutorial a second time |
+| The two failed tests after the fixes, release build and bundle scan, run 52386819726 (`1131cfa`) | All passed |
 
 Server, recordings, decisions and keys in the tests are synthetic and exist only in test sources.
 
