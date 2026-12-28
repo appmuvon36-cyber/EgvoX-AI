@@ -371,3 +371,89 @@ def test_every_required_object_needs_a_model_on_both_platforms():
     profile["detection"]["hands"] = HANDS["hands"]
     bundle["models"][0]["role"] = "hands"
     assert missing_model_classes(profile, bundle) == ["android target_component", "ios target_component", "ios hands"]
+
+
+# ------------------------------------------------------------------------------------------------- C7 preparation: prompts
+PROMPTS = json.loads((SCHEMAS / "test-vectors/prompt-resolver.json").read_text())
+
+
+def resolve(catalog, guidance, steps):
+    """Reference for PROMPTS.md sections 2 to 4. `needs` is the full list of open needs, in the order of required_objects."""
+    ranks = ("critical", "high", "medium", "low")
+    prompts = {}
+    for index, prompt in enumerate(catalog):
+        prompts.setdefault(prompt["trigger"], {**prompt, "rank": ranks.index(prompt["priority"]), "index": index})
+    opened, shown_at, last_shown, speaking, waiting = set(), {}, None, None, None
+    for step in steps:
+        at, events = step["at_ms"], []
+        order = [(n["trigger"], n.get("object_key")) for n in step["needs"]]
+        active = {need for need, n in zip(order, step["needs"]) if n["active"]}
+        new = [need for need in order if need in active and need not in opened and need[0] in prompts]
+        opened = (opened & set(order)) | active
+
+        def rank(need):
+            return prompts[need[0]]["rank"], prompts[need[0]]["index"], order.index(need)
+
+        def cooling(need):
+            prompt = prompts[need[0]]
+            own = shown_at.get(prompt["cooldown_key"])
+            return (own is not None and at - own < guidance["cooldowns_ms"][prompt["cooldown_key"]]) or (
+                prompt["rank"] > 0 and last_shown is not None and at - last_shown < guidance["global_cooldown_ms"])
+
+        def suppress(needs, cause):
+            events.extend({"type": "prompt_suppressed", "prompt_key": prompts[need[0]]["key"], "cause": cause} for need in needs)
+
+        if waiting and waiting not in active:
+            suppress([waiting], "condition_cleared")
+            waiting = None
+        if step.get("speech_finished"):
+            speaking = None
+        requests = sorted((need for need in new if not cooling(need)), key=rank)
+        suppress(sorted((need for need in new if cooling(need)), key=rank), "cooldown")
+        if waiting and not speaking:
+            if cooling(waiting):
+                suppress([waiting], "cooldown")
+            else:
+                requests = sorted([*requests, waiting], key=rank)
+            waiting = None
+        show, others = None, []
+        if requests:
+            first, *others = requests
+            if not speaking or (prompts[first[0]]["rank"] == 0 and prompts[speaking[0]]["rank"] > 0):
+                show = first
+            elif waiting is None or rank(first)[0] < rank(waiting)[0]:
+                others, waiting = others + ([waiting] if waiting else []), first
+            else:
+                others = requests
+        elif not speaking and not waiting:
+            show = min((n for n in active if n[0] in prompts and n[0] != "recording_stopped" and not cooling(n)), key=rank, default=None)
+        if show:
+            prompt = prompts[show[0]]
+            events.append({"type": "prompt_shown", "prompt_key": prompt["key"]})
+            shown_at[prompt["cooldown_key"]] = last_shown = at
+            speaking = show if guidance["voice"] and prompt["channels"]["voice"] else None
+        suppress(sorted(others, key=rank), "higher_priority_active")
+        yield {"events": events, "speaking": speaking and prompts[speaking[0]]["key"], "waiting": waiting and prompts[waiting[0]]["key"]}
+
+
+def channels(case):
+    """Reference for PROMPTS.md section 5."""
+    voice = (case["prompt"]["voice"] and case["voice_enabled"] and case["user_voice_on"] and case["voice_installed"]
+             and (not case["has_audio"] or case["prompts_in_audio_track"]))
+    return ["voice"] * voice + ["visual"] + ["haptic"] * case["prompt"]["haptic"]
+
+
+@pytest.mark.parametrize("vector", PROMPTS["vectors"], ids=lambda v: v["name"])
+def test_prompt_resolver_vectors(vector):
+    guidance = {**PROMPTS["guidance"], "voice": vector["voice"]}
+    expected = [{key: step[key] for key in ("events", "speaking", "waiting")} for step in vector["steps"]]
+    assert list(resolve(PROMPTS["catalog"]["prompts"], guidance, vector["steps"])) == expected
+
+
+@pytest.mark.parametrize("case", PROMPTS["channels"], ids=lambda c: c["name"])
+def test_prompt_channel_vectors(case):
+    assert channels(case) == case["expect"]
+
+
+def test_prompt_vectors_use_a_valid_catalog():
+    assert errors("prompt-catalog.schema.json", PROMPTS["catalog"]) == [] == semantic_issues(PROMPTS["catalog"])

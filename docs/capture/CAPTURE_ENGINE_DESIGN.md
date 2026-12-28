@@ -156,6 +156,9 @@ with separate evaluations.
 
 ## 4. Voice guidance (C7)
 
+Exact rules and shared vectors for both apps: [PROMPTS.md](../../packages/json-schemas/capture/PROMPTS.md). It wins where this section is
+less precise.
+
 The resolver turns warnings into at most one prompt at a time. Rules, applied in order:
 
 1. The state machine makes no request while guidance is disabled by the profile or the detector is degraded.
@@ -174,7 +177,7 @@ Every request ends in exactly one event, `prompt_shown` or `prompt_suppressed`:
 | Spoken or shown | `prompt_shown` | `voice`, `visual`, `haptic` as actually used |
 | Rule 2 | `prompt_suppressed` | `cooldown` |
 | Rule 3 | `prompt_suppressed` | `higher_priority_active` |
-| User turned prompts off | `prompt_suppressed` | `muted_by_user` |
+| User turned the voice off | `prompt_shown` | without `voice`; `muted_by_user` stays reserved |
 | Rule 6, and no other channel is available | `prompt_suppressed` | `audio_policy` |
 | Rule 4 | `prompt_suppressed` | `condition_cleared` |
 

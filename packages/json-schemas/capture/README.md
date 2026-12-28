@@ -19,6 +19,7 @@
   `semantic_issues()`.
 - `test-vectors/signing.json`: canonical JSON and signature vectors for Python, Kotlin, Swift and any other backend language.
 - `test-vectors/model-bundle.json`, `object-coverage.json` and `hand-coverage.json`: model signature and choice, and the coverage machines (C6).
+- `test-vectors/prompt-resolver.json`: which guidance prompt is shown or suppressed ([rules](PROMPTS.md), C7).
 - `signing-keys.json`: production public keys that the apps pin.
 
 The API image only contains `backend/`. After changing a schema, run `python scripts/sync_capture_schemas.py` from `backend/`.

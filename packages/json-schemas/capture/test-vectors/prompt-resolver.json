@@ -1,0 +1,1676 @@
+{
+  "note": "Synthetic cooldowns and texts, not recommendations. Rules: PROMPTS.md. voice: the voice channel is available in this vector.",
+  "guidance": {
+    "global_cooldown_ms": 1000,
+    "cooldowns_ms": {
+      "object_missing": 5000,
+      "hands": 4000,
+      "thermal_warning": 5000,
+      "storage_low": 5000,
+      "recording_stopped": 5000
+    }
+  },
+  "catalog": {
+    "schema_version": "1.0",
+    "artifact_type": "prompt_catalog",
+    "catalog_version_id": "00000000-0000-4000-8000-000000000071",
+    "version": 1,
+    "prompts": [
+      {
+        "key": "object_gone",
+        "trigger": "object_missing",
+        "priority": "high",
+        "cooldown_key": "object_missing",
+        "channels": {
+          "voice": true,
+          "visual": true,
+          "haptic": true
+        },
+        "text": {
+          "en": "Object not visible.",
+          "id": "Objek tidak terlihat."
+        }
+      },
+      {
+        "key": "object_gone_other",
+        "trigger": "object_missing",
+        "priority": "high",
+        "cooldown_key": "object_missing",
+        "channels": {
+          "voice": true,
+          "visual": true,
+          "haptic": true
+        },
+        "text": {
+          "en": "Find the object.",
+          "id": "Cari objeknya."
+        }
+      },
+      {
+        "key": "show_hands",
+        "trigger": "hands_not_visible",
+        "priority": "medium",
+        "cooldown_key": "hands",
+        "channels": {
+          "voice": true,
+          "visual": true,
+          "haptic": true
+        },
+        "text": {
+          "en": "Show both hands.",
+          "id": "Tunjukkan kedua tangan."
+        }
+      },
+      {
+        "key": "adjust_view",
+        "trigger": "framing_off",
+        "priority": "medium",
+        "cooldown_key": "hands",
+        "channels": {
+          "voice": true,
+          "visual": true,
+          "haptic": true
+        },
+        "text": {
+          "en": "Adjust the camera.",
+          "id": "Atur posisi kamera."
+        }
+      },
+      {
+        "key": "phone_hot",
+        "trigger": "thermal_warning",
+        "priority": "low",
+        "cooldown_key": "thermal_warning",
+        "channels": {
+          "voice": true,
+          "visual": true,
+          "haptic": true
+        },
+        "text": {
+          "en": "Phone is hot.",
+          "id": "Ponsel panas."
+        }
+      },
+      {
+        "key": "storage",
+        "trigger": "storage_low",
+        "priority": "high",
+        "cooldown_key": "storage_low",
+        "channels": {
+          "voice": true,
+          "visual": true,
+          "haptic": true
+        },
+        "text": {
+          "en": "Storage is almost full.",
+          "id": "Penyimpanan hampir penuh."
+        }
+      },
+      {
+        "key": "stopped",
+        "trigger": "recording_stopped",
+        "priority": "critical",
+        "cooldown_key": "recording_stopped",
+        "channels": {
+          "voice": true,
+          "visual": true,
+          "haptic": true
+        },
+        "text": {
+          "en": "Recording stopped.",
+          "id": "Rekaman berhenti."
+        }
+      }
+    ]
+  },
+  "vectors": [
+    {
+      "name": "one request, then a reminder when both cooldowns have passed",
+      "voice": false,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 100,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 4999,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 5000,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 5100,
+          "needs": [],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "back to missing after an unstable recovery is not a new request",
+      "voice": false,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 500,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": false
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 700,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 5000,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": false
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 5100,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "missing again after a stable recovery is a new request inside the cooldown",
+      "voice": false,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 500,
+          "needs": [],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 900,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_suppressed",
+              "prompt_key": "object_gone",
+              "cause": "cooldown"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 4999,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 5000,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "needs at the same time: priority wins and the others are logged once",
+      "voice": false,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            },
+            {
+              "type": "prompt_suppressed",
+              "prompt_key": "show_hands",
+              "cause": "higher_priority_active"
+            },
+            {
+              "type": "prompt_suppressed",
+              "prompt_key": "phone_hot",
+              "cause": "higher_priority_active"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 500,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 1000,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "show_hands"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 1999,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 2000,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "phone_hot"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "same priority follows the catalog, same prompt follows the objects",
+      "voice": false,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "towel",
+              "active": true
+            },
+            {
+              "trigger": "storage_low",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            },
+            {
+              "type": "prompt_suppressed",
+              "prompt_key": "object_gone",
+              "cause": "higher_priority_active"
+            },
+            {
+              "type": "prompt_suppressed",
+              "prompt_key": "storage",
+              "cause": "higher_priority_active"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 1000,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "towel",
+              "active": true
+            },
+            {
+              "trigger": "storage_low",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "storage"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 4999,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "towel",
+              "active": true
+            },
+            {
+              "trigger": "storage_low",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 5000,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "towel",
+              "active": true
+            },
+            {
+              "trigger": "storage_low",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "a new need inside the global cooldown is suppressed, then reminded",
+      "voice": false,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 999,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_suppressed",
+              "prompt_key": "show_hands",
+              "cause": "cooldown"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 1000,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "show_hands"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "prompts with one cooldown key share it",
+      "voice": false,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "show_hands"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 1500,
+          "needs": [
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": false
+            },
+            {
+              "trigger": "framing_off",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_suppressed",
+              "prompt_key": "adjust_view",
+              "cause": "cooldown"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 4000,
+          "needs": [
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": false
+            },
+            {
+              "trigger": "framing_off",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "adjust_view"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "one prompt waits while another speaks",
+      "voice": true,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "phone_hot"
+            }
+          ],
+          "speaking": "phone_hot",
+          "waiting": null
+        },
+        {
+          "at_ms": 1200,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": "phone_hot",
+          "waiting": "show_hands"
+        },
+        {
+          "at_ms": 1500,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": true,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "show_hands"
+            }
+          ],
+          "speaking": "show_hands",
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "a higher priority replaces the waiting prompt, an equal one does not",
+      "voice": true,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "phone_hot"
+            }
+          ],
+          "speaking": "phone_hot",
+          "waiting": null
+        },
+        {
+          "at_ms": 1200,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": "phone_hot",
+          "waiting": "show_hands"
+        },
+        {
+          "at_ms": 1300,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_suppressed",
+              "prompt_key": "show_hands",
+              "cause": "higher_priority_active"
+            }
+          ],
+          "speaking": "phone_hot",
+          "waiting": "object_gone"
+        },
+        {
+          "at_ms": 1400,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "storage_low",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_suppressed",
+              "prompt_key": "storage",
+              "cause": "higher_priority_active"
+            }
+          ],
+          "speaking": "phone_hot",
+          "waiting": "object_gone"
+        },
+        {
+          "at_ms": 1500,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "hands_not_visible",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "storage_low",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": true,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            }
+          ],
+          "speaking": "object_gone",
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "the waiting prompt is dropped when its object returns",
+      "voice": true,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "phone_hot"
+            }
+          ],
+          "speaking": "phone_hot",
+          "waiting": null
+        },
+        {
+          "at_ms": 1200,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": "phone_hot",
+          "waiting": "object_gone"
+        },
+        {
+          "at_ms": 1300,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": false
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_suppressed",
+              "prompt_key": "object_gone",
+              "cause": "condition_cleared"
+            }
+          ],
+          "speaking": "phone_hot",
+          "waiting": null
+        },
+        {
+          "at_ms": 1400,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": false
+            }
+          ],
+          "speech_finished": true,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "the waiting prompt is dropped at a pause or an outage",
+      "voice": true,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "phone_hot"
+            }
+          ],
+          "speaking": "phone_hot",
+          "waiting": null
+        },
+        {
+          "at_ms": 1200,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": "phone_hot",
+          "waiting": "object_gone"
+        },
+        {
+          "at_ms": 1300,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_suppressed",
+              "prompt_key": "object_gone",
+              "cause": "condition_cleared"
+            }
+          ],
+          "speaking": "phone_hot",
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "critical stops the voice and ignores the global cooldown",
+      "voice": true,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            }
+          ],
+          "speaking": "object_gone",
+          "waiting": null
+        },
+        {
+          "at_ms": 300,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "recording_stopped",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "stopped"
+            }
+          ],
+          "speaking": "stopped",
+          "waiting": null
+        },
+        {
+          "at_ms": 900,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "recording_stopped",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": true,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 1300,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "recording_stopped",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 6000,
+          "needs": [
+            {
+              "trigger": "recording_stopped",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "the waiting prompt is checked again after a critical one",
+      "voice": true,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "phone_hot"
+            }
+          ],
+          "speaking": "phone_hot",
+          "waiting": null
+        },
+        {
+          "at_ms": 1200,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": "phone_hot",
+          "waiting": "object_gone"
+        },
+        {
+          "at_ms": 1300,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "recording_stopped",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "stopped"
+            }
+          ],
+          "speaking": "stopped",
+          "waiting": "object_gone"
+        },
+        {
+          "at_ms": 1600,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "recording_stopped",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": true,
+          "events": [
+            {
+              "type": "prompt_suppressed",
+              "prompt_key": "object_gone",
+              "cause": "cooldown"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 2300,
+          "needs": [
+            {
+              "trigger": "thermal_warning",
+              "object_key": null,
+              "active": true
+            },
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            },
+            {
+              "trigger": "recording_stopped",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            }
+          ],
+          "speaking": "object_gone",
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "critical keeps its own cooldown",
+      "voice": false,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "recording_stopped",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "stopped"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 100,
+          "needs": [],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 200,
+          "needs": [
+            {
+              "trigger": "recording_stopped",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_suppressed",
+              "prompt_key": "stopped",
+              "cause": "cooldown"
+            }
+          ],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 5000,
+          "needs": [
+            {
+              "trigger": "recording_stopped",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "no reminder while a prompt speaks",
+      "voice": true,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            }
+          ],
+          "speaking": "object_gone",
+          "waiting": null
+        },
+        {
+          "at_ms": 5000,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": "object_gone",
+          "waiting": null
+        },
+        {
+          "at_ms": 5200,
+          "needs": [
+            {
+              "trigger": "object_missing",
+              "object_key": "cup",
+              "active": true
+            }
+          ],
+          "speech_finished": true,
+          "events": [
+            {
+              "type": "prompt_shown",
+              "prompt_key": "object_gone"
+            }
+          ],
+          "speaking": "object_gone",
+          "waiting": null
+        }
+      ]
+    },
+    {
+      "name": "a trigger without a prompt logs nothing",
+      "voice": false,
+      "steps": [
+        {
+          "at_ms": 0,
+          "needs": [
+            {
+              "trigger": "too_dark",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        },
+        {
+          "at_ms": 1000,
+          "needs": [
+            {
+              "trigger": "too_dark",
+              "object_key": null,
+              "active": true
+            }
+          ],
+          "speech_finished": false,
+          "events": [],
+          "speaking": null,
+          "waiting": null
+        }
+      ]
+    }
+  ],
+  "channels": [
+    {
+      "name": "silent recording",
+      "prompt": {
+        "voice": true,
+        "haptic": true
+      },
+      "voice_enabled": true,
+      "user_voice_on": true,
+      "voice_installed": true,
+      "has_audio": false,
+      "prompts_in_audio_track": false,
+      "expect": [
+        "voice",
+        "visual",
+        "haptic"
+      ]
+    },
+    {
+      "name": "audio is recorded and the policy forbids prompts in it",
+      "prompt": {
+        "voice": true,
+        "haptic": true
+      },
+      "voice_enabled": true,
+      "user_voice_on": true,
+      "voice_installed": true,
+      "has_audio": true,
+      "prompts_in_audio_track": false,
+      "expect": [
+        "visual",
+        "haptic"
+      ]
+    },
+    {
+      "name": "audio is recorded and the policy allows prompts in it",
+      "prompt": {
+        "voice": true,
+        "haptic": true
+      },
+      "voice_enabled": true,
+      "user_voice_on": true,
+      "voice_installed": true,
+      "has_audio": true,
+      "prompts_in_audio_track": true,
+      "expect": [
+        "voice",
+        "visual",
+        "haptic"
+      ]
+    },
+    {
+      "name": "voice turned off by the contributor",
+      "prompt": {
+        "voice": true,
+        "haptic": true
+      },
+      "voice_enabled": true,
+      "user_voice_on": false,
+      "voice_installed": true,
+      "has_audio": false,
+      "prompts_in_audio_track": false,
+      "expect": [
+        "visual",
+        "haptic"
+      ]
+    },
+    {
+      "name": "voice not enabled in the profile",
+      "prompt": {
+        "voice": true,
+        "haptic": true
+      },
+      "voice_enabled": false,
+      "user_voice_on": true,
+      "voice_installed": true,
+      "has_audio": false,
+      "prompts_in_audio_track": false,
+      "expect": [
+        "visual",
+        "haptic"
+      ]
+    },
+    {
+      "name": "no voice installed",
+      "prompt": {
+        "voice": true,
+        "haptic": true
+      },
+      "voice_enabled": true,
+      "user_voice_on": true,
+      "voice_installed": false,
+      "has_audio": false,
+      "prompts_in_audio_track": false,
+      "expect": [
+        "visual",
+        "haptic"
+      ]
+    },
+    {
+      "name": "prompt without voice and haptic",
+      "prompt": {
+        "voice": false,
+        "haptic": false
+      },
+      "voice_enabled": true,
+      "user_voice_on": true,
+      "voice_installed": true,
+      "has_audio": false,
+      "prompts_in_audio_track": false,
+      "expect": [
+        "visual"
+      ]
+    }
+  ]
+}
