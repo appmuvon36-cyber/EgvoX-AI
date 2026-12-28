@@ -22,6 +22,12 @@ fun formatInstant(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): Stri
         .withLocale(appLocale())
         .format(instant.atZone(zone))
 
+fun formatDate(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String =
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(appLocale()).format(instant.atZone(zone))
+
+fun formatTime(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String =
+    DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(appLocale()).format(instant.atZone(zone))
+
 fun appLocale(): Locale = Locale.forLanguageTag(AppLanguage.current().tag)
 
 fun LocalizedText.shown(): String = if (AppLanguage.current() == AppLanguage.INDONESIAN) id else en

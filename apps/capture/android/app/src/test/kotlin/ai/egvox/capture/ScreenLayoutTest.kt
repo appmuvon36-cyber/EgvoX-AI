@@ -4,6 +4,8 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.performScrollToNode
 import ai.egvox.capture.core.upload.send
 import ai.egvox.capture.core.record.RecordingState
+import ai.egvox.capture.core.record.UploadProblem
+import ai.egvox.capture.core.upload.RecordingUploader
 import ai.egvox.capture.core.task.PhoneReadings
 import ai.egvox.capture.core.task.ThermalState
 import ai.egvox.capture.ui.CaptureRoot
@@ -311,6 +313,25 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         compose.onNodeWithText(text(R.string.production_segment_status)).performClick()
         waitFor(R.string.upload_state_uploaded)
         draw("39-history")
+    }
+
+    @Test
+    fun `a file that broke after the server had registered it`() {
+        FakeUploads(backend)
+        platform.staged("user-a", FakeTasks.ID) {
+            val sent = it.send("res").to(RecordingState.UPLOAD_FAILED)
+            sent.copy(upload = sent.upload!!.copy(
+                recordingId = "00000000-0000-4000-9000-000000000001", problem = UploadProblem(RecordingUploader.FILE_DAMAGED)))
+        }
+        signIn()
+        waitFor(R.string.device_registered)
+        openTab(R.string.nav_production)
+        waitFor(R.string.upload_state_unsendable)
+        scrollTo(R.string.settings_help)
+        for (id in listOf(R.string.review_retake, R.string.upload_retry, R.string.review_discard_action)) {
+            compose.onNodeWithText(text(id)).assertDoesNotExist()
+        }
+        draw("42-damaged")
     }
 
     @Test

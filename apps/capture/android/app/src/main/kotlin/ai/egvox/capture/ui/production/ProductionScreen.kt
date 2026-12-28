@@ -7,11 +7,14 @@ import ai.egvox.capture.core.upload.ServerRecording
 import ai.egvox.capture.record.Recorder
 import ai.egvox.capture.ui.components.CaptureCard
 import ai.egvox.capture.ui.components.ErrorNotice
+import ai.egvox.capture.ui.components.LabelledRow
 import ai.egvox.capture.ui.components.LoadingCard
 import ai.egvox.capture.ui.components.SecondaryButton
 import ai.egvox.capture.ui.components.StatusBadge
+import ai.egvox.capture.ui.formatDate
 import ai.egvox.capture.ui.formatInstant
 import ai.egvox.capture.ui.formatLength
+import ai.egvox.capture.ui.formatTime
 import ai.egvox.capture.ui.tasks.SecondaryText
 import ai.egvox.capture.ui.theme.CaptureIcons
 import ai.egvox.capture.ui.theme.CaptureTheme
@@ -99,15 +102,25 @@ private fun LazyListScope.queue(recordings: Recorder.State, uploads: Uploads, re
 /** Filmed, but the person has not sent it. It is listed here because signing out would delete it too. */
 @Composable
 private fun UnsentCard(log: RecordingLog, onReview: () -> Unit) = CaptureCard {
-    Text(recordingTitle(log), style = MaterialTheme.typography.titleMedium)
+    RecordingHeader(log)
+    UnsentBadge()
     if (log.state != RecordingState.RECORDING && log.state != RecordingState.FINALIZING) {
         SecondaryButton(stringResource(R.string.review_title), onReview, Modifier.fillMaxWidth())
     }
 }
 
+/** When it was filmed and how long it is. */
 @Composable
-fun recordingTitle(log: RecordingLog): String =
-    stringResource(R.string.upload_item_title, log.startedAt?.let { formatInstant(it) }.orEmpty(), formatLength(log.savedMs))
+fun RecordingHeader(log: RecordingLog) {
+    log.startedAt?.let {
+        Text(stringResource(R.string.upload_item_title, formatDate(it), formatTime(it)), style = MaterialTheme.typography.titleMedium)
+    }
+    LabelledRow(stringResource(R.string.review_duration)) { Text(formatLength(log.savedMs)) }
+}
+
+/** Nothing of it is on the server. */
+@Composable
+fun UnsentBadge() = StatusBadge(stringResource(R.string.upload_state_unsent), CaptureTheme.colors.warning, CaptureIcons.Pending)
 
 private fun LazyListScope.history(state: Uploads.State, retry: () -> Unit) {
     state.error?.let { item { ErrorNotice(it, retry) } }

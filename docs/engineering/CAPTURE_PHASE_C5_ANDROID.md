@@ -62,7 +62,7 @@ Test files, servers and accounts are synthetic and exist only in the test source
 | Upload to the real API and Supabase Storage | UNVERIFIED. The C5 backend is not deployed |
 | Background uploads on a phone, including battery savers of manufacturers | UNVERIFIED. `UploadWorker` has no test of its own; the queue it waits for has |
 | File size | The app sets no limit of its own. Storage refuses files above the limit of the Supabase plan (50 MB on Free) |
-| A video on the phone that became unreadable after registration | The card explains it, but offers no way to remove it except signing out |
+| A video on the phone that became unreadable after registration | The card shows the reference and leads to Help. Freeing the slot needs EgvoX staff; the app cannot do it |
 
 ## 6. Owner decisions
 
