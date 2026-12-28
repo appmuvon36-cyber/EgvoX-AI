@@ -54,8 +54,8 @@ bundle that fails turns detection off; it does not stop the recording. A QA Poli
 
 ## 4. Keys
 
-- Production public keys are in `signing-keys.json` (`key_id` to hex), which both app builds read. It is empty until the server has a
-  key, and while it is empty every bundle is refused.
+- Production public keys are in `signing-keys.json` (`key_id` to hex), which both app builds read. The first is `cap-202612-01`.
+  An app built without the key of a bundle refuses that bundle.
 - `key_id` is `cap-YYYYMM-NN`. The app pins a map of `key_id` to the raw 32-byte public key.
 - The private key exists only in the Railway secret store, set by the owner. It is never in git, chat, logs or CI.
 - **Rotation:** release an app that pins the old and the new public key; start signing with the new key when the minimum
