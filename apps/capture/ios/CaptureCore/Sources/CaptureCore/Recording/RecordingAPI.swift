@@ -1,7 +1,7 @@
 import Foundation
 
 /// A recording as the server knows it. Its state is shown, never decided here.
-public struct ServerRecording: Decodable, Equatable, Identifiable, Sendable {
+public struct ServerRecording: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID
     public let clientRecordingID: UUID
     public let taskID: UUID
@@ -10,11 +10,39 @@ public struct ServerRecording: Decodable, Equatable, Identifiable, Sendable {
     public let pendingUploads: [String]
     let lastEventSeq: Int
     public let createdAt: Date
+    public let updatedAt: Date
+    let mediaFileID: UUID?
+    // A server before C10 leaves these out.
+    public let taskTitle: String?
+    /// The recording can go to QA now.
+    public let canSubmit: Bool
 
     private enum CodingKeys: String, CodingKey {
+        case updatedAt = "updated_at", mediaFileID = "media_file_id", taskTitle = "task_title", canSubmit = "can_submit"
         case id, state, clientRecordingID = "client_recording_id", taskID = "task_id", isVerified = "sha256_verified"
         case pendingUploads = "pending_uploads", lastEventSeq = "last_event_seq", createdAt = "created_at"
     }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        clientRecordingID = try values.decode(UUID.self, forKey: .clientRecordingID)
+        taskID = try values.decode(UUID.self, forKey: .taskID)
+        state = try values.decode(String.self, forKey: .state)
+        isVerified = try values.decode(Bool.self, forKey: .isVerified)
+        pendingUploads = try values.decode([String].self, forKey: .pendingUploads)
+        lastEventSeq = try values.decode(Int.self, forKey: .lastEventSeq)
+        createdAt = try values.decode(Date.self, forKey: .createdAt)
+        updatedAt = try values.decodeIfPresent(Date.self, forKey: .updatedAt) ?? createdAt
+        mediaFileID = try values.decodeIfPresent(UUID.self, forKey: .mediaFileID)
+        taskTitle = try values.decodeIfPresent(String.self, forKey: .taskTitle)
+        canSubmit = try values.decodeIfPresent(Bool.self, forKey: .canSubmit) ?? false
+    }
+
+    /// What has not arrived yet belongs to the queue of the phone that sends it.
+    public var hasArrived: Bool { isVerified || state == "UPLOADED" }
+    /// A person has decided.
+    public var isDecided: Bool { ["ACCEPTED", "REVISION_REQUIRED", "REJECTED"].contains(state) }
 }
 
 /// Where a file goes. The headers carry a short-lived token; they are neither saved nor logged.
@@ -118,7 +146,7 @@ extension CaptureAPI {
     }
 
     /// Newest first, as the server sends them.
-    public func recordings() async throws(APIError) -> [ServerRecording] {
+    func recordings() async throws(APIError) -> [ServerRecording] {
         var recordings: [ServerRecording] = []
         var cursor: String?
         repeat {

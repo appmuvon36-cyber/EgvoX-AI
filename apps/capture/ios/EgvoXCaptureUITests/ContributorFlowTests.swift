@@ -581,6 +581,85 @@ final class ContributorFlowTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
     }
 
+    private func openStatus() {
+        app.buttons["Production"].firstMatch.tap()
+        app.buttons["Status"].tap()
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", TaskFixture.title)).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), String(app.debugDescription.prefix(6000)))
+        card.tap()
+        see("Recording status")
+    }
+
+    /// From an arrived recording through a revision and a dispute to recording again.
+    func testRecordingGoesThroughQA() throws {
+        server.reply(QAFixture.listRoute, 200, QAFixture.list(state: "SERVER_REGISTERED", canSubmit: true))
+        server.reply(QAFixture.detailRoute, 200, QAFixture.detail(state: "SERVER_REGISTERED", canSubmit: true))
+        server.reply(QAFixture.workOrderRoute, 200, QAFixture.workOrder)
+        server.reply(QAFixture.reasonsRoute, 200, QAFixture.reasons)
+        server.reply(QAFixture.submitRoute, 201, QAFixture.created)
+        signIn()
+        see("Under review")
+        XCTAssertFalse(app.staticTexts["Latest QA results"].exists)
+        openStatus()
+        see("The file check is done.")
+        capture("70-ready-for-qa")
+        var findings = try audit("status")
+
+        tap("Send to QA")
+        if !app.staticTexts["Recordings to send"].waitForExistence(timeout: 5) { tap("Send to QA") }
+        see("Work Order milestone")
+        XCTAssertFalse(app.buttons["Send to QA"].isEnabled, "Two milestones: the contributor chooses")
+        findings += try audit("submit")
+        tap("2. Second part")
+        XCTAssertTrue(app.buttons["Send to QA"].isEnabled)
+        capture("71-submit")
+        server.reply(QAFixture.detailRoute, 200, QAFixture.detail(state: "QA_PENDING", review: "submitted"))
+        tap("Send to QA")
+        see("Review target:")
+        tap("Withdraw from QA")
+        see("Withdraw from QA?")
+        capture("72-withdraw")
+        app.alerts.buttons["Keep in QA"].tap()
+        app.buttons["Back"].tap()
+
+        server.reply(QAFixture.listRoute, 200, QAFixture.list(state: "REVISION_REQUIRED"))
+        server.reply(QAFixture.detailRoute, 200, QAFixture.detail(state: "REVISION_REQUIRED", review: "finalized", decision: "rework"))
+        app.buttons["Home"].firstMatch.tap()
+        see("Latest QA results")
+        see("Revision requested")
+        capture("73-home-decision")
+        openStatus()
+        see("The hands leave the picture")
+        see("Another reason. Open Help to ask about it.")
+        see("At 01:05")
+        see("Revisions left: 1")
+        capture("74-revision")
+        findings += try audit("revision")
+
+        tap("Dispute this result")
+        let claim = app.descendants(matching: .any)["dispute.claim"].firstMatch
+        if !claim.waitForExistence(timeout: 5) { tap("Dispute this result") }
+        XCTAssertFalse(app.buttons["Send dispute"].isEnabled)
+        findings += try audit("dispute")
+        type("Both hands stay in the picture the whole time.", into: claim)
+        XCTAssertTrue(app.buttons["Send dispute"].isEnabled)
+        capture("75-dispute")
+        server.reply(QAFixture.disputeRoute, 201, QAFixture.created)
+        server.reply(QAFixture.detailRoute, 200, QAFixture.detail(state: "REVISION_REQUIRED", review: "finalized", decision: "rework", dispute: "opened"))
+        tap("Send dispute")
+        see("Dispute in progress")
+        XCTAssertFalse(app.buttons["Dispute this result"].exists)
+        capture("76-dispute-open")
+
+        server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(reservation: "ACTIVE", accepted: true))
+        tap("Record again")
+        see("This phone can record this task.")
+        app.buttons["Back"].tap()
+        app.buttons["Back"].tap()
+        signOut()
+        XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
+    }
+
     func testCameraScreensDarkModeAndLargeText() throws {
         XCUIDevice.shared.appearance = .dark
         defer { XCUIDevice.shared.appearance = .light }
@@ -622,6 +701,17 @@ final class ContributorFlowTests: XCTestCase {
         app.buttons["Close"].tap()
         openTask()
         capture("15-task-dark-large")
+        app.buttons["Back"].tap()
+        server.reply(QAFixture.listRoute, 200, QAFixture.list(state: "REVISION_REQUIRED"))
+        server.reply(QAFixture.detailRoute, 200, QAFixture.detail(state: "REVISION_REQUIRED", review: "finalized", decision: "rework"))
+        server.reply(QAFixture.reasonsRoute, 200, QAFixture.reasons)
+        openStatus()
+        capture("16-status-dark-large")
+        see("Revisions left: 1")
+        let again = app.buttons["Record again"]
+        for _ in 0..<12 where !again.isHittable { app.swipeUp() }
+        XCTAssertTrue(again.isHittable)
+        capture("17-status-end-dark-large")
         app.buttons["Back"].tap()
         signOut()
     }

@@ -57,8 +57,6 @@ public struct RecordingUploader: Sendable {
         guard server.state == "DISCARDED_BY_USER" else { throw .invalidResponse(requestID: nil) }
     }
 
-    func history() async throws(APIError) -> [ServerRecording] { try await api.recordings() }
-
     /// Whether a refusal ends by itself.
     private static func passes(_ status: Int) -> Bool { [401, 408, 425, 429].contains(status) || status >= 500 }
 

@@ -51,6 +51,8 @@ public enum CaptureRefusal: String, Sendable {
     case acknowledgementRequired = "capture_acknowledgement_required"
     case consentOutdated = "consent_outdated"
     case slotAlreadyRecorded = "slot_already_recorded"
+    /// Another recording of the same Work Order is not finished.
+    case otherSlotOpen = "other_slot_open"
     case checksumMismatch = "checksum_mismatch"
     case uploadIncomplete = "upload_incomplete"
     case notDiscardable = "recording_not_discardable"

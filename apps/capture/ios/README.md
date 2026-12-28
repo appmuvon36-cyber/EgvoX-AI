@@ -32,5 +32,5 @@ xcodebuild test -project EgvoXCapture.xcodeproj -scheme EgvoXCapture \
 `EgvoXCapture/Generated` and `Resources/*.lproj` come from `packages/design-system/capture`. Do not edit them; from the repository root run:
 
 ```sh
-node packages/design-system/capture/generate.mjs --phase C7 --platform ios
+node packages/design-system/capture/generate.mjs --phase C10 --platform ios
 ```

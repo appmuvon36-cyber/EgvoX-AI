@@ -20,6 +20,13 @@ final class TaskFlow {
 
     init(id: UUID) { self.id = id }
 
+    /// Goes straight to the preparation of a task that the server has just sent, if this phone holds the slot.
+    init(preparing task: CaptureTask, on device: UUID?) {
+        id = task.id
+        self.task = Loaded(task)
+        if let device, task.summary.usableReservation(on: device, at: Date()) != nil { prepare() }
+    }
+
     var isOffline: Bool { task?.savedAt != nil }
 
     func load(_ model: AppModel, _ language: String) async {

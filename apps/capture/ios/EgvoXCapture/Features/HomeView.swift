@@ -10,6 +10,7 @@ struct HomeView: View {
 
     let tasks: TaskList
     let onOpen: (TaskSummary) -> Void
+    let onStatus: (ServerRecording) -> Void
     let onUploads: () -> Void
 
     @State private var content = Content.loading
@@ -22,6 +23,7 @@ struct HomeView: View {
             VStack(spacing: Space.md) {
                 ForEach(tasks.active(on: model.tasks?.deviceID)) { ActiveTaskCard(task: $0, onOpen: onOpen, onExpired: { await tasks.load(model) }) }
                 UploadsSummary(onOpen: onUploads)
+                LatestDecisions(onOpen: onStatus)
                 Card {
                     Text(text(.verificationTitle)).textStyle(.title).foregroundStyle(palette.textPrimary).accessibilityAddTraits(.isHeader)
                     switch content {
@@ -55,9 +57,12 @@ struct HomeView: View {
 
     private func reload() async {
         async let tasks: Void = tasks.load(model)
+        async let history: Void = refreshHistory()
         await load()
-        await tasks
+        _ = await (tasks, history)
     }
+
+    private func refreshHistory() async { await model.uploads?.refreshHistory() }
 
     private func load() async {
         guard let api = model.services?.api else { return }

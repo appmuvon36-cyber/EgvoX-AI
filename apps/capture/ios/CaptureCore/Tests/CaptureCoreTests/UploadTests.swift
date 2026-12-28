@@ -145,12 +145,15 @@ func stagedRecording(in folder: URL) throws -> (RecordingRecord, RecordingFiles)
     return (record, files)
 }
 
-func testUploader(_ server: StubStorage) async throws -> RecordingUploader {
+func testUploader(_ server: StubStorage) async throws -> RecordingUploader { try await testUploads(server).uploader }
+
+func testUploads(_ server: StubStorage) async throws -> (uploader: RecordingUploader, reviews: ReviewRepository) {
     let sessions = SessionManager(auth: AuthClient(configuration: try testConfiguration(), transport: server), store: MemoryStore(testSession()), now: { referenceDate })
     try await sessions.restore()
     let client = APIClient(configuration: try testConfiguration(), sessions: sessions, transport: server, language: { "en" })
     let api = CaptureAPI(api: client, deviceID: UUID()) { throw APIError.offline }
-    return RecordingUploader(api: api, project: try testConfiguration().supabaseURL, transport: server, chunks: server)
+    return (RecordingUploader(api: api, project: try testConfiguration().supabaseURL, transport: server, chunks: server),
+            ReviewRepository(capture: api, api: client, cache: MemoryCache()))
 }
 
 final class UploadTests: XCTestCase {

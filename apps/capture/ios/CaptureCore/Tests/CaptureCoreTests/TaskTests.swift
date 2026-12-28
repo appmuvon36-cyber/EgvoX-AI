@@ -7,7 +7,7 @@ import CryptoKit
 #endif
 @testable import CaptureCore
 
-private actor MemoryCache: CaptureCache {
+actor MemoryCache: CaptureCache {
     private(set) var entries: [String: Data] = [:]
     func cached(_ key: String) -> (data: Data, savedAt: Date)? { entries[key].map { ($0, referenceDate) } }
     func cache(_ data: Data?, for key: String) { entries[key] = data }

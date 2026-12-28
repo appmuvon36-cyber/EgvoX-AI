@@ -30,6 +30,7 @@ final class AppModel {
     /// Recordings of this account on this phone. Set with `tasks`.
     private(set) var library: RecordingLibrary?
     private(set) var uploads: UploadQueue?
+    private var reviews: ReviewRepository?
     private(set) var detection: Detection?
     /// Recordings that were already waiting when the contributor signed in again.
     private(set) var restored = 0
@@ -90,6 +91,13 @@ final class AppModel {
     func loadRecordings() async { await uploads?.reload() }
     func discard(_ recording: RecordingRecord) async { try? await uploads?.discard(recording.id) }
 
+    /// The status of one recording on the server.
+    func review(of recording: UUID) -> RecordingReview? {
+        guard let reviews, let tasks else { return nil }
+        return RecordingReview(id: recording, reviews: reviews, tasks: tasks, onError: { [weak self] in self?.report($0) },
+                               onChange: { [weak self] in Task { await self?.uploads?.refreshHistory() } })
+    }
+
     /// Only after the contributor confirmed it on a screen that names the number of recordings (SEC-APP-9).
     func signOutAndDelete() async {
         await uploads?.close()
@@ -134,6 +142,8 @@ final class AppModel {
             // Closed first, so an answer still on its way cannot be saved for the next account.
             await tasks?.close()
             tasks = nil
+            await reviews?.close()
+            reviews = nil
             // The files stay, encrypted and locked to the account (SEC-APP-9).
             let uploads = uploads
             self.uploads = nil
@@ -199,7 +209,9 @@ final class AppModel {
         let cause: RecordingEvent.Interruption = PhoneState.access(.video) == .denied ? .permissionRevoked : .processKilled
         let tasks = tasks
         let uploader = RecordingUploader(api: api, project: services.configuration.supabaseURL, transport: services.transport, chunks: services.chunks)
-        let uploads = UploadQueue(store: library, uploader: uploader, allowsMobile: UserDefaults.standard.bool(forKey: Self.mobileDataKey)) { task in
+        let reviews = ReviewRepository(capture: api, api: services.api, cache: services.database)
+        self.reviews = reviews
+        let uploads = UploadQueue(store: library, uploader: uploader, reviews: reviews, allowsMobile: UserDefaults.standard.bool(forKey: Self.mobileDataKey)) { task in
             try? await tasks?.tasks().value.first { $0.id == task }?.usableReservation(on: device, at: Date())?.id
         }
         uploads.onError = { [weak self] in self?.report($0) }

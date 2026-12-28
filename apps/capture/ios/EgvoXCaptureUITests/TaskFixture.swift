@@ -4,9 +4,9 @@ import Foundation
 /// Synthetic task data for UI tests. Signed with the published RFC 8032 test key, which is never in a release build.
 enum TaskFixture {
     static let title = "Fold a towel"
-    private static let id = "00000000-0000-4000-8000-000000000006"
-    private static let reservationID = "00000000-0000-4000-8000-000000000007"
-    private static let workOrder = "00000000-0000-4000-8000-000000000008"
+    static let id = "00000000-0000-4000-8000-000000000006"
+    static let reservationID = "00000000-0000-4000-8000-000000000007"
+    static let workOrder = "00000000-0000-4000-8000-000000000008"
     private static let profileID = "00000000-0000-4000-8000-000000000001"
     private static let specificationID = "00000000-0000-4000-8000-000000000010"
     private static let documents = [("capture_consent", "00000000-0000-4000-8000-0000000000a1"),
@@ -32,11 +32,11 @@ enum TaskFixture {
         }
     }
 
-    private static func time(_ offset: TimeInterval) -> String {
+    static func time(_ offset: TimeInterval) -> String {
         Date(timeIntervalSinceNow: offset).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
     }
 
-    private static func text(_ object: [String: Any]) -> String { String(decoding: canonical(object), as: UTF8.self) }
+    static func text(_ object: [String: Any]) -> String { String(decoding: canonical(object), as: UTF8.self) }
 
     /// Sorted keys without white space are canonical for this ASCII data.
     private static func canonical(_ object: [String: Any]) -> Data {
