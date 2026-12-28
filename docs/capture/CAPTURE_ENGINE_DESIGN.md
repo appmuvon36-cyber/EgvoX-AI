@@ -85,7 +85,7 @@ healthy.
 | From | Condition | To | Effect |
 |---|---|---|---|
 | UNKNOWN | object detected | VISIBLE | — |
-| UNKNOWN | absent for ≥ `missing_threshold_ms` since the recording or segment began | MISSING | `object_missing`, cause `never_seen`; request prompt |
+| UNKNOWN | absent for ≥ `missing_threshold_ms`, counted from the first absent result of the recording or segment | MISSING | `object_missing`, cause `never_seen`; request prompt |
 | VISIBLE | object not detected | GRACE | start absence timer; no UI change |
 | GRACE | object detected | VISIBLE | clear timer |
 | GRACE | absent for ≥ `grace_ms` | GRACE | overlay shows "searching"; no prompt |
@@ -107,6 +107,16 @@ engine:
 - never prompts about a missing object during that time.
 
 After a recording pause, all objects return to UNKNOWN and the absence timer restarts.
+
+**Time rules.** [MODEL_BUNDLE.md §6](../../packages/json-schemas/capture/MODEL_BUNDLE.md) defines how timers count. Three rules
+complete it, and still have to be added to the contract:
+
+- The time of a result is the capture time of its frame on the recording clock, not the moment inference finished. A result
+  whose frame is older than the last one used is dropped.
+- An interval longer than the profile value `detection.max_result_gap_ms` counts as an outage, even if the engine declared none.
+  Otherwise two "absent" results around an undeclared stall count the whole stall as absence and raise a false `object_missing`.
+- `missing_ms` is elapsed time and includes outages. The server subtracts the `guidance_degraded` periods. An open missing period
+  ends at an interruption or at the end of the recording, because no `object_recovered` follows there.
 
 ### 3.3 Thermal and load behaviour
 
@@ -494,15 +504,22 @@ frame timestamps in the file itself and reports any difference. No GPS data is s
 
 **C6 adds a hand requirement**, separate from `required_objects`, because hands need more than present or absent:
 
-| State | Condition | Effect |
-|---|---|---|
-| IN_FRAME | Required hands detected, away from the edge | — |
-| NEAR_EDGE | Hand box inside the edge margin, for the grace time | Visual cue only |
-| TRUNCATED | Hand box cut by the edge, for the threshold time | Prompt to adjust the camera or hands |
-| ABSENT | No required hand, for the threshold time | Prompt |
+It adds no new state machine. Two instances of the §3.2 machine run side by side, each with its own three thresholds:
 
-It uses the timer rules of §3.2: a detector outage freezes the state and never causes a prompt. A task may allow a hand to be
-absent, for example when waiting, so the requirement is per task profile. The prompts pass through §4.
+| Requirement | `detected` when | Prompt trigger while MISSING |
+|---|---|---|
+| `visible` | At least `min_hands` hands are detected | `hands_not_visible` |
+| `framed` | At least `min_hands` hands are detected and clear of the edge by `edge_margin_permille` | `framing_off`, only if `visible` is not MISSING |
+
+- Any other healthy result is `absent`. A hand that is gone is therefore also not framed. This is deliberate: a hand that flickers
+  between cut off and gone would otherwise restart both timers and never be reported.
+- The edge is the edge of the **recorded video**. The analysis image can have another crop or rotation, so boxes are mapped to
+  the video frame first.
+- A hand between `edge_margin_permille` and the larger `near_edge_margin_permille` gives a visual cue only. It is not logged.
+- Events are `hands_missing` and `hands_recovered`, with the requirement, so the server can tell "gone" from "cut off".
+- The contract needs no left or right hand. The server decides that for the ledger (§11.5).
+- A task that does not need hands has no hand requirement. The phone does not know the current step, so one profile cannot allow
+  absence in some steps only.
 
 A short calibration before recording asks the contributor to hold both hands in the work area. It checks that hands are
 visible, the light is sufficient and the mounting is stable. It warns; it blocks only if the profile says so.
