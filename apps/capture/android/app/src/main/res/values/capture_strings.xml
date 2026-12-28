@@ -354,6 +354,8 @@
     <string name="record_object_visible">%1$s, visible</string>
     <string name="record_object_missing">%1$s, not visible</string>
     <string name="record_hands_visible">Hands in view: %1$s</string>
+    <string name="record_hands_near_edge">Hands near the edge of the picture</string>
+    <string name="record_objects_more">Other objects: %1$s</string>
     <string name="review_marker_missing">Object not visible</string>
     <string name="review_marker_recovered">Object visible again</string>
     <string name="review_blur">Blur</string>

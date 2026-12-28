@@ -356,6 +356,8 @@
     "record_object_visible": {"phase": "C6", "en": "{object}, visible", "id": "{object}, terlihat"},
     "record_object_missing": {"phase": "C6", "en": "{object}, not visible", "id": "{object}, tidak terlihat"},
     "record_hands_visible": {"phase": "C6", "en": "Hands in view: {count}", "id": "Tangan terlihat: {count}"},
+    "record_hands_near_edge": {"phase": "C6", "en": "Hands near the edge of the picture", "id": "Tangan di tepi gambar"},
+    "record_objects_more": {"phase": "C6", "en": "Other objects: {count}", "id": "Objek lain: {count}"},
     "review_marker_missing": {"phase": "C6", "en": "Object not visible", "id": "Objek tidak terlihat"},
     "review_marker_recovered": {"phase": "C6", "en": "Object visible again", "id": "Objek terlihat lagi"},
     "review_blur": {"phase": "C6", "en": "Blur", "id": "Blur"},

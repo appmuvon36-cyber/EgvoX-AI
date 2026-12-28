@@ -354,6 +354,8 @@
     <string name="record_object_visible">%1$s, terlihat</string>
     <string name="record_object_missing">%1$s, tidak terlihat</string>
     <string name="record_hands_visible">Tangan terlihat: %1$s</string>
+    <string name="record_hands_near_edge">Tangan di tepi gambar</string>
+    <string name="record_objects_more">Objek lain: %1$s</string>
     <string name="review_marker_missing">Objek tidak terlihat</string>
     <string name="review_marker_recovered">Objek terlihat lagi</string>
     <string name="review_blur">Blur</string>

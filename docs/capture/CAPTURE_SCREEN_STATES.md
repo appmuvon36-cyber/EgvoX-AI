@@ -295,6 +295,21 @@ State yang tidak dikenal menampilkan `production_step_active`, bukan galat.
 - **Teks besar (≥ 150%):** bilah atas menjadi dua baris; bilah bawah hanya memuat baterai, suhu, dan penyimpanan. Timer dan stop tidak pernah hilang.
 - **Reduce motion:** titik REC statis, sheet muncul tanpa geser.
 
+### 7.1 Panduan objek (C6)
+
+| Keadaan | Tampilan |
+|---|---|
+| Objek terlihat | Kotak dengan nama dan chip `record_object_visible` |
+| Objek hilang melewati ambang profil | Chip `record_object_missing`, tanpa kotak |
+| Belum pernah terlihat, baru hilang sesaat, atau baru terlihat lagi tetapi belum stabil (`RECOVERING`) | Chip netral dengan nama saja. Chip tidak boleh menyebut "tidak terlihat" saat kotaknya tampil |
+| Tangan | `record_hands_visible`. Bila tangan dekat tepi, chip peringatan berisi `record_hands_near_edge`; warna dan ikon saja tidak cukup |
+| Tidak ada model, atau model berhenti memberi hasil | `record_guidance_off`; tidak ada kotak atau chip |
+
+- Urutan chip: hilang, netral, tangan, terlihat. Paling banyak 4 chip objek, atau 2 pada teks besar; sisanya diringkas dalam
+  `record_objects_more`. Objek yang hilang tidak boleh masuk ringkasan selama masih ada chip lain yang dapat diringkas.
+- `advisory_label` selalu tampil di dekat chip. Di Tinjau, momen objek dikelompokkan di bawah `advisory_note`, terpisah dari
+  durasi dan interupsi, karena hasil di ponsel tidak menentukan penerimaan (FR-C-44).
+
 ## 8. Aksesibilitas yang harus dibuktikan per platform
 
 1. Setiap kontrol punya nama; ikon dekoratif disembunyikan dari pembaca layar.
