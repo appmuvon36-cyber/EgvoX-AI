@@ -306,6 +306,9 @@
     <string name="review_pause">Jeda video</string>
     <string name="review_integrity_ok">Berkas video lengkap</string>
     <string name="review_integrity_failed">Berkas video rusak. Rekam ulang.</string>
+    <string name="preflight_max_length">Di ponsel ini, rekaman task ini paling lama %1$s karena batas ukuran video.</string>
+    <string name="preflight_blocked_length">Ponsel ini belum dapat merekam task ini. Video dengan durasi minimum akan melebihi batas ukuran.</string>
+    <string name="review_ended_size">Rekaman selesai karena video mencapai batas ukuran. %1$s tersimpan di ponsel ini.</string>
     <string name="review_duration">Durasi</string>
     <string name="review_interruptions">Interupsi</string>
     <string name="review_send">Kirim rekaman</string>
