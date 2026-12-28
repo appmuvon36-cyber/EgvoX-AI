@@ -232,8 +232,8 @@ Yang harus terjadi sebelum tenggat adalah pencatatan (`POST /capture/recordings`
 
 | Keadaan | Tampilan |
 |---|---|
-| Belum tercatat, tenggat dari server diketahui | `upload_send_before` di Tinjau dan di kartu Upload |
-| Belum tercatat, tenggat tidak diketahui | Tanpa kalimat tenggat. Aplikasi tidak menulis angka 24 jam dan tidak menghitungnya sendiri |
+| Belum tercatat, `Reservation.recording_accept_until` ada dan tidak `null` | `upload_send_before` di Tinjau dan di kartu Upload. Waktunya hanya untuk ditampilkan; server dapat menolak lebih awal bila slotnya sudah terpakai lagi |
+| Belum tercatat, field itu tidak ada atau `null` | Tanpa kalimat tenggat. Aplikasi tidak menulis angka 24 jam dan tidak menghitungnya sendiri |
 | Pencatatan dijawab 409 `reservation_expired` atau 410 `task_expired` | Lencana `upload_state_unsendable`, `upload_too_late_body`, `review_discard_action` (lokal). Bukan `error_reservation_expired` atau `error_task_expired`, karena keduanya tentang rekaman baru |
 | Tenggat lewat menurut jam ponsel | Tetap kirim. Hanya server yang memutuskan terlambat, dan video tidak pernah dihapus otomatis |
 
