@@ -12,6 +12,9 @@ thresholds. This contract does not select a model.
 - `Bundle.models` in the task bundle carries the envelope. The task bundle manifest pins it in `models` with `version_id` =
   `bundle_version_id` and the `sha256` of the envelope payload. Both lists have zero or one entry.
 
+- Staff fill the registry through `/admin/capture/model-files`, `model-bundles` and `model-revocations` (OpenAPI). A rollback is a new
+  profile version that names an earlier bundle that is not revoked. Canary release is not in this contract yet (FR-C-94).
+
 ## 2. Which model the app may use
 
 For each role, take the entry of this platform. It is usable only when all of these hold. Otherwise that role has no detection,

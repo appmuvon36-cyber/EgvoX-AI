@@ -222,7 +222,7 @@ Notasi: **FR-C-xx**. Prioritas: P0 (wajib v1), P1 (wajib sebelum skala), P2 (set
 | FR-C-14 | Pemeriksaan kompatibilitas perangkat terhadap profil (resolusi, fps, codec, sensor, akselerator) | P0 |
 | FR-C-15 | Checklist pra-rekam (izin, storage, baterai, termal, mounting, uji framing) | P0 |
 | FR-C-16 | Acknowledgement SOP versi task (`capture_acknowledgements`) dan consent sebelum rekam pertama | P0 |
-| FR-C-17 | Task yang kedaluwarsa atau dicabut saat offline tidak dapat dimulai. Rekaman yang sudah ada mengikuti kebijakan grace dari server | P0 |
+| FR-C-17 | Task yang kedaluwarsa atau dicabut saat offline tidak dapat dimulai. Rekaman yang dimulai sebelum task atau reservasinya berakhir tetap diterima server sampai 24 jam sesudahnya (keputusan owner, 2026-12-28), kecuali task dicabut atau slotnya sudah terpakai lagi | P0 |
 
 ### 5.3 Perekaman
 
@@ -327,7 +327,7 @@ CREATED → PREFLIGHT_PASSED → RECORDING ⇄ PAUSED_INTERRUPTED → FINALIZING
   → QA_PENDING → ACCEPTED | REVISION_REQUIRED | REJECTED | REVIEW_REQUIRED | POLICY_BLOCKED
 
 Kegagalan: PREFLIGHT_FAILED, RECORDING_FAILED, FINALIZE_FAILED, UPLOAD_FAILED (dapat di-retry), CHECKSUM_MISMATCH,
-           TASK_EXPIRED, DISCARDED_BY_USER (hanya sebelum UPLOADED), PROCESSING_FAILED
+           TASK_EXPIRED, DISCARDED_BY_USER (sebelum UPLOADED, atau dari CHECKSUM_MISMATCH), PROCESSING_FAILED
 ```
 
 - State di perangkat sampai `UPLOADED` bersifat lokal.
@@ -341,7 +341,9 @@ HELD → (rekaman pertama dimulai) ACTIVE → SUBMITTED → CLOSED
 ```
 
 - Satu slot berisi satu rekaman. Rekaman pengganti hanya boleh bila rekaman sebelumnya berakhir `REVISION_REQUIRED`, `REJECTED`,
-  `POLICY_BLOCKED`, atau `PROCESSING_FAILED`.
+  `POLICY_BLOCKED`, `PROCESSING_FAILED`, atau `DISCARDED_BY_USER`.
+- Rekaman yang sudah tercatat di server dapat dibuang selama server belum menerima semua berkasnya, misalnya bila berkas di ponsel
+  rusak. Reservasinya tidak diperpanjang.
 
 ### 6.3 Deteksi objek wajib (per objek)
 
