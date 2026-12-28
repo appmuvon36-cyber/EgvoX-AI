@@ -17,7 +17,7 @@ private func checksum(_ parts: Data...) -> Data {
     return Data(String(format: "%028llx", value).utf8)
 }
 
-private struct TestHash: ContentHash {
+struct TestHash: ContentHash {
     private var contents = Data()
     mutating func update(_ data: Data) { contents += data }
     func hex() -> String { String(decoding: checksum(contents), as: UTF8.self) }
@@ -46,7 +46,11 @@ final class RecordingStateTests: XCTestCase {
             "RECORDING_FAILED>FINALIZING", "RECORDING_FAILED>DISCARDED_BY_USER",
             "FINALIZING>STAGED_ENCRYPTED", "FINALIZING>FINALIZE_FAILED",
             "FINALIZE_FAILED>FINALIZING", "FINALIZE_FAILED>DISCARDED_BY_USER",
-            "STAGED_ENCRYPTED>DISCARDED_BY_USER",
+            "STAGED_ENCRYPTED>UPLOAD_QUEUED", "STAGED_ENCRYPTED>DISCARDED_BY_USER",
+            "UPLOAD_QUEUED>UPLOADING", "UPLOAD_QUEUED>UPLOAD_PAUSED", "UPLOAD_QUEUED>DISCARDED_BY_USER",
+            "UPLOADING>UPLOAD_QUEUED", "UPLOADING>UPLOAD_PAUSED", "UPLOADING>UPLOAD_FAILED", "UPLOADING>UPLOADED", "UPLOADING>CHECKSUM_MISMATCH",
+            "UPLOADING>DISCARDED_BY_USER", "UPLOAD_PAUSED>UPLOAD_QUEUED", "UPLOAD_PAUSED>DISCARDED_BY_USER",
+            "UPLOAD_FAILED>UPLOAD_QUEUED", "UPLOAD_FAILED>DISCARDED_BY_USER", "UPLOADED>CHECKSUM_MISMATCH", "CHECKSUM_MISMATCH>UPLOAD_QUEUED",
         ]
         for from in RecordingState.allCases {
             for to in RecordingState.allCases {

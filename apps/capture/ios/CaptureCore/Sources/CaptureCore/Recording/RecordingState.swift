@@ -1,6 +1,7 @@
 import Foundation
 
-/// The part of the recording life cycle that happens on this phone (PRD §6.1). The upload states follow in C5.
+/// The part of the recording life cycle that happens on this phone (PRD §6.1). A recording that the server has verified is
+/// deleted here; from then on only the server knows its state.
 public enum RecordingState: String, Codable, CaseIterable, Sendable {
     case created = "CREATED"
     case preflightFailed = "PREFLIGHT_FAILED"
@@ -11,6 +12,13 @@ public enum RecordingState: String, Codable, CaseIterable, Sendable {
     case finalizing = "FINALIZING"
     case finalizeFailed = "FINALIZE_FAILED"
     case stagedEncrypted = "STAGED_ENCRYPTED"
+    case uploadQueued = "UPLOAD_QUEUED"
+    case uploading = "UPLOADING"
+    case uploadPaused = "UPLOAD_PAUSED"
+    case uploadFailed = "UPLOAD_FAILED"
+    /// Everything was sent; the server is checking the files.
+    case uploaded = "UPLOADED"
+    case checksumMismatch = "CHECKSUM_MISMATCH"
     case taskExpired = "TASK_EXPIRED"
     case discardedByUser = "DISCARDED_BY_USER"
 
@@ -26,7 +34,13 @@ public enum RecordingState: String, Codable, CaseIterable, Sendable {
         .recordingFailed: [.finalizing, .discardedByUser],
         .finalizing: [.stagedEncrypted, .finalizeFailed],
         .finalizeFailed: [.finalizing, .discardedByUser],
-        .stagedEncrypted: [.discardedByUser],
+        .stagedEncrypted: [.uploadQueued, .discardedByUser],
+        .uploadQueued: [.uploading, .uploadPaused, .discardedByUser],
+        .uploading: [.uploadQueued, .uploadPaused, .uploadFailed, .uploaded, .checksumMismatch, .discardedByUser],
+        .uploadPaused: [.uploadQueued, .discardedByUser],
+        .uploadFailed: [.uploadQueued, .discardedByUser],
+        .uploaded: [.checksumMismatch],
+        .checksumMismatch: [.uploadQueued],
         .taskExpired: [], .discardedByUser: [],
     ]
 
@@ -34,6 +48,8 @@ public enum RecordingState: String, Codable, CaseIterable, Sendable {
     public var needsRecovery: Bool { [.recording, .pausedInterrupted, .recordingFailed, .finalizing, .finalizeFailed].contains(self) }
     /// Nothing was recorded and nothing can follow.
     public var isEmpty: Bool { [.created, .preflightFailed, .preflightPassed, .taskExpired, .discardedByUser].contains(self) }
+    /// The contributor has sent it, and it is still on this phone.
+    public var isSent: Bool { [.uploadQueued, .uploading, .uploadPaused, .uploadFailed, .uploaded, .checksumMismatch].contains(self) }
 }
 
 /// One recording as this phone knows it. It is saved at every change of state.
@@ -47,7 +63,8 @@ public struct RecordingRecord: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID
     public let taskID: UUID
     public let taskTitle: String
-    public let reservationID: UUID
+    /// A reservation that ended while the phone was offline may be replaced by a later one of the same task.
+    public internal(set) var reservationID: UUID
     public let deviceID: UUID
     public let profileVersionID: UUID
     public let specificationVersionID: UUID
@@ -61,6 +78,10 @@ public struct RecordingRecord: Codable, Equatable, Identifiable, Sendable {
     public let mediaKey: Data
     public private(set) var state = RecordingState.created
     public internal(set) var staged: StagedRecording?
+    /// Set once the contributor has sent the recording.
+    public internal(set) var upload: Upload?
+    /// The profile forbids mobile data, whatever the contributor chooses. Nil in recordings made before C5.
+    public let needsWiFi: Bool?
 
     public init(id: UUID = UUID(), task: CaptureTask, reservation: Reservation, profile: CaptureProfile, specificationVersionID: UUID, mediaKey: Data,
                 timeZone: TimeZone = .current, now: Date = Date()) {
@@ -78,6 +99,7 @@ public struct RecordingRecord: Codable, Equatable, Identifiable, Sendable {
         orientation = profile.orientation
         timezoneOffsetMinutes = timeZone.secondsFromGMT(for: now) / 60
         self.mediaKey = mediaKey
+        needsWiFi = profile.uploadNetwork == .wifiOnly
     }
 
     public mutating func become(_ next: RecordingState) throws(InvalidTransition) {

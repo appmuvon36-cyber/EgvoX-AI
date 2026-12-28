@@ -26,8 +26,8 @@ enum ErrorMessage: Equatable {
             case .unauthenticated: .text(.sessionExpiredTitle)
             case .deviceRevoked: .text(.errorDeviceRevoked)
             case .offline: .network
-            case .rejected(status: 429, _, _, _): .text(.errorRateLimitedWait)
-            case .rejected(_, _, _, let requestID), .invalidResponse(let requestID): .server(requestID: requestID)
+            case .rejected(status: 429, _, _, _, _): .text(.errorRateLimitedWait)
+            case .rejected(_, _, _, let requestID, _), .invalidResponse(let requestID): .server(requestID: requestID)
             }
         default:
             self = .server(requestID: nil)
@@ -63,6 +63,9 @@ private extension CaptureRefusal {
         case .rightsGateIncomplete: .errorRightsGateIncomplete
         case .acknowledgementRequired: .errorCaptureAcknowledgementRequired
         case .consentOutdated: .errorConsentOutdated
+        case .slotAlreadyRecorded: .errorSlotAlreadyRecorded
+        case .checksumMismatch: .errorChecksumMismatch
+        case .uploadIncomplete: .errorUploadIncomplete
         }
     }
 }

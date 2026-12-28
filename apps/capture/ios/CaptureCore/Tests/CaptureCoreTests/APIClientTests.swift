@@ -80,7 +80,7 @@ final class APIClientTests: XCTestCase {
         await assertThrows(APIError.offline) { try await offline.send(APIRequest(.get, "x")) }
         let (html, _, _) = try await client { _, _ in HTTPResult(status: 502, body: Data("<html>".utf8)) }
         do { try await html.send(APIRequest(.get, "x")); XCTFail("Expected an error") } catch {
-            guard case .rejected(502, nil, nil, _) = error else { return XCTFail("\(error)") }
+            guard case .rejected(502, nil, nil, _, _) = error else { return XCTFail("\(error)") }
         }
     }
 }

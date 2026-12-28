@@ -108,7 +108,7 @@ struct ConsentView: View {
             await flow.reloadRules(model, text.code)
             // The same reference again means that the server is not consistent yet. Trying again is up to the contributor.
             if !Task.isCancelled { documents = .failed(.text(.errorConsentOutdated)) }
-        } catch APIError.rejected(status: 404, _, _, _) {
+        } catch APIError.rejected(status: 404, _, _, _, _) {
             documents = .missing(onlyAge: false)
         } catch {
             guard !Task.isCancelled else { return }

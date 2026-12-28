@@ -49,7 +49,7 @@ public struct TelemetryUploader: Sendable {
             do {
                 try await api.send(APIRequest(.post, "capture/telemetry", body: body, deviceID: deviceID))
             } catch {
-                guard case .rejected(let status, _, _, _) = error, status == 413 || status == 422 else { throw error }
+                guard case .rejected(let status, _, _, _, _) = error, status == 413 || status == 422 else { throw error }
             }
             try await queue.remove(batch.map(\.id))
         }

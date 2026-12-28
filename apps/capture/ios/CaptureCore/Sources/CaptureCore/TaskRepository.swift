@@ -59,7 +59,7 @@ public actor TaskRepository {
             await store(task)
             return Loaded(task)
         } catch {
-            if case .rejected(let status, _, _, _) = error, [403, 404, 410].contains(status) { await forget(id) }
+            if case .rejected(let status, _, _, _, _) = error, [403, 404, 410].contains(status) { await forget(id) }
             return try await saved(Self.taskKey(id), after: error)
         }
     }
@@ -69,7 +69,7 @@ public actor TaskRepository {
         reservationKeys[task] = key
         do { _ = try await api.reserve(task, key: key) } catch {
             switch error {
-            case .offline, .invalidResponse, .rejected(status: 500..., _, _, _): break
+            case .offline, .invalidResponse, .rejected(status: 500..., _, _, _, _): break
             default: reservationKeys[task] = nil
             }
             throw error

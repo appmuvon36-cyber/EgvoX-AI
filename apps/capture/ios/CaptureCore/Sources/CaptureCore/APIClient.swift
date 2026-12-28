@@ -9,8 +9,29 @@ public enum APIError: Error, Equatable, Sendable {
     case deviceRevoked
     case offline
     /// `code` is stable and machine readable; `message` is already localized by the server.
-    case rejected(status: Int, code: String?, message: String?, requestID: String?)
+    case rejected(status: Int, code: String?, message: String?, requestID: String?, details: ErrorDetails = ErrorDetails())
     case invalidResponse(requestID: String?)
+}
+
+/// The parts of `error.details` that the app acts on.
+public struct ErrorDetails: Equatable, Sendable, Decodable {
+    /// Where the event log of a recording stands on the server.
+    public let lastEventSeq: Int?
+    /// Codes of why a task is not open to this account.
+    public let reasons: [String]
+
+    public init(lastEventSeq: Int? = nil, reasons: [String] = []) {
+        self.lastEventSeq = lastEventSeq
+        self.reasons = reasons
+    }
+
+    private enum Keys: String, CodingKey { case last_seq, reasons }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: Keys.self)
+        lastEventSeq = try? values.decode(Int.self, forKey: .last_seq)
+        reasons = (try? values.decode([String].self, forKey: .reasons)) ?? []
+    }
 }
 
 public struct APIRequest: Sendable {
@@ -79,7 +100,7 @@ public struct APIClient: Sendable {
             await sessions.invalidate(token: token)
             throw .unauthenticated
         }
-        throw .rejected(status: result.status, code: code, message: envelope?.error.message, requestID: requestID)
+        throw .rejected(status: result.status, code: code, message: envelope?.error.message, requestID: requestID, details: envelope?.error.details ?? ErrorDetails())
     }
 
     private func accessToken(rejecting rejected: String?) async throws(APIError) -> String {
@@ -115,13 +136,15 @@ public struct APIClient: Sendable {
         struct Body: Decodable {
             let code: String?
             let message: String?
+            let details: ErrorDetails?
 
-            private enum Keys: String, CodingKey { case code, message }
+            private enum Keys: String, CodingKey { case code, message, details }
 
             init(from decoder: any Decoder) throws {
                 let values = try decoder.container(keyedBy: Keys.self)
                 code = try? values.decode(String.self, forKey: .code)
                 message = try? values.decode(String.self, forKey: .message)
+                details = try? values.decode(ErrorDetails.self, forKey: .details)
             }
         }
         let error: Body

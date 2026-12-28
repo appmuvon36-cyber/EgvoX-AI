@@ -20,7 +20,7 @@ public actor CaptureAPI {
                                               idempotencyKey: String? = nil) async throws(APIError) -> Response {
         let request = APIRequest(method, path, query: query, body: body, idempotencyKey: idempotencyKey, deviceID: deviceID.wire)
         do { return try await api.send(request) } catch {
-            guard case .rejected(status: 403, let code, _, _) = error, CaptureRefusal(rawValue: code ?? "") == nil else { throw error }
+            guard case .rejected(status: 403, let code, _, _, _) = error, CaptureRefusal(rawValue: code ?? "") == nil else { throw error }
             try await registerAgain()
             return try await api.send(request)
         }
@@ -50,11 +50,14 @@ public enum CaptureRefusal: String, Sendable {
     case rightsGateIncomplete = "rights_gate_incomplete"
     case acknowledgementRequired = "capture_acknowledgement_required"
     case consentOutdated = "consent_outdated"
+    case slotAlreadyRecorded = "slot_already_recorded"
+    case checksumMismatch = "checksum_mismatch"
+    case uploadIncomplete = "upload_incomplete"
 }
 
 extension APIError {
     public var captureRefusal: CaptureRefusal? {
-        guard case .rejected(_, let code?, _, _) = self else { return nil }
+        guard case .rejected(_, let code?, _, _, _) = self else { return nil }
         return CaptureRefusal(rawValue: code)
     }
 }
