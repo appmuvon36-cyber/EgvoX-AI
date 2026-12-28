@@ -185,6 +185,14 @@ final class ContributorFlowTests: XCTestCase {
         signOut()
     }
 
+    private func skipTutorial() {
+        let skip = app.buttons["Skip tutorial"]
+        guard skip.waitForExistence(timeout: 5) else { return }
+        skip.tap()
+        // A tap while the screen is still arriving can be lost.
+        if !skip.waitForNonExistence(timeout: 3) { skip.tap() }
+    }
+
     /// From a reserved task with accepted rules to the checklist, with camera access.
     private func openRecorder() {
         app.buttons["Record"].firstMatch.tap()
@@ -193,12 +201,7 @@ final class ContributorFlowTests: XCTestCase {
         tap("Prepare recording")
         see("This phone can record this task.")
         tap("Continue")
-        let skip = app.buttons["Skip tutorial"]
-        if skip.waitForExistence(timeout: 5) {
-            skip.tap()
-            // A tap while the screen is still arriving can be lost.
-            if !skip.waitForNonExistence(timeout: 3) { skip.tap() }
-        }
+        skipTutorial()
         if app.buttons["Record a 5-second test"].waitForExistence(timeout: 3) { return }
         tap("Allow camera")
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.matching(NSPredicate(format: "label IN {'Allow', 'OK'}")).firstMatch
@@ -223,6 +226,7 @@ final class ContributorFlowTests: XCTestCase {
         tap("Prepare recording")
         see("This phone can record this task.")
         tap("Continue")
+        skipTutorial()
         see("can be up to 1 minute, 11 seconds")
         capture("82-shorter-maximum")
         let blocked = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'This phone cannot record this task right now.'"))
