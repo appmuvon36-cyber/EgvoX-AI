@@ -20,6 +20,7 @@ Without these values the app shows a configuration screen. It refuses a secret o
 ./gradlew :core:test :app:testDebugUnitTest   # screens are drawn to app/build/screens
 ./gradlew :app:lintDebug
 ./gradlew :app:connectedDebugAndroidTest      # emulator or phone
+./gradlew :app:assembleRelease && ./smoke-release.sh   # starts the shrunk build on a connected emulator
 ./gradlew :app:assembleRelease && ./check-release-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
