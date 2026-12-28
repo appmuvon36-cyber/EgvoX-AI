@@ -20,7 +20,7 @@ from domains.capture.contracts import canonical_bytes
 from domains.capture.errors import CaptureError
 from domains.contracts.api.router import _require_key
 from domains.media.storage import BUCKET as MEDIA_BUCKET
-from domains.media.storage import MediaStorage, StorageError, StorageUnavailable, max_upload_bytes, public_upload_contract
+from domains.media.storage import SCAN_MAX_BYTES, MediaStorage, StorageError, StorageUnavailable, max_upload_bytes, public_upload_contract
 from shared.config import settings
 from shared.security import Actor, db_connection, rate_limit, require_actor, require_permission
 
@@ -34,7 +34,7 @@ Hash = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 class UploadSessionInput(Strict):
     kind: Literal["video", "sidecar"]
     mime_type: Literal["video/mp4", "video/quicktime", "application/x-ndjson"]
-    size_bytes: int = Field(ge=1, le=5_368_709_120, strict=True)
+    size_bytes: int = Field(ge=1, le=SCAN_MAX_BYTES, strict=True)
     sha256: Hash
 
     @model_validator(mode="after")
@@ -49,7 +49,7 @@ class UploadSessionInput(Strict):
 class CompleteInput(Strict):
     upload_session_id: UUID
     sha256: Hash
-    size_bytes: int = Field(ge=1, le=5_368_709_120, strict=True)
+    size_bytes: int = Field(ge=1, le=SCAN_MAX_BYTES, strict=True)
 
 
 def _storage(bucket: str = MEDIA_BUCKET) -> MediaStorage:

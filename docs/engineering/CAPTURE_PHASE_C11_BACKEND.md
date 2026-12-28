@@ -31,6 +31,10 @@ Scope: FR-C-70 to FR-C-75, and FR-C-07, which the owner asked for on 2026-12-28 
 5. The phone list is advice. A phone that is not on it is never refused. No phone is seeded; the 35 drafts in
    `packages/api-contracts/capture/phone-models.draft.json` have to be added and activated by staff.
 
+6. The bundle of a task tells the app the largest video the server accepts (`max_video_bytes`), so the app ends a recording before it is too large to send.
+   Without `MEDIA_MAX_UPLOAD_BYTES` it is 50 MB, the limit of the Supabase Free plan; production does not set the variable. After an upgrade the owner raises
+   the storage limit and the variable. The scanner limit of 1.9 GB always applies on top.
+
 ## 3. Faults found in existing code and fixed
 
 These also affected the Marketplace, because both use the same code.
