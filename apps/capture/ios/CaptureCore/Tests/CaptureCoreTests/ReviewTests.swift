@@ -79,7 +79,7 @@ final class ReviewTests: XCTestCase {
     }
 
     /// A Work Order with this recording, another one of the app and a file of the Marketplace.
-    private func workOrder(milestones: Int = 1) async throws {
+    private func workOrder(milestones: Int = 1, basis: String = "duration") async throws {
         var steps: [[String: Any]] = [["id": Self.id(20), "sequence": 9, "title": "Old", "status": "superseded"]]
         for number in (0..<milestones).reversed() {
             let id = number == 0 ? Self.milestone : Self.id(20 + number)
@@ -87,7 +87,7 @@ final class ReviewTests: XCTestCase {
         }
         let files: [[String: Any]] = [["media_file_id": Self.id(30), "duration_ms": 1], ["media_file_id": Self.id(31), "duration_ms": NSNull()],
                                       ["media_file_id": Self.media, "duration_ms": 60_000]]
-        let answer: [String: Any] = ["milestones": steps, "eligible_files": files]
+        let answer: [String: Any] = ["terms": ["unit_basis": basis], "milestones": steps, "eligible_files": files]
         await server.answer("GET work-orders/\(Self.work)/qa", try json(200, answer))
         var other = Self.object()
         other["id"] = Self.id(32)
@@ -176,9 +176,9 @@ final class ReviewTests: XCTestCase {
         XCTAssertEqual(second.step, .status)
     }
 
-    func testSubmitsWhatWasChosen() async throws {
+    func testAMilestonePriceSendsOneBatch() async throws {
         await server.answer(Self.route, try json(200, Self.object(qa: Self.qa(["can_submit": true]))), try json(200, Self.object("QA_PENDING")))
-        try await workOrder(milestones: 2)
+        try await workOrder(milestones: 2, basis: "milestone")
         let model = try await open()
         await model.refresh()
         await model.chooseBatch()
@@ -203,6 +203,33 @@ final class ReviewTests: XCTestCase {
         let body = try JSONSerialization.jsonObject(with: Data(calls[0].body.utf8)) as? [String: Any]
         XCTAssertEqual(body?["milestone_id"] as? String, Self.milestone)
         XCTAssertEqual(body?["media_file_ids"] as? [String], [Self.media, Self.id(31)])
+    }
+
+    /// The second one gets no answer: only that one is sent again, with the same key.
+    func testOtherPricesSendOneBatchPerRecording() async throws {
+        await server.answer(Self.route, try json(200, Self.object(qa: Self.qa(["can_submit": true]))), try json(200, Self.object("QA_PENDING")))
+        try await workOrder()
+        let route = "POST work-orders/\(Self.work)/qa/reviews"
+        let created = try json(201, ["id": Self.review])
+        await server.answer(route, created, nil, created)
+        let model = try await open()
+        await model.refresh()
+        await model.chooseBatch()
+        guard case .choosing(let batch) = model.step else { return XCTFail("\(model.step)") }
+        await model.submit(batch.items.map(\.id), to: batch.milestones[0].id)
+        XCTAssertEqual(model.workError, .offline)
+        XCTAssertEqual(model.step, .choosing(batch))
+        await model.submit(batch.items.map(\.id), to: batch.milestones[0].id)
+        XCTAssertEqual(model.step, .status)
+
+        let calls = await server.calls(route)
+        let files = try calls.map { call in
+            let body = try JSONSerialization.jsonObject(with: Data(call.body.utf8)) as? [String: Any]
+            return body?["media_file_ids"] as? [String]
+        }
+        XCTAssertEqual(files, [[Self.media], [Self.id(31)], [Self.id(31)]])
+        XCTAssertNotEqual(calls[0].key, calls[1].key)
+        XCTAssertEqual(calls[1].key, calls[2].key)
     }
 
     func testConflictSaysWhetherAnythingChanged() async throws {

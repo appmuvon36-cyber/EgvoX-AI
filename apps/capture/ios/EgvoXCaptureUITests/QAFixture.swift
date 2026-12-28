@@ -24,7 +24,7 @@ enum QAFixture {
                                       ["media_file_id": file, "duration_ms": 90_000]]
         let milestones: [[String: Any]] = [["id": "00000000-0000-4000-8000-0000000000e1", "sequence": 1, "title": "First part", "status": "pending"],
                                            ["id": "00000000-0000-4000-8000-0000000000e2", "sequence": 2, "title": "Second part", "status": "pending"]]
-        return TaskFixture.text(["milestones": milestones, "eligible_files": files])
+        return TaskFixture.text(["terms": ["unit_basis": "duration"], "milestones": milestones, "eligible_files": files])
     }
 
     static func list(state: String, canSubmit: Bool = false) -> String {

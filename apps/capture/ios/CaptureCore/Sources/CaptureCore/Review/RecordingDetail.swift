@@ -188,4 +188,7 @@ public struct ReviewBatch: Equatable, Sendable {
 
     public let milestones: [Milestone]
     public let items: [Item]
+    /// The price is for a milestone, which is released when every file of its batch is accepted. Otherwise each recording is a
+    /// batch of its own, so that each has its own ledger entry (FR-C-71).
+    let isSentTogether: Bool
 }

@@ -9,11 +9,18 @@ struct WorkOrderQA: Decodable, Sendable {
         private enum CodingKeys: String, CodingKey { case mediaFileID = "media_file_id", durationMS = "duration_ms" }
     }
 
+    struct Terms: Decodable, Sendable {
+        let unitBasis: String?
+
+        private enum CodingKeys: String, CodingKey { case unitBasis = "unit_basis" }
+    }
+
+    let terms: Terms
     let milestones: [ReviewBatch.Milestone]
     /// What may be sent now, files of the Marketplace included.
     let eligibleFiles: [File]
 
-    private enum CodingKeys: String, CodingKey { case milestones, eligibleFiles = "eligible_files" }
+    private enum CodingKeys: String, CodingKey { case terms, milestones, eligibleFiles = "eligible_files" }
 }
 
 /// Recordings on the server and their human QA. It uses the routes of the Marketplace, so there is one QA and one decision.
@@ -77,7 +84,7 @@ public actor ReviewRepository {
         }
         let ordered = items.filter { $0.id == detail.mediaFileID } + items.filter { $0.id != detail.mediaFileID }
         return ReviewBatch(milestones: work.milestones.filter { $0.status == "pending" }.sorted { $0.sequence < $1.sequence },
-                           items: Array(ordered.prefix(ReviewBatch.limit)))
+                           items: Array(ordered.prefix(ReviewBatch.limit)), isSentTogether: work.terms.unitBasis == "milestone")
     }
 
     // MARK: Commands

@@ -16,7 +16,7 @@
 |---|---|---|
 | Status list | Task title, state in words, recordings that are ready for QA first. A saved copy without a network | `Features/ProductionView`, `CaptureCore`: `Review/ReviewRepository` |
 | Status of one recording | Four steps, with a time only where the server gives one. A recording that ended early shows only the steps that were done | `Review/RecordingDetail`, `Features/RecordingReviewView` |
-| Send to QA | All eligible recordings of this app from the same Work Order, ticked. One open milestone is used, several have to be chosen from | `Review/RecordingReview`, `Features/RecordingReviewView` |
+| Send to QA | All eligible recordings of this app from the same Work Order, ticked. One open milestone is used, several have to be chosen from. One batch per recording; one batch for all when `terms.unit_basis` is `milestone` | `Review/RecordingReview`, `Features/RecordingReviewView` |
 | Withdraw | Until the review starts, after a question | same |
 | Reasons | The server's labels, also of inactive codes. An unknown code is never shown raw. Notes and evidence are plain text | same |
 | Record again | Only when the server names a deadline. The app first compares the open reservation with the one of the recording | same |
@@ -29,6 +29,7 @@
 - **Sending and disputing are screens**, not sheets. Large text and the keyboard need the room.
 - **Commands wait for a fresh answer.** The saved copy is only for reading. Nothing is queued without a network.
 - **A lost answer** is repeated with the same Idempotency-Key. A refusal ends the attempt, so the next one gets a new key.
+- **One recording per batch** (FR-C-71), each with its own key. If a later one fails, the earlier ones stay sent and are not repeated.
 - **After any 409** the status is loaded again. If the recording can still be sent, the app points to the Work Order; otherwise it says
   that the status has changed.
 - **Not read at all:** amounts (C11), results of automatic checks, and who reviews.
@@ -37,7 +38,7 @@
 
 | Check | Result |
 |---|---|
-| CaptureCore on Linux | 118 tests passed, 11 of them new (`ReviewTests`) |
+| CaptureCore on Linux | 119 tests passed, 12 of them new (`ReviewTests`) |
 | Secret scan of `apps/capture/ios` | No leaks |
 | Generated files `--check` (C10) | Passed |
 | macOS: compilation, `testRecordingGoesThroughQA`, `testDarkModeAndLargeText`, release build and bundle scan | **PENDING** |
