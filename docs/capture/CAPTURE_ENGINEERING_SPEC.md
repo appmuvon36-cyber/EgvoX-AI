@@ -187,6 +187,7 @@ Existing endpoints that are reused: `/capture/spec-versions/{id}`, `/work-orders
 | POST | `/capture/recordings` | Create the server mirror with `client_recording_id`; idempotent | C4 |
 | POST | `/capture/recordings/{id}/upload-session` | Wraps the existing media upload-session creation, bound to the WO and session | C5 |
 | POST | `/capture/recordings/{id}/complete` | Verifies the checksum against the storage object, registers the media version, enqueues `probe` | C5 |
+| POST | `/capture/recordings/{id}/discard` | Give up a recording before `UPLOADED` (or after `CHECKSUM_MISMATCH`); frees the slot | C5 |
 | POST | `/capture/recordings/{id}/events` | Batch append of the local event log; dedupe by `seq` | C4/C7 |
 | GET | `/capture/recordings?state=` | My recordings with server state | C5 |
 | GET | `/capture/model-files/{sha256}` | Short-lived address of a model file in my bundle | C6 |
@@ -212,7 +213,7 @@ Existing endpoints that are reused: `/capture/spec-versions/{id}`, `/work-orders
 - Capture-specific codes:
   - `task_not_eligible`, `reservation_expired`, `slots_exhausted`;
   - `device_revoked`, `profile_signature_invalid`;
-  - `checksum_mismatch`, `upload_incomplete`;
+  - `checksum_mismatch`, `upload_incomplete`, `recording_not_discardable`;
   - `task_expired`, `rights_gate_incomplete`.
 
 ---

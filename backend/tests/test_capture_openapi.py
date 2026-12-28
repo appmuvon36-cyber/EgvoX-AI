@@ -21,6 +21,7 @@ REQUIRED = {
     ("POST", "/admin/capture/tasks/{id}/release"): "C3", ("POST", "/admin/capture/tasks/{id}/revoke"): "C3",
     ("POST", "/capture/recordings"): "C4", ("POST", "/capture/recordings/{id}/events"): "C4",
     ("POST", "/capture/recordings/{id}/upload-session"): "C5", ("POST", "/capture/recordings/{id}/complete"): "C5",
+    ("POST", "/capture/recordings/{id}/discard"): "C5",
     ("GET", "/capture/recordings"): "C5", ("GET", "/admin/capture/processing"): "C5",
     ("POST", "/admin/capture/processing/jobs/{id}/requeue"): "C5",
     ("GET", "/capture/model-files/{sha256}"): "C6", ("GET", "/capture/model-revocations"): "C6",
@@ -84,7 +85,8 @@ def test_requests_cannot_carry_money_or_location():
 def test_only_the_implemented_phases_exist_in_the_api():
     from app.main import app
     existing = {(m.upper(), path.removeprefix("/api/v1")) for path, item in app.openapi()["paths"].items() for m in item}
-    assert existing & set(OPERATIONS) == {key for key, op in OPERATIONS.items() if op["x-phase"] in ("C2", "C3", "C4", "C5")}
+    assert existing & set(OPERATIONS) == {key for key, op in OPERATIONS.items() if op["x-phase"] in ("C2", "C3", "C4", "C5")
+                                           and "x-not-implemented" not in op}
 
 
 def test_recording_is_bound_to_its_sidecar_and_the_server_owns_the_session():
@@ -98,3 +100,11 @@ def test_recording_is_bound_to_its_sidecar_and_the_server_owns_the_session():
     assert upload.is_valid(video) and not upload.is_valid(video | {"mime_type": "application/x-ndjson"})
     assert not upload.is_valid(video | {"kind": "sidecar", "mime_type": "application/x-ndjson"})  # above the sidecar maximum
     assert upload.is_valid({"kind": "sidecar", "mime_type": "application/x-ndjson", "size_bytes": 1000, "sha256": "0" * 64})
+
+
+def test_recording_can_be_discarded_only_through_a_final_state_and_models_are_never_unrevoked():
+    schemas = SPEC["components"]["schemas"]
+    assert "DISCARDED_BY_USER" in schemas["Recording"]["properties"]["state"]["enum"]
+    assert OPERATIONS[("POST", "/capture/recordings/{id}/discard")]["responses"]["409"]["x-error-codes"] == ["recording_not_discardable"]
+    assert set(SPEC["paths"]["/admin/capture/model-revocations"]) == {"get", "post"}
+    assert {op["x-permission"] for (_, path), op in OPERATIONS.items() if path.startswith("/admin/capture/model-")} == {"capture.model.manage"}

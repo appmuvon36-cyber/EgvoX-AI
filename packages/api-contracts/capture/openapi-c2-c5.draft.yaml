@@ -1462,6 +1462,9 @@ paths:
     post:
       operationId: createCaptureRecording
       summary: Create the server mirror; unique per device and client_recording_id
+      description: 'Grace period (FR-C-17, owner decision 2026-12-28): a recording whose started_at is before the end of the held reservation
+        and of the task is accepted until 24 hours after that end. A revoked task and a slot that is taken again stay refused. started_at
+        comes from the phone, so quality checks still apply.'
       tags:
       - contributor
       x-phase: C4
@@ -1882,6 +1885,88 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CompleteInput'
+  /capture/recordings/{id}/discard:
+    post:
+      operationId: discardCaptureRecording
+      summary: Give up a recording that the server has not received completely
+      description: Allowed from CREATED, UPLOADING and CHECKSUM_MISMATCH. From UPLOADED on the answer is 409 recording_not_discardable.
+        The state becomes DISCARDED_BY_USER, which is final. In the same transaction the server cancels open upload sessions, rejects
+        a file that already arrived (deleted under the rejected_media retention) and frees the slot. A late worker result changes nothing.
+        The reservation keeps its state and its end time, so a new recording still needs an ACTIVE reservation and an open task. Discarding
+        also works after the task or reservation has ended. Repeating the request returns the discarded recording, so no Idempotency-Key
+        is needed. The reason is kept in audit_events.
+      tags:
+      - contributor
+      x-phase: C5
+      x-requirements:
+      - FR-C-33
+      x-not-implemented: true
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recording'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: device_revoked, HTTP_ERROR'
+          x-error-codes:
+          - device_revoked
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Error codes: recording_not_discardable'
+          x-error-codes:
+          - recording_not_discardable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'Error codes: VALIDATION_ERROR'
+          x-error-codes:
+          - VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiscardInput'
   /admin/capture/processing:
     get:
       operationId: adminListCaptureProcessing
@@ -2110,6 +2195,597 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /admin/capture/model-files:
+    get:
+      operationId: adminListCaptureModelFiles
+      summary: List model files
+      tags:
+      - operations
+      x-phase: C6
+      x-requirements:
+      - FR-C-94
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminModelFilePage'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-permission: capture.model.manage
+      x-requires-recent-mfa: true
+    post:
+      operationId: adminCreateCaptureModelFile
+      summary: Register a model file and open its upload
+      description: 'Repeating the request returns the same file with a new upload contract, or upload null when the file is already
+        verified. model_file_conflict: the hash is registered with another size or format.'
+      tags:
+      - operations
+      x-phase: C6
+      x-requirements:
+      - FR-C-94
+      - FR-C-98
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminModelFile'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Error codes: model_file_conflict'
+          x-error-codes:
+          - model_file_conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'Error codes: VALIDATION_ERROR'
+          x-error-codes:
+          - VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelFileInput'
+      x-permission: capture.model.manage
+      x-requires-recent-mfa: true
+  /admin/capture/model-files/{sha256}/complete:
+    post:
+      operationId: adminCompleteCaptureModelFile
+      summary: Read the stored file and verify its hash and size
+      description: The server reads the whole object. On checksum_mismatch it deletes the object and the file stays pending. A verified
+        file returns unchanged.
+      tags:
+      - operations
+      x-phase: C6
+      x-requirements:
+      - FR-C-94
+      - FR-C-98
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Sha256'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminModelFile'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Error codes: upload_incomplete'
+          x-error-codes:
+          - upload_incomplete
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'Error codes: checksum_mismatch'
+          x-error-codes:
+          - checksum_mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-permission: capture.model.manage
+      x-requires-recent-mfa: true
+  /admin/capture/model-bundles:
+    get:
+      operationId: adminListCaptureModelBundles
+      summary: List model bundles
+      tags:
+      - operations
+      x-phase: C6
+      x-requirements:
+      - FR-C-94
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminModelBundlePage'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-permission: capture.model.manage
+      x-requires-recent-mfa: true
+    post:
+      operationId: adminCreateCaptureModelBundle
+      summary: Create a draft
+      description: The id is manifest.bundle_version_id. An id that exists is a VALIDATION_ERROR.
+      tags:
+      - operations
+      x-phase: C6
+      x-requirements:
+      - FR-C-94
+      - FR-C-98
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminModelBundle'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'Error codes: VALIDATION_ERROR'
+          x-error-codes:
+          - VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelBundleInput'
+      x-permission: capture.model.manage
+      x-requires-recent-mfa: true
+  /admin/capture/model-bundles/{id}:
+    put:
+      operationId: adminUpdateCaptureModelBundle
+      summary: Replace a draft
+      tags:
+      - operations
+      x-phase: C6
+      x-requirements:
+      - FR-C-94
+      - FR-C-98
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminModelBundle'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Error codes: model_bundle_immutable'
+          x-error-codes:
+          - model_bundle_immutable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'Error codes: VALIDATION_ERROR'
+          x-error-codes:
+          - VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelBundleInput'
+      x-permission: capture.model.manage
+      x-requires-recent-mfa: true
+  /admin/capture/model-bundles/{id}/publish:
+    post:
+      operationId: adminPublishCaptureModelBundle
+      summary: Validate, sign and freeze the manifest
+      description: 'model_bundle_invalid carries details.issues (path and rule). Rules besides the schema and the semantic codes: file_not_verified,
+        file_mismatch (size or format differs from the registered file), version_revoked, model_version_changed (a published model_version_id
+        must keep the same content) and provenance_missing. Publishing does not turn detection on: that needs a published profile with
+        an evaluation report (OD-C1).'
+      tags:
+      - operations
+      x-phase: C6
+      x-requirements:
+      - FR-C-94
+      - FR-C-98
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminModelBundle'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Error codes: model_bundle_immutable'
+          x-error-codes:
+          - model_bundle_immutable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'Error codes: model_bundle_invalid'
+          x-error-codes:
+          - model_bundle_invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 'Error codes: signing_unavailable, HTTP_ERROR'
+          x-error-codes:
+          - signing_unavailable
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-permission: capture.model.manage
+      x-requires-recent-mfa: true
+  /admin/capture/model-revocations:
+    get:
+      operationId: adminListCaptureModelRevocations
+      summary: List revocations with their reasons
+      tags:
+      - operations
+      x-phase: C6
+      x-requirements:
+      - FR-C-94
+      - FR-C-45
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminModelRevocationPage'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-permission: capture.model.manage
+      x-requires-recent-mfa: true
+    post:
+      operationId: adminRevokeCaptureModel
+      summary: Revoke a model bundle or a model version for good
+      description: version_id is a bundle_version_id or model_version_id of the registry, drafts included. It cannot be undone; publish
+        a new version instead. Repeating the request returns the first revocation.
+      tags:
+      - operations
+      x-phase: C6
+      x-requirements:
+      - FR-C-94
+      - FR-C-45
+      - FR-C-98
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminModelRevocation'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'Error codes: VALIDATION_ERROR'
+          x-error-codes:
+          - VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelRevocationInput'
+      x-permission: capture.model.manage
+      x-requires-recent-mfa: true
 components:
   securitySchemes:
     supabaseJwt:
@@ -2272,8 +2948,8 @@ components:
             details:
               type: object
               description: 'task_not_eligible: reasons (IneligibleReason list). rights_gate_incomplete: missing (RightsGate item names).
-                profile_specification_mismatch: fields (specification field keys). owner_decision_unset and profile_invalid: issues
-                (path and rule). feature_not_available: fields (detection until C6, guidance until C7).'
+                profile_specification_mismatch: fields (specification field keys). owner_decision_unset, profile_invalid and model_bundle_invalid:
+                issues (path and rule). feature_not_available: fields (detection until C6, guidance until C7).'
         request_id:
           anyOf:
           - type: string
@@ -3077,6 +3753,7 @@ components:
           - POLICY_BLOCKED
           - CHECKSUM_MISMATCH
           - PROCESSING_FAILED
+          - DISCARDED_BY_USER
         sha256_verified:
           type: boolean
           description: True when the video and the sidecar are both verified. The app may delete its local copies only then.
@@ -3088,7 +3765,7 @@ components:
             enum:
             - video
             - sidecar
-          description: Files that the server has not verified yet.
+          description: Files that the server has not verified yet. Empty once the recording has ended.
         media_file_id:
           anyOf:
           - $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
@@ -3234,6 +3911,18 @@ components:
           type: integer
           minimum: 1
           maximum: 5368709120
+    DiscardInput:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          enum:
+          - local_file_damaged
+          - not_wanted
+          description: 'local_file_damaged: the file on the phone fails its integrity check or is gone.'
     RevokeInput:
       type: object
       additionalProperties: false
@@ -3839,3 +4528,250 @@ components:
           items:
             $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
       description: The full list of revoked bundle_version_id and model_version_id values.
+    ModelFileInput:
+      type: object
+      additionalProperties: false
+      required:
+      - sha256
+      - size_bytes
+      - format
+      properties:
+        sha256:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/sha256
+        size_bytes:
+          type: integer
+          minimum: 1
+          maximum: 268435456
+        format:
+          type: string
+          enum:
+          - tflite
+          - task
+          - mlmodel
+          - mlpackage_aar
+    AdminModelFile:
+      type: object
+      additionalProperties: false
+      required:
+      - sha256
+      - size_bytes
+      - format
+      - status
+      - verified_at
+      - created_at
+      - upload
+      properties:
+        sha256:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/sha256
+        size_bytes:
+          type: integer
+          minimum: 1
+          maximum: 268435456
+        format:
+          type: string
+          enum:
+          - tflite
+          - task
+          - mlmodel
+          - mlpackage_aar
+        status:
+          type: string
+          enum:
+          - pending
+          - verified
+        verified_at:
+          anyOf:
+          - $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+          - type: 'null'
+        created_at:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+        upload:
+          anyOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - protocol
+            - endpoint
+            - headers
+            - metadata
+            - chunk_size
+            properties:
+              protocol:
+                const: tus
+              endpoint:
+                type: string
+                format: uri
+              headers:
+                type: object
+                additionalProperties:
+                  type: string
+              metadata:
+                type: object
+                additionalProperties:
+                  type: string
+              chunk_size:
+                const: 6291456
+            description: Same shape as public_upload_contract() in the media domain. metadata carries cacheControl "private, max-age=0".
+              Never log it.
+          - type: 'null'
+          description: Only in the answer to adminCreateCaptureModelFile while the file is pending. Never log it.
+    AdminModelFilePage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminModelFile'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+    ModelProvenance:
+      type: object
+      additionalProperties: false
+      required:
+      - model_version_id
+      - source
+      - license
+      - rights_reference
+      properties:
+        model_version_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        source:
+          type: string
+          minLength: 1
+          maxLength: 500
+        license:
+          type: string
+          minLength: 1
+          maxLength: 200
+        rights_reference:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Where the review of the weights and training-data rights is recorded.
+      description: Internal record. It is not part of the signed manifest and never reaches a phone.
+    ModelBundleInput:
+      type: object
+      additionalProperties: false
+      required:
+      - manifest
+      - provenance
+      properties:
+        manifest:
+          $ref: ../../json-schemas/capture/model-bundle-manifest.schema.json
+        provenance:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/ModelProvenance'
+          description: One entry per model_version_id, complete before publishing.
+    AdminModelBundle:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - status
+      - revoked_at
+      - sha256
+      - key_id
+      - manifest
+      - provenance
+      - published_at
+      properties:
+        id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+        revoked_at:
+          anyOf:
+          - $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+          - type: 'null'
+        sha256:
+          anyOf:
+          - $ref: ../../json-schemas/capture/common.schema.json#/$defs/sha256
+          - type: 'null'
+        key_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        manifest:
+          $ref: ../../json-schemas/capture/model-bundle-manifest.schema.json
+        provenance:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelProvenance'
+        published_at:
+          anyOf:
+          - $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+          - type: 'null'
+    AdminModelBundlePage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminModelBundle'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+    ModelRevocationInput:
+      type: object
+      additionalProperties: false
+      required:
+      - version_id
+      - reason
+      properties:
+        version_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    AdminModelRevocation:
+      type: object
+      additionalProperties: false
+      required:
+      - version_id
+      - kind
+      - reason
+      - revoked_at
+      properties:
+        version_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        kind:
+          type: string
+          enum:
+          - bundle
+          - model
+        reason:
+          type: string
+        revoked_at:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+    AdminModelRevocationPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminModelRevocation'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
