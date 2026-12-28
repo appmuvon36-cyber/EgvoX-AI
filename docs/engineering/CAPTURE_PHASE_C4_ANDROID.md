@@ -64,6 +64,7 @@ text, and English on a phone held sideways. One flow test goes from the task lis
 |---|---|
 | Recording on physical phones: heat, battery, long recordings, calls, headstrap | UNVERIFIED |
 | A bundle signed by the server | UNVERIFIED. The app contains the production key since d416a46; no real task has reached the recorder yet |
+| Phones that cannot deliver the screen and the video as two direct outputs | The app refuses to record, because CameraX would silently change the size of the video (`PhoneCamera.kt`). See `CAPTURE_PHASE_C7_ANDROID.md` §6 |
 | Thresholds for heat, storage and battery | From the signed profile; without them the signals of the system apply |
 
 ## 6. Owner decisions

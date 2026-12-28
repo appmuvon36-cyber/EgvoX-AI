@@ -70,9 +70,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [29, 36]
-        # Both for now: the simulated camera may not show its outputs the same picture.
-        camera: [emulated, virtualscene]
+        include:
+          # This camera draws another scene for every output, so the pictures of two outputs cannot be compared.
+          # The other one needs a minute to open on API 29 and then delivers no video.
+          - { api: 29, camera: emulated }
+          - { api: 36, camera: virtualscene }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -104,7 +106,7 @@ jobs:
           working-directory: apps/capture/android
           script: |
             adb logcat -c
-            ./ci-gradle.sh :app:connectedDebugAndroidTest || (adb logcat -d > logcat.txt; ./print-failures.sh; exit 1)
+            ./ci-gradle.sh :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.camera=${{ matrix.camera }} || (adb logcat -d > logcat.txt; ./print-failures.sh; exit 1)
             adb logcat -d -s egvox.light egvox.camera
       - name: Keep the phone log of a failed test
         if: failure()

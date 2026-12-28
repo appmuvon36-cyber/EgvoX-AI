@@ -28,8 +28,11 @@ Voice and picture checks run only when a signed profile switches them on. None d
 - **Heat, storage and a stopped recording** already have a message on the screen, so the catalog's sentence is only spoken.
 - **Leaving the app or taking a call** says nothing. Every other stop is announced.
 - **The voice is silent** when the media volume is at zero. It lowers other sound and does not stop it.
-- **Light is measured on small copies** (about 640 × 360) of the recorded frames. Thresholds have to be evaluated at that size.
-  They need a third picture stream beside the screen and the video. Most phones will refuse it and record without them (§6).
+- **Light is measured on small copies**, 640 pixels on the long side. Thresholds have to be evaluated at that size. The app draws
+  the picture for the screen itself and copies it on the way (`ScreenFeed.kt`), because CameraX refuses a third camera output beside
+  the screen and the video. The video keeps its own output and never passes through this. It only happens when a signed profile
+  switches a light check on.
+- **The copy shows what the video shows** because both outputs have the same shape. If a phone has no such output, there are no copies.
 - **Results that stop coming** never open a warning and suspend the prompt of an open one.
 
 ## 3. Also changed in C4
@@ -63,7 +66,8 @@ Local, 2026-12-28:
 | Whether speech or vibration can be heard in the audio track or seen in the motion data | UNVERIFIED. TalkBack speaking through the loudspeaker could be recorded too (OD-C6) |
 | TalkBack | UNVERIFIED on a device. Labels and live regions exist |
 | Catalog signed by the server | UNVERIFIED. The app contains the production key since d416a46, but nothing signed with it has been opened yet |
-| Light checks (too dark, too bright) | **Do not run yet on most phones.** CameraX refused the third stream on both emulators: "No supported surface combination". Its lists of guaranteed combinations have none with two private outputs and one YUV output at any hardware level. The rules are tested, the source of frames is not. A detector (C6) needs the same frames. To be solved before OD-C1 switches either on |
+| Light checks (too dark, too bright) | They run on the emulator (§8). UNVERIFIED on phones: heat, dropped frames, and the direction of the picture on phones whose camera sits differently |
+| Phones that cannot deliver two direct outputs | CameraX would lead both through one stream and turn the video's size. The app refuses that and says that the camera is unavailable. How many phones this concerns is not known |
 | Stability check | UNVERIFIED on a phone. It uses the gyroscope and needs no picture |
 | Rate of false prompts and warnings | Not measured. Needs the OD-C1 recordings |
 
@@ -77,7 +81,18 @@ Local, 2026-12-28:
 
 Run 52302492127 (b962ac3): build, unit tests, lint and release check passed. On API 29 and on API 36 the 7 earlier phone tests
 passed. The eighth, new test failed on both, because it expected a warning from the light checks (§6). The recording itself ran.
-The test now checks only that such a phone records normally; its run is pending.
+
+The light checks then got their pictures from the screen's output. Run 52325492107 (ede3c2f) compared a copy with the frame of the
+finished video that has the same time:
+
+| Emulator and its camera | Result |
+|---|---|
+| API 36, `virtualscene` (a room) | All tests passed. The likeness of copy and video is 0.994 (1 is equal). Upside down, mirrored, turned or cut differently it is at most 0.782 |
+| API 29 and 36, `emulated` | The comparison failed (0.474 and 0.768). The log shows two different scenes: this camera draws a new one for each output |
+| API 29, `virtualscene` | No recording test could run. The camera took about a minute to open and then delivered no video |
+
+So CI now uses `virtualscene` on API 36 and `emulated` on API 29. **The pictures are compared only on API 36.** On API 29 the test still
+checks the warning, the recording and that copy and frame have the same time. Its run with this setup: pending.
 
 ## 9. Next
 

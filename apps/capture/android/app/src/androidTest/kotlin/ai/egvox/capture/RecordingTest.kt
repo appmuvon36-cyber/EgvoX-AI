@@ -38,6 +38,7 @@ import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import java.io.File
 import java.util.UUID
@@ -302,7 +303,11 @@ class RecordingTest {
         Log.i("egvox.light", found)
         video.log("video")
         copy.log("copy ")
-        assertTrue(found, apartUs <= 40_000 && same > 0.9 && others.values.all { it < same })
+        assertTrue(found, apartUs <= 40_000)
+        // The emulator's simplest camera draws another scene for every output. Every other camera must pass this.
+        if (InstrumentationRegistry.getArguments().getString("camera") != "emulated") {
+            assertTrue(found, same > 0.9 && others.values.all { it < same })
+        }
     }
 
     @Test

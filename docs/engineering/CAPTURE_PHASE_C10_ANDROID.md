@@ -50,7 +50,8 @@ Local, 2026-12-28:
 | `:app:assembleRelease`, `check-release-apk.sh` | Passed |
 | Generated files `--check` (C10) | Passed |
 
-CI for this commit: pending when this was written.
+CI run 52325492107 (ede3c2f): build, unit tests, lint and release check passed. The emulator jobs do not test this phase; for their
+state see `CAPTURE_PHASE_C7_ANDROID.md` §8.
 
 ## 5. Security notes
 
