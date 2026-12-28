@@ -206,6 +206,10 @@ Aturan C5:
 - Berkas ponsel rusak **sebelum** server mencatat: `review_integrity_failed` dan `review_discard_action`. **Sesudah** server mencatat:
   lencana `upload_state_unsendable`, `upload_damaged_registered` dengan ID rekaman server, dan tombol ke Bantuan. Tidak ada
   "Rekam ulang", "Ulangi upload", atau "Buang", karena slotnya sudah terpakai.
+- Server mengakhiri rekaman tanpa memverifikasinya (`REJECTED`, `POLICY_BLOCKED`, atau `PROCESSING_FAILED` dengan
+  `sha256_verified` = false): lencana `upload_state_unsendable`, `upload_ended_body`, dan `review_discard_action` dengan konfirmasi
+  biasa. Ini satu-satunya keadaan setelah pencatatan yang membolehkan "Buang". Alasannya tidak disebut sebelum C10, dan kartu tidak
+  menjanjikan slot baru; layar task yang menunjukkan apakah task dapat diambil lagi.
 - Tab Produksi berisi `production_segment_upload` (antrean ponsel ini) dan `production_segment_status` (riwayat server).
 - Sampai C10, status server memakai `upload_state_uploaded` dan `upload_state_server_check` saja. Hasil QA tidak ditebak.
 

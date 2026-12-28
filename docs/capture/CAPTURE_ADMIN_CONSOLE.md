@@ -11,7 +11,7 @@ teks `t(en, id)`. Tanpa gradasi. Tabel boleh bergulir ke samping di dalam kartun
 
 | Bagian | Tempat |
 |---|---|
-| Task Capture, Profil rekam | Menu "Capture tasks & profiles" / "Task & Profil Capture" di `/ops` dan `/admin`, dengan dua tab: Task dan Profil |
+| Task Capture, Profil rekam | Menu "Capture tasks & profiles" / "Task & Profil Capture" di `/ops` dan `/admin`, dengan tab Task, Profil, dan sejak C5 Pemrosesan (§4a) |
 | Usia minimum | Formulir negara di `GlobalOperationsViews.tsx` |
 
 Bagian hanya tampil bila pengguna punya izin `capture.task.manage` atau `capture.profile.manage`. Server tetap memeriksa.
@@ -101,6 +101,12 @@ Terbitkan memakai konfirmasi: profil ditandatangani dan tidak dapat diubah lagi.
 Kolom angka opsional di formulir negara, 1 sampai 120. Kosong berarti belum diputuskan dan menahan rilis task. Jangan mengisi atau
 menyarankan angka. Kolom yang tidak disentuh tidak ikut dikirim; mengosongkan nilai yang sudah ada mengirim `null` dan memerlukan
 konfirmasi. Daftar negara menampilkan nilainya atau "belum diisi".
+
+## 4a. Pemrosesan (C5, FR-C-96)
+
+Tab ketiga di menu yang sama. Daftar terbuka pada status Gagal. Tiap baris memuat jenis pekerjaan, status, ID rekaman, jumlah
+percobaan, dan galat terakhir. "Antrekan lagi" hanya ada pada pekerjaan gagal dan meminta alasan yang masuk log audit. Teksnya ada di
+`apps/web/workspace/CaptureProcessingView.tsx`; layar jadinya (0c6ca4a) sudah ditinjau dan menjadi acuan.
 
 ## 5. Teks
 

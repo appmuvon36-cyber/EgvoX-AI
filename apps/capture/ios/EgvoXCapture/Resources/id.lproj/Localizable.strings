@@ -314,6 +314,7 @@
 "upload_state_unsent" = "Belum dikirim";
 "upload_state_unsendable" = "Tidak dapat dikirim";
 "upload_damaged_registered" = "Berkas video di ponsel ini rusak. Hubungi EgvoX tentang reservasi ini. Referensi: %1$@";
+"upload_ended_body" = "EgvoX tidak dapat menerima berkas ini, dan berkas tidak dapat dikirim ulang. Anda dapat membuangnya dari ponsel ini.";
 "upload_state_waiting" = "Menunggu";
 "upload_state_uploading" = "Mengunggah";
 "upload_state_paused" = "Dijeda";

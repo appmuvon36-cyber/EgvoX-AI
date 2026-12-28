@@ -315,6 +315,7 @@ enum CaptureStringKey: String, CaseIterable {
     case uploadStateUnsent = "upload_state_unsent"
     case uploadStateUnsendable = "upload_state_unsendable"
     case uploadDamagedRegistered = "upload_damaged_registered"
+    case uploadEndedBody = "upload_ended_body"
     case uploadStateWaiting = "upload_state_waiting"
     case uploadStateUploading = "upload_state_uploading"
     case uploadStatePaused = "upload_state_paused"

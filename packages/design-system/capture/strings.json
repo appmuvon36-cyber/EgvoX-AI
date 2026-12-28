@@ -317,6 +317,7 @@
     "upload_state_unsent": {"phase": "C5", "en": "Not sent yet", "id": "Belum dikirim"},
     "upload_state_unsendable": {"phase": "C5", "en": "Cannot be sent", "id": "Tidak dapat dikirim"},
     "upload_damaged_registered": {"phase": "C5", "en": "The video file on this phone is damaged. Contact EgvoX about this reservation. Reference: {reference}", "id": "Berkas video di ponsel ini rusak. Hubungi EgvoX tentang reservasi ini. Referensi: {reference}"},
+    "upload_ended_body": {"phase": "C5", "en": "EgvoX could not accept this file, and it cannot be sent again. You can discard it from this phone.", "id": "EgvoX tidak dapat menerima berkas ini, dan berkas tidak dapat dikirim ulang. Anda dapat membuangnya dari ponsel ini."},
     "upload_state_waiting": {"phase": "C5", "en": "Waiting", "id": "Menunggu"},
     "upload_state_uploading": {"phase": "C5", "en": "Uploading", "id": "Mengunggah"},
     "upload_state_paused": {"phase": "C5", "en": "Paused", "id": "Dijeda"},

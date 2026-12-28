@@ -314,6 +314,7 @@
 "upload_state_unsent" = "Not sent yet";
 "upload_state_unsendable" = "Cannot be sent";
 "upload_damaged_registered" = "The video file on this phone is damaged. Contact EgvoX about this reservation. Reference: %1$@";
+"upload_ended_body" = "EgvoX could not accept this file, and it cannot be sent again. You can discard it from this phone.";
 "upload_state_waiting" = "Waiting";
 "upload_state_uploading" = "Uploading";
 "upload_state_paused" = "Paused";
