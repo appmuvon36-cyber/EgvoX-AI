@@ -25,8 +25,9 @@ struct TestHash: ContentHash {
 
 let testRecordingCrypto = RecordingCrypto(cipher: testCipher) { TestHash() }
 
-func testRecord(fps: Int = 30, minMS: Int = 1000, maxMS: Int = 60_000) throws -> RecordingRecord {
+func testRecord(fps: Int = 30, minMS: Int = 1000, maxMS: Int = 60_000, maxBytes: Int = 1_900_000_000) throws -> RecordingRecord {
     try JSONDecoder().decode(RecordingRecord.self, from: JSONSerialization.data(withJSONObject: [
+        "maxVideoBytes": maxBytes,
         "id": "00000000-0000-4000-8000-000000000004", "taskID": UUID().uuidString, "taskTitle": "Test", "reservationID": UUID().uuidString,
         "deviceID": UUID().uuidString, "profileVersionID": "00000000-0000-4000-8000-000000000001", "specificationVersionID": UUID().uuidString,
         "bindingVersion": 1, "fps": fps, "minDurationMS": minMS, "maxDurationMS": maxMS, "orientation": "landscape", "timezoneOffsetMinutes": 420,
@@ -85,8 +86,8 @@ final class RecordingFileTests: XCTestCase {
 
     private var files: RecordingFiles { RecordingFiles(folder: folder, id: try! testRecord().id, crypto: testRecordingCrypto) }
 
-    private func writer(hasMotion: Bool = false) throws -> RecordingWriter {
-        try RecordingWriter(files: files, record: testRecord(), hasMotion: hasMotion, reserveBytes: 1000) { [unowned self] in
+    private func writer(hasMotion: Bool = false, maxBytes: Int = 1_900_000_000) throws -> RecordingWriter {
+        try RecordingWriter(files: files, record: testRecord(maxBytes: maxBytes), hasMotion: hasMotion, reserveBytes: 1000) { [unowned self] in
             (wall.addingTimeInterval(Double(now - 5_000_000_000) / 1e9), now)
         }
     }
@@ -98,6 +99,30 @@ final class RecordingFileTests: XCTestCase {
             now = max(now, frame.time + 20_000_000)
             try writer.add(frame)
         }
+    }
+
+    /// The limit counts the finished file with its index, across a pause, and nothing is added after it.
+    func testVideoEndsBeforeTheSizeLimit() throws {
+        let limit = 100_000
+        let writer = try writer(maxBytes: limit)
+        try add(0..<45, to: writer, from: now)
+        try writer.pause(.appBackgrounded)
+        now += 2_000_000_000
+        try writer.resume()
+        XCTAssertThrowsError(try add(45..<300, to: writer, from: now)) { XCTAssertEqual($0 as? RecordingWriter.Failure, .sizeReached) }
+        XCTAssertThrowsError(try add(300..<301, to: writer, from: now, size: 1), "Not even a small frame")
+        try writer.close()
+        let staged = try RecordingFinisher(files: files).finish()
+        let size = try video().count
+        XCTAssertEqual(staged.video.size, size)
+        XCTAssertLessThanOrEqual(size, limit)
+        XCTAssertGreaterThan(size, limit - 3000, "It does not end long before the limit")
+        XCTAssertEqual(try sidecarLines().filter { $0["type"] as? String == "frame" }.count, staged.frames)
+    }
+
+    func testLongestLengthForASize() {
+        XCTAssertEqual(VideoSizeLimit.longestMS(bytes: 50_000_000, bitRate: 10_000_000, fps: 30), 39_000)
+        XCTAssertEqual(VideoSizeLimit.longestMS(bytes: 1000, bitRate: 10_000_000, fps: 30), 0)
     }
 
     private func sidecarLines() throws -> [[String: Any]] {

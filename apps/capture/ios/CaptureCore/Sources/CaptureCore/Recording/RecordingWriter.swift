@@ -20,7 +20,11 @@ public struct EncodedFrame: Sendable {
 /// Writes a recording while it happens: video, sidecar, events and the journal that makes all of it recoverable. Frames are
 /// saved about once a second, always complete with their sidecar lines. Used from one queue.
 public final class RecordingWriter {
-    public enum Failure: Error, Equatable { case storageFull, frameOrder }
+    public enum Failure: Error, Equatable {
+        case storageFull, frameOrder
+        /// The finished video would be larger than the server accepts. This frame and all later ones are left out.
+        case sizeReached
+    }
 
     private struct Reading {
         let time: Int64
@@ -32,6 +36,7 @@ public final class RecordingWriter {
     private let hasMotion: Bool
     private let reserveBytes: Int
     private let frameDuration: Int64
+    private let maxBytes: Int
     private let files: RecordingFiles
     private let video: SealedFile
     private let sidecar: SealedLog
@@ -46,6 +51,8 @@ public final class RecordingWriter {
     private var continuesRun = false
     private var formats: [VideoFormat] = []
     private var frames = 0
+    private var groups = 0
+    private var isFull = false
     private var events = 0
     private var pausedAt: Int64?
 
@@ -69,6 +76,7 @@ public final class RecordingWriter {
         self.reserveBytes = reserveBytes
         profileID = record.profileVersionID
         recordingID = record.id
+        maxBytes = record.maxVideoBytes ?? VideoSizeLimit.standard
         frameDuration = Int64(1_000_000 / record.fps)
         do {
             try Data(count: reserveBytes).write(to: files.reserve)
@@ -83,6 +91,9 @@ public final class RecordingWriter {
     public static func reserveBytes(for record: RecordingRecord) -> Int { record.maxDurationMS / 1000 * record.fps * 16 + 1_048_576 }
 
     public func add(_ frame: EncodedFrame) throws {
+        // A later, smaller frame could fit, but it cannot be decoded without the ones before it.
+        isFull = isFull || finishedSize(with: frame) > maxBytes
+        guard !isFull else { throw Failure.sizeReached }
         if zero == nil { try begin(at: frame.time) }
         guard let zero, lastFrame.map({ frame.time > $0.time }) ?? true else { throw Failure.frameOrder }
 
@@ -105,6 +116,14 @@ public final class RecordingWriter {
         lastFrame = (frame.time, presentation)
         continuesRun = true
         if presentation + frameDuration - current.times[0] >= 1_000_000 { try flush() }
+    }
+
+    /// The size of the whole file, with its index, if the recording ended after this frame.
+    private func finishedSize(with frame: EncodedFrame) -> Int {
+        let isNewFormat = formats.last != frame.format
+        let open = (group == nil ? 0 : 1) + (group == nil || isNewFormat ? 1 : 0)
+        let media = video.size + groupData.count + open * MP4.boxHeader + frame.data.count
+        return media + MP4.indexLimit(frames: frames + 1, groups: groups + open, formats: formats + (isNewFormat ? [frame.format] : []))
     }
 
     public func lost(_ reason: FrameLoss, at time: Int64) {
@@ -205,6 +224,7 @@ public final class RecordingWriter {
             throw Self.failure(error)
         }
         bytes = video.size
+        if group != nil { groups += 1 }
         lines = ""
         group = nil
         groupData = Data()

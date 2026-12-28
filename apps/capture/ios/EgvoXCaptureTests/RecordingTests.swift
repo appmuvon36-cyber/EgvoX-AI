@@ -21,11 +21,11 @@ final class RecordingTests: XCTestCase {
 
     private var library: RecordingLibrary { RecordingLibrary(support: directory, account: "account-1", keychain: keychain) }
 
-    private func newRecord() throws -> RecordingRecord {
+    private func newRecord(maxBytes: Int = 1_900_000_000) throws -> RecordingRecord {
         var record = try JSONDecoder().decode(RecordingRecord.self, from: JSONSerialization.data(withJSONObject: [
             "id": UUID().uuidString, "taskID": UUID().uuidString, "taskTitle": "Private title", "reservationID": UUID().uuidString,
             "deviceID": UUID().uuidString, "profileVersionID": UUID().uuidString, "specificationVersionID": UUID().uuidString, "bindingVersion": 1,
-            "fps": 30, "minDurationMS": 1000, "maxDurationMS": 60_000, "orientation": "landscape", "timezoneOffsetMinutes": 420,
+            "fps": 30, "maxVideoBytes": maxBytes, "minDurationMS": 1000, "maxDurationMS": 60_000, "orientation": "landscape", "timezoneOffsetMinutes": 420,
             "mediaKey": RecordingCrypto.newKey().base64EncodedString(), "state": "CREATED",
         ] as [String: Any]))
         try record.become(.preflightPassed)
@@ -99,6 +99,21 @@ final class RecordingTests: XCTestCase {
         }
         let account = try XCTUnwrap(FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil).first)
         XCTAssertEqual(try account.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+    }
+
+    func testRecordingEndsAtTheSizeLimit() async throws {
+        let library = library
+        var record = try newRecord(maxBytes: 100_000)
+        try await library.save(record)
+        let (engine, source) = try await self.record(record, in: library, seconds: 0)
+        try record.become(.recording)
+        for await update in engine.updates { if update == .reachedSize { break } }
+        try await engine.finish()
+        source.stop()
+        let finished = try await library.finish(record)
+        let staged = try XCTUnwrap(finished?.staged)
+        XCTAssertLessThanOrEqual(staged.video.size, 100_000)
+        XCTAssertGreaterThan(staged.frames, 0)
     }
 
     func testRecordingSurvivesTheEndOfTheAppAndOtherAccounts() async throws {

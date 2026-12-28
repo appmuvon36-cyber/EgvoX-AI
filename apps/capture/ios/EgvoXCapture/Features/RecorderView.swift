@@ -7,6 +7,7 @@ import SwiftUI
 struct RecorderView: View {
     let flow: TaskFlow
     let onSent: () -> Void
+    let onChooseTask: () -> Void
     @State private var recorder: Recorder?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(AppModel.self) private var model
@@ -16,7 +17,7 @@ struct RecorderView: View {
         ZStack {
             if let recorder {
                 switch recorder.stage {
-                case .preparing: PreflightView(flow: flow, recorder: recorder)
+                case .preparing: PreflightView(flow: flow, onChooseTask: onChooseTask, recorder: recorder)
                 case .countdown(let end): CountdownView(recorder: recorder, end: end)
                 case .recording: RecordingView(recorder: recorder)
                 case .paused(let reason): PausedView(recorder: recorder, reason: reason)
@@ -161,7 +162,7 @@ struct RecordingView: View {
             .contentShape(.accessibility, Rectangle().inset(by: -Space.lg))
             if !isLarge { Spacer(minLength: 0) }
             Text(recorder.durationMS >= recorder.profile.minDurationMS ? text(.recordMinimumReached)
-                : text(.recordTarget, text.clock(recorder.profile.minDurationMS), text.clock(recorder.profile.maxDurationMS)))
+                : text(.recordTarget, text.clock(recorder.profile.minDurationMS), text.clock(recorder.maxDurationMS)))
                 .textStyle(.label)
                 .foregroundStyle(Colors.barTextSecondary)
         }

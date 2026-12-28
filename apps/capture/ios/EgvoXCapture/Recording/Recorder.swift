@@ -46,7 +46,13 @@ final class Recorder {
     /// The task or its instructions ended before the recording could start.
     private(set) var isExpired = false
 
+    /// How long a video can be on this phone before it is too large for the server. Nil when the encoder names no bit rate.
+    private(set) var longestMS: Int?
+
     var profile: CaptureProfile { bundle.profile }
+    var maxDurationMS: Int { min(profile.maxDurationMS, longestMS ?? .max) }
+    /// Even the shortest video that the task takes would be too large.
+    var isTooLarge: Bool { maxDurationMS < profile.minDurationMS }
     /// Nil when this task does not let the phone speak.
     var isVoiceOn: Bool? { prompts?.voice == true ? VoiceSettings.isOn : nil }
     var previewSession: AVCaptureSession? { source?.session }
@@ -130,6 +136,17 @@ final class Recorder {
         }
         isCameraMissing = source == nil
         source?.start { [current] event in current.handle(event) }
+        if let source { estimateLength(source) }
+    }
+
+    private func estimateLength(_ source: any FrameSource) {
+        guard let codec = profile.codecs.first else { return }
+        Task { [weak self, bundle] in
+            let bitRate: Int? = await withCheckedContinuation { answer in
+                source.queue.async { answer.resume(returning: (source.compression(for: codec)[AVVideoAverageBitRateKey] as? NSNumber)?.intValue) }
+            }
+            self?.longestMS = bitRate.map { VideoSizeLimit.longestMS(bytes: bundle.maxVideoBytes, bitRate: $0, fps: bundle.profile.fps) }
+        }
     }
 
     /// Leaves the recorder. A recording in progress is saved first.
@@ -155,7 +172,7 @@ final class Recorder {
         discardTest()
         test = .running
         let trial = RecordingRecord(task: task, reservation: reservation, profile: profile, specificationVersionID: bundle.specificationVersionID,
-                                    mediaKey: RecordingCrypto.newKey())
+                                    maxVideoBytes: bundle.maxVideoBytes, mediaKey: RecordingCrypto.newKey())
         let folder = FileManager.default.temporaryDirectory.appending(path: RecordingLibrary.testPrefix + trial.id.uuidString, directoryHint: .isDirectory)
         let files = RecordingFiles(folder: folder, record: trial, crypto: RecordingCrypto(key: trial.mediaKey))
         testFolder = folder
@@ -205,7 +222,7 @@ final class Recorder {
         // Nothing is downloaded while the camera records.
         modelPreparation?.cancel()
         var record = RecordingRecord(task: task, reservation: reservation, profile: profile, specificationVersionID: bundle.specificationVersionID,
-                                     mediaKey: RecordingCrypto.newKey(), guidance: terms, prompts: prompts)
+                                     maxVideoBytes: bundle.maxVideoBytes, mediaKey: RecordingCrypto.newKey(), guidance: terms, prompts: prompts)
         do {
             try record.become(.preflightPassed)
             try await library.save(record)
@@ -290,6 +307,9 @@ final class Recorder {
                     stage = .paused(reason)
                     await become(.pausedInterrupted)
                 case .reachedMaximum: await stop()
+                case .reachedSize:
+                    record?.endedBySize = true
+                    await stop()
                 case .failed:
                     if stage == .recording || isPaused {
                         await become(.recordingFailed)
@@ -405,7 +425,7 @@ final class Recorder {
         let preflight = Preflight(profile: profile, conditions: conditions)
         if profile.maxThermalState == nil ? conditions.thermal == .serious : preflight.states[.temperature] == .blocked { return .temperature }
         let secondsLeft = bytes > 0 && durationMS >= 5000 ? Int(conditions.freeStorageBytes) / max(1, bytes / (durationMS / 1000)) : nil
-        if preflight.states[.storage] == .blocked || secondsLeft.map({ $0 < (profile.maxDurationMS - durationMS) / 1000 }) == true { return .storage(secondsLeft: secondsLeft) }
+        if preflight.states[.storage] == .blocked || secondsLeft.map({ $0 < (maxDurationMS - durationMS) / 1000 }) == true { return .storage(secondsLeft: secondsLeft) }
         if profile.minBatteryPercent == nil ? ProcessInfo.processInfo.isLowPowerModeEnabled : preflight.states[.battery] == .blocked { return .battery }
         return nil
     }

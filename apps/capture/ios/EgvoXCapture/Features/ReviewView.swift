@@ -24,6 +24,7 @@ struct ReviewView: View {
         ActionScreen(title: .reviewTitle, onBack: onClose) {
             Text(recording.taskTitle).textStyle(.title).foregroundStyle(palette.textPrimary).accessibilityAddTraits(.isHeader)
             if let staged = recording.staged {
+                if recording.endedBySize == true { Notice(kind: .information, title: nil, message: text(.reviewEndedSize, text.length(staged.durationMS))) }
                 SealedPlayer(key: recording.id, format: staged.format, durationMS: staged.durationMS, marks: staged.interruptionMarks.map(\.position)) { try await files(recording) }
                 HStack(spacing: Space.sm) {
                     Icon(.success)
@@ -52,6 +53,12 @@ struct ReviewView: View {
             }
             if onRetake != nil { Button(text(.reviewRetake)) { removal = .retake }.buttonStyle(.secondary).disabled(isBusy) }
             Button(text(.reviewDiscardAction)) { removal = .discard }.buttonStyle(.danger).disabled(isBusy)
+        }
+        .task {
+            // Just recorded: said after the screen change, which would cut it off.
+            guard onRetake != nil, self.recording.endedBySize == true, let staged = self.recording.staged else { return }
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { AccessibilityNotification.Announcement(text(.reviewEndedSize, text.length(staged.durationMS))).post() }
         }
         .alert(text(.reviewDiscardTitle), isPresented: Binding { removal != nil } set: { if !$0 { removal = nil } }, presenting: removal) { removal in
             Button(text(.reviewDiscardAction), role: .destructive) {

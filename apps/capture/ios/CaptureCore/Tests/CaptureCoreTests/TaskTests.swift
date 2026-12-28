@@ -389,6 +389,19 @@ final class TaskTests: XCTestCase {
         XCTAssertEqual(try open(tampered), .signature(.typeMismatch))
     }
 
+    func testBundleNamesTheLargestVideo() throws {
+        func limit(_ value: Any?) throws -> Int {
+            var object = try Self.bundle()
+            object["max_video_bytes"] = value
+            let response = try JSONDecoder().decode(TaskBundleResponse.self, from: JSONSerialization.data(withJSONObject: object))
+            let task = try Fixture.task(Fixture.detail(reservation: Fixture.reservation()))
+            return try TaskBundle(response, verifier: Self.verifier, task: task, reservation: XCTUnwrap(task.summary.reservation), now: referenceDate).maxVideoBytes
+        }
+        XCTAssertEqual(try limit(nil), 1_900_000_000)
+        XCTAssertEqual(try limit(50_000_000), 50_000_000)
+        XCTAssertEqual(try limit(5_000_000_000), 1_900_000_000)
+    }
+
     func testBundleWorksOfflineUntilItExpires() async throws {
         let cache = MemoryCache()
         let task = try Fixture.task(Fixture.detail(reservation: Fixture.reservation()))

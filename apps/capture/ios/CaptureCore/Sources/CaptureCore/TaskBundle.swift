@@ -15,6 +15,8 @@ public struct TaskBundleResponse: Codable, Equatable, Sendable {
     let sop: Document?
     /// Signed model bundles, at most one.
     let models: [[String: String]]
+    /// Not signed: it says what the server takes, and can only make recordings shorter.
+    let max_video_bytes: Int?
 }
 
 #if canImport(CryptoKit)
@@ -41,6 +43,8 @@ public struct TaskBundle: Equatable, Sendable {
     public let specificationVersionID: UUID
     public let bindingVersion: Int
     public let expiresAt: Date
+    /// The largest video that the server accepts, container included.
+    public let maxVideoBytes: Int
 
     public init(_ response: TaskBundleResponse, verifier: SignedArtifactVerifier, task: CaptureTask, reservation: Reservation,
                 now: Date) throws(Failure) {
@@ -83,6 +87,7 @@ public struct TaskBundle: Equatable, Sendable {
         } catch let failure as Failure { throw failure } catch { throw .invalidDocument }
 
         self.profile = profile
+        maxVideoBytes = min(max(1, response.max_video_bytes ?? VideoSizeLimit.standard), VideoSizeLimit.standard)
         self.catalog = catalog
         models = profile.detection.flatMap { rules in
             guard let envelope = response.models.first, response.models.count == 1, modelReferences.count == 1,

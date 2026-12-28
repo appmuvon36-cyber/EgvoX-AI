@@ -122,7 +122,7 @@ struct TaskFlowView: View {
                 case .phoneCheck: PhoneCheckView(flow: flow, onChooseTask: onChooseTask)
                 case .mounting: HeadstrapView(flow: flow)
                 case .permissions: PermissionsView(flow: flow)
-                case .preflight: RecorderView(flow: flow, onSent: onSent)
+                case .preflight: RecorderView(flow: flow, onSent: onSent, onChooseTask: onChooseTask)
                 }
             } else {
                 ActionScreen(title: .taskDetailTitle, onBack: onClose) {

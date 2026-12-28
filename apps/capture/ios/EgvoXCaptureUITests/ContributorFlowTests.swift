@@ -207,6 +207,28 @@ final class ContributorFlowTests: XCTestCase {
         see("Record a 5-second test")
     }
 
+    /// The drawn frames are encoded at 1 Mbit/s, and the task takes 1 to 2 minutes.
+    func testVideoSizeLimitIsSaidBeforeRecording() throws {
+        server.reply("GET /api/v1/capture/tasks", 200, TaskFixture.list(reservation: "HELD"))
+        server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(reservation: "HELD", accepted: true))
+        server.reply(TaskFixture.bundleRoute, 200, TaskFixture.bundle(maxVideoBytes: 5_000_000))
+        signIn()
+        see("Under review")
+        openRecorder()
+        see("This phone cannot record this task right now.")
+        XCTAssertFalse(app.buttons["Start recording"].isEnabled)
+        capture("81-too-large")
+        app.buttons["Back"].tap()
+        server.reply(TaskFixture.bundleRoute, 200, TaskFixture.bundle(maxVideoBytes: 9_000_000))
+        tap("Prepare recording")
+        see("This phone can record this task.")
+        tap("Continue")
+        see("can be up to 1 minute, 11 seconds")
+        capture("82-shorter-maximum")
+        let blocked = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'This phone cannot record this task right now.'"))
+        XCTAssertEqual(blocked.count, 0)
+    }
+
     func testRecordInterruptReviewAndRecover() throws {
         server.reply("GET /api/v1/capture/tasks", 200, TaskFixture.list(reservation: "HELD"))
         server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(reservation: "HELD", accepted: true))
