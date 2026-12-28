@@ -185,7 +185,12 @@ final class ContributorFlowTests: XCTestCase {
         tap("Prepare recording")
         see("This phone can record this task.")
         tap("Continue")
-        if app.buttons["Skip tutorial"].waitForExistence(timeout: 5) { tap("Skip tutorial") }
+        let skip = app.buttons["Skip tutorial"]
+        if skip.waitForExistence(timeout: 5) {
+            skip.tap()
+            // A tap while the screen is still arriving can be lost.
+            if !skip.waitForNonExistence(timeout: 3) { skip.tap() }
+        }
         if app.buttons["Record a 5-second test"].waitForExistence(timeout: 3) { return }
         tap("Allow camera")
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.matching(NSPredicate(format: "label IN {'Allow', 'OK'}")).firstMatch
