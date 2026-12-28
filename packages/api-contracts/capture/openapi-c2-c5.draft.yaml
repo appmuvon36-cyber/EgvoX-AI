@@ -3467,6 +3467,249 @@ paths:
                 $ref: '#/components/schemas/Error'
       description: Only acceptance records of batches with at least one Capture recording.
       x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirements.
+  /capture/phone-models:
+    get:
+      operationId: listCapturePhoneModels
+      summary: Recommended phones for both platforms
+      tags:
+      - contributor
+      x-phase: C2
+      x-requirements:
+      - FR-C-07
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhoneModelList'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: device_revoked, HTTP_ERROR'
+          x-error-codes:
+          - device_revoked
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirements.
+      x-not-implemented: true
+      description: Active entries with recommendation recommended, ordered by platform, brand and name.
+  /admin/capture/phone-models:
+    get:
+      operationId: adminListCapturePhoneModels
+      summary: Phones of every status
+      tags:
+      - operations
+      x-phase: C2
+      x-requirements:
+      - FR-C-07
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPhoneModelPage'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-permission: capture.device.manage
+      x-requires-recent-mfa: true
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+      x-not-implemented: true
+    post:
+      operationId: adminCreateCapturePhoneModel
+      summary: Add a phone
+      tags:
+      - operations
+      x-phase: C2
+      x-requirements:
+      - FR-C-07
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPhoneModel'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'Error codes: VALIDATION_ERROR'
+          x-error-codes:
+          - VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Error codes: phone_model_taken'
+          x-error-codes:
+          - phone_model_taken
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneModelInput'
+      x-permission: capture.device.manage
+      x-requires-recent-mfa: true
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+      x-not-implemented: true
+      description: 'phone_model_taken: an identifier already belongs to another active entry; error.details.identifiers lists them.
+        recommended without source_url is a VALIDATION_ERROR.'
+  /admin/capture/phone-models/{id}:
+    put:
+      operationId: adminUpdateCapturePhoneModel
+      summary: Change a phone
+      tags:
+      - operations
+      x-phase: C2
+      x-requirements:
+      - FR-C-07
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPhoneModel'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Error codes: phone_model_taken'
+          x-error-codes:
+          - phone_model_taken
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'Error codes: VALIDATION_ERROR'
+          x-error-codes:
+          - VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneModelInput'
+      x-permission: capture.device.manage
+      x-requires-recent-mfa: true
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+      x-not-implemented: true
+      description: 'phone_model_taken: an identifier already belongs to another active entry; error.details.identifiers lists them.
+        The platform cannot change.'
 components:
   securitySchemes:
     supabaseJwt:
@@ -3631,7 +3874,7 @@ components:
               description: 'task_not_eligible: reasons (IneligibleReason list). rights_gate_incomplete: missing (RightsGate item names).
                 profile_specification_mismatch: fields (specification field keys). owner_decision_unset, profile_invalid, model_bundle_invalid,
                 prompt_catalog_invalid and qa_policy_invalid: issues (path and rule). feature_not_available: fields (detection until
-                OD-C1, voice guidance until OD-C6).'
+                OD-C1, voice guidance until OD-C6). phone_model_taken: identifiers.'
         request_id:
           anyOf:
           - type: string
@@ -3670,6 +3913,8 @@ components:
           type: string
           minLength: 1
           maxLength: 120
+          description: 'The raw identifier of the phone, never a name made up by the app. Android: Build.MANUFACTURER, a space and Build.MODEL.
+            iOS: the machine value of uname, for example iPhone16,1.'
         os_version:
           type: string
           minLength: 1
@@ -3773,6 +4018,12 @@ components:
           anyOf:
           - $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
           - type: 'null'
+        phone_model:
+          anyOf:
+          - $ref: '#/components/schemas/PhoneModel'
+          - type: 'null'
+          description: 'The active entry of the phone list for this model, looked up at every answer. Null: not on the list, which refuses
+            nothing. Left out by a server that does not have the list yet.'
     AdminDevice:
       type: object
       additionalProperties: false
@@ -3831,6 +4082,12 @@ components:
           type:
           - string
           - 'null'
+        phone_model:
+          anyOf:
+          - $ref: '#/components/schemas/PhoneModel'
+          - type: 'null'
+          description: 'The active entry of the phone list for this model, looked up at every answer. Null: not on the list, which refuses
+            nothing. Left out by a server that does not have the list yet.'
     Integrity:
       type: object
       additionalProperties: false
@@ -6126,6 +6383,229 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CaptureEarning'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+    PhoneModel:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - platform
+      - brand
+      - name
+      - recommendation
+      - camera_note
+      - verification
+      properties:
+        id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        platform:
+          type: string
+          enum:
+          - android
+          - ios
+        brand:
+          type: string
+          minLength: 1
+          maxLength: 60
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: The name that people know, for example the one on the box.
+        recommendation:
+          type: string
+          enum:
+          - recommended
+          - known
+          description: 'known: the phone is recognised by name, nothing more.'
+        camera_note:
+          anyOf:
+          - $ref: '#/components/schemas/LocalizedText'
+          - type: 'null'
+          description: Why the camera suits Capture, from the maker's specification or our own test.
+        verification:
+          type: string
+          enum:
+          - maker_specification
+          - team_tested
+          description: team_tested only when staff recorded a test report. The app must not call another phone tested.
+      description: 'An entry of the phone list, kept on the server so that phones are added without an app release. It is advice: the
+        list never decides who may record. The camera modes that the phone reports are checked against the Capture Profile, as before.'
+    PhoneModelList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/PhoneModel'
+    PhoneModelInput:
+      type: object
+      additionalProperties: false
+      required:
+      - platform
+      - brand
+      - name
+      - recommendation
+      - camera_note
+      - identifiers
+      - source_url
+      - test_report
+      - status
+      properties:
+        platform:
+          type: string
+          enum:
+          - android
+          - ios
+        brand:
+          type: string
+          minLength: 1
+          maxLength: 60
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: The name that people know, for example the one on the box.
+        recommendation:
+          type: string
+          enum:
+          - recommended
+          - known
+          description: 'known: the phone is recognised by name, nothing more.'
+        camera_note:
+          anyOf:
+          - $ref: '#/components/schemas/LocalizedText'
+          - type: 'null'
+          description: Why the camera suits Capture, from the maker's specification or our own test.
+        identifiers:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 2
+            maxLength: 120
+          description: The values of DeviceInput.model that mean this phone, one per regional variant. Compared whole, without case
+            and outer spaces. An active entry shares none with another active entry of the platform.
+        source_url:
+          anyOf:
+          - type: string
+            minLength: 12
+            maxLength: 500
+            pattern: ^https://
+          - type: 'null'
+          description: Where the specification was read. Needed for recommended.
+        test_report:
+          anyOf:
+          - type: string
+            minLength: 3
+            maxLength: 200
+          - type: 'null'
+          description: 'Reference of our own test on a physical phone. Null: not tested.'
+        status:
+          type: string
+          enum:
+          - draft
+          - active
+          - retired
+          description: Only active entries reach the app. Entries are never deleted.
+    AdminPhoneModel:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - platform
+      - brand
+      - name
+      - recommendation
+      - camera_note
+      - identifiers
+      - source_url
+      - test_report
+      - status
+      - updated_at
+      properties:
+        id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        platform:
+          type: string
+          enum:
+          - android
+          - ios
+        brand:
+          type: string
+          minLength: 1
+          maxLength: 60
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: The name that people know, for example the one on the box.
+        recommendation:
+          type: string
+          enum:
+          - recommended
+          - known
+          description: 'known: the phone is recognised by name, nothing more.'
+        camera_note:
+          anyOf:
+          - $ref: '#/components/schemas/LocalizedText'
+          - type: 'null'
+          description: Why the camera suits Capture, from the maker's specification or our own test.
+        identifiers:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 2
+            maxLength: 120
+          description: The values of DeviceInput.model that mean this phone, one per regional variant. Compared whole, without case
+            and outer spaces. An active entry shares none with another active entry of the platform.
+        source_url:
+          anyOf:
+          - type: string
+            minLength: 12
+            maxLength: 500
+            pattern: ^https://
+          - type: 'null'
+          description: Where the specification was read. Needed for recommended.
+        test_report:
+          anyOf:
+          - type: string
+            minLength: 3
+            maxLength: 200
+          - type: 'null'
+          description: 'Reference of our own test on a physical phone. Null: not tested.'
+        status:
+          type: string
+          enum:
+          - draft
+          - active
+          - retired
+          description: Only active entries reach the app. Entries are never deleted.
+        updated_at:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+    AdminPhoneModelPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminPhoneModel'
         next_cursor:
           anyOf:
           - type: string

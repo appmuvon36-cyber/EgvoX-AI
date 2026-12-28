@@ -132,3 +132,10 @@ def test_earnings_are_read_only_and_integers():
     schemas = SPEC["components"]["schemas"]
     entry, balance = schemas["CaptureEarning"]["properties"], schemas["CaptureEarningsSummary"]["properties"]["balances"]["items"]["properties"]
     assert all(p["type"] == "integer" for props in (entry, balance) for name, p in props.items() if name.endswith("_minor"))
+
+
+def test_the_phone_list_is_advice_and_never_claims_an_untested_phone():
+    schemas = SPEC["components"]["schemas"]
+    assert {"recommendation", "verification"} <= set(schemas["PhoneModel"]["required"]) and "identifiers" not in schemas["PhoneModel"]["properties"]
+    assert not any("phone" in reason for reason in schemas["IneligibleReason"]["enum"])
+    assert "phone_model" not in schemas["Device"]["required"]  # until the server has the list

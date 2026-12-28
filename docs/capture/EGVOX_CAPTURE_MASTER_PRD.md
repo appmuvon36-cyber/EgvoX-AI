@@ -210,6 +210,7 @@ Notasi: **FR-C-xx**. Prioritas: P0 (wajib v1), P1 (wajib sebelum skala), P2 (set
 | FR-C-04 | Pengguna dan Super Admin dapat mencabut perangkat. Sesi perangkat yang dicabut ditolak server | P0 |
 | FR-C-05 | Re-autentikasi biometrik opsional untuk aksi sensitif (penarikan, ubah rekening payout) | P1 |
 | FR-C-06 | Status verifikasi identitas dan pedoman dokumen per negara (memakai ulang Phase 02) | P0 |
+| FR-C-07 | Aplikasi mengenali model ponsel dan menampilkan daftar ponsel Android dan iPhone yang disarankan. Daftar dikelola staf di server, sehingga ponsel dapat ditambah tanpa rilis aplikasi. Daftar ini saran: ponsel di luar daftar tetap boleh merekam bila kameranya memenuhi profil, sampai owner memutuskan lain. "Teruji" hanya untuk ponsel yang punya laporan uji (permintaan owner 2026-12-28) | P1 |
 
 ### 5.2 Task, profil, kelayakan
 
