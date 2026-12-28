@@ -212,7 +212,7 @@ private struct FormHeader: View {
     }
 }
 
-private struct LabelledField<Content: View>: View {
+struct LabelledField<Content: View>: View {
     let label: String
     @ViewBuilder let content: Content
     @Environment(\.palette) private var palette

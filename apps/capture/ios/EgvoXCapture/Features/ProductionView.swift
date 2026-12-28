@@ -3,10 +3,11 @@ import SwiftUI
 
 /// What this phone still has to send, and what the server has received.
 struct ProductionView: View {
-    private enum Segment: CaseIterable { case upload, status }
+    enum Segment: CaseIterable { case upload, status }
 
+    @Binding var segment: Segment
     let onReview: (RecordingRecord) -> Void
-    @State private var segment = Segment.upload
+    let onStatus: (ServerRecording) -> Void
     @Environment(AppModel.self) private var model
     @Environment(LanguageSettings.self) private var text
 
@@ -20,7 +21,7 @@ struct ProductionView: View {
                 if let uploads = model.uploads {
                     switch segment {
                     case .upload: queue(uploads)
-                    case .status: HistoryList(uploads: uploads)
+                    case .status: HistoryList(uploads: uploads, onOpen: onStatus)
                     }
                 }
             }
@@ -50,15 +51,18 @@ private struct NothingRecorded: View {
     }
 }
 
-/// Results of the review come with C10. Until then only the arrival is stated.
+/// What the server has received, and how far the review is.
 private struct HistoryList: View {
     let uploads: UploadQueue
+    let onOpen: (ServerRecording) -> Void
     @Environment(LanguageSettings.self) private var text
-    @Environment(\.palette) private var palette
 
     var body: some View {
-        // What has not arrived yet belongs to the queue of the phone that sends it.
-        let arrived = uploads.history?.filter { $0.isVerified || $0.state == "UPLOADED" }
+        // What waits for the contributor comes first. The rest stays newest first.
+        let arrived = uploads.history.map { history in
+            let shown = history.filter(\.hasArrived)
+            return shown.filter(\.canSubmit) + shown.filter { !$0.canSubmit }
+        }
         Group {
             if let error = uploads.historyError {
                 ErrorNotice(message: ErrorMessage(error))
@@ -66,18 +70,85 @@ private struct HistoryList: View {
             }
             if let arrived {
                 if arrived.isEmpty { NothingRecorded() }
-                ForEach(arrived) { recording in
-                    Card {
-                        Text(text.dateTime(recording.createdAt)).textStyle(.bodyStrong).foregroundStyle(palette.textPrimary)
-                        if recording.isVerified {
-                            StatusBadge(icon: .success, label: .uploadStateUploaded, color: palette.successText)
-                        } else { StatusBadge(icon: .pending, label: .uploadStateServerCheck, color: palette.infoText) }
-                    }
-                }
+                ForEach(arrived) { recording in ServerRecordingCard(recording: recording) { onOpen(recording) } }
             } else if uploads.historyError == nil { ProgressLabel(key: .statusLoading) }
         }
         .task { await uploads.refreshHistory() }
     }
+}
+
+/// At most three, and nothing at all before the first decision.
+struct LatestDecisions: View {
+    let onOpen: (ServerRecording) -> Void
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let decided = (model.uploads?.history ?? []).filter(\.isDecided).sorted { $0.updatedAt > $1.updatedAt }.prefix(3)
+        if !decided.isEmpty {
+            SectionTitle(.homeLatestQa).frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(decided) { recording in ServerRecordingCard(recording: recording) { onOpen(recording) } }
+        }
+    }
+}
+
+/// A recording on the server. The whole card opens its status.
+private struct ServerRecordingCard: View {
+    let recording: ServerRecording
+    let onOpen: () -> Void
+
+    var body: some View {
+        Button(action: onOpen) {
+            Card {
+                RecordingName(task: recording.taskTitle, date: recording.createdAt)
+                ServerStateBadge(state: recording.state, canSubmit: recording.canSubmit)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// The task when the server names it, and when it was recorded.
+struct RecordingName: View {
+    let task: String?
+    let date: Date
+    @Environment(LanguageSettings.self) private var text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text(verbatim: task ?? text.dateTime(date)).textStyle(.bodyStrong).foregroundStyle(palette.textPrimary).multilineTextAlignment(.leading)
+            if task != nil { Text(text.dateTime(date)).textStyle(.bodySmall).foregroundStyle(palette.textSecondary) }
+        }
+    }
+}
+
+/// CAPTURE_SCREEN_STATES.md §5. A state that this app does not know is work in progress, not an error.
+struct ServerStateBadge: View {
+    let state: String
+    let canSubmit: Bool
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        if canSubmit { StatusBadge(icon: .upload, label: .productionSubmitTitle, color: palette.warningText) } else {
+            switch state {
+            case "UPLOADED": waiting(.uploadStateServerCheck)
+            case "SERVER_REGISTERED": StatusBadge(icon: .success, label: .uploadStateUploaded, color: palette.successText)
+            case "SERVER_PROCESSING": waiting(.productionStepProcessing)
+            case "QA_PENDING": waiting(.productionStepQa)
+            case "REVIEW_REQUIRED": waiting(.productionResultReview)
+            case "ACCEPTED": StatusBadge(icon: .success, label: .productionResultAccepted, color: palette.successText)
+            case "REVISION_REQUIRED": StatusBadge(icon: .alert, label: .productionResultRevision, color: palette.warningText)
+            case "REJECTED": StatusBadge(icon: .close, label: .productionResultRejected, color: palette.dangerText)
+            case "POLICY_BLOCKED": StatusBadge(icon: .alert, label: .productionResultPolicy, color: palette.dangerText)
+            case "PROCESSING_FAILED": StatusBadge(icon: .alert, label: .productionResultFailed, color: palette.warningText)
+            case "DISCARDED_BY_USER": StatusBadge(icon: .close, label: .productionResultDiscarded, color: palette.infoText)
+            default: waiting(.productionStepActive)
+            }
+        }
+    }
+
+    private func waiting(_ label: CaptureStringKey) -> some View { StatusBadge(icon: .pending, label: label, color: palette.infoText) }
 }
 
 /// A state in words with an icon, so that color is never the only signal.
@@ -222,8 +293,8 @@ struct UploadCard: View {
             unsendable
             Text(text(.uploadTooLateBody)).textStyle(.body).foregroundStyle(palette.textPrimary)
         default:
-            // Trying again may not help with these two, so the badge does not promise it.
-            if problem?.refusal == .slotAlreadyRecorded || problem?.refusal == .taskNotEligible { unsent } else {
+            // Trying again may not help with these, so the badge does not promise it.
+            if let refusal = problem?.refusal, [.slotAlreadyRecorded, .otherSlotOpen, .taskNotEligible].contains(refusal) { unsent } else {
                 StatusBadge(icon: .alert, label: .uploadStateRetry, color: palette.warningText)
             }
             if problem?.refusal == .taskNotEligible, let reasons = problem?.reasons, !reasons.isEmpty {

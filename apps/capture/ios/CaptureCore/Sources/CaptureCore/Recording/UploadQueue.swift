@@ -22,7 +22,7 @@ public final class UploadQueue {
     public private(set) var recordings: [RecordingRecord] = []
     /// Bytes of the recording being sent that have left the phone.
     public private(set) var progress: [UUID: Int] = [:]
-    /// What the server has, newest first. Nil until it has answered once.
+    /// What the server has, newest first. A saved copy until it has answered.
     public private(set) var history: [ServerRecording]?
     public private(set) var historyError: APIError?
     public private(set) var isRefreshing = false
@@ -39,6 +39,7 @@ public final class UploadQueue {
 
     private let store: any RecordingStore
     private let uploader: RecordingUploader
+    private let reviews: ReviewRepository
     /// The reservation that now holds a slot of this task for this phone.
     private let currentReservation: @MainActor (UUID) async -> UUID?
     private let sleep: @Sendable (Duration) async throws -> Void
@@ -53,10 +54,11 @@ public final class UploadQueue {
 
     static let firstRetry = 5, lastRetry = 300
 
-    public init(store: any RecordingStore, uploader: RecordingUploader, allowsMobile: Bool, currentReservation: @escaping @MainActor (UUID) async -> UUID?,
+    public init(store: any RecordingStore, uploader: RecordingUploader, reviews: ReviewRepository, allowsMobile: Bool, currentReservation: @escaping @MainActor (UUID) async -> UUID?,
                 sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.store = store
         self.uploader = uploader
+        self.reviews = reviews
         self.allowsMobile = allowsMobile
         self.currentReservation = currentReservation
         self.sleep = sleep
@@ -139,8 +141,9 @@ public final class UploadQueue {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
+        if history == nil { history = await reviews.savedRecordings() }
         do {
-            history = try await uploader.history()
+            history = try await reviews.recordings()
             historyError = nil
         } catch {
             historyError = error

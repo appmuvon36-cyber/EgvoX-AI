@@ -30,7 +30,10 @@ struct ShellView: View {
     @State private var showsAccount = false
     @State private var openTask: TaskFlow?
     @State private var openRecording: RecordingRecord?
+    @State private var openReview: RecordingReview?
+    @State private var segment = ProductionView.Segment.upload
     @State private var tasks = TaskList()
+    @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -39,7 +42,7 @@ struct ShellView: View {
             if showsAccount {
                 AccountView { showsAccount = false } onUploads: {
                     showsAccount = false
-                    tab = .production
+                    showUploads()
                 }
             } else if let openTask {
                 TaskFlowView(flow: openTask) { self.openTask = nil } onChooseTask: {
@@ -47,12 +50,17 @@ struct ShellView: View {
                     tab = .tasks
                 } onSent: {
                     self.openTask = nil
-                    tab = .production
+                    showUploads()
                 }
             } else if let openRecording {
                 ReviewView(recording: openRecording, onClose: { self.openRecording = nil }, onSent: {
                     self.openRecording = nil
-                    tab = .production
+                    showUploads()
+                })
+            } else if let openReview {
+                RecordingReviewView(review: openReview, onClose: { self.openReview = nil }, onPrepare: { task in
+                    openTask = TaskFlow(preparing: task, on: model.tasks?.deviceID)
+                    self.openReview = nil
                 })
             } else {
                 sections
@@ -60,10 +68,17 @@ struct ShellView: View {
         }
         .onChange(of: showsAccount) { AccessibilityNotification.ScreenChanged().post() }
         .onChange(of: openRecording?.id) { AccessibilityNotification.ScreenChanged().post() }
+        .onChange(of: openReview?.id) { AccessibilityNotification.ScreenChanged().post() }
         .onChange(of: openTask?.id) { AccessibilityNotification.ScreenChanged().post() }
     }
 
     private func open(_ task: TaskSummary) { openTask = TaskFlow(id: task.id) }
+    private func openStatus(_ recording: ServerRecording) { openReview = model.review(of: recording.id) }
+
+    private func showUploads() {
+        segment = .upload
+        tab = .production
+    }
 
     private var sections: some View {
         VStack(spacing: 0) {
@@ -72,10 +87,10 @@ struct ShellView: View {
             }
             Group {
                 switch tab {
-                case .home: HomeView(tasks: tasks, onOpen: open) { tab = .production }
+                case .home: HomeView(tasks: tasks, onOpen: open, onStatus: openStatus, onUploads: showUploads)
                 case .tasks: TasksView(tasks: tasks, onOpen: open)
                 case .record: RecordView(tasks: tasks, onOpen: open, onReview: { openRecording = $0 }) { tab = .tasks }
-                case .production: ProductionView { openRecording = $0 }
+                case .production: ProductionView(segment: $segment, onReview: { openRecording = $0 }, onStatus: openStatus)
                 case .earnings: UnavailableView(icon: tab.icon)
                 }
             }

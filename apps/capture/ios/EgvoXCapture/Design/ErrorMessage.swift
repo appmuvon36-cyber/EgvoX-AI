@@ -67,6 +67,7 @@ private extension CaptureRefusal {
         case .acknowledgementRequired: .errorCaptureAcknowledgementRequired
         case .consentOutdated: .errorConsentOutdated
         case .slotAlreadyRecorded: .errorSlotAlreadyRecorded
+        case .otherSlotOpen: .errorOtherSlotOpen
         case .checksumMismatch: .errorChecksumMismatch
         case .uploadIncomplete: .errorUploadIncomplete
         case .notDiscardable: .errorRecordingNotDiscardable

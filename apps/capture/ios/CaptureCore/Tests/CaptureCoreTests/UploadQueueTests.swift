@@ -35,7 +35,8 @@ final class UploadQueueTests: XCTestCase {
     override func setUp() async throws {
         folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        queue = UploadQueue(store: store, uploader: try await testUploader(server), allowsMobile: false, currentReservation: { [unowned self] _ in reservation },
+        let uploads = try await testUploads(server)
+        queue = UploadQueue(store: store, uploader: uploads.uploader, reviews: uploads.reviews, allowsMobile: false, currentReservation: { [unowned self] _ in reservation },
                             sleep: { try await Task.sleep(for: $0 / 1000) })
     }
 
