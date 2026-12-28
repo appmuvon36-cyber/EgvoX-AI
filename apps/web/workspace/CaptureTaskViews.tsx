@@ -2,12 +2,12 @@
 // Capture C3 — task release (FR-C-90, FR-C-98): draft from a Work Order or official work package, rights checklist, release and revoke.
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, CircleAlert } from 'lucide-react';
-import { audioLabel, buildTask, copyTask, durationLabel, emptyTaskForm, GATE_ITEMS, releaseGate, taskProblems, ttlSeconds, type AdminProfile, type AdminTask, type GateItem, type Localized,
+import { audioLabel, buildTask, copyTask, durationLabel, emptyTaskForm, GATE_ITEMS, releaseGate, taskProblems, ttlSeconds, type AdminProfile, type AdminQaPolicy, type AdminTask, type GateItem, type Localized,
   type StaffGateItem, type TaskForm, type TaskSource } from '@/lib/capture-admin';
 import { countryName } from '@/lib/countries';
 import { EgvoxApiError, egvoxApi, egvoxPublicApi } from '@/lib/egvox-api';
 import type { CountryConfig } from '@/lib/global-config';
-import { ActionNotice, Bilingual, ConfirmDialog, Group, Labelled, muted, send, useCaptureAction, useT, when } from './capture-admin-ui';
+import { ActionNotice, Bilingual, ConfirmDialog, fetchAll, Group, Labelled, muted, send, useCaptureAction, useT, when } from './capture-admin-ui';
 import { card, input, LoadingBlock, Notice, primaryBtn, secondaryBtn, StatusPill } from './recruitment-ui';
 
 type SourceItem = { source: TaskSource | null; kind: TaskSource['kind']; code: string; title: string | null; organization_name: string | null; status: string; outcome: string;
@@ -23,6 +23,9 @@ export const CaptureTasksView: React.FC<{ profiles: AdminProfile[] | null }> = (
   const { t, locale } = useT(); const kindLabel = useKindLabel(); const action = useCaptureAction(); const { fail } = action;
   const [items, setItems] = useState<AdminTask[] | null>(null); const [next, setNext] = useState<string | null>(null); const [loadedAt, setLoadedAt] = useState(0); const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState<{ key: number; form: TaskForm } | null>(null); const [open, setOpen] = useState('');
+  // Read again for each new draft, because a policy may have been published in the meantime. null: not loaded.
+  const [policies, setPolicies] = useState<AdminQaPolicy[] | null>(null); const draftKey = draft?.key;
+  useEffect(() => { let active = true; void fetchAll<AdminQaPolicy>('/admin/capture/qa-policies').then((x) => { if (active) setPolicies(x.filter((p) => p.status === 'published')); }).catch(() => { if (active) setPolicies(null); }); return () => { active = false; }; }, [draftKey]);
   const published = (profiles || []).filter((p) => p.status === 'published');
   const count = items?.length || 0;
   const reload = useCallback(async (limit = 20) => { const page = await egvoxApi<Page>(`/admin/capture/tasks?limit=${Math.min(100, Math.max(20, limit))}`);
@@ -40,7 +43,7 @@ export const CaptureTasksView: React.FC<{ profiles: AdminProfile[] | null }> = (
         {profiles && !published.length ? <p id="capture-needs-profile" className={muted + ' mt-1'}>{t('Publish a recording profile first.', 'Terbitkan profil rekam lebih dulu.')}</p> : null}</div> : null}</div>
     <ActionNotice action={action} onVerified={failed ? load : undefined} />
     {failed && !action.needsMfa ? <button type="button" className={secondaryBtn} onClick={() => void load()}>{t('Try again', 'Coba lagi')}</button> : null}
-    {draft ? <TaskEditor key={draft.key} initial={draft.form} profiles={published} onCancel={() => setDraft(null)} onCreated={(task) => void created(task)} /> : null}
+    {draft ? <TaskEditor key={draft.key} initial={draft.form} profiles={published} policies={policies} onCancel={() => setDraft(null)} onCreated={(task) => void created(task)} /> : null}
     {!items ? (failed ? null : <LoadingBlock />) : !items.length ? <p className="text-sm text-[var(--egvox-text-muted)]">{t('No Capture tasks yet', 'Belum ada task Capture')}</p>
       : <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm"><thead><tr className="text-left text-xs text-[var(--egvox-text-muted)]">
         {[t('Title', 'Judul'), t('Source', 'Sumber'), t('Window', 'Jendela waktu'), t('Countries', 'Negara'), t('Recordings', 'Rekaman'), 'Status', t('Actions', 'Aksi')].map((h) => <th key={h} scope="col" className="py-1 pr-3">{h}</th>)}</tr></thead>
@@ -52,13 +55,13 @@ export const CaptureTasksView: React.FC<{ profiles: AdminProfile[] | null }> = (
           <td className="py-2"><div className="flex flex-wrap gap-2"><button type="button" className={secondaryBtn} aria-expanded={open === task.id} onClick={() => setOpen(open === task.id ? '' : task.id)}>{t('Details', 'Detail')}</button>
             <button type="button" className={secondaryBtn} disabled={!published.length} onClick={() => begin(copyTask(x))}>{t('Copy as new draft', 'Salin sebagai draf baru')}</button></div></td></tr>; })}</tbody></table></div>}
     {next ? <button type="button" className={secondaryBtn} disabled={action.busy} onClick={() => void more()}>{t('Load more', 'Muat lagi')}</button> : null}
-    {items?.filter((task) => task.id === open).map((task) => <TaskDetail key={task.id} task={task} profile={profiles?.find((p) => p.id === task.input.profile_version_id)} ended={loadedAt >= new Date(task.input.window_end).getTime()}
+    {items?.filter((task) => task.id === open).map((task) => <TaskDetail key={task.id} task={task} policies={policies} profile={profiles?.find((p) => p.id === task.input.profile_version_id)} ended={loadedAt >= new Date(task.input.window_end).getTime()}
       onChange={replace} onReload={() => reload(count)} />)}
   </section>;
 };
 
 // ---------------------------------------------------------------------------------------------------------- one task
-const TaskDetail: React.FC<{ task: AdminTask; profile?: AdminProfile; ended: boolean; onChange: (t: AdminTask) => void; onReload: () => Promise<void> }> = ({ task, profile, ended, onChange, onReload }) => {
+const TaskDetail: React.FC<{ task: AdminTask; policies: AdminQaPolicy[] | null; profile?: AdminProfile; ended: boolean; onChange: (t: AdminTask) => void; onReload: () => Promise<void> }> = ({ task, policies, profile, ended, onChange, onReload }) => {
   const { t, locale } = useT(); const action = useCaptureAction(); const dialog = useCaptureAction(); const { clear } = dialog;
   const [staff, setStaff] = useState<Record<StaffGateItem, boolean>>({ training_permission_recorded: false, export_scope_recorded: false });
   const [confirm, setConfirm] = useState<'' | 'release' | 'revoke'>(''); const [reason, setReason] = useState('');
@@ -97,7 +100,7 @@ const TaskDetail: React.FC<{ task: AdminTask; profile?: AdminProfile; ended: boo
     {task.source_summary ? <p className={muted}>{[task.source_summary.code, task.source_summary.title, task.source_summary.organization_name].filter(Boolean).join(' · ')}</p> : null}
     {task.state === 'draft' && ended ? <p className="font-semibold">{t('The closing date has passed. Copy this task to use it again.', 'Tanggal tutup sudah lewat. Salin task ini untuk memakainya lagi.')}</p> : null}
     <dl className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">{([[t('Recording profile', 'Profil rekam'), profile ? `${profile.profile.profile_key} v${profile.profile.version}` : x.profile_version_id.slice(0, 8)],
-      [t('Total recordings', 'Jumlah rekaman'), String(x.slots_total)], [t('Recordings per contributor', 'Rekaman per kontributor'), String(x.slots_per_contributor)], [t('Reservation time limit', 'Batas waktu reservasi'), durationLabelLong(x.reservation_ttl_seconds, t)]] as const)
+      [t('Total recordings', 'Jumlah rekaman'), String(x.slots_total)], [t('Recordings per contributor', 'Rekaman per kontributor'), String(x.slots_per_contributor)], [t('Reservation time limit', 'Batas waktu reservasi'), durationLabelLong(x.reservation_ttl_seconds, t)], [t('Quality rules', 'Aturan kualitas'), policyName(x.qa_policy_version_id, policies, t)]] as const)
       .map(([k, v]) => <div key={k}><dt className="text-[var(--egvox-text-muted)]">{k}</dt><dd className="font-semibold [overflow-wrap:anywhere]">{v}</dd></div>)}</dl>
     <details><summary className="cursor-pointer text-xs font-semibold">{t('Text shown to contributors', 'Teks yang dilihat kontributor')}</summary><div className="mt-2 space-y-3 text-xs">
       {both(t('Why this video is recorded', 'Tujuan video ini direkam'), [x.content.purpose])}{both(t('Steps in order', 'Langkah berurutan'), x.content.steps, true)}
@@ -120,13 +123,18 @@ const TaskDetail: React.FC<{ task: AdminTask; profile?: AdminProfile; ended: boo
   </article>;
 };
 
+function policyName(id: string | null | undefined, policies: AdminQaPolicy[] | null, t: (en: string, id: string) => string): string {
+  if (!id) return t('None, reviewed by people only', 'Tidak ada, hanya ditinjau orang');
+  const found = policies?.find((p) => p.id === id); return found ? `${t('Version', 'Versi')} ${found.policy.version}` : id.slice(0, 8);
+}
+
 function durationLabelLong(seconds: number, t: (en: string, id: string) => string): string {
   const hours = Math.floor(seconds / 3600); const rest = (seconds % 3600) * 1000;
   return [hours ? `${hours} ${t('h', 'jam')}` : '', rest ? durationLabel(rest, t) : ''].filter(Boolean).join(' ');
 }
 
 // ---------------------------------------------------------------------------------------------------------- new draft
-const TaskEditor: React.FC<{ initial: TaskForm; profiles: AdminProfile[]; onCancel: () => void; onCreated: (task: AdminTask) => void }> = ({ initial, profiles, onCancel, onCreated }) => {
+const TaskEditor: React.FC<{ initial: TaskForm; profiles: AdminProfile[]; policies: AdminQaPolicy[] | null; onCancel: () => void; onCreated: (task: AdminTask) => void }> = ({ initial, profiles, policies, onCancel, onCreated }) => {
   const { t, locale } = useT(); const kindLabel = useKindLabel(); const action = useCaptureAction(); const { clear } = action;
   const [f, setF] = useState(initial); const [problems, setProblems] = useState<string[]>([]); const [review, setReview] = useState(false);
   const set = (patch: Partial<TaskForm>) => { setProblems([]); setF((x) => ({ ...x, ...patch })); };
@@ -151,6 +159,11 @@ const TaskEditor: React.FC<{ initial: TaskForm; profiles: AdminProfile[]; onCanc
       {profile ? <p className={muted}>{profile.video.min_width} × {profile.video.min_height}, {profile.video.fps} fps, {durationLabel(profile.video.min_duration_ms, t)} – {durationLabel(profile.video.max_duration_ms, t)}, audio: {audioLabel(profile.video.audio, t)}</p> : null}
       {keys.length ? <div className="space-y-2"><p className="text-xs font-semibold">{t('Required objects, from the profile', 'Objek wajib, dari profil')}</p>{keys.map((key) =>
         <Bilingual key={key} label={key} value={f.labels[key] || { en: '', id: '' }} onChange={(v) => set({ labels: { ...f.labels, [key]: v } })} />)}</div> : null}</Group>
+    <Group title={t('Quality rules', 'Aturan kualitas')}><Labelled label={t('Published rules (optional)', 'Aturan terbit (opsional)')} className="sm:max-w-sm"><select className={input} value={f.policyId} onChange={(e) => set({ policyId: e.target.value })}>
+      <option value="">{t('None, reviewed by people only', 'Tidak ada, hanya ditinjau orang')}</option>{f.policyId && !policies?.some((p) => p.id === f.policyId) ? <option value={f.policyId}>{policyName(f.policyId, policies, t)}</option> : null}
+      {policies?.map((p) => <option key={p.id} value={p.id}>{policyName(p.id, policies, t)}</option>)}</select></Labelled>
+      <p className={muted}>{policies ? t('With rules, a recording can be sent to QA after its automated checks, or when their waiting time ends. A person always decides.', 'Dengan aturan, rekaman dapat dikirim ke QA setelah pemeriksaan otomatis selesai atau batas tunggunya habis. Keputusan selalu dibuat orang.')
+        : t('The rules could not be loaded. You can save the task without them.', 'Aturan tidak dapat dimuat. Task tetap dapat disimpan tanpa aturan.')}</p></Group>
     <Group title={t('Recordings and time', 'Rekaman dan waktu')}><div className="grid gap-3 sm:grid-cols-2">
       <Labelled label={t('Total recordings', 'Jumlah rekaman')}>{whole('slots', { required: true, min: 1, max: 100000 })}</Labelled>
       {f.kind === 'official_work_package' ? <Labelled label={t('Recordings per contributor', 'Rekaman per kontributor')}>{whole('perContributor', { required: true, min: 1, max: 100000 })}</Labelled> : <span className="hidden sm:block" />}
@@ -163,7 +176,7 @@ const TaskEditor: React.FC<{ initial: TaskForm; profiles: AdminProfile[]; onCanc
     <div className="flex flex-wrap gap-2"><button type="submit" className={primaryBtn}>{t('Review draft', 'Tinjau draf')}</button><button type="button" className={secondaryBtn} onClick={onCancel}>{t('Cancel', 'Batal')}</button></div>
     <ConfirmDialog open={review} title={t('Save draft', 'Simpan draf')} confirmLabel={t('Save draft', 'Simpan draf')} busy={action.busy} action={action} onClose={close} onConfirm={() => void save()}>
       <dl className="space-y-2">{review ? ([[t('Title', 'Judul'), f.title], [t('Source', 'Sumber'), f.sourceLabel], [t('Recording profile', 'Profil rekam'), profile ? `${profile.profile_key} v${profile.version}` : ''],
-        [t('Steps in order', 'Langkah berurutan'), String(f.steps.length)], [t('Acceptance criteria', 'Kriteria penerimaan'), String(f.criteria.length)],
+        [t('Quality rules', 'Aturan kualitas'), policyName(f.policyId, policies, t)], [t('Steps in order', 'Langkah berurutan'), String(f.steps.length)], [t('Acceptance criteria', 'Kriteria penerimaan'), String(f.criteria.length)],
         [t('Total recordings', 'Jumlah rekaman'), f.slots], ...(f.kind === 'official_work_package' ? [[t('Recordings per contributor', 'Rekaman per kontributor'), f.perContributor]] : []),
         [t(`Window (${zone})`, `Jendela waktu (${zone})`), `${when(f.start, locale)} – ${when(f.end, locale)}`], [t('Allowed countries', 'Negara yang diizinkan'), f.countries.map((c) => countryName(c, locale)).join(', ')],
         [t('Reservation time limit', 'Batas waktu reservasi'), durationLabelLong(ttlSeconds(f), t)]] as string[][]).map(([k, v]) => <div key={k} className="grid grid-cols-[9rem_minmax(0,1fr)] gap-2"><dt className="text-[var(--egvox-text-muted)]">{k}</dt><dd className="font-semibold [overflow-wrap:anywhere]">{v}</dd></div>) : null}</dl>

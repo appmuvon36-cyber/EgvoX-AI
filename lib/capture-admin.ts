@@ -27,7 +27,7 @@ export type Gate = Record<GateItem, boolean>;
 export type TaskSource = { kind: 'work_order_binding'; work_order_id: string; binding_version: number } | { kind: 'official_work_package'; work_package_id: string };
 export type TaskContent = { purpose: Localized; steps: Localized[]; required_objects: { key: string; label: Localized }[]; acceptance_criteria: Localized[] };
 export type AdminTaskInput = { source: TaskSource; title: string; content: TaskContent; profile_version_id: string; slots_total: number; slots_per_contributor: number;
-  window_start: string; window_end: string; allowed_countries: string[]; reservation_ttl_seconds: number };
+  window_start: string; window_end: string; allowed_countries: string[]; reservation_ttl_seconds: number; qa_policy_version_id?: string | null };
 export type AdminTask = { id: string; state: 'draft' | 'released' | 'revoked' | 'closed'; rights_gate: Gate; rights_gate_passed_at: string | null; input: AdminTaskInput;
   slots_held: number; created_at: string; source_summary?: { code: string; title: string | null; organization_name: string | null } | null };
 
@@ -82,17 +82,17 @@ export function durationLabel(ms: number, t: Tr): string {
 
 // --------------------------------------------------------------------------------------------------------------- tasks
 export type TaskForm = { kind: '' | TaskSource['kind']; source: TaskSource | null; sourceLabel: string; title: string; purpose: Localized; steps: Localized[]; criteria: Localized[];
-  profileId: string; labels: Record<string, Localized>; slots: string; perContributor: string; start: string; end: string; countries: string[]; ttlHours: string; ttlMinutes: string };
+  profileId: string; policyId: string; labels: Record<string, Localized>; slots: string; perContributor: string; start: string; end: string; countries: string[]; ttlHours: string; ttlMinutes: string };
 
 const blank = (): Localized => ({ en: '', id: '' });
-export const emptyTaskForm = (): TaskForm => ({ kind: '', source: null, sourceLabel: '', title: '', purpose: blank(), steps: [blank()], criteria: [blank()], profileId: '', labels: {},
+export const emptyTaskForm = (): TaskForm => ({ kind: '', source: null, sourceLabel: '', title: '', purpose: blank(), steps: [blank()], criteria: [blank()], profileId: '', policyId: '', labels: {},
   slots: '', perContributor: '', start: '', end: '', countries: [], ttlHours: '', ttlMinutes: '' });
 
 /** A new draft from an existing task. The source and dates are chosen again: the binding or the window may have changed since. */
 export function copyTask(input: AdminTaskInput): TaskForm {
   const { content } = input;
   return { ...emptyTaskForm(), kind: input.source.kind, title: input.title, purpose: { ...content.purpose }, steps: content.steps.map((x) => ({ ...x })),
-    criteria: content.acceptance_criteria.map((x) => ({ ...x })), profileId: input.profile_version_id, labels: Object.fromEntries(content.required_objects.map((o) => [o.key, { ...o.label }])),
+    criteria: content.acceptance_criteria.map((x) => ({ ...x })), profileId: input.profile_version_id, policyId: input.qa_policy_version_id || '', labels: Object.fromEntries(content.required_objects.map((o) => [o.key, { ...o.label }])),
     slots: String(input.slots_total), perContributor: String(input.slots_per_contributor), countries: [...input.allowed_countries],
     ttlHours: String(Math.floor(input.reservation_ttl_seconds / 3600)), ttlMinutes: String((input.reservation_ttl_seconds % 3600) / 60) };
 }
@@ -125,7 +125,7 @@ export function buildTask(f: TaskForm, objectKeys: string[]): AdminTaskInput {
     required_objects: objectKeys.map((key) => ({ key, label: trimmed(f.labels[key] || blank()) })) }, profile_version_id: f.profileId, slots_total: slots,
     // A Work Order belongs to one contributor, so both numbers are the same.
     slots_per_contributor: f.source.kind === 'work_order_binding' ? slots : Number(f.perContributor), window_start: toUtc(f.start), window_end: toUtc(f.end),
-    allowed_countries: f.countries, reservation_ttl_seconds: ttlSeconds(f) };
+    allowed_countries: f.countries, reservation_ttl_seconds: ttlSeconds(f), ...(f.policyId ? { qa_policy_version_id: f.policyId } : {}) };
 }
 
 /** Staff confirm two items. The other six keep the server's answer, so an unproven item is never sent as true. */
@@ -193,14 +193,15 @@ export const nextBundleVersion = (manifest: ModelManifest, id: string): ModelMan
 const MODEL_RULES: Record<string, [string, string]> = { version_revoked: ['this version is revoked', 'versi ini sudah dicabut'], provenance_missing: ['source, licence and rights reference are missing', 'sumber, lisensi, dan referensi hak belum diisi'],
   model_version_changed: ['differs from the same model in a published bundle; use a new model version ID', 'berbeda dari model yang sama di bundel terbit; gunakan ID versi model baru'],
   file_not_verified: ['the file is not uploaded and checked yet', 'file belum diunggah dan diperiksa'], file_mismatch: ['size or format differs from the uploaded file', 'ukuran atau format berbeda dari file yang diunggah'],
+  metric_unknown: ['the server cannot measure this yet', 'server belum dapat mengukur ini'], reason_code_unknown: ['this reason is no longer active', 'alasan ini tidak lagi aktif'],
   draft_changed: ['the draft changed in the meantime; refresh and try again', 'draf berubah di tengah proses; muat ulang lalu coba lagi'] };
 /** What stands in the way of a bundle. A schema rule without a text keeps its path and name, because staff wrote the document. */
 export function modelIssueText(issues: unknown, t: Tr): string {
   if (!Array.isArray(issues)) return '';
   return issues.map((i: { path?: unknown; rule?: unknown }) => {
     const path = String(i?.path ?? ''); const rule = String(i?.rule ?? ''); const known = MODEL_RULES[rule]; if (!known) return `${path}: ${rule}`;
-    const at = path.match(/^\/models\/(\d+)(?:\/files\/(\d+))?/);
-    const place = at ? `Model ${Number(at[1]) + 1}${at[2] ? `, file ${Number(at[2]) + 1}` : ''}` : t('Bundle', 'Bundel');
+    const at = path.match(/^\/models\/(\d+)(?:\/files\/(\d+))?/); const gate = path.match(/^\/gates\/(\d+)/);
+    const place = at ? `Model ${Number(at[1]) + 1}${at[2] ? `, file ${Number(at[2]) + 1}` : ''}` : gate ? `${t('Check', 'Pemeriksaan')} ${Number(gate[1]) + 1}` : t('Bundle', 'Bundel');
     return path === '/' ? t(...known) : `${place}: ${t(...known)}`;
   }).join('; ');
 }
@@ -231,6 +232,61 @@ export function catalogProblems(catalog: PromptCatalog, t: Tr): string[] {
   return problems;
 }
 
+// ------------------------------------------------------------------------------------------------- QA policies (qa-policy.schema.json)
+export type GateCondition = { metric: string; operator: 'is_true' } | { metric: string; operator: 'gte' | 'lte'; threshold: number | OwnerDecision };
+export type QaGate = { key: string; stage: string; severity: 'hard' | 'soft'; enabled: boolean; condition: GateCondition; on_fail: string; reason_codes: string[] };
+export type QaPolicy = { schema_version: '1.0'; artifact_type: 'qa_policy'; policy_version_id: string; version: number; gates: QaGate[];
+  routing: { inconclusive: 'REVIEW_REQUIRED'; independent_human_qa: true; evidence_deadline_minutes?: number | OwnerDecision; full_review_permille?: number | OwnerDecision } };
+export type AdminQaPolicy = { id: string; status: 'draft' | 'published'; sha256: string | null; policy: QaPolicy; published_at: string | null };
+/** The metrics that the server can measure (domains/capture/evaluation.py): number or yes/no, stage, texts. */
+export const QA_METRICS: Record<string, { number: boolean; stage: string; label: [string, string] }> = {
+  checksum_matches: { number: false, stage: 'technical', label: ['File arrived unchanged', 'File tiba tanpa perubahan'] }, content_unique: { number: false, stage: 'governance', label: ['Video was not used before', 'Video belum pernah dipakai'] },
+  rights_gate_passed: { number: false, stage: 'governance', label: ['Task rights were confirmed', 'Hak task sudah dikonfirmasi'] }, device_active: { number: false, stage: 'governance', label: ['Phone is not revoked', 'Ponsel tidak dicabut'] },
+  recorded_in_task_window: { number: false, stage: 'governance', label: ['Recorded while the task was open', 'Direkam saat task dibuka'] }, specification_checks_passed: { number: false, stage: 'technical', label: ['Matches the specification', 'Sesuai spesifikasi'] },
+  analysis_succeeded: { number: false, stage: 'technical', label: ['Video analysis finished', 'Analisis video selesai'] }, frames_match_sidecar: { number: false, stage: 'technical', label: ['Frames match the recording data', 'Frame cocok dengan data rekaman'] },
+  longest_frame_gap_ms: { number: true, stage: 'technical', label: ['Longest gap between frames (ms)', 'Jeda terpanjang antar-frame (ms)'] }, repeated_frames_permille: { number: true, stage: 'technical', label: ['Repeated frames (per 1,000)', 'Frame berulang (per 1.000)'] },
+  dropped_frames: { number: true, stage: 'technical', label: ['Dropped frames', 'Frame hilang'] }, luma_median: { number: true, stage: 'visual', label: ['Median brightness', 'Kecerahan median'] }, sharpness_median: { number: true, stage: 'visual', label: ['Median sharpness', 'Ketajaman median'] } };
+export const metricLabel = (metric: string, t: Tr) => (QA_METRICS[metric] ? t(...QA_METRICS[metric].label) : metric.replaceAll('_', ' '));
+export const QA_CLASSES: Record<string, [string, string]> = { PROCESSING_FAILED: ['File problem, strict', 'Masalah file, ketat'], POLICY_BLOCKED: ['Rule broken, strict', 'Melanggar aturan, ketat'], REVIEW_REQUIRED: ['Needs a closer look', 'Perlu diperiksa teliti'],
+  REVISION_REQUIRED: ['Suggest recording again', 'Sarankan rekam ulang'], REJECTED: ['Suggest rejection', 'Sarankan penolakan'], ACCEPTED: ['All checks passed', 'Semua pemeriksaan lolos'] };
+export const STRICT_CLASSES = ['PROCESSING_FAILED', 'POLICY_BLOCKED'];
+
+export type GateForm = { key: string; stage: string; metric: string; operator: '' | 'gte' | 'lte'; threshold: string; on_fail: string; reason_codes: string[]; enabled: boolean };
+export type PolicyForm = { version: string; deadline: string; fullReview: string; gates: GateForm[] };
+export const emptyGate = (): GateForm => ({ key: '', stage: '', metric: '', operator: '', threshold: '', on_fail: '', reason_codes: [], enabled: true });
+export const emptyPolicy = (version: number): PolicyForm => ({ version: String(version), deadline: '', fullReview: '', gates: [emptyGate()] });
+/** A new metric resets the comparison. The key follows the metric until staff write their own. */
+export const withMetric = (g: GateForm, metric: string): GateForm => ({ ...g, metric, stage: QA_METRICS[metric]?.stage || g.stage, operator: '', threshold: '', key: !g.key || g.key === g.metric ? metric : g.key });
+const numeric = (g: GateForm) => QA_METRICS[g.metric]?.number ?? Boolean(g.operator);
+const numberText = (v: unknown, factor = 1) => (typeof v === 'number' ? String(v / factor) : '');
+
+export const policyToForm = (p: QaPolicy): PolicyForm => ({ version: String(p.version), deadline: numberText(p.routing.evidence_deadline_minutes), fullReview: numberText(p.routing.full_review_permille, 10),
+  gates: p.gates.map(({ condition: c, key, stage, on_fail, reason_codes, enabled }) => ({ key, stage, metric: c.metric, operator: c.operator === 'is_true' ? '' : c.operator, threshold: c.operator === 'is_true' ? '' : numberText(c.threshold), on_fail, reason_codes, enabled })) });
+
+/** Empty values stay undecided: a limit becomes the OD-C1 placeholder, the deadline and the share are left out. */
+export function buildPolicy(f: PolicyForm, id: string): QaPolicy {
+  return { schema_version: '1.0', artifact_type: 'qa_policy', policy_version_id: id, version: Number(f.version),
+    gates: f.gates.map((g) => ({ key: g.key.trim(), stage: g.stage, severity: STRICT_CLASSES.includes(g.on_fail) ? 'hard' : 'soft', enabled: g.enabled,
+      condition: numeric(g) ? { metric: g.metric, operator: g.operator as 'gte' | 'lte', threshold: g.threshold ? Number(g.threshold) : unset('OD-C1') } : { metric: g.metric, operator: 'is_true' }, on_fail: g.on_fail, reason_codes: g.reason_codes })),
+    routing: { inconclusive: 'REVIEW_REQUIRED', independent_human_qa: true, ...(f.deadline ? { evidence_deadline_minutes: Number(f.deadline) } : {}), ...(f.fullReview ? { full_review_permille: Math.round(Number(f.fullReview) * 10) } : {}) } };
+}
+export function policyProblems(f: PolicyForm, t: Tr): string[] {
+  const problems: string[] = [];
+  f.gates.forEach((g, n) => { const at = (en: string, id: string) => problems.push(t(`Check ${n + 1}: ${en}`, `Pemeriksaan ${n + 1}: ${id}`));
+    if (!PROMPT_KEY.test(g.key.trim())) at('the key uses 2 to 60 lowercase letters, digits and underscores, starting with a letter.', 'kunci memakai 2 sampai 60 huruf kecil, angka, dan garis bawah, diawali huruf.');
+    if (g.enabled && numeric(g) && !g.threshold) at('set the limit, or turn the check off until it is decided.', 'isi batasnya, atau matikan pemeriksaan ini sampai batasnya diputuskan.');
+    if (!STRICT_CLASSES.includes(g.on_fail) && !g.reason_codes.length) at('choose at least one reason.', 'pilih minimal satu alasan.');
+    if (g.reason_codes.length > 10) at('choose at most 10 reasons.', 'pilih paling banyak 10 alasan.'); });
+  if (new Set(f.gates.map((g) => g.key.trim())).size !== f.gates.length) problems.push(t('Each check needs its own key.', 'Tiap pemeriksaan perlu kunci sendiri.'));
+  if (!f.gates.some((g) => g.enabled && STRICT_CLASSES.includes(g.on_fail))) problems.push(t('At least one active check must be strict.', 'Minimal satu pemeriksaan aktif harus ketat.'));
+  return problems;
+}
+
+/** Automated evidence of one recording in a review. While it is hidden, the class and the checks are not sent. */
+export type CaptureEvaluation = { id: string; full_review: boolean; hidden: boolean; class?: string; reason_codes?: string[]; policy_version_id?: string; created_at?: string;
+  gates?: { key: string; metric: string; operator: string; threshold: number | null; value: boolean | number | null; result: string; on_fail: string; reason_codes: string[] }[] };
+export const strictFailure = (e?: CaptureEvaluation | null) => Boolean(e && !e.hidden && STRICT_CLASSES.includes(e.class || ''));
+
 // ------------------------------------------------------------------------------------------------------------ refusals
 const PATH_LABELS: [string, string, string][] = [
   ['/profile_key', 'Profile key', 'Kunci profil'], ['/version', 'Version', 'Versi'], ['/video/min_width', 'Minimum width', 'Lebar minimum'], ['/video/min_height', 'Minimum height', 'Tinggi minimum'],
@@ -239,6 +295,7 @@ const PATH_LABELS: [string, string, string][] = [
   ['/video/audio', 'Audio', 'Audio'], ['/mounting', 'Mounting', 'Pemasangan'], ['/preflight/min_free_storage_bytes', 'Free storage (GB)', 'Penyimpanan kosong (GB)'],
   ['/preflight/min_battery_percent', 'Battery (%)', 'Baterai (%)'], ['/preflight/max_thermal_state', 'Highest phone temperature', 'Suhu ponsel tertinggi'],
   ['/detection/required_objects', 'Required object keys', 'Kunci objek wajib'], ['/detection', 'Object detection', 'Deteksi objek'], ['/guidance', 'Voice guidance', 'Panduan suara'], ['/upload', 'Upload', 'Upload'],
+  ['/routing/evidence_deadline_minutes', 'Waiting time for automated checks', 'Batas tunggu pemeriksaan otomatis'],
 ];
 const RULE_LABELS: Record<string, [string, string]> = { duration_range: ['Shortest and longest recording', 'Rekaman terpendek dan terpanjang'], duplicate_object_key: ['Required object keys', 'Kunci objek wajib'] };
 const SPEC_LABELS: Record<string, [string, string]> = { resolution: ['Resolution', 'Resolusi'], fps: ['Frame rate (fps)', 'Frame rate (fps)'], codec: ['Video codec', 'Codec video'],
@@ -274,7 +331,8 @@ export function captureErrorText(error: unknown, t: Tr, fallback: string): strin
     case 'model_bundle_invalid': { const found = modelIssueText(details.issues, t); return found ? t(`Fix these points: ${found}.`, `Perbaiki hal ini: ${found}.`) : message; }
     case 'model_bundle_immutable': return t('A published bundle cannot be changed. Create a new version.', 'Bundel yang sudah terbit tidak dapat diubah. Buat versi baru.');
     case 'prompt_catalog_immutable': return t('Published texts cannot be changed. Create a new version.', 'Teks yang sudah terbit tidak dapat diubah. Buat versi baru.');
-    case 'prompt_catalog_invalid': { const found = modelIssueText(details.issues, t); return found ? t(`Fix these points: ${found}.`, `Perbaiki hal ini: ${found}.`) : message; }
+    case 'qa_policy_immutable': return t('Published rules cannot be changed. Create a new version.', 'Aturan yang sudah terbit tidak dapat diubah. Buat versi baru.');
+    case 'qa_policy_invalid': case 'prompt_catalog_invalid': { const found = modelIssueText(details.issues, t); return found ? t(`Fix these points: ${found}.`, `Perbaiki hal ini: ${found}.`) : message; }
     case 'model_file_conflict': return t('This file is already registered with another format.', 'File ini sudah terdaftar dengan format lain.');
     case 'upload_incomplete': return t('The file has not fully arrived, or it is being checked. Try again in a moment, or upload it again.', 'File belum terkirim utuh atau sedang diperiksa. Coba lagi sebentar lagi, atau unggah ulang.');
     case 'checksum_mismatch': return t('The uploaded file was damaged and has been removed. Upload it again.', 'File yang terkirim rusak dan sudah dihapus. Unggah lagi.');

@@ -4,8 +4,10 @@
 // decisions, acceptance evidence with released payable amounts, and the structured dispute lifecycle. No free-form chat:
 // dispute communication is a typed statement attached to each lifecycle event.
 import React, { useCallback, useEffect, useState } from 'react';
+import { strictFailure, type CaptureEvaluation } from '@/lib/capture-admin';
 import { egvoxApi } from '@/lib/egvox-api';
 import { useAppState } from '@/lib/hooks/useAppState';
+import { CaptureEvidence } from './CaptureEvidence';
 import { activeVendorOrg } from './RecruitmentViews';
 import { card, formatMinor, idempotencyKey, input, LoadingBlock, Notice, primaryBtn, secondaryBtn, StatusPill } from './recruitment-ui';
 import { statusLabel } from '@/packages/i18n/status-labels';
@@ -23,7 +25,7 @@ type WoQa = { work_order: { id: string; code: string; status: string; currency: 
   acceptance_records: Record_[]; disputes: DisputeRow[]; eligible_files: Eligible[]; totals: { allocated_gross_minor: number; accepted_units_milli: number; released_net_minor: number } };
 type Check = { field: string; requirement: string; outcome: string; expected: unknown; actual: unknown; detail?: string };
 type Item = { id: string; media_file_id: string; version_id: string; status: string; active: boolean; technical_outcome: string; technical_results: Check[]; title: string;
-  version: number; width: number | null; height: number | null; frame_rate: number | null; duration_ms: number | null; reworks_used: number };
+  version: number; width: number | null; height: number | null; frame_rate: number | null; duration_ms: number | null; reworks_used: number; capture_evaluation?: CaptureEvaluation | null };
 type Decision = { id: string; item_id: string; decision: string; reason_codes: string[]; notes: string; criteria_results: { criterion: string; result: string }[];
   evidence: { at_ms: number | null; note: string }[]; tolerance_note: string | null; revision_number: number; created_at: string };
 type Review = ReviewRow & { contributor_user_id: string; organization_id: string; revision_limit: number; spec_version_id: string; work_order: { id: string; code: string; currency: string };
@@ -110,6 +112,7 @@ export const QaReviewWorkspace: React.FC<{ reviewId: string; onChanged?: () => v
             {r.can_decide && <button type="button" className={secondaryBtn} onClick={() => void download(it)}>{id ? 'Unduh untuk QA' : 'Download for QA'}</button>}</span></div>
         <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">{it.technical_results.map((c) => <li key={c.field} className={outcomeTone(c.outcome)}>{c.field.replaceAll('_', ' ')}: {valueText(c.actual)} {id ? 'vs' : 'vs'} {valueText(c.expected)} ({c.requirement}{c.detail ? ', ' + c.detail : ''})</li>)}
           {!it.technical_results.length && <li className="text-[var(--egvox-text-muted)]">{id ? 'Tidak ada field teknis yang dapat diperiksa otomatis.' : 'No automatically verifiable fields.'}</li>}</ul>
+        {it.capture_evaluation ? <CaptureEvidence value={it.capture_evaluation} codes={codes} /> : null}
         {d ? <div className="mt-2 rounded-lg bg-[var(--egvox-bg-subtle)] p-2 text-xs"><p className="font-semibold">{d.decision}{d.reason_codes.length ? ' · ' + d.reason_codes.join(', ') : ''}{d.revision_number ? ` · rev ${d.revision_number}` : ''}</p>
           {d.notes && <p className="mt-1">{d.notes}</p>}{d.tolerance_note && <p className="mt-1">{id ? 'Toleransi' : 'Tolerance'}: {d.tolerance_note}</p>}
           {d.evidence.map((e, n) => <p key={n} className="mt-1">@{e.at_ms !== null ? Math.round(e.at_ms / 1000) + 's' : '—'} {e.note}</p>)}</div>
@@ -125,7 +128,7 @@ export const QaReviewWorkspace: React.FC<{ reviewId: string; onChanged?: () => v
           <label className="text-xs font-semibold">{st.decision === 'accepted' ? (id ? 'Catatan (opsional)' : 'Notes (optional)') : (id ? 'Bukti / catatan (min. 10 karakter)' : 'Evidence notes (min. 10 characters)')}<textarea value={st.notes} maxLength={4000} required={st.decision !== 'accepted'} minLength={st.decision !== 'accepted' ? 10 : undefined} onChange={(e) => setF(it.id, { notes: e.target.value })} className={input + ' min-h-16'} /></label>
           <div className="grid gap-2 md:grid-cols-[120px_1fr]"><label className="text-xs font-semibold">{id ? 'Detik ke-' : 'At second'}<input type="number" min={0} value={st.at} onChange={(e) => setF(it.id, { at: e.target.value })} className={input} /></label>
             <label className="text-xs font-semibold">{id ? 'Penanda bukti' : 'Evidence mark'}<input value={st.mark} maxLength={500} onChange={(e) => setF(it.id, { mark: e.target.value })} className={input} /></label></div>
-          {(st.decision === 'accepted' && (it.technical_outcome === 'fail' || st.criteria.includes('fail'))) && <label className="text-xs font-semibold">{id ? 'Toleransi yang terdokumentasi (wajib)' : 'Documented tolerance (required)'}<input required minLength={10} value={st.tolerance} onChange={(e) => setF(it.id, { tolerance: e.target.value })} className={input} /></label>}
+          {(st.decision === 'accepted' && (it.technical_outcome === 'fail' || st.criteria.includes('fail') || strictFailure(it.capture_evaluation))) && <label className="text-xs font-semibold">{id ? 'Toleransi yang terdokumentasi (wajib)' : 'Documented tolerance (required)'}<input required minLength={10} value={st.tolerance} onChange={(e) => setF(it.id, { tolerance: e.target.value })} className={input} /></label>}
           <div><button className={primaryBtn} disabled={st.decision !== 'accepted' && !st.codes.length}>{id ? 'Simpan keputusan' : 'Save decision'}</button></div></form>}
       </div>; })}</div>
     {r.acceptance_record && <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">{id ? 'Bukti penerimaan' : 'Acceptance evidence'} · {r.acceptance_record.payment_status} · {formatMinor(r.acceptance_record.gross_minor, r.work_order.currency, locale)} gross · {formatMinor(r.acceptance_record.net_minor, r.work_order.currency, locale)} net · sha256 {r.acceptance_record.evidence_sha256.slice(0, 16)}…{r.acceptance_record.payment_status_reason ? ' · ' + r.acceptance_record.payment_status_reason : ''}</p>}
