@@ -286,8 +286,10 @@ async def test_a_source_deleted_before_the_check_leaves_no_file_behind(bench):
 
 
 def test_the_worker_refuses_secrets_that_it_must_not_have():
-    ca.refuse_secrets({"DATABASE_URL": "x", "SUPABASE_SERVICE_ROLE_KEY": ""})
-    for name in ("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_JWT_SECRET", "CAPTURE_SIGNING_PRIVATE_KEY"):
+    # GPG_KEY is public and set by the Python image.
+    ca.refuse_secrets({"DATABASE_URL": "x", "SUPABASE_SERVICE_ROLE_KEY": "", "GPG_KEY": "x", "LOG_LEVEL": "INFO", "RAILWAY_SERVICE_NAME": "x"})
+    for name in ("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_JWT_SECRET", "CAPTURE_SIGNING_PRIVATE_KEY", "PLAY_INTEGRITY_SERVICE_ACCOUNT_JSON", "STRIPE_WEBHOOK_SECRET",
+                 "INQUIRY_RATE_LIMIT_SECRET", "EXPO_PUSH_ACCESS_TOKEN", "MIDTRANS_SERVER_KEY", "RESEND_API_KEY", "AWS_SECRET_ACCESS_KEY", "PGPASSWORD"):
         with pytest.raises(RuntimeError, match=name) as refused:
             ca.refuse_secrets({name: "the-value"})
         assert "the-value" not in str(refused.value)

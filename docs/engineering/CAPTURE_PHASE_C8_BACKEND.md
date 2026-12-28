@@ -60,8 +60,10 @@ The recording state does not change. C10 will use the result as evidence.
 ## 5. Security notes
 
 - The analysis role has no table access and runs six functions, which all check the lease. Its login can become no other role and has three connections.
-- The worker holds no storage credential (SEC-WK-3). It refuses to start when a storage, signing, payment or mail secret is in its environment, or when its
-  login can become any other role.
+- The worker holds no storage credential (SEC-WK-3). It accepts `DATABASE_URL` and the poll interval only: any other
+  server setting, or a variable whose name looks like a secret, stops the start. So does a login that can become any other role.
+- It hides its memory and environment from ffmpeg before it does anything else, as the API does.
+- A compromised worker could still read recordings one job at a time. The files and the summary are untrusted input for C10: show them as plain data only.
 - Links work for one object: downloads one hour, uploads two hours, without replacing an existing object. They are not logged and are deleted when the job ends.
 
 ## 6. Gaps
@@ -71,6 +73,7 @@ The recording state does not change. C10 will use the result as evidence.
 | Real Supabase Storage: signed upload with PUT, a link that expires during a long download | UNVERIFIED |
 | Railway service: CPU, memory and disk size | Owner approval, then measured with a synthetic file |
 | Supabase Free limit of 50 MB per file | The per-frame file reaches it after roughly 1.5 hours of video, the small copy possibly earlier |
+| Alert when the analysis worker claims jobs unusually fast | Not built; it belongs in egvox-api, because the worker cannot be trusted to report itself |
 | Staff cannot open derived files yet | C10, through short-lived, audited links |
 
 ## 7. Next

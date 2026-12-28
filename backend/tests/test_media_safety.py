@@ -57,9 +57,12 @@ def test_the_tool_cannot_read_the_server_process(tmp_path):
     assert "dummy-secret" not in hidden and "ermission denied" in hidden
 
 
-def test_the_server_hides_its_memory_before_it_starts():
+def test_the_server_and_the_analysis_worker_hide_their_memory_before_they_start():
     from app import serve
-    assert inspect.getsource(serve.main).split("\n")[1].strip() == "hide_process_memory()"
+    from workers import capture_analysis
+    for entry in (serve.main, capture_analysis.run):
+        assert inspect.getsource(entry).split("\n")[1].strip() == "hide_process_memory()"
+    assert inspect.getsource(capture_analysis).rstrip().endswith('if __name__ == "__main__":\n    run()')
 
 
 async def test_hanging_and_flooding_tools_are_stopped(tmp_path, monkeypatch):

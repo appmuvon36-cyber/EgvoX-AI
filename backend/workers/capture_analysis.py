@@ -11,6 +11,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import signal
 import tempfile
 from typing import Any
@@ -20,6 +21,7 @@ import asyncpg
 import httpx
 
 from shared.config import settings
+from shared.media_tools import hide_process_memory
 from workers.media_pipeline import LeaseLost, RetryLater, retry_delay_seconds, with_jitter
 
 logger = logging.getLogger("egvox.capture_analysis")
@@ -27,16 +29,18 @@ LEASE_SECONDS = 1800
 HEARTBEAT_SECONDS = LEASE_SECONDS // 6
 LINK_POLLS, LINK_POLL_SECONDS = 300, 1
 ROLE = "egvox_analysis"
-# The image is the one of the API, so a copied variable set would silently hand this process the secrets it must not have.
-FORBIDDEN_VARIABLES = ("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_JWT_SECRET", "AWS_SECRET_ACCESS_KEY", "CAPTURE_SIGNING_PRIVATE_KEY", "STRIPE_SECRET_KEY",
-                       "MIDTRANS_SERVER_KEY", "MIDTRANS_IRIS_CREATOR_KEY", "SMTP_PASSWORD", "RESEND_API_KEY")
+# The image is the one of the API, so a copied variable set would silently hand this process the secrets it must not have. Of the settings
+# only these may be set, and nothing that looks like a secret; a secret added to the settings later is refused without a change here.
+ALLOWED_SETTINGS = {"database_url", "media_worker_poll_seconds"}
+SECRET_NAME = re.compile(r"SECRET|PASSWORD|TOKEN|CREDENTIAL|SERVICE_ACCOUNT|SERVICE_ROLE|(ACCESS|PRIVATE|SERVER|API)_KEY", re.IGNORECASE)
 
 # Injectable transport for isolated tests (no network).
 _TRANSPORT: httpx.AsyncBaseTransport | None = None
 
 
 def refuse_secrets(environ=os.environ) -> None:
-    present = [name for name in FORBIDDEN_VARIABLES if environ.get(name)]
+    refused = set(type(settings).model_fields) - ALLOWED_SETTINGS
+    present = sorted(name for name, value in environ.items() if value and (name.lower() in refused or SECRET_NAME.search(name)))
     if present:
         raise RuntimeError("The analysis worker must not have these variables: " + ", ".join(present))
 
@@ -196,7 +200,12 @@ async def _run() -> None:
         logger.info("capture_analysis_stopped")
 
 
-if __name__ == "__main__":
+def run() -> None:
+    hide_process_memory()
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
     logging.getLogger("httpx").setLevel(logging.WARNING)  # it logs every address, and ours are signed
     asyncio.run(_run())
+
+
+if __name__ == "__main__":
+    run()
