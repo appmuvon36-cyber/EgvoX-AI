@@ -24,8 +24,8 @@
 
 - **The recorder stays the only writer** of a recording's state. The queue asks it for changes, so nothing is overwritten.
 - **The camera comes first.** An upload pauses while a recording runs.
-- **A refusal is never repeated by itself.** The person can try again or discard, as long as the server has not registered the
-  recording. One exception: when the reservation ended while the phone was offline and the account now holds another one for
+- **A refusal is never repeated by itself.** The person can try again or discard. Once the server has registered the recording,
+  it has to give it up first. One exception: when the reservation ended while the phone was offline and the account now holds another one for
   the same task, the recording is sent once for that one.
 - **Uploads go only to the storage of the configured project**, whatever address an answer contains.
 - **No foreground service.** The system stops background work after about ten minutes; it then goes on from the last chunk.
@@ -62,7 +62,7 @@ Test files, servers and accounts are synthetic and exist only in the test source
 | Upload to the real API and Supabase Storage | UNVERIFIED. The C5 backend is not deployed |
 | Background uploads on a phone, including battery savers of manufacturers | UNVERIFIED. `UploadWorker` has no test of its own; the queue it waits for has |
 | File size | The app sets no limit of its own. Storage refuses files above the limit of the Supabase plan (50 MB on Free) |
-| A video on the phone that became unreadable after registration | The card shows the reference and leads to Help. Freeing the slot needs EgvoX staff; the app cannot do it |
+| Discarding a registered recording | Added with C6 (`CAPTURE_PHASE_C6_ANDROID.md` §4). UNVERIFIED against the real API |
 
 ## 6. Owner decisions
 
