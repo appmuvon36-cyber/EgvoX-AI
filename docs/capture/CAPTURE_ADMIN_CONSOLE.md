@@ -119,6 +119,16 @@ Teks layarnya ada di `CaptureDevicesView.tsx`, `CaptureModelsView.tsx`, dan `Cap
 - **Teks panduan**: menerbitkan berarti menyetujui kedua bahasa. Draf awal ada di CAPTURE_SCREEN_STATES.md §7.2.
 - Di bawah 640 px, tombol sebuah baris pindah ke bawah teksnya.
 
+## 4c. Aturan kualitas dan bukti pemeriksaan otomatis (C10)
+
+Teks layarnya ada di `CaptureQualityViews.tsx` dan `CaptureEvidence.tsx`. Aturan yang mengikat:
+
+- Pemeriksaan hanya memberi saran. Tidak ada angka bawaan atau angka yang disarankan; batas yang belum diputuskan tertulis begitu.
+- `hard` ditulis "pemeriksaan wajib" / "required check", bukan "ketat" / "strict", karena bedanya terletak pada akibatnya, bukan pada
+  besar batasnya. Pilihan di "Bila gagal" menjelaskan akibat itu: menerima rekaman perlu toleransi yang ditulis peninjau.
+- Selama server menyembunyikan hasil, layar tinjauan mengatakannya dan tidak menampilkan kelasnya.
+- Kode alasan yang tidak dikenal tidak ditampilkan mentah.
+
 ## 5. Teks
 
 ### 5.1 Task
