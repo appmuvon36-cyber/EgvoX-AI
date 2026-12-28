@@ -19,6 +19,7 @@ import asyncpg
 import httpx
 
 from shared.config import settings
+from shared.media_tools import INPUT_OPTIONS, limited, tool_env
 
 logger = logging.getLogger("egvox.freelancer.lifecycle")
 PORTFOLIO_BUCKET = "egvox-freelancer-portfolio"
@@ -58,7 +59,7 @@ def video_signature_valid(data: bytes, mime_type: str) -> bool:
 def ffmpeg_preview_args(source: str, preview: str, thumbnail: str, watermark: str) -> tuple[list[str], list[str]]:
     video = [
         "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-        "-i", source, "-i", watermark, "-t", str(MAX_PREVIEW_DURATION),
+        *INPUT_OPTIONS, "-i", source, "-i", watermark, "-t", str(MAX_PREVIEW_DURATION),
         "-filter_complex", "[0:v]scale='min(1280,iw)':-2[base];[base][1:v]overlay=W-w-16:H-h-16,fps=30[v]",
         "-map", "[v]", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "veryfast",
         "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
@@ -74,7 +75,7 @@ def ffmpeg_preview_args(source: str, preview: str, thumbnail: str, watermark: st
 
 async def _run(command: list[str], timeout: int = 240) -> None:
     process = await asyncio.create_subprocess_exec(
-        *command, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE
+        *limited(command), env=tool_env(), stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE
     )
     try:
         _, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
@@ -95,7 +96,7 @@ async def _run(command: list[str], timeout: int = 240) -> None:
 
 async def _probe(path: str) -> dict[str, Any]:
     process = await asyncio.create_subprocess_exec(
-        "ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", path,
+        *limited(["ffprobe", "-v", "error", *INPUT_OPTIONS, "-show_streams", "-show_format", "-of", "json", path]), env=tool_env(),
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
     )
     try:

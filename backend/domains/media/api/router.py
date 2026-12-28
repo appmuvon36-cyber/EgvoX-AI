@@ -279,7 +279,7 @@ async def get_media_file(media_file_id: UUID, actor: Actor = Depends(require_act
 @router.post("/media/versions/{version_id}/download-url")
 async def download_url(version_id: UUID, payload: DownloadInput, _rate=Depends(rate_limit("media.download", 120, 3600)),
                        actor: Actor = Depends(require_actor), db=Depends(db_connection)):
-    v = await db.fetchrow("""select v.id::text,v.object_key,v.original_filename,v.status,v.uploaded_by::text,f.organization_id::text org_id
+    v = await db.fetchrow("""select v.id::text,v.object_key,v.original_filename,v.status,v.scan_result,v.uploaded_by::text,f.organization_id::text org_id
       from public.media_file_versions v join public.media_files f on f.id=v.media_file_id where v.id=$1::uuid""", version_id)
     if not v:
         raise HTTPException(404, "Media version not found")
@@ -287,6 +287,8 @@ async def download_url(version_id: UUID, payload: DownloadInput, _rate=Depends(r
     allowed, why = False, "not authorized"
     if v["status"] in ("deleted", "expired"):
         why = "media is no longer retained"
+    elif v["scan_result"] == "infected":
+        why = "the file failed the malware scan"  # for everyone, the uploader and break-glass access included
     elif payload.purpose == "owner_review":
         allowed = v["uploaded_by"] == actor.user_id
     elif payload.purpose == "qa_review":

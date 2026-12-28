@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import random
+import re
 import tempfile
 from datetime import datetime, timezone
 from typing import Any
@@ -25,11 +26,16 @@ import asyncpg
 
 from domains.media.storage import MediaStorage, ScanUnavailable, StorageError, StorageUnavailable, clamd_scan
 from shared.config import settings
+from shared.media_tools import INPUT_OPTIONS, ToolOutputTooLarge, run_tool
 
 logger = logging.getLogger("egvox.media_worker")
 LEASE_SECONDS = 1800
 HEARTBEAT_SECONDS = LEASE_SECONDS // 6
 SUPPORTED_VIDEO_CODECS = {"h264", "hevc", "vp8", "vp9", "av1", "mpeg4", "prores"}
+LOCATION_TAG = re.compile(r"location|gps|iso6709|xyz|latitude|longitude", re.I)
+LOCATION_TRACKS = {"gpmd", "camm"}  # GoPro and Android camera motion metadata
+# Upload tokens last two hours and a started resumable upload can run for a day, so a late object can still arrive that long.
+LATE_UPLOAD_HOURS = 26
 
 
 class RetryLater(RuntimeError):
@@ -65,6 +71,13 @@ def container_signature_ok(head: bytes, mime: str) -> bool:
     return False
 
 
+def contains_location(data: dict[str, Any]) -> bool:
+    """True when the file names a place: location tags of the container or a track, or a telemetry track with GPS samples."""
+    parts = [data.get("format", {}), *data.get("streams", [])]
+    return any(LOCATION_TAG.search(str(tag)) for part in parts for tag in part.get("tags") or {}) \
+        or any(str(s.get("codec_tag_string", "")).lower() in LOCATION_TRACKS for s in data.get("streams", []))
+
+
 def parse_probe(data: dict[str, Any]) -> dict[str, Any]:
     streams = data.get("streams", [])
     video = next((s for s in streams if s.get("codec_type") == "video"), None)
@@ -87,22 +100,20 @@ def parse_probe(data: dict[str, Any]) -> dict[str, Any]:
         fps = 0.0
     return {"duration_ms": int(duration * 1000), "video_codec": codec, "audio_codec": str(audio.get("codec_name")).lower() if audio else None,
             "width": int(video.get("width") or 0) or None, "height": int(video.get("height") or 0) or None,
-            "frame_rate": round(fps, 3) if fps > 0 else None, "container": str(data.get("format", {}).get("format_name", ""))[:60] or None}
+            "frame_rate": round(fps, 3) if fps > 0 else None, "container": str(data.get("format", {}).get("format_name", ""))[:60] or None,
+            "contains_location": contains_location(data)}
 
 
 async def ffprobe(path: str) -> dict[str, Any]:
     try:
-        process = await asyncio.create_subprocess_exec("ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", path,
-                                                       stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        code, out, err = await run_tool(["ffprobe", "-v", "error", *INPUT_OPTIONS, "-show_streams", "-show_format", "-of", "json", path], timeout=120)
     except FileNotFoundError as exc:
         raise RetryLater("ffprobe is not installed") from exc
-    try:
-        out, err = await asyncio.wait_for(process.communicate(), timeout=120)
-    except TimeoutError:
-        process.kill()
-        await process.wait()
-        raise Reject("probe", "probe_timeout")
-    if process.returncode != 0:
+    except TimeoutError as exc:
+        raise Reject("probe", "probe_timeout") from exc
+    except ToolOutputTooLarge as exc:
+        raise Reject("probe", "media_unreadable", {"error": "metadata too large"}) from exc
+    if code != 0:
         raise Reject("probe", "media_unreadable", {"error": err.decode("utf-8", "replace")[-300:]})
     return parse_probe(json.loads(out or b"{}"))
 
@@ -154,7 +165,7 @@ async def validate_version(pool, job, storage: MediaStorage) -> None:
                         raise Reject("signature", "container_signature_mismatch", {"declared_mime": v["mime"]})
                     await _result(conn, v["id"], "signature", "pass")
                     meta = await ffprobe(path)
-                    await _result(conn, v["id"], "probe", "pass", {k: meta[k] for k in ("duration_ms", "video_codec", "width", "height")})
+                    await _result(conn, v["id"], "probe", "pass", {k: meta[k] for k in ("duration_ms", "video_codec", "width", "height", "contains_location")})
                 except Reject as rej:
                     await _result(conn, v["id"], rej.check, "fail", {"reason": rej.reason, **rej.details})
                     await conn.execute("""update public.media_file_versions set status='rejected',status_reason=$2,
@@ -235,6 +246,11 @@ async def enqueue_due(conn) -> None:
     await conn.execute("""insert into public.media_processing_jobs(job_type,upload_session_id,idempotency_key)
       select 'purge',id,'purge-session:'||id from public.media_upload_sessions where status='expired'
       on conflict(idempotency_key) do nothing""")
+    # An upload that was already authorized can finish after the first purge, so look once more when no token can work.
+    await conn.execute("""insert into public.media_processing_jobs(job_type,upload_session_id,idempotency_key,available_at)
+      select 'purge',id,'purge-session-late:'||id,greatest(expires_at,updated_at)+($1::int*interval '1 hour')
+      from public.media_upload_sessions where status in ('canceled','expired','failed')
+      on conflict(idempotency_key) do nothing""", LATE_UPLOAD_HOURS)
     await conn.execute("""insert into public.media_processing_jobs(job_type,version_id,idempotency_key)
       select 'purge',id,'purge-version:'||id from public.media_file_versions
       where status in ('rejected','rework_required','expired') and retention_until < now() and deleted_at is null

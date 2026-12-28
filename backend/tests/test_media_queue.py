@@ -23,7 +23,7 @@ from workers import media_pipeline as mp  # noqa: E402
 URL = os.environ.get("CAPTURE_TEST_DATABASE_URL", "")
 needs_db = pytest.mark.skipif(not re.search(r"@(127\.0\.0\.1|localhost)(:\d+)?/", URL), reason="CAPTURE_TEST_DATABASE_URL is not a local database")
 BODY = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 100
-META = {"duration_ms": 1000, "video_codec": "h264", "audio_codec": None, "width": 1920, "height": 1080, "frame_rate": 30, "container": "mov,mp4"}
+META = {"duration_ms": 1000, "video_codec": "h264", "audio_codec": None, "width": 1920, "height": 1080, "frame_rate": 30, "container": "mov,mp4", "contains_location": False}
 
 
 class OneConnection:
