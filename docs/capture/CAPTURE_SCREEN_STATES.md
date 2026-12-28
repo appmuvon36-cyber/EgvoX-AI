@@ -255,14 +255,63 @@ Yang harus terjadi sebelum tenggat adalah pencatatan (`POST /capture/recordings`
 | `SERVER_PROCESSING` | `production_step_processing` | Tidak ada |
 | `QA_PENDING` | `production_step_qa` | Tidak ada |
 | `REVIEW_REQUIRED` | `production_result_review` | Tidak ada |
-| `ACCEPTED` | `production_result_accepted` atau `production_result_partial` | Lihat keputusan |
-| `REVISION_REQUIRED` | `production_result_revision` | Rekam ulang bila sisa revisi > 0 |
-| `REJECTED` | `production_result_rejected` | Ajukan sengketa |
-| `POLICY_BLOCKED` | `production_result_policy` | Ajukan sengketa |
+| `ACCEPTED` | `production_result_accepted` | Tidak ada |
+| `REVISION_REQUIRED` | `production_result_revision` | `review_retake` hanya bila `qa.record_again_until` terisi; sengketa |
+| `REJECTED` | `production_result_rejected` | Sengketa bila ada keputusan QA; `review_retake` hanya bila `qa.record_again_until` terisi |
+| `POLICY_BLOCKED` | `production_result_policy` | Sengketa bila ada keputusan QA; selain itu Bantuan |
 | `PROCESSING_FAILED` | `production_result_failed` | Tidak menyalahkan pengguna; EgvoX yang mengulang |
 | `DISCARDED_BY_USER` | `production_result_discarded` (C10) | Tidak ada |
 
 State yang tidak dikenal menampilkan `production_step_active`, bukan galat.
+
+### 5.1 Detail status dan QA (C10)
+
+Data: `GET /capture/recordings/{id}`. Rekaman tidak masuk QA dengan sendirinya: kontributor yang mengirimnya.
+
+**Linimasa** berisi empat langkah: `production_step_validation`, `production_step_processing`, `production_step_qa`, dan
+`production_step_result`. Anotasi tidak ditampilkan, karena baru berjalan setelah QA menerima rekaman. "Review manusia" tidak
+menjadi langkah sendiri, karena setiap keputusan QA dibuat manusia. Waktu hanya ditulis bila server memberikannya
+(`submitted_at`, `decided_at`); selain itu `production_step_finished`.
+
+| Keadaan | Tampilan | Aksi |
+|---|---|---|
+| Belum dapat dikirim (`SERVER_REGISTERED` atau `SERVER_PROCESSING`, `can_submit` = false) | `production_checking_note` | Tidak ada |
+| `can_submit` = true | Langkah QA memakai `production_submit_title`, lalu `production_submit_body` | `production_submit_action`, tombol utama |
+| `review.status` = `submitted` | `production_submitted_at`, `production_review_due` | `production_withdraw_action` dengan konfirmasi |
+| `review.status` = `in_review` | `production_result_review`, `production_review_due` | Tidak ada |
+| `decision` = `accepted` | `production_result_accepted`. Nominal tidak ditampilkan sebelum C11 | Tidak ada |
+| `decision` = `rework` | `production_result_revision`, alasan, sisa revisi | Lihat "Rekam ulang" di bawah; sengketa |
+| `decision` = `rejected` | `production_result_rejected`, alasan, `production_rejected_final` | Sengketa |
+
+**Kirim ke QA.** Lembar konfirmasi memuat semua rekaman Capture dari Work Order yang sama yang ada di `eligible_files`, semuanya
+tercentang (`production_submit_select`). File Marketplace di daftar itu tidak ditampilkan. Milestone berasal dari
+`GET /work-orders/{id}/qa`: bila hanya satu yang `pending`, pakai langsung; bila lebih, kontributor memilih tanpa pilihan bawaan.
+`production_submit_note` tampil di atas tombol. Kirim dengan `Idempotency-Key` yang sama saat mencoba lagi.
+
+**Alasan.** Judul `production_reason_title`, lalu label dari `GET /qa/reason-codes?include_inactive=true`. Parameter itu wajib,
+karena kode yang dipasang server (misalnya `sidecar_invalid`) berstatus tidak aktif. `dispute_decision` memakai
+`production_reason_dispute`; kode lain yang tidak ada di daftar memakai `production_reason_unknown`, bukan kode mentah. Catatan
+peninjau ditampilkan apa adanya sebagai teks biasa, tanpa tautan aktif. Bukti memakai `production_evidence_at` atau, bila `at_ms`
+`null`, `production_evidence_whole`. Tidak ada pemutar, karena salinan di ponsel sudah dihapus.
+
+**Rekam ulang.** `review_retake` hanya tampil bila `record_again_until` terisi, bersama `production_record_again_until`. Yang direkam
+ulang adalah seluruh video, bukan satu segmen, melalui layar persiapan dengan reservasi yang sama. Bila `null` pada
+`REVISION_REQUIRED`, tampilkan `production_no_replacement`. `production_revisions_left` = `revision_limit` - `revisions_used`, dan
+tidak ditampilkan bila `revision_limit` `null`. Aplikasi tidak menghitung kelayakan sendiri.
+
+**Sengketa** memakai `POST /qa/disputes`: kategori `rejection` atau `rework_request`, alasan 20 sampai 4000 karakter. Tombolnya hanya
+tampil bila batch sudah `finalized` dan belum ada sengketa terbuka untuk batch itu. Sesudahnya tampil `production_dispute_open` atau
+`production_dispute_closed`.
+
+**Hasil otomatis** tidak pernah ditampilkan, juga bila sebuah respons memuatnya (`technical_outcome`, `technical_results`).
+
+| Galat | Tampilan |
+|---|---|
+| 409 saat mengirim, menarik, atau membuka sengketa | `production_status_changed`, lalu muat ulang |
+| 409 `other_slot_open` saat mencatat rekaman | Lencana `upload_state_unsent`, `error_other_slot_open`, `upload_retry`, dan `review_discard_action`. Bukan `upload_state_retry` |
+| Offline | Data terakhir dengan `error_network_title`. Mengirim ke QA, menarik, dan sengketa tidak diantrekan |
+
+**Beranda.** `home_latest_qa` memuat paling banyak tiga keputusan terbaru dan hanya muncul bila ada keputusan.
 
 ## 6. Pemetaan kode galat dan interupsi
 
