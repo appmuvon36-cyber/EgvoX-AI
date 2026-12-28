@@ -108,6 +108,17 @@ Tab ketiga di menu yang sama. Daftar terbuka pada status Gagal. Tiap baris memua
 percobaan, dan galat terakhir. "Antrekan lagi" hanya ada pada pekerjaan gagal dan meminta alasan yang masuk log audit. Teksnya ada di
 `apps/web/workspace/CaptureProcessingView.tsx`; layar jadinya (0c6ca4a) sudah ditinjau dan menjadi acuan.
 
+## 4b. Ponsel, Model AI, dan Teks panduan (C6, C7)
+
+Teks layarnya ada di `CaptureDevicesView.tsx`, `CaptureModelsView.tsx`, dan `CapturePromptsView.tsx`. Aturan yang mengikat:
+
+- **Ponsel** hanya untuk Super Admin. Sinyal adalah alasan memeriksa, bukan bukti. Konfirmasi pencabutan menyebut model, akun, dan
+  waktu terdaftar, karena banyak ponsel bermodel sama. Konfirmasi juga menjelaskan bahwa kontributor dapat masuk lagi dan
+  mendaftarkan ponsel itu; pendaftaran barunya diberi tanda. Mencabut ponsel tidak memblokir akun.
+- **Model AI**: layar selalu menyatakan bahwa menerbitkan bundel tidak menyalakan deteksi.
+- **Teks panduan**: menerbitkan berarti menyetujui kedua bahasa. Draf awal ada di CAPTURE_SCREEN_STATES.md §7.2.
+- Di bawah 640 px, tombol sebuah baris pindah ke bawah teksnya.
+
 ## 5. Teks
 
 ### 5.1 Task

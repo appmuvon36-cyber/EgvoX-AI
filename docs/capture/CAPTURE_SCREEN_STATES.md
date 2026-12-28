@@ -314,6 +314,28 @@ State yang tidak dikenal menampilkan `production_step_active`, bukan galat.
 - `advisory_label` selalu tampil di dekat chip. Di Tinjau, momen objek dikelompokkan di bawah `advisory_note`, terpisah dari
   durasi dan interupsi, karena hasil di ponsel tidak menentukan penerimaan (FR-C-44).
 
+### 7.2 Draf teks panduan (C7)
+
+Draf untuk katalog versi 1. Staf menyetujuinya dengan menerbitkannya di konsol; teksnya tidak masuk `strings.json`. `key` dan
+`cooldown_key` sama dengan pemicunya. Semua kanal dicentang: layar, suara, dan getaran. Suara tetap mati sampai OD-C6 karena
+diatur di profil. Lama jeda juga diatur di profil dan menunggu OD-C1.
+
+| Pemicu | Prioritas | English | Indonesia |
+|---|---|---|---|
+| `object_missing` | high | Target object is not visible. | Objek target tidak terlihat. |
+| `hands_not_visible` | medium | Show both hands. | Tunjukkan kedua tangan. |
+| `framing_off` | medium | Aim at your work area. | Arahkan kamera ke area kerja. |
+| `too_dark` | medium | Too dark. Add more light. | Kamera terlalu gelap. Tambah cahaya. |
+| `too_bright` | medium | Too bright. Avoid direct light. | Terlalu terang. Hindari cahaya langsung. |
+| `camera_unstable` | medium | Camera is shaking. Slow down. | Kamera goyang. Bergerak lebih pelan. |
+| `storage_low` | high | Storage is almost full. | Penyimpanan hampir penuh. |
+| `thermal_warning` | high | Phone is getting hot. | Ponsel mulai panas. |
+| `recording_stopped` | critical | Recording stopped. Check your phone. | Rekaman berhenti. Periksa ponsel Anda. |
+
+- Nama objek tidak disebut dalam teks. Chip objek menampilkannya di layar.
+- `storage_low`, `thermal_warning`, dan `recording_stopped` sudah punya pesan layar sejak C4 (`record_alert_*`,
+  `record_interrupted_*`). Pesan itu tetap dipakai di layar; teks katalog hanya untuk suara, supaya tidak tampil dua kali.
+
 ## 8. Aksesibilitas yang harus dibuktikan per platform
 
 1. Setiap kontrol punya nama; ikon dekoratif disembunyikan dari pembaca layar.
