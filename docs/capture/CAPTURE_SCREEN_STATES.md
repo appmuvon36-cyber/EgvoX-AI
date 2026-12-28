@@ -299,9 +299,24 @@ ulang adalah seluruh video, bukan satu segmen, melalui layar persiapan dengan re
 `REVISION_REQUIRED`, tampilkan `production_no_replacement`. `production_revisions_left` = `revision_limit` - `revisions_used`, dan
 tidak ditampilkan bila `revision_limit` `null`. Aplikasi tidak menghitung kelayakan sendiri.
 
-**Sengketa** memakai `POST /qa/disputes`: kategori `rejection` atau `rework_request`, alasan 20 sampai 4000 karakter. Tombolnya hanya
-tampil bila batch sudah `finalized` dan belum ada sengketa terbuka untuk batch itu. Sesudahnya tampil `production_dispute_open` atau
-`production_dispute_closed`.
+**Sengketa** memakai `POST /qa/disputes` dengan `review_id` = `qa.review.id`, `item_ids` = [`qa.review.item_id`], kategori `rejection`
+atau `rework_request`, dan alasan 20 sampai 4000 karakter. Satu batch hanya boleh punya satu sengketa terbuka. Terbuka berarti
+setiap status selain `resolved` dan `withdrawn`.
+
+| `qa.dispute` | Tampilan | Tombol sengketa |
+|---|---|---|
+| `null` | Tidak ada baris sengketa | Tampil bila batch `finalized` dan keputusannya `rework` atau `rejected` |
+| Terbuka, `includes_recording` = true | `production_dispute_open` | Tidak ada |
+| Terbuka, `includes_recording` = false | `production_dispute_other` | Tidak ada |
+| Selesai, `includes_recording` = true | `production_dispute_closed` | Seperti baris `null` |
+| Selesai, `includes_recording` = false | Tidak ada baris sengketa | Seperti baris `null` |
+
+Pada status `evidence_requested` dan `decision_proposed` tambahkan `production_dispute_reply`, bila `includes_recording` = true. Menjawab
+sengketa belum tersedia di aplikasi; tempatnya di web yang sudah ada.
+
+**Daftar Status** menampilkan `task_title` sebagai judul dan `production_submit_title` pada rekaman dengan `can_submit` = true; rekaman
+itu berada paling atas. `task_title`, `work_order_id`, dan `can_submit` bersifat opsional: bila server belum mengirimnya, judul
+memakai waktu rekaman dan tidak ada tanda siap kirim.
 
 **Hasil otomatis** tidak pernah ditampilkan, juga bila sebuah respons memuatnya (`technical_outcome`, `technical_results`).
 

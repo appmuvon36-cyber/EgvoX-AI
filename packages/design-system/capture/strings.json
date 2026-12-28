@@ -417,6 +417,8 @@
     "production_dispute_note": {"phase": "C10", "en": "Write at least {count} characters. The organization and EgvoX can read it.", "id": "Tulis paling sedikit {count} karakter. Organisasi pemberi kerja dan EgvoX dapat membacanya."},
     "production_dispute_send": {"phase": "C10", "en": "Send dispute", "id": "Kirim sengketa"},
     "production_dispute_open": {"phase": "C10", "en": "Dispute in progress", "id": "Sengketa sedang diproses"},
+    "production_dispute_other": {"phase": "C10", "en": "Another recording sent together with this one is in dispute. You can dispute this result after that ends.", "id": "Rekaman lain yang dikirim bersamaan sedang disengketakan. Anda dapat mengajukan sengketa atas hasil ini setelah itu selesai."},
+    "production_dispute_reply": {"phase": "C10", "en": "This dispute may need your reply. Open it on the EgvoX website.", "id": "Sengketa ini mungkin memerlukan jawaban Anda. Buka di situs web EgvoX."},
     "production_dispute_closed": {"phase": "C10", "en": "Dispute closed", "id": "Sengketa ditutup"},
     "error_other_slot_open": {"phase": "C10", "en": "Another recording of the same Work Order is not finished. Finish it first, then send this one. This video stays on this phone.", "id": "Rekaman lain dari Work Order yang sama belum selesai. Selesaikan dulu, lalu kirim rekaman ini. Video ini tetap ada di ponsel ini."},
     "home_balance_available": {"phase": "C11", "en": "Available balance", "id": "Saldo tersedia"},
