@@ -151,8 +151,10 @@ async def create_upload_session(work_order_id: UUID, payload: UploadSessionInput
                               payload.media_file_id, work_order_id, actor.user_id)
         if not f:
             raise HTTPException(404, "Media file not found on this Work Order")
+        if await db.fetchval("select exists(select 1 from public.capture_recordings where media_file_id=$1::uuid)", payload.media_file_id):
+            raise HTTPException(409, "The EgvoX Capture app manages this file")
     if payload.capture_session_id and not await db.fetchval("""select exists(select 1 from public.capture_sessions where id=$1::uuid
-        and work_order_id=$2::uuid and contributor_user_id=$3::uuid and status in ('planned','in_progress','completed'))""",
+        and work_order_id=$2::uuid and contributor_user_id=$3::uuid and status in ('planned','in_progress','completed') and reservation_id is null)""",
         payload.capture_session_id, work_order_id, actor.user_id):
         raise HTTPException(422, "Capture session not found on this Work Order")
     open_sessions = await db.fetchval("""select count(*) from public.media_upload_sessions where uploader_user_id=$1::uuid

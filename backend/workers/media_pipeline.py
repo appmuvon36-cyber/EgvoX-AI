@@ -24,6 +24,8 @@ from uuid import UUID, uuid4
 
 import asyncpg
 
+from domains.capture.media_rules import box_problem, track_problem
+from domains.capture.schemas import sidecar_issues
 from domains.media.storage import MediaStorage, ScanUnavailable, StorageError, StorageUnavailable, clamd_scan
 from shared.config import settings
 from shared.media_tools import INPUT_OPTIONS, ToolOutputTooLarge, run_tool
@@ -36,6 +38,8 @@ LOCATION_TAG = re.compile(r"location|gps|iso6709|xyz|latitude|longitude", re.I)
 LOCATION_TRACKS = {"gpmd", "camm"}  # GoPro and Android camera motion metadata
 # Upload tokens last two hours and a started resumable upload can run for a day, so a late object can still arrive that long.
 LATE_UPLOAD_HOURS = 26
+# Technical limits that keep one file from occupying the worker: about nine hours of frames at 30 per second.
+SIDECAR_LINE_BYTES, SIDECAR_LINES = 1024 * 1024, 1_000_000
 
 
 class RetryLater(RuntimeError):
@@ -104,7 +108,8 @@ def parse_probe(data: dict[str, Any]) -> dict[str, Any]:
             "contains_location": contains_location(data)}
 
 
-async def ffprobe(path: str) -> dict[str, Any]:
+async def probe_file(path: str) -> dict[str, Any]:
+    """The raw ffprobe output."""
     try:
         code, out, err = await run_tool(["ffprobe", "-v", "error", *INPUT_OPTIONS, "-show_streams", "-show_format", "-of", "json", path], timeout=120)
     except FileNotFoundError as exc:
@@ -115,7 +120,35 @@ async def ffprobe(path: str) -> dict[str, Any]:
         raise Reject("probe", "media_unreadable", {"error": "metadata too large"}) from exc
     if code != 0:
         raise Reject("probe", "media_unreadable", {"error": err.decode("utf-8", "replace")[-300:]})
-    return parse_probe(json.loads(out or b"{}"))
+    return json.loads(out or b"{}")
+
+
+async def capture_context(conn, session_id) -> dict[str, Any] | None:
+    """Facts about a Capture upload, or None for a Marketplace upload."""
+    value = await conn.fetchval("select public.capture_upload_context($1::uuid)", session_id) if session_id else None
+    return json.loads(value) if value else None
+
+
+async def capture_result(conn, session_id, outcome: str, reason: str | None = None) -> None:
+    """Move the recording on, in the transaction that records the result."""
+    await conn.execute("select public.record_capture_upload_result($1::uuid,$2,$3,$4)", session_id, outcome, reason, settings.media_rejected_retention_days)
+
+
+def capture_outcome(check: str, reason: str) -> tuple[str, str]:
+    """(outcome, reason code) of a refused Capture video."""
+    if check in ("size", "checksum"):
+        return "checksum_mismatch", "checksum_mismatch"
+    if check == "metadata":
+        return "blocked", reason
+    if check in ("signature", "codec"):
+        return "rejected", "codec_container_mismatch"
+    return "rejected", "duration_out_of_range" if reason == "duration_exceeds_policy" else "file_corrupt"
+
+
+async def check_capture_file(path: str, probe: dict[str, Any], context: dict[str, Any]) -> None:
+    reason = track_problem(probe, context["has_audio"]) or await asyncio.to_thread(box_problem, path)
+    if reason:
+        raise Reject("probe" if reason == "file_corrupt" else "metadata", reason)
 
 
 async def _result(conn, version_id, check: str, outcome: str, details: dict[str, Any] | None = None) -> None:
@@ -125,7 +158,7 @@ async def _result(conn, version_id, check: str, outcome: str, details: dict[str,
 
 async def validate_version(pool, job, storage: MediaStorage) -> None:
     async with pool.acquire() as conn:
-        v = await conn.fetchrow("""select id,object_key,size_bytes,declared_sha256,status,original_filename,
+        v = await conn.fetchrow("""select id,object_key,size_bytes,declared_sha256,status,original_filename,upload_session_id,
           (select declared_mime from public.media_upload_sessions s where s.id=upload_session_id) mime
           from public.media_file_versions where id=$1::uuid""", job["version_id"])
     # technical_validation means that an earlier attempt stopped halfway. The lease makes this worker the only one, so resume.
@@ -135,6 +168,7 @@ async def validate_version(pool, job, storage: MediaStorage) -> None:
         async with conn.transaction():
             await require_lease(conn, job)
             await conn.execute("update public.media_file_versions set status='technical_validation',status_reason=null where id=$1::uuid", v["id"])
+        context = await capture_context(conn, v["upload_session_id"])
     digest, size, head = hashlib.sha256(), 0, b""
     with tempfile.TemporaryDirectory(prefix="egvox-media-") as tmp:
         path = os.path.join(tmp, "source")
@@ -164,8 +198,12 @@ async def validate_version(pool, job, storage: MediaStorage) -> None:
                     if not container_signature_ok(head, v["mime"]):
                         raise Reject("signature", "container_signature_mismatch", {"declared_mime": v["mime"]})
                     await _result(conn, v["id"], "signature", "pass")
-                    meta = await ffprobe(path)
+                    probe = await probe_file(path)
+                    meta = parse_probe(probe)
                     await _result(conn, v["id"], "probe", "pass", {k: meta[k] for k in ("duration_ms", "video_codec", "width", "height", "contains_location")})
+                    if context:
+                        await check_capture_file(path, probe, context)
+                        await _result(conn, v["id"], "metadata", "pass")
                 except Reject as rej:
                     await _result(conn, v["id"], rej.check, "fail", {"reason": rej.reason, **rej.details})
                     await conn.execute("""update public.media_file_versions set status='rejected',status_reason=$2,
@@ -173,6 +211,8 @@ async def validate_version(pool, job, storage: MediaStorage) -> None:
                       settings.media_rejected_retention_days)
                     await conn.execute("insert into public.media_access_events(version_id,action,details) values($1::uuid,'validated',$2::jsonb)",
                                        v["id"], json.dumps({"result": "rejected", "reason": rej.reason}))
+                    if context:
+                        await capture_result(conn, v["upload_session_id"], *capture_outcome(rej.check, rej.reason))
                     await require_lease(conn, job)
                     return
                 await require_lease(conn, job)
@@ -202,6 +242,8 @@ async def validate_version(pool, job, storage: MediaStorage) -> None:
                   retention_until=now()+interval '1 day' where id=$1::uuid""", v["id"])
                 await conn.execute("insert into public.media_access_events(version_id,action,details) values($1::uuid,'validated',$2::jsonb)",
                                    v["id"], json.dumps({"result": "rejected", "reason": "malware_detected"}))
+                if context:
+                    await capture_result(conn, v["upload_session_id"], "blocked", "malware_detected")
                 return
             await _result(conn, v["id"], "malware_scan", "pass")
             await conn.execute("""update public.media_file_versions set sha256=$2,mime_type=$3,container=$4,video_codec=$5,audio_codec=$6,
@@ -210,6 +252,56 @@ async def validate_version(pool, job, storage: MediaStorage) -> None:
               meta["duration_ms"], meta["width"], meta["height"], meta["frame_rate"])
             await conn.execute("insert into public.media_access_events(version_id,action,details) values($1::uuid,'validated',$2::jsonb)",
                                v["id"], json.dumps({"result": "human_review"}))
+            if context:
+                await capture_result(conn, v["upload_session_id"], "verified")
+
+
+def sidecar_problem(path: str, client_recording_id: str) -> str | None:
+    """Read the sensor file line by line. Its closed schema allows only numbers and fixed words, so it needs no malware scan."""
+    def lines():
+        with open(path, "rb") as file:
+            number = 0
+            while line := file.readline(SIDECAR_LINE_BYTES):
+                number += 1
+                if number > SIDECAR_LINES or (len(line) == SIDECAR_LINE_BYTES and not line.endswith(b"\n")):
+                    line = b"too much\n"  # not JSON: refused instead of being read as a cut last line
+                yield line
+    if sidecar_issues(lines()):
+        return "sidecar_invalid"
+    with open(path, "rb") as file:
+        return None if json.loads(file.readline(SIDECAR_LINE_BYTES))["client_recording_id"] == client_recording_id else "sidecar_invalid"
+
+
+async def validate_sidecar(pool, job, storage: MediaStorage) -> None:
+    session_id = job["upload_session_id"]
+    async with pool.acquire() as conn:
+        context = await capture_context(conn, session_id)
+    if not context or context["kind"] != "sidecar" or context["status"] != "registered":
+        return
+    digest, size = hashlib.sha256(), 0
+    with tempfile.TemporaryDirectory(prefix="egvox-sidecar-") as tmp:
+        path = os.path.join(tmp, "sidecar")
+        try:
+            with open(path, "wb") as out:
+                async for chunk in storage.stream(context["object_key"]):
+                    size += len(chunk)
+                    if size > context["size_bytes"]:
+                        break
+                    digest.update(chunk)
+                    out.write(chunk)
+        except StorageError as exc:
+            raise RetryLater(str(exc)) from exc
+        if size != context["size_bytes"] or digest.hexdigest() != context["sha256"]:
+            result = ("checksum_mismatch", "checksum_mismatch")
+        else:
+            problem = await asyncio.to_thread(sidecar_problem, path, context["client_recording_id"])
+            result = ("rejected", problem) if problem else ("verified", None)
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await require_lease(conn, job)
+            await capture_result(conn, session_id, *result)
+            await conn.execute("insert into public.media_access_events(upload_session_id,action,details) values($1::uuid,'validated',$2::jsonb)",
+                               session_id, json.dumps({"result": result[0], "reason": result[1]}))
 
 
 async def purge(pool, job, storage: MediaStorage) -> None:
@@ -234,6 +326,7 @@ async def purge(pool, job, storage: MediaStorage) -> None:
                 await conn.execute("update public.media_file_versions set status='expired' where id=$1::uuid", v["id"])
             await conn.execute("update public.media_file_versions set status='deleted',deleted_at=now() where id=$1::uuid", v["id"])
             await conn.execute("insert into public.media_access_events(version_id,action) values($1::uuid,'purged')", v["id"])
+            await conn.execute("select public.expire_capture_sidecar($1::uuid)", v["id"])
 
 
 def _now() -> datetime:
@@ -323,7 +416,7 @@ async def fail(conn, job, error: str) -> None:
             logger.error("media_job_dead_letter", extra={"job_id": str(job["id"]), "job_type": job["job_type"]})
 
 
-HANDLERS = {"validate": validate_version, "purge": purge}
+HANDLERS = {"validate": validate_version, "purge": purge, "capture_sidecar": validate_sidecar}
 
 
 async def _heartbeat(pool, job) -> None:

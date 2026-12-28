@@ -107,12 +107,13 @@ async def as_worker(conn):
 @pytest.fixture
 def clean_media(monkeypatch):
     async def probe(_path):
-        return dict(META)
+        return {}
 
     async def scan(_chunks):
         return ScanResult(clean=True, signature=None)
 
-    monkeypatch.setattr(mp, "ffprobe", probe)
+    monkeypatch.setattr(mp, "probe_file", probe)
+    monkeypatch.setattr(mp, "parse_probe", lambda _probe: dict(META))
     monkeypatch.setattr(mp, "clamd_scan", scan)
 
 

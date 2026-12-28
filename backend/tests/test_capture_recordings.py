@@ -7,7 +7,7 @@ from uuid import uuid4
 import asyncpg
 import pytest
 
-from domains.capture.api import recordings
+from domains.capture.api import recordings, uploads
 from test_capture_devices import PACKAGES, SPEC, code, conforms, needs_db, world  # noqa: F401
 from test_capture_tasks import at, key, lab, refusal, reserve  # noqa: F401
 
@@ -170,7 +170,7 @@ async def test_only_the_owner_on_the_recording_phone_can_write(lab):  # noqa: F8
 
 
 def test_routes_match_the_contract():
-    routes = {(m, r.path) for r in recordings.router.routes for m in r.methods}
-    assert routes == {(m.upper(), p) for p, item in SPEC["paths"].items() for m, op in item.items() if op["x-phase"] == "C4"}
+    routes = {(m, r.path) for router in (recordings.router, uploads.router) for r in router.routes for m in r.methods}
+    assert routes == {(m.upper(), p) for p, item in SPEC["paths"].items() for m, op in item.items() if op["x-phase"] in ("C4", "C5")}
     assert {"slot_already_recorded", "reservation_expired"} <= set(SPEC["paths"]["/capture/recordings"]["post"]["responses"]["409"]["x-error-codes"])
     assert set(recordings.RecordingInput.model_fields) == set(SPEC["components"]["schemas"]["RecordingInput"]["properties"])

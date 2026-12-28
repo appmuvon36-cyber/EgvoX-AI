@@ -70,7 +70,7 @@ async def test_hanging_and_flooding_tools_are_stopped(tmp_path, monkeypatch):
     for _ in range(5):  # stopping a tool with a full pipe used to hang now and then on Python 3.12
         with pytest.raises(mp.Reject) as caught:
             async with asyncio.timeout(10):
-                await mp.ffprobe("x")
+                await mp.probe_file("x")
         assert caught.value.reason == "media_unreadable"
 
 
@@ -81,12 +81,12 @@ async def test_location_is_reported_and_playlists_are_refused(tmp_path):
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=64x64:r=5", "-t", "1", *options, path], check=True)
         return path
     plain, tagged = make("plain.mp4"), make("tagged.mp4", "-metadata", "location=+01.0000+002.0000/")
-    assert (await mp.ffprobe(plain))["contains_location"] is False
-    assert (await mp.ffprobe(tagged))["contains_location"] is True
+    assert mp.parse_probe(await mp.probe_file(plain))["contains_location"] is False
+    assert mp.parse_probe(await mp.probe_file(tagged))["contains_location"] is True
     playlist = tmp_path / "list.mp4"
     playlist.write_text(f"#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\n{plain}\n#EXT-X-ENDLIST\n")
     with pytest.raises(mp.Reject):
-        await mp.ffprobe(str(playlist))
+        await mp.probe_file(str(playlist))
 
 
 @needs_ffmpeg
@@ -95,7 +95,7 @@ async def test_a_fragmented_android_recording_is_readable(tmp_path):
     path = tmp_path / "fragmented.mp4"
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=64x64:r=10", "-t", "3", "-c:v", "libx264", "-g", "10", "-movflags",
                     "empty_moov+default_base_moof+frag_keyframe+skip_trailer", str(path)], check=True)
-    meta = await mp.ffprobe(str(path))
+    meta = mp.parse_probe(await mp.probe_file(str(path)))
     assert mp.container_signature_ok(path.read_bytes()[:64], "video/mp4") and b"mfra" not in path.read_bytes()
     assert abs(meta["duration_ms"] - 3000) <= 100 and meta["frame_rate"] == 10
 
