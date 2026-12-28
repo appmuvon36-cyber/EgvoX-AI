@@ -247,7 +247,7 @@ export const QA_METRICS: Record<string, { number: boolean; stage: string; label:
   longest_frame_gap_ms: { number: true, stage: 'technical', label: ['Longest gap between frames (ms)', 'Jeda terpanjang antar-frame (ms)'] }, repeated_frames_permille: { number: true, stage: 'technical', label: ['Repeated frames (per 1,000)', 'Frame berulang (per 1.000)'] },
   dropped_frames: { number: true, stage: 'technical', label: ['Dropped frames', 'Frame hilang'] }, luma_median: { number: true, stage: 'visual', label: ['Median brightness', 'Kecerahan median'] }, sharpness_median: { number: true, stage: 'visual', label: ['Median sharpness', 'Ketajaman median'] } };
 export const metricLabel = (metric: string, t: Tr) => (QA_METRICS[metric] ? t(...QA_METRICS[metric].label) : metric.replaceAll('_', ' '));
-export const QA_CLASSES: Record<string, [string, string]> = { PROCESSING_FAILED: ['File problem, strict', 'Masalah file, ketat'], POLICY_BLOCKED: ['Rule broken, strict', 'Melanggar aturan, ketat'], REVIEW_REQUIRED: ['Needs a closer look', 'Perlu diperiksa teliti'],
+export const QA_CLASSES: Record<string, [string, string]> = { PROCESSING_FAILED: ['File problem (required check)', 'Masalah file (pemeriksaan wajib)'], POLICY_BLOCKED: ['Rule broken (required check)', 'Melanggar aturan (pemeriksaan wajib)'], REVIEW_REQUIRED: ['Needs a closer look', 'Perlu diperiksa teliti'],
   REVISION_REQUIRED: ['Suggest recording again', 'Sarankan rekam ulang'], REJECTED: ['Suggest rejection', 'Sarankan penolakan'], ACCEPTED: ['All checks passed', 'Semua pemeriksaan lolos'] };
 export const STRICT_CLASSES = ['PROCESSING_FAILED', 'POLICY_BLOCKED'];
 
@@ -278,12 +278,13 @@ export function policyProblems(f: PolicyForm, t: Tr): string[] {
     if (!STRICT_CLASSES.includes(g.on_fail) && !g.reason_codes.length) at('choose at least one reason.', 'pilih minimal satu alasan.');
     if (g.reason_codes.length > 10) at('choose at most 10 reasons.', 'pilih paling banyak 10 alasan.'); });
   if (new Set(f.gates.map((g) => g.key.trim())).size !== f.gates.length) problems.push(t('Each check needs its own key.', 'Tiap pemeriksaan perlu kunci sendiri.'));
-  if (!f.gates.some((g) => g.enabled && STRICT_CLASSES.includes(g.on_fail))) problems.push(t('At least one active check must be strict.', 'Minimal satu pemeriksaan aktif harus ketat.'));
+  if (!f.gates.some((g) => g.enabled && STRICT_CLASSES.includes(g.on_fail))) problems.push(t('At least one active check must be a required check.', 'Minimal satu pemeriksaan aktif harus berupa pemeriksaan wajib.'));
   return problems;
 }
 
 /** Automated evidence of one recording in a review. While it is hidden, the class and the checks are not sent. */
-export type CaptureEvaluation = { id: string; full_review: boolean; hidden: boolean; class?: string; reason_codes?: string[]; policy_version_id?: string; created_at?: string;
+/** A null id: the checks were not finished when the recording was sent. */
+export type CaptureEvaluation = { id: string | null; full_review: boolean; hidden: boolean; class?: string; reason_codes?: string[]; policy_version_id?: string | null; created_at?: string | null;
   gates?: { key: string; metric: string; operator: string; threshold: number | null; value: boolean | number | null; result: string; on_fail: string; reason_codes: string[] }[] };
 export const strictFailure = (e?: CaptureEvaluation | null) => Boolean(e && !e.hidden && STRICT_CLASSES.includes(e.class || ''));
 

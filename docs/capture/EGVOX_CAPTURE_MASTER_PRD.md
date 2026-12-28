@@ -287,7 +287,7 @@ Notasi: **FR-C-xx**. Prioritas: P0 (wajib v1), P1 (wajib sebelum skala), P2 (set
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
 | FR-C-70 | Earning dihitung di server dari term Work Order atau Official Project per unit (OD-C3). Tidak pernah dari klien | P0 |
-| FR-C-71 | Satu entri ledger per Production Unit (unique reference). Atomik dan idempoten melalui `post_ledger_transaction` | P0 |
+| FR-C-71 | Satu entri ledger per Production Unit (unique reference). Atomik dan idempoten melalui `post_ledger_transaction`. Ledger membukukan per batch QA, jadi aplikasi mengirim satu rekaman per batch, kecuali harga per milestone | P0 |
 | FR-C-72 | Tampilan saldo pending, approved, available, paid. Riwayat per unit dengan tautan ke keputusan QA | P0 |
 | FR-C-73 | Penarikan memakai workflow payout yang sudah ada (verifikasi ID, rekening, minimum dari konfigurasi) | P0 |
 | FR-C-74 | Penyesuaian dan sengketa memakai entri kompensasi. Penyesuaian luar biasa butuh persetujuan Finance | P0 |
