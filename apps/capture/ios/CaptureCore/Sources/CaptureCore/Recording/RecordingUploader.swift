@@ -48,6 +48,15 @@ public struct RecordingUploader: Sendable {
         return recordings.first { $0.id == record.upload?.recordingID }.map(Self.judge) ?? .waiting
     }
 
+    /// Gives up a recording that the server has not received completely. Returns once the server no longer counts on it.
+    func discard(_ record: RecordingRecord) async throws(APIError) {
+        var id = record.isRegistered ? record.upload?.recordingID : nil
+        if record.mayBeRegistered { id = try await api.recordings().first { $0.clientRecordingID == record.id }?.id }
+        guard let id else { return }
+        let server = try await api.discard(id, isDamaged: record.upload?.problem?.local == .damagedFile)
+        guard server.state == "DISCARDED_BY_USER" else { throw .invalidResponse(requestID: nil) }
+    }
+
     func history() async throws(APIError) -> [ServerRecording] { try await api.recordings() }
 
     /// Whether a refusal ends by itself.
@@ -56,7 +65,7 @@ public struct RecordingUploader: Sendable {
     private static func judge(_ server: ServerRecording) -> Outcome {
         if server.isVerified { return .confirmed }
         // Ended without both files having been verified, so nothing more is taken for it.
-        if ["REJECTED", "POLICY_BLOCKED", "PROCESSING_FAILED"].contains(server.state) { return .refused(.init(.ended)) }
+        if ["REJECTED", "POLICY_BLOCKED", "PROCESSING_FAILED", "DISCARDED_BY_USER"].contains(server.state) { return .refused(.init(.ended)) }
         guard server.state == "CHECKSUM_MISMATCH" else { return .waiting }
         let files = Set(server.pendingUploads.compactMap(UploadKind.init(rawValue:)))
         return .mismatch(files.isEmpty ? Set(UploadKind.allCases) : files)
@@ -82,7 +91,7 @@ public struct RecordingUploader: Sendable {
     }
 
     private func register(_ record: RecordingRecord, _ staged: StagedRecording, _ save: Save) async throws -> UUID {
-        let upload = try await save { _ in }
+        let upload = try await save { if $0.recordingID == nil { $0.hasAskedToRegister = true } }
         if let id = upload.recordingID { return id }
         var server: ServerRecording
         do { server = try await api.register(record, staged, key: upload.registerKey) } catch {

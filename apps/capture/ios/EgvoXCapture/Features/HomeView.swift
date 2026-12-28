@@ -10,6 +10,7 @@ struct HomeView: View {
 
     let tasks: TaskList
     let onOpen: (TaskSummary) -> Void
+    let onUploads: () -> Void
 
     @State private var content = Content.loading
     @Environment(AppModel.self) private var model
@@ -20,6 +21,7 @@ struct HomeView: View {
         ScrollView {
             VStack(spacing: Space.md) {
                 ForEach(tasks.active(on: model.tasks?.deviceID)) { ActiveTaskCard(task: $0, onOpen: onOpen, onExpired: { await tasks.load(model) }) }
+                UploadsSummary(onOpen: onUploads)
                 Card {
                     Text(text(.verificationTitle)).textStyle(.title).foregroundStyle(palette.textPrimary).accessibilityAddTraits(.isHeader)
                     switch content {

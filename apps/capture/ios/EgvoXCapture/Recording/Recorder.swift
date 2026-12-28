@@ -70,6 +70,14 @@ final class Recorder {
         }
     }
 
+    /// From the countdown until the file is complete. Uploads wait.
+    var isBusy: Bool {
+        switch stage {
+        case .countdown, .recording, .paused, .finalizing: true
+        case .preparing, .finished, .failed: false
+        }
+    }
+
     // MARK: Preparation
 
     /// Opens the camera once access is given, and follows the state of the phone.

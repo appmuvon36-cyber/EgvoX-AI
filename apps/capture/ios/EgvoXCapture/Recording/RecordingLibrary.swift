@@ -4,7 +4,7 @@ import Foundation
 
 /// Recordings of one account on this phone. They and their key outlive the session, and only the same account can open them
 /// again (SEC-APP-9). The list is in SQLite, sealed under the account's device key; that also wraps the key of each recording.
-actor RecordingLibrary {
+actor RecordingLibrary: RecordingStore {
     private let directory: URL
     private let database: LocalDatabase
 
@@ -16,6 +16,14 @@ actor RecordingLibrary {
 
     func save(_ record: RecordingRecord) async throws {
         try await database.cache(JSONEncoder().encode(record), for: Self.key(record.id))
+    }
+
+    func amend(_ id: UUID, _ change: @escaping @Sendable (inout RecordingRecord) throws -> Void) async throws -> RecordingRecord? {
+        try await database.amend(Self.key(id)) { data in
+            var record = try JSONDecoder().decode(RecordingRecord.self, from: data)
+            try change(&record)
+            return try JSONEncoder().encode(record)
+        }.map { try JSONDecoder().decode(RecordingRecord.self, from: $0) }
     }
 
     /// Creates the folder of a recording. Its contents are encrypted by the recorder.
@@ -31,6 +39,16 @@ actor RecordingLibrary {
         try await database.cache(nil, for: Self.key(id))
         try? FileManager.default.removeItem(at: folder(id))
     }
+
+    /// Space taken by the recordings, without the list itself.
+    func usedBytes() -> Int64 {
+        let files = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: [.totalFileAllocatedSizeKey])?.compactMap { $0 as? URL } ?? []
+        return files.filter { !$0.lastPathComponent.hasPrefix("capture.sqlite") }
+            .reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.totalFileAllocatedSizeKey]).totalFileAllocatedSize) ?? 0) }
+    }
+
+    /// Everything of this account, with the key first.
+    func deleteAll() async { await database.wipe() }
 
     /// Recordings that hold media, newest first.
     func recordings() async throws -> [RecordingRecord] {

@@ -2,11 +2,16 @@ import AVFoundation
 import CaptureCore
 import Foundation
 import Observation
+import UIKit
 
 /// Top-level state of the app: who is signed in and whether this phone may work.
 @MainActor
 @Observable
 final class AppModel {
+    /// Also reached by iOS when it wakes the app for uploads, before any screen exists.
+    static let shared = AppModel()
+    static let mobileDataKey = "upload-over-mobile"
+
     enum Phase: Equatable {
         case launching
         case misconfigured
@@ -24,7 +29,10 @@ final class AppModel {
     private(set) var tasks: TaskRepository?
     /// Recordings of this account on this phone. Set with `tasks`.
     private(set) var library: RecordingLibrary?
-    private(set) var recordings: [RecordingRecord] = []
+    private(set) var uploads: UploadQueue?
+    /// Recordings that were already waiting when the contributor signed in again.
+    private(set) var restored = 0
+    private var hasSignedIn = false
     private var userID: String?
     private var isEndingSession = false
 
@@ -35,6 +43,8 @@ final class AppModel {
             return
         }
         self.services = services
+        services.chunks.setBackground(UIApplication.shared.applicationState == .background)
+        await services.chunks.reset()
         do { try await services.sessions.restore() } catch {
             // An unreadable session cannot be used or refreshed.
             try? services.keychain.clear()
@@ -73,15 +83,37 @@ final class AppModel {
         if error == .deviceRevoked, userID != nil { phase = .deviceRevoked }
     }
 
-    func loadRecordings() async {
-        guard let library else { return }
-        let found = (try? await library.recordings()) ?? []
-        if self.library === library { recordings = found }
+    /// All recordings on this phone, newest first.
+    var recordings: [RecordingRecord] { uploads?.recordings ?? [] }
+
+    func loadRecordings() async { await uploads?.reload() }
+    func discard(_ recording: RecordingRecord) async { try? await uploads?.discard(recording.id) }
+
+    /// Only after the contributor confirmed it on a screen that names the number of recordings (SEC-APP-9).
+    func signOutAndDelete() async {
+        await uploads?.close()
+        await library?.deleteAll()
+        await signOut()
     }
 
-    func discard(_ recording: RecordingRecord) async {
-        try? await library?.delete(recording.id)
-        await loadRecordings()
+    /// Uploads go on for a moment after the app has left the screen, and then through iOS.
+    func setActive(_ isActive: Bool) {
+        guard let services else { return }
+        services.chunks.setBackground(!isActive)
+        if isActive { services.chunks.time.end() } else if uploads?.isIdle == false { services.chunks.time.begin() }
+        if !isActive, recordings.contains(where: \.state.isUnderway) { AppDelegate.scheduleUploads() }
+    }
+
+    func setMobileData(_ isAllowed: Bool) {
+        UserDefaults.standard.set(isAllowed, forKey: Self.mobileDataKey)
+        uploads?.allowsMobile = isAllowed
+    }
+
+    /// Returns when nothing is left that this phone could do now.
+    func finishUploads() async {
+        // The session, the recordings and the network state arrive within moments of a launch in the background.
+        try? await Task.sleep(for: .seconds(5))
+        while !Task.isCancelled, uploads?.isIdle == false { try? await Task.sleep(for: .seconds(1)) }
     }
 
     func recordThermalState() async {
@@ -101,8 +133,12 @@ final class AppModel {
             await tasks?.close()
             tasks = nil
             // The files stay, encrypted and locked to the account (SEC-APP-9).
+            let uploads = uploads
+            self.uploads = nil
             library = nil
-            recordings = []
+            restored = 0
+            hasSignedIn = true
+            await uploads?.close()
             await services.database.wipe()
             isEndingSession = false
             userID = nil
@@ -155,9 +191,23 @@ final class AppModel {
         self.library = library
         // iOS ends an app whose camera access is withdrawn in Settings.
         let cause: RecordingEvent.Interruption = PhoneState.access(.video) == .denied ? .permissionRevoked : .processKilled
+        let tasks = tasks
+        let uploader = RecordingUploader(api: api, project: services.configuration.supabaseURL, transport: services.transport, chunks: services.chunks)
+        let uploads = UploadQueue(store: library, uploader: uploader, allowsMobile: UserDefaults.standard.bool(forKey: Self.mobileDataKey)) { task in
+            try? await tasks?.tasks().value.first { $0.id == task }?.usableReservation(on: device, at: Date())?.id
+        }
+        uploads.onError = { [weak self] in self?.report($0) }
+        self.uploads = uploads
         Task {
             try? await library.recover(closedBy: cause)
-            await loadRecordings()
+            await uploads.reload()
+            guard self.uploads === uploads else { return }
+            if hasSignedIn { restored = recordings.count { $0.state.isUnderway } }
+            uploads.start()
+            for await network in PhoneState.uploadNetworks() {
+                guard self.uploads === uploads else { return }
+                uploads.network = network
+            }
         }
     }
 }

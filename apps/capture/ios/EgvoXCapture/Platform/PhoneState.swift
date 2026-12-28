@@ -34,6 +34,22 @@ enum PhoneState {
         }
     }
 
+    /// Wi-Fi and cable cost nothing extra; anything else counts as mobile data.
+    static func uploadNetworks() -> AsyncStream<UploadQueue.Network> {
+        AsyncStream { continuation in
+            let monitor = NWPathMonitor()
+            monitor.pathUpdateHandler = { path in
+                guard path.status == .satisfied else {
+                    continuation.yield(.none)
+                    return
+                }
+                continuation.yield(path.usesInterfaceType(.wifi) || path.usesInterfaceType(.wiredEthernet) ? .wifi : .mobile)
+            }
+            continuation.onTermination = { _ in monitor.cancel() }
+            monitor.start(queue: DispatchQueue(label: "upload-network"))
+        }
+    }
+
     /// The label of the current connection.
     static func networks() -> AsyncStream<CaptureStringKey> {
         AsyncStream { continuation in

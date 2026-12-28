@@ -46,6 +46,8 @@ public struct Upload: Codable, Equatable, Sendable {
     }
 
     var registerKey = UUID().wire
+    /// The server was asked to register it, and the answer may have been lost.
+    var hasAskedToRegister = false
     /// The server's ID, once it has registered the recording. Its slot is then used.
     public internal(set) var recordingID: UUID?
     var lastEventSeq = 0
@@ -64,8 +66,14 @@ public struct Upload: Codable, Equatable, Sendable {
 }
 
 extension RecordingRecord {
-    /// Once the server has registered the recording its slot is used, and a replacement would be refused until the server ends it.
-    public var canDiscard: Bool { state.canBecome(.discardedByUser) && (upload?.recordingID == nil || upload?.problem?.local == .ended) }
+    /// While it is being sent it has to be paused first.
+    public var canDiscard: Bool { state != .uploading && state.canBecome(.discardedByUser) }
+
+    /// The server uses the slot for this recording, so it has to agree before the files here go.
+    public var isRegistered: Bool { upload?.recordingID != nil && upload?.problem?.local != .ended }
+
+    /// The server may have registered it without this phone knowing.
+    var mayBeRegistered: Bool { upload.map { $0.hasAskedToRegister && $0.recordingID == nil && $0.problem?.code == nil } ?? false }
 
     public var uploadBytes: Int { staged.map { $0.video.size + $0.sidecar.size } ?? 0 }
 
@@ -96,6 +104,7 @@ extension RecordingRecord {
         upload?.problem = nil
         if let reservation, reservation != reservationID, upload?.recordingID == nil {
             reservationID = reservation
+            acceptUntil = nil
             upload?.registerKey = UUID().wire
         }
     }

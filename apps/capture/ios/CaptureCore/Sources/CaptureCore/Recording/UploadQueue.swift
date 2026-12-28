@@ -46,6 +46,8 @@ public final class UploadQueue {
     @ObservationIgnored private var sleeper: Task<Void, Never>?
     @ObservationIgnored private var isWoken = false
     @ObservationIgnored private var failures = 0
+    /// The server is being asked to give these up, so they are not sent meanwhile.
+    @ObservationIgnored private var discarding: Set<UUID> = []
     @ObservationIgnored private var revision = 0
     @ObservationIgnored private var current: (id: UUID, overMobile: Bool, task: Task<RecordingUploader.Outcome, any Error>)?
 
@@ -106,8 +108,16 @@ public final class UploadQueue {
     /// Agrees to the cost for this one recording.
     public func allowMobile(_ id: UUID) async { await change(id) { $0.allowMobile() } }
 
-    /// Deletes a recording that the server has not registered. Any other one stays.
-    public func discard(_ id: UUID) async {
+    /// Deletes a recording once the server, if it knows it, has agreed. A failure keeps everything.
+    public func discard(_ id: UUID) async throws(APIError) {
+        guard let record = recordings.first(where: { $0.id == id }), record.canDiscard, discarding.insert(id).inserted else { return }
+        defer { discarding.remove(id) }
+        do { try await uploader.discard(record) } catch {
+            onError(error)
+            // It arrived after all, or has ended. Its present state decides what happens to the files.
+            if error.captureRefusal == .notDiscardable, let outcome = try? await uploader.check(record) { _ = try? await settle(id, outcome) }
+            throw error
+        }
         let discarded = try? await store.amend(id) { record in
             guard record.canDiscard else { throw RecordingRecord.InvalidTransition(from: record.state, to: .discardedByUser) }
             try record.become(.discardedByUser)
@@ -154,7 +164,8 @@ public final class UploadQueue {
     // MARK: Queue
 
     private func isWaiting(_ record: RecordingRecord) -> Bool {
-        switch record.state {
+        if discarding.contains(record.id) { return false }
+        return switch record.state {
         case .uploadQueued: !isRecording && mayUseNetwork(record)
         // Only a question to the server, which costs next to nothing.
         case .uploaded: !isRecording && network != .none

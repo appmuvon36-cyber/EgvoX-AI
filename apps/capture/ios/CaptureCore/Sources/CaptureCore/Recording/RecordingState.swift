@@ -40,7 +40,7 @@ public enum RecordingState: String, Codable, CaseIterable, Sendable {
         .uploadPaused: [.uploadQueued, .discardedByUser],
         .uploadFailed: [.uploadQueued, .discardedByUser],
         .uploaded: [.checksumMismatch, .uploadFailed],
-        .checksumMismatch: [.uploadQueued],
+        .checksumMismatch: [.uploadQueued, .discardedByUser],
         .taskExpired: [], .discardedByUser: [],
     ]
 
@@ -48,6 +48,8 @@ public enum RecordingState: String, Codable, CaseIterable, Sendable {
     public var needsRecovery: Bool { [.recording, .pausedInterrupted, .recordingFailed, .finalizing, .finalizeFailed].contains(self) }
     /// Nothing was recorded and nothing can follow.
     public var isEmpty: Bool { [.created, .preflightFailed, .preflightPassed, .taskExpired, .discardedByUser].contains(self) }
+    /// The queue works on it without the contributor.
+    public var isUnderway: Bool { [.uploadQueued, .uploading, .uploaded].contains(self) }
     /// The contributor has sent it, and it is still on this phone.
     public var isSent: Bool { [.uploadQueued, .uploading, .uploadPaused, .uploadFailed, .uploaded, .checksumMismatch].contains(self) }
 }
@@ -65,6 +67,8 @@ public struct RecordingRecord: Codable, Equatable, Identifiable, Sendable {
     public let taskTitle: String
     /// A reservation that ended while the phone was offline may be replaced by a later one of the same task.
     public internal(set) var reservationID: UUID
+    /// Shown until the server has registered the recording. Nothing is refused or deleted because of it.
+    public internal(set) var acceptUntil: Date?
     public let deviceID: UUID
     public let profileVersionID: UUID
     public let specificationVersionID: UUID
@@ -89,6 +93,7 @@ public struct RecordingRecord: Codable, Equatable, Identifiable, Sendable {
         taskID = task.id
         taskTitle = task.summary.title
         reservationID = reservation.id
+        acceptUntil = reservation.acceptUntil
         deviceID = reservation.deviceID
         profileVersionID = profile.versionID
         self.specificationVersionID = specificationVersionID

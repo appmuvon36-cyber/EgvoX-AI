@@ -55,8 +55,12 @@ public struct Reservation: Codable, Equatable, Sendable {
     public let deviceID: UUID
     public let state: State
     public let expiresAt: Date
+    /// Until when the server takes a recording that started in time. Shown only; the server decides.
+    public let acceptUntil: Date?
 
-    private enum CodingKeys: String, CodingKey { case id, state, deviceID = "device_id", expiresAt = "expires_at" }
+    private enum CodingKeys: String, CodingKey {
+        case id, state, deviceID = "device_id", expiresAt = "expires_at", acceptUntil = "recording_accept_until"
+    }
 
     /// Only a reservation without recordings can be released, from any phone of the contributor.
     public var canRelease: Bool { state == .held }

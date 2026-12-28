@@ -12,6 +12,8 @@ struct AppServices: Sendable {
     let support: URL
     let telemetry: TelemetryUploader
     let verifier: SignedArtifactVerifier
+    let transport: URLSessionTransport
+    let chunks: ChunkSender
 
     init(bundle: Bundle = .main) throws {
         #if DEBUG
@@ -24,7 +26,8 @@ struct AppServices: Sendable {
         support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         try InstallationGuard(directory: support, keychain: keychain).purgeLeftoversOfRemovedInstall()
 
-        let transport = URLSessionTransport()
+        transport = URLSessionTransport()
+        chunks = ChunkSender(support: support, time: BackgroundTime())
         sessions = SessionManager(auth: AuthClient(configuration: configuration, transport: transport), store: keychain)
         api = APIClient(configuration: configuration, sessions: sessions, transport: transport, language: { AppLanguage.saved.rawValue })
         database = LocalDatabase(directory: support.appending(path: "Capture", directoryHint: .isDirectory), keychain: keychain)

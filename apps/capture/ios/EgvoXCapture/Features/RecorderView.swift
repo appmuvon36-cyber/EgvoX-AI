@@ -6,6 +6,7 @@ import SwiftUI
 /// The checklist, the countdown, the recording and what follows it. Leaving this view saves a recording in progress.
 struct RecorderView: View {
     let flow: TaskFlow
+    let onSent: () -> Void
     @State private var recorder: Recorder?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(AppModel.self) private var model
@@ -21,7 +22,7 @@ struct RecorderView: View {
                 case .paused(let reason): PausedView(recorder: recorder, reason: reason)
                 case .finalizing: ActionScreen(title: .reviewTitle, onBack: nil) { ProgressLabel(key: .recordFinalizing) } actions: {}
                 case .finished(let recording):
-                    ReviewView(recording: recording, onClose: { flow.step = .detail }, onRetake: { recorder.prepareAgain() })
+                    ReviewView(recording: recording, onClose: { flow.step = .detail }, onSent: onSent, onRetake: { recorder.prepareAgain() })
                 case .failed: RecordingFailedView(recorder: recorder)
                 }
             }
@@ -31,10 +32,12 @@ struct RecorderView: View {
             AppDelegate.turn(to: .portrait)
             recorder?.close()
             recorder = nil
+            model.uploads?.isRecording = false
         }
         .onChange(of: scenePhase) { if scenePhase == .background { recorder?.appLeft(isInCall: CXCallObserver().calls.contains { !$0.hasEnded }) } }
         .onChange(of: recorder?.stage) { old, new in
             if let recorder { AppDelegate.turn(to: recorder.showsCamera ? recorder.profile.orientation : .portrait) }
+            model.uploads?.isRecording = recorder?.isBusy ?? false
             if case .finished = new { Task { await model.loadRecordings() } }
             // Announcing a new screen over "Recording started" would cut that off.
             if old != nil, new != .recording { AccessibilityNotification.ScreenChanged().post() }

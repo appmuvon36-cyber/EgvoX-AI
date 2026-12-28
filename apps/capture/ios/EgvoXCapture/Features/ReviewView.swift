@@ -6,6 +6,7 @@ import SwiftUI
 struct ReviewView: View {
     let recording: RecordingRecord
     let onClose: () -> Void
+    let onSent: () -> Void
     /// Set when the task is still open in front of the contributor.
     var onRetake: (() -> Void)?
 
@@ -36,13 +37,16 @@ struct ReviewView: View {
                         Text(verbatim: "\(text.clock(mark.position)) · \(text(mark.reason.label))").textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
                     }
                 }
-                Notice(kind: .information, title: nil, message: text(.reviewSendLater))
+                SendBefore(recording: recording)
             } else {
                 Notice(kind: .warning, title: nil, message: text(.reviewIntegrityFailed))
             }
         } actions: {
-            if isBusy { ProgressLabel(key: .recordFinalizing) }
-            if recording.staged == nil {
+            if isBusy, recording.staged == nil { ProgressLabel(key: .recordFinalizing) }
+            if recording.staged != nil {
+                Text(text(.reviewSendNote)).textStyle(.bodySmall).foregroundStyle(palette.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
+                Button(text(.reviewSend)) { Task { await send(recording) } }.buttonStyle(.primary).disabled(isBusy)
+            } else {
                 Button(text(.actionRetry)) { Task { await finishAgain(recording) } }.buttonStyle(.primary).disabled(isBusy)
             }
             if onRetake != nil { Button(text(.reviewRetake)) { removal = .retake }.buttonStyle(.secondary).disabled(isBusy) }
@@ -67,6 +71,15 @@ struct ReviewView: View {
     private func files(_ recording: RecordingRecord) async throws -> RecordingFiles {
         guard let library = model.library else { throw CocoaError(.fileNoSuchFile) }
         return try await library.files(for: recording)
+    }
+
+    private func send(_ recording: RecordingRecord) async {
+        guard let uploads = model.uploads, !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        await uploads.reload()
+        await uploads.send(recording.id)
+        if uploads.recordings.first(where: { $0.id == recording.id })?.state.isSent != false { onSent() }
     }
 
     private func finishAgain(_ recording: RecordingRecord) async {
@@ -166,7 +179,7 @@ struct SealedPlayer: View {
     }
 }
 
-/// Recordings that are still on this phone.
+/// Recordings that have not been sent.
 struct SavedRecordingsCard: View {
     let onOpen: (RecordingRecord) -> Void
     @Environment(AppModel.self) private var model
@@ -174,7 +187,7 @@ struct SavedRecordingsCard: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        ForEach(model.recordings) { recording in
+        ForEach(model.recordings.filter { !$0.state.isSent }) { recording in
             Card {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(recording.taskTitle).textStyle(.bodyStrong).foregroundStyle(palette.textPrimary)

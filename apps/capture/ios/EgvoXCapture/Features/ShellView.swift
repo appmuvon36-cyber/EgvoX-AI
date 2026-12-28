@@ -37,14 +37,23 @@ struct ShellView: View {
         Group {
             // These screens are part of this tree, not sheets, so the app-switcher cover also hides them.
             if showsAccount {
-                AccountView { showsAccount = false }
+                AccountView { showsAccount = false } onUploads: {
+                    showsAccount = false
+                    tab = .production
+                }
             } else if let openTask {
                 TaskFlowView(flow: openTask) { self.openTask = nil } onChooseTask: {
                     self.openTask = nil
                     tab = .tasks
+                } onSent: {
+                    self.openTask = nil
+                    tab = .production
                 }
             } else if let openRecording {
-                ReviewView(recording: openRecording, onClose: { self.openRecording = nil })
+                ReviewView(recording: openRecording, onClose: { self.openRecording = nil }, onSent: {
+                    self.openRecording = nil
+                    tab = .production
+                })
             } else {
                 sections
             }
@@ -63,10 +72,11 @@ struct ShellView: View {
             }
             Group {
                 switch tab {
-                case .home: HomeView(tasks: tasks, onOpen: open)
+                case .home: HomeView(tasks: tasks, onOpen: open) { tab = .production }
                 case .tasks: TasksView(tasks: tasks, onOpen: open)
                 case .record: RecordView(tasks: tasks, onOpen: open, onReview: { openRecording = $0 }) { tab = .tasks }
-                case .production, .earnings: UnavailableView(icon: tab.icon)
+                case .production: ProductionView { openRecording = $0 }
+                case .earnings: UnavailableView(icon: tab.icon)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

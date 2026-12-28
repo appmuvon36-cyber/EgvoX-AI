@@ -167,6 +167,14 @@ extension LocalDatabase: CaptureCache {
         }
     }
 
+    /// Reads, changes and saves an entry without anything in between. Nil when there is none.
+    func amend(_ key: String, _ change: @Sendable (Data) throws -> Data) throws -> Data? {
+        guard let entry = try cached(key) else { return nil }
+        let changed = try change(entry.data)
+        try cache(changed, for: key)
+        return changed
+    }
+
     /// Keys of saved entries that start with `prefix`.
     func keys(startingWith prefix: String) throws -> [String] {
         let (db, _) = try open()

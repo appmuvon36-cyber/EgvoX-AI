@@ -10,6 +10,8 @@ final class StubServer: @unchecked Sendable {
     private let queue = DispatchQueue(label: "stub-server")
     private var overrides: [String: Reply] = [:]
     private(set) var isOffline = false
+    private var recordings = RecordingStub()
+    private var chunkDelay = 0.0
 
     init() throws {
         let parameters = NWParameters.tcp
@@ -28,6 +30,12 @@ final class StubServer: @unchecked Sendable {
     /// Replaces the answer for "METHOD /path".
     func reply(_ route: String, _ status: Int, _ body: String) { queue.sync { overrides[route] = (status, body) } }
 
+    /// Gives the standard answer again.
+    func restore(_ route: String) { queue.sync { overrides[route] = nil } }
+
+    var hasRecording: Bool { queue.sync { recordings.isVerified } }
+    func delayChunks(_ seconds: Double) { queue.sync { chunkDelay = seconds } }
+
     /// Drops every connection, which the app sees as a lost network.
     func setOffline(_ offline: Bool) { queue.sync { isOffline = offline } }
 
@@ -35,11 +43,18 @@ final class StubServer: @unchecked Sendable {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, isComplete, error in
             guard let self else { return }
             let buffer = buffer + (data ?? Data())
-            if let (route, body) = Self.request(in: buffer) {
-                let reply = self.overrides[route] ?? TaskFixture.reply(route) ?? Self.standard(route, body)
+            if let (route, headers, body) = Self.request(in: buffer) {
+                let reply: RecordingStub.Answer
+                if let fixed = self.overrides[route] { reply = (fixed.status, fixed.body, [:]) } else if let answer = self.recordings.answer(route, headers, body) { reply = answer } else {
+                    let standard = TaskFixture.reply(route) ?? Self.standard(route, String(decoding: body, as: UTF8.self))
+                    reply = (standard.status, standard.body, [:])
+                }
                 let content = Data(reply.body.utf8)
-                let head = "HTTP/1.1 \(reply.status) X\r\nContent-Type: application/json\r\nContent-Length: \(content.count)\r\nConnection: close\r\n\r\n"
-                connection.send(content: Data(head.utf8) + content, completion: .contentProcessed { _ in connection.cancel() })
+                let extra = reply.headers.map { "\($0.key): \($0.value)\r\n" }.joined()
+                let head = "HTTP/1.1 \(reply.status) X\r\nContent-Type: application/json\r\n\(extra)Content-Length: \(content.count)\r\nConnection: close\r\n\r\n"
+                self.queue.asyncAfter(deadline: .now() + (route.hasPrefix("PATCH") ? self.chunkDelay : 0)) {
+                    connection.send(content: Data(head.utf8) + content, completion: .contentProcessed { _ in connection.cancel() })
+                }
             } else if isComplete || error != nil {
                 connection.cancel()
             } else {
@@ -48,16 +63,20 @@ final class StubServer: @unchecked Sendable {
         }
     }
 
-    private static func request(in buffer: Data) -> (route: String, body: String)? {
+    private static func request(in buffer: Data) -> (route: String, headers: [String: String], body: Data)? {
         guard let end = buffer.range(of: Data("\r\n\r\n".utf8)) else { return nil }
         let lines = String(decoding: buffer[..<end.lowerBound], as: UTF8.self).components(separatedBy: "\r\n")
-        let length = lines.first { $0.lowercased().hasPrefix("content-length:") }
-            .flatMap { Int($0.split(separator: ":")[1].trimmingCharacters(in: .whitespaces)) } ?? 0
+        var headers: [String: String] = [:]
+        for line in lines.dropFirst() {
+            let parts = line.split(separator: ":", maxSplits: 1)
+            if parts.count == 2 { headers[parts[0].lowercased()] = parts[1].trimmingCharacters(in: .whitespaces) }
+        }
+        let length = headers["content-length"].flatMap { Int($0) } ?? 0
         let body = buffer[end.upperBound...]
         guard body.count >= length else { return nil }
         let words = lines[0].split(separator: " ")
         let path = words[1].split(separator: "?")[0]
-        return ("\(words[0]) \(path)", String(decoding: body, as: UTF8.self))
+        return ("\(words[0]) \(path)", headers, Data(body))
     }
 
     static let deviceID = "0b1f0c5e-6d0f-4a53-9a43-0d2f6f3b2c11"

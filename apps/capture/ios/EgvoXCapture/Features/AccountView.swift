@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AccountView: View {
     let onClose: () -> Void
+    let onUploads: () -> Void
 
     @State private var confirmsSignOut = false
     @Environment(AppModel.self) private var model
@@ -25,6 +26,8 @@ struct AccountView: View {
                         }
                         .pickerStyle(.segmented)
                     }
+                    UploadNetworkCard()
+                    StorageCard()
                     DevicesCard()
                     Card {
                         WebLink(key: .settingsLegal, path: "legal")
@@ -41,9 +44,60 @@ struct AccountView: View {
         .background(palette.surfaceBase)
         .accessibilityAction(.escape, onClose)
         .alert(text(.signoutTitle), isPresented: $confirmsSignOut) {
-            Button(text(.signoutAction), role: .destructive) { Task { await model.signOut() } }
+            if model.recordings.isEmpty {
+                Button(text(.signoutAction), role: .destructive) { Task { await model.signOut() } }
+            } else {
+                Button(text(.signoutOpenUploads), action: onUploads).keyboardShortcut(.defaultAction)
+                Button(text(.signoutDelete), role: .destructive) { Task { await model.signOutAndDelete() } }
+            }
             Button(text(.actionCancel), role: .cancel) {}
+        } message: {
+            if !model.recordings.isEmpty { Text(text(.signoutPendingBody, text.number(Decimal(model.recordings.count)))) }
         }
+    }
+}
+
+private struct UploadNetworkCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(LanguageSettings.self) private var text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        if let uploads = model.uploads {
+            Card {
+                SectionTitle(.settingsUploadNetwork)
+                ForEach([false, true], id: \.self) { allowsMobile in
+                    let isSelected = uploads.allowsMobile == allowsMobile
+                    Button { model.setMobileData(allowsMobile) } label: {
+                        HStack(spacing: Space.md) {
+                            Text(text(allowsMobile ? .settingsUploadMobile : .settingsUploadWifi)).textStyle(.body).foregroundStyle(palette.textPrimary)
+                                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                            if isSelected { Icon(.check).foregroundStyle(palette.textLink) }
+                        }
+                        .frame(minHeight: CaptureTokens.Size.touchTarget)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+        }
+    }
+}
+
+private struct StorageCard: View {
+    @State private var used: Int64?
+    @Environment(AppModel.self) private var model
+    @Environment(LanguageSettings.self) private var text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Card {
+            ValueRow(label: text(.settingsStorage)) {
+                if let used { Text(text(.settingsStorageUsed, text.bytes(used))).textStyle(.body).foregroundStyle(palette.textSecondary) }
+            }
+        }
+        .task(id: model.recordings.map(\.id)) { used = await model.library?.usedBytes() }
     }
 }
 

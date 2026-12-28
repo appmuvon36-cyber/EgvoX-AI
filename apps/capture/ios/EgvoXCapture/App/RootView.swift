@@ -15,6 +15,7 @@ struct RootView: View {
                 // Hides account data from the app switcher.
                 if scenePhase != .active { SplashView() }
             }
+            .onChange(of: scenePhase) { if scenePhase != .inactive { model.setActive(scenePhase == .active) } }
             .onChange(of: model.phase) { AccessibilityNotification.ScreenChanged().post() }
             .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
                 Task { await model.recordThermalState() }

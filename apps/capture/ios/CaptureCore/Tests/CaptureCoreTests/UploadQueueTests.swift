@@ -162,7 +162,7 @@ final class UploadQueueTests: XCTestCase {
         queue.network = .wifi
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(state(id), .uploadFailed, "Never repeated on its own")
-        await queue.discard(id)
+        try await queue.discard(id)
         XCTAssertTrue(queue.recordings.isEmpty)
     }
 
@@ -190,20 +190,65 @@ final class UploadQueueTests: XCTestCase {
         await wait("ended") { state(id) == .uploadFailed && queue.isIdle }
         await queue.retry(id)
         XCTAssertEqual(state(id), .uploadFailed)
-        await queue.discard(id)
+        try await queue.discard(id)
         XCTAssertTrue(queue.recordings.isEmpty)
     }
 
-    func testRegisteredRecordingCannotBeDiscarded() async throws {
-        let id = try await add()
-        await server.set { $0.holdsChunks = true }
+    func testARegisteredRecordingIsKeptUntilTheServerAgrees() async throws {
+        let id = try await add(), offline = HTTPResult(status: 503)
+        await server.set {
+            $0.holdsChunks = true
+            $0.failures["discard"] = [offline]
+        }
         queue.network = .wifi
         queue.start()
-        await wait("registered") { queue.recordings.first?.upload?.recordingID != nil }
+        await wait("registered") { queue.recordings.first?.upload?.recordingID != nil && state(id) == .uploading }
+        try await queue.discard(id)
+        XCTAssertEqual(state(id), .uploading, "Paused first")
         await queue.pause(id)
-        await queue.discard(id)
+        do {
+            try await queue.discard(id)
+            XCTFail("Expected an error")
+        } catch {}
         XCTAssertEqual(state(id), .uploadPaused)
-        let deleted = await store.deleted
+        var deleted = await store.deleted
         XCTAssertEqual(deleted, [])
+
+        try await queue.discard(id)
+        XCTAssertTrue(queue.recordings.isEmpty)
+        deleted = await store.deleted
+        XCTAssertEqual(deleted, [id])
+        let reason = await server.reason
+        XCTAssertEqual(reason, "not_wanted")
+    }
+
+    func testARecordingThatArrivedCannotBeDiscarded() async throws {
+        let id = try await add(), answer = try refusal(409, "recording_not_discardable")
+        await server.set {
+            $0.holdsChunks = true
+            $0.failures["discard"] = [answer]
+        }
+        queue.network = .wifi
+        queue.start()
+        await wait("registered") { queue.recordings.first?.upload?.recordingID != nil && state(id) == .uploading }
+        await queue.pause(id)
+        do {
+            try await queue.discard(id)
+            XCTFail("Expected an error")
+        } catch { XCTAssertEqual(error.captureRefusal, .notDiscardable) }
+        XCTAssertEqual(state(id), .uploadPaused)
+    }
+
+    func testALostRegistrationIsAlsoDiscardedOnTheServer() async throws {
+        let id = try await add()
+        await server.set { $0.losesRegistration = true }
+        queue.network = .wifi
+        queue.start()
+        await wait("queued") { queue.recordings.first?.upload?.hasAskedToRegister == true && state(id) == .uploadQueued }
+        queue.network = .none
+        try await queue.discard(id)
+        XCTAssertTrue(queue.recordings.isEmpty)
+        let reason = await server.reason
+        XCTAssertEqual(reason, "not_wanted")
     }
 }

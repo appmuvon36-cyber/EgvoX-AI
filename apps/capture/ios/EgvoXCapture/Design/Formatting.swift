@@ -30,6 +30,9 @@ extension LanguageSettings {
 
     func dateTime(_ date: Date) -> String { date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: current.locale)) }
 
+    func date(_ date: Date) -> String { date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: current.locale)) }
+    func time(_ date: Date) -> String { date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: current.locale)) }
+
     /// Seconds appear only in the last minute.
     func remaining(until end: Date, from now: Date) -> String {
         let seconds = max(0, end.timeIntervalSince(now))

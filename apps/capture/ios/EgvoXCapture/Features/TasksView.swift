@@ -297,7 +297,7 @@ struct RecordView: View {
     var body: some View {
         let active = tasks.active(on: model.tasks?.deviceID)
         Group {
-            if !active.isEmpty || !model.recordings.isEmpty {
+            if !active.isEmpty || model.recordings.contains(where: { !$0.state.isSent }) {
                 ScrollView {
                     VStack(spacing: Space.md) {
                         ForEach(active) { ActiveTaskCard(task: $0, onOpen: onOpen, onExpired: { await tasks.load(model) }) }

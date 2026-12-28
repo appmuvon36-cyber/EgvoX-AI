@@ -53,6 +53,7 @@ public enum CaptureRefusal: String, Sendable {
     case slotAlreadyRecorded = "slot_already_recorded"
     case checksumMismatch = "checksum_mismatch"
     case uploadIncomplete = "upload_incomplete"
+    case notDiscardable = "recording_not_discardable"
 }
 
 extension APIError {

@@ -129,6 +129,30 @@ final class RecordingTests: XCTestCase {
         XCTAssertTrue(left.isEmpty)
     }
 
+    func testChangesAreSavedWholeOrNotAtAll() async throws {
+        let library = library
+        var record = try newRecord()
+        try record.become(.recording)
+        try await library.save(record)
+        let changed = try await library.amend(record.id) { try $0.become(.pausedInterrupted) }
+        XCTAssertEqual(changed?.state, .pausedInterrupted)
+        do {
+            _ = try await library.amend(record.id) {
+                try $0.become(.recording)
+                throw CancellationError()
+            }
+            XCTFail("Expected an error")
+        } catch {}
+        var found = try await self.library.recordings()
+        XCTAssertEqual(found.map(\.state), [.pausedInterrupted])
+        let missing = try await library.amend(UUID()) { _ in }
+        XCTAssertNil(missing)
+
+        await library.deleteAll()
+        found = try await self.library.recordings()
+        XCTAssertTrue(found.isEmpty)
+    }
+
     func testCancelledCountdownLeavesNothing() async throws {
         let library = library
         try await library.save(try newRecord())

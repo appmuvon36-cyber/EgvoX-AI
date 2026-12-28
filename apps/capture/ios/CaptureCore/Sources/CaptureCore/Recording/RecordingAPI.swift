@@ -113,6 +113,10 @@ extension CaptureAPI {
         return try await send(.post, "capture/recordings/\(recording.wire)/complete", body: Self.body(input), idempotencyKey: "complete-\(session.wire)")
     }
 
+    func discard(_ recording: UUID, isDamaged: Bool) async throws(APIError) -> ServerRecording {
+        try await send(.post, "capture/recordings/\(recording.wire)/discard", body: Self.body(["reason": isDamaged ? "local_file_damaged" : "not_wanted"]))
+    }
+
     /// Newest first, as the server sends them.
     public func recordings() async throws(APIError) -> [ServerRecording] {
         var recordings: [ServerRecording] = []

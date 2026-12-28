@@ -34,6 +34,9 @@ enum ErrorMessage: Equatable {
         }
     }
 
+    /// Why a recording could not be handed over.
+    init(_ problem: Upload.Problem?) { self = problem?.refusal.map { .text($0.text) } ?? .server(requestID: problem?.requestID) }
+
     @MainActor
     func title(_ text: LanguageSettings) -> String {
         switch self {
@@ -66,6 +69,7 @@ private extension CaptureRefusal {
         case .slotAlreadyRecorded: .errorSlotAlreadyRecorded
         case .checksumMismatch: .errorChecksumMismatch
         case .uploadIncomplete: .errorUploadIncomplete
+        case .notDiscardable: .errorRecordingNotDiscardable
         }
     }
 }

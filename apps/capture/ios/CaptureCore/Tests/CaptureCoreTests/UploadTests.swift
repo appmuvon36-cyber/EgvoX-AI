@@ -29,6 +29,9 @@ actor StubStorage: HTTPTransport, ChunkTransport {
     private(set) var cellular: Set<Bool> = []
     var verifiesAtOnce = true
     var ended: String?
+    /// The recording is registered, but the answer never arrives.
+    var losesRegistration = false
+    private(set) var reason: String?
     var corrupts: String?
     var endpoint = "https://auth.example.invalid/storage/v1/upload/resumable"
 
@@ -52,6 +55,7 @@ actor StubStorage: HTTPTransport, ChunkTransport {
             return try json(200, ["items": registrations.isEmpty ? [] : [mirror()], "next_cursor": NSNull()])
         case "recordings":
             registrations[body["client_recording_id"] as! String] = body["reservation_id"] as? String
+            if losesRegistration { throw URLError(.networkConnectionLost) }
             return try json(201, mirror())
         case "events":
             let numbers = (body["events"] as! [[String: Any]]).map { $0["seq"] as! Int }
@@ -74,6 +78,10 @@ actor StubStorage: HTTPTransport, ChunkTransport {
             let id = url.lastPathComponent
             guard let data = uploads[id], sessions[id]?.isExpired != true else { return HTTPResult(status: 404) }
             return HTTPResult(status: 200, headers: ["Upload-Offset": String(data.count)])
+        case "discard":
+            ended = "DISCARDED_BY_USER"
+            reason = body["reason"] as? String
+            return try json(200, mirror())
         case "complete":
             let session = sessions[body["upload_session_id"] as! String]!, data = uploads[body["upload_session_id"] as! String]!
             guard data.count == session.size else { return try refusal(409, "upload_incomplete") }
@@ -207,7 +215,6 @@ final class UploadTests: XCTestCase {
         XCTAssertEqual(record.upload?.sentBytes, record.uploadBytes)
         XCTAssertEqual(sent.all.last, record.uploadBytes)
         XCTAssertEqual(sent.all, sent.all.sorted())
-        XCTAssertFalse(record.canDiscard)
         let hosts = await server.hosts
         XCTAssertEqual(hosts, ["api.example.invalid", "auth.example.invalid"])
 

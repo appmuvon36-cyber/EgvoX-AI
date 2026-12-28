@@ -101,6 +101,8 @@ struct TaskFlowView: View {
     let flow: TaskFlow
     let onClose: () -> Void
     let onChooseTask: () -> Void
+    /// A recording of this task is on its way.
+    let onSent: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(LanguageSettings.self) private var text
 
@@ -113,7 +115,7 @@ struct TaskFlowView: View {
                 case .phoneCheck: PhoneCheckView(flow: flow, onChooseTask: onChooseTask)
                 case .mounting: HeadstrapView(flow: flow)
                 case .permissions: PermissionsView(flow: flow)
-                case .preflight: RecorderView(flow: flow)
+                case .preflight: RecorderView(flow: flow, onSent: onSent)
                 }
             } else {
                 ActionScreen(title: .taskDetailTitle, onBack: onClose) {
@@ -252,7 +254,7 @@ struct RulesMissingNotice: View {
     }
 }
 
-private extension CaptureTask.IneligibleReason {
+extension CaptureTask.IneligibleReason {
     var label: CaptureStringKey {
         switch self {
         case .identityNotVerified: .ineligibleIdentityNotVerified

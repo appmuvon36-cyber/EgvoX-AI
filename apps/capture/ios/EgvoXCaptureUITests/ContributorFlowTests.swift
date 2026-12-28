@@ -43,7 +43,9 @@ final class ContributorFlowTests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         while !button.isHittable { app.swipeUp() }
         button.tap()
-        app.alerts.buttons["Sign out"].tap()
+        // A test that failed may have left a recording.
+        let delete = app.alerts.buttons["Sign out and delete"]
+        if delete.waitForExistence(timeout: 2) { delete.tap() } else { app.alerts.buttons["Sign out"].tap() }
         XCTAssertTrue(app.textFields["signin.email"].waitForExistence(timeout: 10))
     }
 
@@ -64,12 +66,13 @@ final class ContributorFlowTests: XCTestCase {
         signIn()
         see("Under review")
         capture("2-home")
-        for (tab, name) in [("Production", "5-production"), ("Earnings", "6-earnings")] {
-            // XCTest also lists the parts inside an element, with the same label.
-            app.buttons[tab].firstMatch.tap()
-            see("Not available in this version")
-            capture(name)
-        }
+        // XCTest also lists the parts inside an element, with the same label.
+        app.buttons["Production"].firstMatch.tap()
+        see("No recordings yet")
+        capture("5-production")
+        app.buttons["Earnings"].firstMatch.tap()
+        see("Not available in this version")
+        capture("6-earnings")
         app.buttons["Home"].firstMatch.tap()
         app.buttons["Open profile and settings"].tap()
         see("Other phone")
@@ -440,6 +443,87 @@ final class ContributorFlowTests: XCTestCase {
         findings += try audit("review")
         discardReviewed()
         XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
+    }
+
+    /// Signs in, records a few seconds and opens the review.
+    private func recordOne() {
+        server.reply("GET /api/v1/capture/tasks", 200, TaskFixture.list(reservation: "HELD"))
+        server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(reservation: "HELD", accepted: true))
+        signIn()
+        see("Under review")
+        openRecorder()
+        startRecording()
+        sleep(3)
+        app.buttons["record.stop"].press(forDuration: 1.5)
+        see("Video file is complete")
+    }
+
+    func testSendPauseAndConfirm() throws {
+        recordOne()
+        see("until EgvoX has received the whole file")
+        capture("60-review-send")
+        let session = "POST /api/v1/capture/recordings/00000000-0000-4000-8000-0000000000aa/upload-session"
+        server.reply(session, 503, "{}")
+        tap("Send recording")
+        see("Pause upload")
+        tap("Pause upload")
+        see("Paused by you.")
+        capture("61-paused")
+        let findings = try audit("uploads")
+
+        app.terminate()
+        app.launch()
+        see("Open uploads")
+        capture("62-home-uploads")
+        app.buttons["Open profile and settings"].tap()
+        see("Wi-Fi only")
+        capture("63-settings")
+        let button = app.buttons["account.signout"]
+        for _ in 0..<12 where !button.isHittable { app.swipeUp() }
+        button.tap()
+        see("Recordings not yet uploaded: 1.")
+        capture("64-sign-out-pending")
+        app.alerts.buttons["Open uploads"].tap()
+
+        server.restore(session)
+        tap("Resume upload")
+        see("No recordings yet")
+        XCTAssertTrue(server.hasRecording)
+        app.buttons["Status"].tap()
+        see("Uploaded")
+        capture("65-status")
+        signOut()
+        XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
+    }
+
+    func testUploadGoesOnInTheBackground() throws {
+        recordOne()
+        server.delayChunks(1)
+        tap("Send recording")
+        see("Uploading")
+        capture("66-uploading")
+        XCUIDevice.shared.press(.home)
+        for _ in 0..<90 where !server.hasRecording { sleep(1) }
+        XCTAssertTrue(server.hasRecording)
+        app.activate()
+        see("No recordings yet")
+        signOut()
+    }
+
+    func testRefusedRecordingStaysUntilSignOutDeletesIt() throws {
+        recordOne()
+        server.reply("POST /api/v1/capture/recordings", 409, #"{"error":{"code":"slot_already_recorded","message":"","details":{},"request_id":"test"}}"#)
+        tap("Send recording")
+        see("This reservation already has a recording.")
+        see("Not sent yet")
+        XCTAssertTrue(app.buttons["Discard recording"].exists)
+        capture("67-refused")
+        signOut()
+        signIn()
+        see("Under review")
+        app.buttons["Production"].firstMatch.tap()
+        see("No recordings yet")
+        signOut()
     }
 
     func testCameraScreensDarkModeAndLargeText() throws {
