@@ -8,7 +8,7 @@ shared test. Prompts are advice: they never stop a recording and never decide ac
 - The task bundle has a verified prompt catalog, and `global_cooldown_ms` and the cooldown of every `cooldown_key` in it are numbers.
   Otherwise guidance is off and recording works as usual. The app's own banners, for example for low storage, do not depend on this.
 - `voice_enabled` controls only the voice. A profile can use a catalog for visual prompts.
-- Guidance does not need detection. `storage_low`, `thermal_warning` and `recording_stopped` use the same resolver.
+- Guidance does not need detection. Image quality, `storage_low`, `thermal_warning` and `recording_stopped` use the same resolver.
 
 ## 2. Needs
 
@@ -20,11 +20,11 @@ A need is a trigger, plus the object key for `object_missing`. It is what the co
 | `hands_not_visible`, `framing_off` | It becomes the prompt trigger of `MODEL_BUNDLE.md` §7 | The machine `visible`, or `framed`, enters VISIBLE or UNKNOWN |
 | `storage_low`, `thermal_warning` | The app starts to show the matching warning | The warning ends |
 | `recording_stopped` | The recorder stopped because of a failure | Recording resumes or is finalized |
-| `too_dark`, `too_bright`, `camera_unstable` | Not defined yet, see §7 | |
+| `too_dark`, `too_bright`, `camera_unstable` | The machine of that check enters MISSING (`IMAGE_QUALITY.md` §4) | It enters VISIBLE or UNKNOWN |
 
 - An open need is **active** or **held**. It is held when its condition is not true at this moment: the machine is RECOVERING, hands have
-  another trigger, or the detector is unavailable. A held need asks for nothing. Active again is the same need, not a new one.
-- A recording pause closes every detector need, because its machine returns to UNKNOWN.
+  another trigger, or the detector or check is unavailable. A held need asks for nothing. Active again is the same need, not a new one.
+- A recording pause closes every detector and image quality need, because its machine returns to UNKNOWN.
 - The prompt of a need is the first one in the catalog with its trigger. Without one, the need asks for nothing and logs nothing.
 
 ## 3. Cooldowns
@@ -79,5 +79,5 @@ The overlay names the missing objects.
 | Open | Decided by |
 |---|---|
 | Cooldown values, turning voice on | Owner, with results of the evaluation protocol (OD-C1, OD-C6) |
-| Image quality triggers (`too_dark`, `too_bright`, `camera_unstable`): thresholds and when they clear | Contract change with the engine design |
+| Limits of the image quality checks | Owner, with results of the OD-C1 protocol |
 | Screen reader speech while audio is recorded: it can be heard in the audio track | OD-C6 |

@@ -457,3 +457,65 @@ def test_prompt_channel_vectors(case):
 
 def test_prompt_vectors_use_a_valid_catalog():
     assert errors("prompt-catalog.schema.json", PROMPTS["catalog"]) == [] == semantic_issues(PROMPTS["catalog"])
+
+
+# ------------------------------------------------------------------------------------------- C7 preparation: image quality
+QUALITY = json.loads((SCHEMAS / "test-vectors/image-quality.json").read_text())
+
+
+def full_range(y):
+    return (min(max(y - 16, 0), 219) * 255 + 109) // 219
+
+
+def luma_bad(case):
+    """Reference for IMAGE_QUALITY.md section 2."""
+    pixels = [case["plane"][y * case["stride"] + x] for y in range(0, case["height"], 4) for x in range(0, case["width"], 4)]
+    if case["range"] == "video":
+        pixels = [full_range(y) for y in pixels]
+    limit = case["limit"]
+    hits = sum(y <= limit["luma_max"] if "luma_max" in limit else y >= limit["luma_min"] for y in pixels)
+    return hits * 1000 >= limit["pixels_permille"] * len(pixels)
+
+
+def unstable(case):
+    """Reference for IMAGE_QUALITY.md section 3. None means unavailable."""
+    window = case["window_ms"]
+    inside = [s for s in case["samples"] if 0 <= case["at_ms"] - s["at_ms"] < window]
+    newer = [s for s in inside if 2 * (case["at_ms"] - s["at_ms"]) < window]
+    if not newer or len(newer) == len(inside):
+        return None
+    total = sum(min(abs(axis), 35_000_000) ** 2 for s in inside for axis in s["xyz"])
+    return total >= (case["speed_mrad_s"] * 1000) ** 2 * len(inside)
+
+
+def quality_warnings(limits, steps):
+    """Reference for IMAGE_QUALITY.md section 4: the machine of object coverage with other names."""
+    thresholds = {"grace_ms": limits["onset_ms"], "missing_threshold_ms": limits["onset_ms"], "recovery_ms": limits["clear_ms"],
+                  "max_result_gap_ms": limits["max_result_gap_ms"]}
+    names = {"bad": "absent", "good": "detected"}
+    for result in coverage(thresholds, [{**step, "input": names.get(step["input"], step["input"])} for step in steps]):
+        event = result["event"]
+        if event:
+            event = ({"type": "quality_warning"} if event["type"] == "object_missing"
+                     else {"type": "quality_recovered", "warning_ms": event["missing_ms"]})
+        yield {"state": result["state"], "event": event}
+
+
+def test_video_range_luma_vectors():
+    assert [[y, full_range(y)] for y, _ in QUALITY["video_to_full_range"]] == QUALITY["video_to_full_range"]
+
+
+@pytest.mark.parametrize("case", QUALITY["luma"], ids=lambda c: c["name"])
+def test_luma_vectors(case):
+    assert luma_bad(case) == case["bad"]
+
+
+@pytest.mark.parametrize("case", QUALITY["gyroscope"], ids=lambda c: c["name"])
+def test_gyroscope_vectors(case):
+    assert unstable(case) == case["bad"]
+
+
+@pytest.mark.parametrize("vector", QUALITY["warnings"], ids=lambda v: v["name"])
+def test_quality_warning_vectors(vector):
+    expected = [{key: step[key] for key in ("state", "event")} for step in vector["steps"]]
+    assert list(quality_warnings(QUALITY["limits"], vector["steps"])) == expected

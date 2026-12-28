@@ -166,6 +166,15 @@ def semantic_issues(document: Mapping[str, Any]) -> list[str]:
             edge, near = hands["edge_margin_permille"], hands["near_edge_margin_permille"]
             if isinstance(near, int) and (near >= 500 or (isinstance(edge, int) and edge >= near)):
                 issues.append("margin_order")
+        quality = document.get("quality")
+        if quality:
+            dark, bright, unstable = quality["too_dark"], quality["too_bright"], quality["camera_unstable"]
+            if quality["enabled"] and not (dark or bright or unstable):
+                issues.append("quality_without_check")
+            if unstable and not document["sensors"]["imu"]:
+                issues.append("imu_required")
+            if dark and bright and isinstance(dark["luma_max"], int) and isinstance(bright["luma_min"], int) and dark["luma_max"] >= bright["luma_min"]:
+                issues.append("luma_order")
     elif kind == "prompt_catalog":
         _unique((p["key"] for p in document["prompts"]), "duplicate_prompt_key", issues)
     elif kind == "qa_policy":

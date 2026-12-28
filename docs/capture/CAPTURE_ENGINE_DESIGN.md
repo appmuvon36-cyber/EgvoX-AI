@@ -154,6 +154,8 @@ with separate evaluations.
 
 ### 3.6 Image quality checks
 
+Exact rules and shared vectors: [IMAGE_QUALITY.md](../../packages/json-schemas/capture/IMAGE_QUALITY.md).
+
 They need no model, so they have their own profile section `quality` and work while `detection.enabled` is false. Each check is
 optional and runs its own instance of the §3.2 machine: a bad sample is `absent`, a good one is `detected`. The warning starts after
 `onset_ms` of bad samples (in place of `missing_threshold_ms`) and ends after `clear_ms` of good ones (in place of `recovery_ms`).

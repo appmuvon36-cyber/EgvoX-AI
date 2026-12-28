@@ -1161,5 +1161,328 @@
     "expect": {
       "semantic": "margin_order"
     }
+  },
+  {
+    "name": "quality checks with complete synthetic values",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/sensors/imu",
+        "value": true
+      },
+      {
+        "op": "add",
+        "path": "/quality",
+        "value": {
+          "enabled": true,
+          "evaluation_report_id": "00000000-0000-4000-8000-000000000011",
+          "sample_hz": 1,
+          "max_result_gap_ms": 3,
+          "too_dark": {
+            "luma_max": 0,
+            "pixels_permille": 1,
+            "onset_ms": 1,
+            "clear_ms": 1
+          },
+          "too_bright": {
+            "luma_min": 255,
+            "pixels_permille": 1,
+            "onset_ms": 1,
+            "clear_ms": 1
+          },
+          "camera_unstable": {
+            "speed_mrad_s": 1,
+            "window_ms": 2,
+            "onset_ms": 1,
+            "clear_ms": 1
+          }
+        }
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "quality checks off with unset values",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/sensors/imu",
+        "value": false
+      },
+      {
+        "op": "add",
+        "path": "/quality",
+        "value": {
+          "enabled": false,
+          "evaluation_report_id": null,
+          "sample_hz": {
+            "owner_decision": "OD-C1",
+            "status": "unset"
+          },
+          "max_result_gap_ms": {
+            "owner_decision": "OD-C1",
+            "status": "unset"
+          },
+          "too_dark": {
+            "luma_max": {
+              "owner_decision": "OD-C1",
+              "status": "unset"
+            },
+            "pixels_permille": {
+              "owner_decision": "OD-C1",
+              "status": "unset"
+            },
+            "onset_ms": {
+              "owner_decision": "OD-C1",
+              "status": "unset"
+            },
+            "clear_ms": {
+              "owner_decision": "OD-C1",
+              "status": "unset"
+            }
+          },
+          "too_bright": null,
+          "camera_unstable": null
+        }
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "enabled quality check with an unset limit",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/sensors/imu",
+        "value": true
+      },
+      {
+        "op": "add",
+        "path": "/quality",
+        "value": {
+          "enabled": true,
+          "evaluation_report_id": "00000000-0000-4000-8000-000000000011",
+          "sample_hz": 1,
+          "max_result_gap_ms": 3,
+          "too_dark": {
+            "luma_max": {
+              "owner_decision": "OD-C1",
+              "status": "unset"
+            },
+            "pixels_permille": 1,
+            "onset_ms": 1,
+            "clear_ms": 1
+          },
+          "too_bright": {
+            "luma_min": 255,
+            "pixels_permille": 1,
+            "onset_ms": 1,
+            "clear_ms": 1
+          },
+          "camera_unstable": {
+            "speed_mrad_s": 1,
+            "window_ms": 2,
+            "onset_ms": 1,
+            "clear_ms": 1
+          }
+        }
+      }
+    ],
+    "expect": {
+      "keyword": "type",
+      "path": "/quality/too_dark/luma_max"
+    }
+  },
+  {
+    "name": "enabled quality checks without an evaluation report",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/sensors/imu",
+        "value": true
+      },
+      {
+        "op": "add",
+        "path": "/quality",
+        "value": {
+          "enabled": true,
+          "evaluation_report_id": null,
+          "sample_hz": 1,
+          "max_result_gap_ms": 3,
+          "too_dark": {
+            "luma_max": 0,
+            "pixels_permille": 1,
+            "onset_ms": 1,
+            "clear_ms": 1
+          },
+          "too_bright": {
+            "luma_min": 255,
+            "pixels_permille": 1,
+            "onset_ms": 1,
+            "clear_ms": 1
+          },
+          "camera_unstable": {
+            "speed_mrad_s": 1,
+            "window_ms": 2,
+            "onset_ms": 1,
+            "clear_ms": 1
+          }
+        }
+      }
+    ],
+    "expect": {
+      "keyword": "type",
+      "path": "/quality/evaluation_report_id"
+    }
+  },
+  {
+    "name": "luma above 8 bits",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/sensors/imu",
+        "value": true
+      },
+      {
+        "op": "add",
+        "path": "/quality",
+        "value": {
+          "enabled": true,
+          "evaluation_report_id": "00000000-0000-4000-8000-000000000011",
+          "sample_hz": 1,
+          "max_result_gap_ms": 3,
+          "too_dark": {
+            "luma_max": 0,
+            "pixels_permille": 1,
+            "onset_ms": 1,
+            "clear_ms": 1
+          },
+          "too_bright": {
+            "luma_min": 256,
+            "pixels_permille": 1,
+            "onset_ms": 1,
+            "clear_ms": 1
+          },
+          "camera_unstable": {
+            "speed_mrad_s": 1,
+            "window_ms": 2,
+            "onset_ms": 1,
+            "clear_ms": 1
+          }
+        }
+      }
+    ],
+    "expect": {
+      "keyword": "maximum",
+      "path": "/quality/too_bright/luma_min"
+    }
+  },
+  {
+    "name": "enabled quality without a check",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/sensors/imu",
+        "value": true
+      },
+      {
+        "op": "add",
+        "path": "/quality",
+        "value": {
+          "enabled": true,
+          "evaluation_report_id": "00000000-0000-4000-8000-000000000011",
+          "sample_hz": 1,
+          "max_result_gap_ms": 3,
+          "too_dark": null,
+          "too_bright": null,
+          "camera_unstable": null
+        }
+      }
+    ],
+    "expect": {
+      "semantic": "quality_without_check"
+    }
+  },
+  {
+    "name": "stability check without the motion sensor",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/sensors/imu",
+        "value": false
+      },
+      {
+        "op": "add",
+        "path": "/quality",
+        "value": {
+          "enabled": true,
+          "evaluation_report_id": "00000000-0000-4000-8000-000000000011",
+          "sample_hz": 1,
+          "max_result_gap_ms": 3,
+          "too_dark": {
+            "luma_max": 0,
+            "pixels_permille": 1,
+            "onset_ms": 1,
+            "clear_ms": 1
+          },
+          "too_bright": {
+            "luma_min": 255,
+            "pixels_permille": 1,
+            "onset_ms": 1,
+            "clear_ms": 1
+          },
+          "camera_unstable": {
+            "speed_mrad_s": 1,
+            "window_ms": 2,
+            "onset_ms": 1,
+            "clear_ms": 1
+          }
+        }
+      }
+    ],
+    "expect": {
+      "semantic": "imu_required"
+    }
+  },
+  {
+    "name": "dark limit not below the bright limit",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/sensors/imu",
+        "value": true
+      },
+      {
+        "op": "add",
+        "path": "/quality",
+        "value": {
+          "enabled": true,
+          "evaluation_report_id": "00000000-0000-4000-8000-000000000011",
+          "sample_hz": 1,
+          "max_result_gap_ms": 3,
+          "too_dark": {
+            "luma_max": 255,
+            "pixels_permille": 1,
+            "onset_ms": 1,
+            "clear_ms": 1
+          },
+          "too_bright": {
+            "luma_min": 255,
+            "pixels_permille": 1,
+            "onset_ms": 1,
+            "clear_ms": 1
+          },
+          "camera_unstable": {
+            "speed_mrad_s": 1,
+            "window_ms": 2,
+            "onset_ms": 1,
+            "clear_ms": 1
+          }
+        }
+      }
+    ],
+    "expect": {
+      "semantic": "luma_order"
+    }
   }
 ]

@@ -296,5 +296,47 @@
       "keyword": "required",
       "path": "/events/7/data"
     }
+  },
+  {
+    "name": "light is good again",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/events/-",
+        "value": {
+          "seq": 8,
+          "type": "quality_recovered",
+          "offset_ms": 12000,
+          "at": "2026-01-01T00:00:12.000Z",
+          "data": {
+            "kind": "too_dark",
+            "warning_ms": 1
+          }
+        }
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "quality recovery without its length",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/events/-",
+        "value": {
+          "seq": 8,
+          "type": "quality_recovered",
+          "offset_ms": 12000,
+          "at": "2026-01-01T00:00:12.000Z",
+          "data": {
+            "kind": "too_dark"
+          }
+        }
+      }
+    ],
+    "expect": {
+      "keyword": "required",
+      "path": "/events/7/data"
+    }
   }
 ]

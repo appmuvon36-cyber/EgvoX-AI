@@ -458,6 +458,16 @@
           "const": 6291456
         }
       }
+    },
+    "quality": {
+      "if": {
+        "type": "null"
+      },
+      "then": true,
+      "else": {
+        "$ref": "#/$defs/quality"
+      },
+      "description": "Image quality checks that need no model. Left out or null: none. Advisory only; rules in IMAGE_QUALITY.md."
     }
   },
   "$defs": {
@@ -530,6 +540,249 @@
             }
           },
           "description": "At least min_hands hands are detected and clear of the edge."
+        }
+      }
+    },
+    "quality_too_dark": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "luma_max",
+        "pixels_permille",
+        "onset_ms",
+        "clear_ms"
+      ],
+      "properties": {
+        "luma_max": {
+          "if": {
+            "type": "object"
+          },
+          "then": {
+            "$ref": "common.schema.json#/$defs/ownerDecision"
+          },
+          "else": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          }
+        },
+        "pixels_permille": {
+          "$ref": "common.schema.json#/$defs/permilleOrUnset"
+        },
+        "onset_ms": {
+          "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+        },
+        "clear_ms": {
+          "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+        }
+      },
+      "description": "Bad when at least pixels_permille of the pixels have luma at most luma_max."
+    },
+    "quality_too_bright": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "luma_min",
+        "pixels_permille",
+        "onset_ms",
+        "clear_ms"
+      ],
+      "properties": {
+        "luma_min": {
+          "if": {
+            "type": "object"
+          },
+          "then": {
+            "$ref": "common.schema.json#/$defs/ownerDecision"
+          },
+          "else": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          }
+        },
+        "pixels_permille": {
+          "$ref": "common.schema.json#/$defs/permilleOrUnset"
+        },
+        "onset_ms": {
+          "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+        },
+        "clear_ms": {
+          "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+        }
+      },
+      "description": "Bad when at least pixels_permille of the pixels have luma at least luma_min."
+    },
+    "quality_camera_unstable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "speed_mrad_s",
+        "window_ms",
+        "onset_ms",
+        "clear_ms"
+      ],
+      "properties": {
+        "speed_mrad_s": {
+          "if": {
+            "type": "object"
+          },
+          "then": {
+            "$ref": "common.schema.json#/$defs/ownerDecision"
+          },
+          "else": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 35000
+          }
+        },
+        "window_ms": {
+          "if": {
+            "type": "object"
+          },
+          "then": {
+            "$ref": "common.schema.json#/$defs/ownerDecision"
+          },
+          "else": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2000
+          }
+        },
+        "onset_ms": {
+          "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+        },
+        "clear_ms": {
+          "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+        }
+      },
+      "description": "Bad when the root mean square of the turning speed in the window is at least speed_mrad_s. Needs sensors.imu."
+    },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "evaluation_report_id",
+        "sample_hz",
+        "max_result_gap_ms",
+        "too_dark",
+        "too_bright",
+        "camera_unstable"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "evaluation_report_id": {
+          "if": {
+            "type": "null"
+          },
+          "then": true,
+          "else": {
+            "$ref": "common.schema.json#/$defs/uuid"
+          }
+        },
+        "sample_hz": {
+          "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+        },
+        "max_result_gap_ms": {
+          "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+        },
+        "too_dark": {
+          "if": {
+            "type": "null"
+          },
+          "then": true,
+          "else": {
+            "$ref": "#/$defs/quality_too_dark"
+          }
+        },
+        "too_bright": {
+          "if": {
+            "type": "null"
+          },
+          "then": true,
+          "else": {
+            "$ref": "#/$defs/quality_too_bright"
+          }
+        },
+        "camera_unstable": {
+          "if": {
+            "type": "null"
+          },
+          "then": true,
+          "else": {
+            "$ref": "#/$defs/quality_camera_unstable"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "enabled": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "evaluation_report_id": {
+            "$ref": "common.schema.json#/$defs/uuid"
+          },
+          "sample_hz": {
+            "$ref": "common.schema.json#/$defs/positiveInt"
+          },
+          "max_result_gap_ms": {
+            "$ref": "common.schema.json#/$defs/positiveInt"
+          },
+          "too_dark": {
+            "properties": {
+              "luma_max": {
+                "type": "integer"
+              },
+              "pixels_permille": {
+                "type": "integer"
+              },
+              "onset_ms": {
+                "type": "integer"
+              },
+              "clear_ms": {
+                "type": "integer"
+              }
+            }
+          },
+          "too_bright": {
+            "properties": {
+              "luma_min": {
+                "type": "integer"
+              },
+              "pixels_permille": {
+                "type": "integer"
+              },
+              "onset_ms": {
+                "type": "integer"
+              },
+              "clear_ms": {
+                "type": "integer"
+              }
+            }
+          },
+          "camera_unstable": {
+            "properties": {
+              "speed_mrad_s": {
+                "type": "integer"
+              },
+              "window_ms": {
+                "type": "integer"
+              },
+              "onset_ms": {
+                "type": "integer"
+              },
+              "clear_ms": {
+                "type": "integer"
+              }
+            }
+          }
         }
       }
     }

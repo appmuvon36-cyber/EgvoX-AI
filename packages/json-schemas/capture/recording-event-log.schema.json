@@ -59,6 +59,7 @@
               "guidance_restored",
               "model_activated",
               "quality_warning",
+              "quality_recovered",
               "thermal_state_changed",
               "storage_low",
               "audio_route_changed"
@@ -398,6 +399,25 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "quality_recovered"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/$defs/quality_recovered"
+                }
+              }
+            }
           }
         ]
       }
@@ -724,6 +744,28 @@
         "missing_ms": {
           "$ref": "common.schema.json#/$defs/nonNegativeInt",
           "description": "Elapsed time since the missing event, outages included."
+        }
+      }
+    },
+    "quality_recovered": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "warning_ms"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "blur",
+            "too_dark",
+            "too_bright",
+            "unstable"
+          ]
+        },
+        "warning_ms": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt",
+          "description": "Elapsed time since the warning, outages included."
         }
       }
     }
