@@ -63,7 +63,7 @@ text, and English on a phone held sideways. One flow test goes from the task lis
 | Point | State |
 |---|---|
 | Recording on physical phones: heat, battery, long recordings, calls, headstrap | UNVERIFIED |
-| A bundle signed by the server | UNVERIFIED. No production key exists, so a real task cannot reach the recorder |
+| A bundle signed by the server | UNVERIFIED. The app contains the production key since d416a46; no real task has reached the recorder yet |
 | Thresholds for heat, storage and battery | From the signed profile; without them the signals of the system apply |
 
 ## 6. Owner decisions

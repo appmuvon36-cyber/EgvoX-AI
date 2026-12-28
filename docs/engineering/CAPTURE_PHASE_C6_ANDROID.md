@@ -75,7 +75,7 @@ complete local run; CI does that.
 | Point | State |
 |---|---|
 | Inference, latency, accuracy, heat | UNVERIFIED. No runtime and no model |
-| Bundles signed by the server | UNVERIFIED. `signing-keys.json` is empty, so the app refuses every bundle |
+| Bundles signed by the server | UNVERIFIED. The app contains the production key since d416a46, but nothing signed with it has been opened yet |
 | Delivery and discard against the real API | UNVERIFIED. Tested against scripted servers |
 | Physical phones | UNVERIFIED |
 
@@ -83,7 +83,6 @@ complete local run; CI does that.
 
 - **OD-C1:** thresholds, sampling rate and activation, after the evaluation recordings.
 - **Model and runtime:** to be proposed by the engine thread; the choice adds a library to the app.
-- **Signing key:** profiles and bundles answer 503 until it is set on the server.
 
 ## 9. CI
 

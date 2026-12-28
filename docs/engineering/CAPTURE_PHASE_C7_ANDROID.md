@@ -22,7 +22,9 @@ Voice and picture checks run only when a signed profile switches them on. None d
 
 ## 2. Decisions
 
-- **One banner.** While a warning about heat, storage or battery is shown, the prompt takes the place of its explanation.
+- **One banner.** While a warning about heat, storage or battery is shown, the prompt takes the place of its explanation. A
+  screen reader announces the two lines separately.
+- **With large text and guidance chips** the readings of battery, heat and storage give way to the picture. A problem has the banner.
 - **Heat, storage and a stopped recording** already have a message on the screen, so the catalog's sentence is only spoken.
 - **Leaving the app or taking a call** says nothing. Every other stop is announced.
 - **The voice is silent** when the media volume is at zero. It lowers other sound and does not stop it.
@@ -41,7 +43,7 @@ Local, 2026-12-28:
 
 | Check | Result |
 |---|---|
-| `:core:test`, `:app:testDebugUnitTest` | 254 of 254 passed, before the key frame request of §3 and a lint annotation. Neither has a JVM test |
+| `:core:test`, `:app:testDebugUnitTest` | 254 of 254 passed. After the last review changes both suites passed again |
 | Vectors `prompt-resolver.json` and `image-quality.json` | Passed as part of the above |
 | `:app:lintDebug` | Passed. It first reported two errors in the new code: a value annotated differently by two platform classes, now suppressed at that one function |
 | `:app:assembleRelease`, `check-release-apk.sh` | Passed |
@@ -60,7 +62,7 @@ Local, 2026-12-28:
 | Speech, vibration, audio focus and volume on a phone | UNVERIFIED |
 | Whether speech or vibration can be heard in the audio track or seen in the motion data | UNVERIFIED. TalkBack speaking through the loudspeaker could be recorded too (OD-C6) |
 | TalkBack | UNVERIFIED on a device. Labels and live regions exist |
-| Catalog signed by the server | UNVERIFIED. No production key exists |
+| Catalog signed by the server | UNVERIFIED. The app contains the production key since d416a46, but nothing signed with it has been opened yet |
 | Light checks on phones: a third stream, colour range before Android 13, effect on heat | UNVERIFIED |
 | Rate of false prompts and warnings | Not measured. Needs the OD-C1 recordings |
 
@@ -69,7 +71,6 @@ Local, 2026-12-28:
 - **OD-C1:** thresholds, cooldowns and activation, after the evaluation recordings.
 - **OD-C6:** whether a prompt may be heard in the audio track.
 - **Prompt texts:** a draft is in `CAPTURE_SCREEN_STATES.md` §7.2. Publishing it approves it.
-- **Signing key:** profiles, bundles and the catalog answer 503 until it is set on the server.
 
 ## 8. CI
 

@@ -170,25 +170,32 @@ private fun AlertBanner(alert: Recorder.Alert, prompt: PromptResolver.Outcome.Sh
             R.string.record_alert_storage to stringResource(R.string.record_alert_storage_body, formatLength(alert.remainingMs))
         Recorder.Alert.Battery -> R.string.record_alert_battery to null
     }
-    Banner(stringResource(title), prompt?.prompt?.text?.shown() ?: body, Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
+    Banner(stringResource(title), LiveRegionMode.Assertive, prompt?.prompt?.text?.shown() ?: body, prompt?.live())
 }
 
-/** The sentence of the signed catalog. A screen reader reads it out only when the phone has not just said it. */
+/** The sentence of the signed catalog. */
 @Composable
 private fun PromptBanner(shown: PromptResolver.Outcome.Shown) =
-    Banner(shown.prompt.text.shown(), null, if (shown.spoken) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    Banner(shown.prompt.text.shown(), shown.live())
+
+/** A screen reader reads a prompt out only when the phone has not just said it. */
+private fun PromptResolver.Outcome.Shown.live() = LiveRegionMode.Polite.takeIf { !spoken }
+
+private fun Modifier.announced(live: LiveRegionMode?) = if (live == null) this else semantics { liveRegion = live }
 
 @Composable
-private fun Banner(title: String, body: String?, modifier: Modifier) = Row(
-    modifier.fillMaxWidth().background(EgvoxTokens.Camera.AlertSurface)
-        .padding(horizontal = EgvoxTokens.Space.Lg, vertical = EgvoxTokens.Space.Sm)
-        .semantics(mergeDescendants = true) {},
+private fun Banner(title: String, titleLive: LiveRegionMode?, body: String? = null, bodyLive: LiveRegionMode? = null) = Row(
+    Modifier.fillMaxWidth().background(EgvoxTokens.Camera.AlertSurface)
+        .padding(horizontal = EgvoxTokens.Space.Lg, vertical = EgvoxTokens.Space.Sm),
     horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
 ) {
     Icon(CaptureIcons.Alert, contentDescription = null, tint = EgvoxTokens.Camera.OnAlertSurface)
     Column {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = EgvoxTokens.Camera.OnAlertSurface)
-        if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = EgvoxTokens.Camera.OnAlertSurface)
+        // Each line is announced by itself, so a new prompt does not repeat the warning above it.
+        Text(title, Modifier.announced(titleLive), EgvoxTokens.Camera.OnAlertSurface, style = MaterialTheme.typography.titleMedium)
+        if (body != null) {
+            Text(body, Modifier.announced(bodyLive), EgvoxTokens.Camera.OnAlertSurface, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
@@ -210,20 +217,23 @@ private fun BottomBar(
                 horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Lg),
                 verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Xs),
             ) {
-                phone?.batteryPercent?.let {
+                // Large chips leave no room for readings, and a reading that is a problem has the banner.
+                val crowded = advice != null && stacked
+                val shown = phone.takeIf { !crowded }
+                shown?.batteryPercent?.let {
                     val percent = NumberFormat.getPercentInstance(appLocale()).format(it / 100.0)
                     Reading(CaptureIcons.Battery, stringResource(R.string.preflight_battery), percent)
                 }
-                phone?.thermalState?.let {
+                shown?.thermalState?.let {
                     Reading(CaptureIcons.Temperature, stringResource(R.string.preflight_temperature), stringResource(it.label()))
                 }
-                phone?.let {
+                shown?.let {
                     val free = Formatter.formatShortFileSize(LocalContext.current, it.freeStorageBytes)
                     Reading(CaptureIcons.Storage, stringResource(R.string.preflight_storage), free)
                 }
                 voice?.let { on ->
                     val text = stringResource(if (on) R.string.record_voice_on else R.string.record_voice_off)
-                    Reading(if (on) CaptureIcons.Voice else CaptureIcons.VoiceOff, stringResource(R.string.settings_voice), text)
+                    Reading(if (on) CaptureIcons.Voice else CaptureIcons.VoiceOff, stringResource(R.string.settings_voice), text, iconOnly = crowded)
                 }
             }
             if (advice != null) {
@@ -237,13 +247,13 @@ private fun BottomBar(
 }
 
 @Composable
-private fun Reading(icon: ImageVector, name: String, value: String) = Row(
+private fun Reading(icon: ImageVector, name: String, value: String, iconOnly: Boolean = false) = Row(
     Modifier.clearAndSetSemantics { contentDescription = "$name: $value" },
     horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Xs),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     CameraIcon(icon)
-    CameraText(value)
+    if (!iconOnly) CameraText(value)
 }
 
 @Composable

@@ -1,6 +1,10 @@
 package ai.egvox.capture.ui.record
 
 import ai.egvox.capture.R
+import ai.egvox.capture.core.record.Moment
+import ai.egvox.capture.core.record.ObjectMoment
+import ai.egvox.capture.core.record.PromptMoment
+import ai.egvox.capture.core.record.QualityMoment
 import ai.egvox.capture.core.model.QualityCheck
 import ai.egvox.capture.core.record.Interruption
 import ai.egvox.capture.core.record.RecordingLog
@@ -162,11 +166,8 @@ private fun Review(log: RecordingLog, recorder: Recorder, uploads: Uploads, onBa
         BackHeader(title, onBack)
         // Moments in the video, which has no gaps: an interruption lies where one part ends and the next begins.
         val marks = remember(log) { log.segments.dropLast(1).runningFold(0L) { sum, part -> sum + (part.durationMs ?: 0) }.drop(1) }
-        val moments = remember(log) { log.objectMoments() }
-        val quality = remember(log) { log.qualityMoments() }
-        val spoken = remember(log) { log.spokenPrompts() }
-        val advice = moments.map { it.videoMs } + quality.map { it.videoMs } + spoken.map { it.videoMs }
-        ClipPlayer(log.id, { recorder.open(log) }, result.width.toFloat() / result.height, result.durationMs, marks + advice)
+        val moments = remember(log) { log.moments() }
+        ClipPlayer(log.id, { recorder.open(log) }, result.width.toFloat() / result.height, result.durationMs, marks + moments.map { it.videoMs })
         CaptureCard {
             // Only files that were read back completely and hashed get this far.
             StatusBadge(stringResource(R.string.review_integrity_ok), CaptureTheme.colors.success, CaptureIcons.Check)
@@ -175,28 +176,27 @@ private fun Review(log: RecordingLog, recorder: Recorder, uploads: Uploads, onBa
             LabelledRow(stringResource(R.string.review_interruptions)) { Text("${reasons.size}") }
             for (reason in reasons) SecondaryText(stringResource(reason.label()))
         }
-        if (advice.isNotEmpty()) {
+        if (moments.isNotEmpty()) {
             // Apart from the facts about the file: what the phone saw does not decide whether it is accepted (FR-C-44).
             CaptureCard {
                 SecondaryText(stringResource(R.string.advisory_note))
-                for (moment in moments) {
-                    val name = log.terms.guidance?.labels?.get(moment.key)?.shown() ?: moment.key
-                    LabelledRow(
-                        stringResource(if (moment.missing) R.string.review_marker_missing else R.string.review_marker_recovered),
-                        detail = { SecondaryText(name) },
-                    ) { Text(formatLength(moment.videoMs)) }
-                }
-                for (moment in quality) LabelledRow(stringResource(moment.check.label())) { Text(formatLength(moment.videoMs)) }
-                for (prompt in spoken) {
-                    val text = log.terms.prompts?.prompts?.firstOrNull { it.key == prompt.key }?.text?.shown() ?: prompt.key
-                    LabelledRow(stringResource(R.string.review_marker_prompt), detail = { SecondaryText(text) }) {
-                        Text(formatLength(prompt.videoMs))
-                    }
-                }
+                for (moment in moments) MomentRow(log, moment)
             }
         }
     }
     question?.let { confirmed -> DiscardQuestion(log, confirmed) { question = null } }
+}
+
+@Composable
+private fun MomentRow(log: RecordingLog, moment: Moment) {
+    val (title, detail) = when (moment) {
+        is ObjectMoment -> (if (moment.missing) R.string.review_marker_missing else R.string.review_marker_recovered) to
+            (log.terms.guidance?.labels?.get(moment.key)?.shown() ?: moment.key)
+        is QualityMoment -> moment.check.label() to null
+        is PromptMoment -> R.string.review_marker_prompt to
+            (log.terms.prompts?.prompts?.firstOrNull { it.key == moment.key }?.text?.shown() ?: moment.key)
+    }
+    LabelledRow(stringResource(title), detail = { if (detail != null) SecondaryText(detail) }) { Text(formatLength(moment.videoMs)) }
 }
 
 private fun QualityCheck.label() = when (this) {

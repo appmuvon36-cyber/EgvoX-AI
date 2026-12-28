@@ -87,12 +87,19 @@ data class StagedResult(
     val sidecarBytes: Long,
 )
 
+/** Something the phone noticed or said, in video time. Advice, never a verdict. */
+sealed interface Moment {
+    val videoMs: Long
+}
+
+/** A required object went missing or came back. */
+data class ObjectMoment(val key: String, val missing: Boolean, override val videoMs: Long) : Moment
+
+/** The picture had been dark, bright or shaking for a while. */
+data class QualityMoment(val check: QualityCheck, override val videoMs: Long) : Moment
+
 /** A prompt that was spoken. */
-data class PromptMoment(val key: String, val videoMs: Long)
-
-data class QualityMoment(val check: QualityCheck, val videoMs: Long)
-
-data class ObjectMoment(val key: String, val missing: Boolean, val videoMs: Long)
+data class PromptMoment(val key: String, override val videoMs: Long) : Moment
 
 /** Everything about one recording that must survive the end of the process. */
 @Serializable
@@ -158,25 +165,19 @@ data class RecordingLog(
         return before + (within?.let { offsetMs - it.startOffsetMs } ?: 0)
     }
 
-    /** When a required object went missing or came back, in video time. Advice, never a verdict. */
-    fun objectMoments(): List<ObjectMoment> = events.mapNotNull { event ->
-        val missing = event.type == "object_missing"
-        if (!missing && event.type != "object_recovered") return@mapNotNull null
-        val key = (event.data["object_key"] as? JsonPrimitive)?.content ?: return@mapNotNull null
-        ObjectMoment(key, missing, videoMs(event.offsetMs))
-    }
-
-    /** When the picture was dark, bright or shaking for a while, in video time. Advice, never a verdict. */
-    fun qualityMoments(): List<QualityMoment> = events.filter { it.type == "quality_warning" }.mapNotNull { event ->
-        val kind = (event.data["kind"] as? JsonPrimitive)?.content
-        QualityCheck.entries.firstOrNull { it.wire == kind }?.let { QualityMoment(it, videoMs(event.offsetMs)) }
-    }
-
-    /** Where the phone spoke, in video time. */
-    fun spokenPrompts(): List<PromptMoment> = events.filter { it.type == "prompt_shown" }.mapNotNull { event ->
-        val spoken = (event.data["channels"] as? JsonArray)?.contains(JsonPrimitive(PromptChannel.VOICE.wire)) == true
-        val key = (event.data["prompt_key"] as? JsonPrimitive)?.content
-        if (spoken && key != null) PromptMoment(key, videoMs(event.offsetMs)) else null
+    /** In the order in which they happened. */
+    fun moments(): List<Moment> = events.mapNotNull { event ->
+        fun text(name: String) = (event.data[name] as? JsonPrimitive)?.content
+        val at = videoMs(event.offsetMs)
+        when (event.type) {
+            "object_missing", "object_recovered" -> text("object_key")?.let { ObjectMoment(it, event.type == "object_missing", at) }
+            "quality_warning" -> QualityCheck.entries.firstOrNull { it.wire == text("kind") }?.let { QualityMoment(it, at) }
+            "prompt_shown" -> {
+                val spoken = (event.data["channels"] as? JsonArray)?.contains(JsonPrimitive(PromptChannel.VOICE.wire)) == true
+                text("prompt_key")?.takeIf { spoken }?.let { PromptMoment(it, at) }
+            }
+            else -> null
+        }
     }
 
     fun to(next: RecordingState): RecordingLog {

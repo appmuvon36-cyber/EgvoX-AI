@@ -7,6 +7,8 @@ import ai.egvox.capture.core.record.Interruption
 import ai.egvox.capture.core.model.QualityCheck
 import ai.egvox.capture.core.model.QualityResult
 import ai.egvox.capture.core.record.ObjectMoment
+import ai.egvox.capture.core.record.PromptMoment
+import ai.egvox.capture.core.record.QualityMoment
 import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.RecordingTerms
@@ -215,7 +217,7 @@ class RecorderTest {
         assertEquals(listOf("target_object_not_visible [voice,visual,haptic]", "stopped [voice,visual,haptic]"), paused.of("res")!!.prompts())
         recorder.finish(paused.of("res")!!.id)
         val done = reach(RecordingState.STAGED_ENCRYPTED)
-        assertEquals(listOf("target_object_not_visible", "stopped"), done.spokenPrompts().map { it.key })
+        assertEquals(listOf("target_object_not_visible", "stopped"), done.moments().filterIsInstance<PromptMoment>().map { it.key })
     }
 
     @Test
@@ -247,7 +249,7 @@ class RecorderTest {
         assertEquals(
             listOf("quality_warning {\"kind\":\"too_dark\"}", "quality_recovered {\"kind\":\"too_dark\",\"warning_ms\":1300}"), logged,
         )
-        assertEquals(listOf(QualityCheck.TOO_DARK), done.qualityMoments().map { it.check })
+        assertEquals(listOf("too_dark", "too_dark"), done.moments().map { if (it is QualityMoment) it.check.wire else (it as PromptMoment).key })
     }
 
     @Test
@@ -293,7 +295,7 @@ class RecorderTest {
             listOf("recording_started", "object_missing", "guidance_degraded", "recording_finalized"),
             done.events.map { it.type }.filter { "thermal" !in it },
         )
-        assertEquals(listOf(ObjectMoment("wrench", true, 2_000)), done.objectMoments())
+        assertEquals(listOf(ObjectMoment("wrench", true, 2_000)), done.moments())
         // A detector that reports after the end changes nothing.
         listener.detected(GuidanceFixture.objects(zero + 3_000_000))
         delay(100)

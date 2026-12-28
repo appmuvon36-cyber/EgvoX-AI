@@ -6,6 +6,7 @@ import ai.egvox.capture.core.model.QualityCheck
 import ai.egvox.capture.core.model.QualityRules
 import ai.egvox.capture.core.model.WarningTimes
 import ai.egvox.capture.core.record.CaptureSettings
+import ai.egvox.capture.core.record.QualityMoment
 import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.RecordingStore
@@ -215,8 +216,8 @@ class RecordingTest {
         val always = QualityRules(5, 5_000, null, LumaLimit(0, 1, WarningTimes(500, 500)), null)
         recorder.openCamera(settings(audio = false))
         recorder.start(terms.copy(quality = always), settings(audio = false))
-        val warned = recorder.wait("the warning") { state -> state.running?.qualityMoments()?.isNotEmpty() == true }.log()
-        assertEquals(listOf(QualityCheck.TOO_BRIGHT), warned.qualityMoments().map { it.check })
+        val warned = recorder.wait("the warning") { state -> state.running?.moments()?.isNotEmpty() == true }.log()
+        assertEquals(QualityCheck.TOO_BRIGHT, (warned.moments().single() as QualityMoment).check)
         recorder.wait("2 s of video") { it.runningMs >= 2_000 }
         recorder.finish(warned.id)
         val done = recorder.wait("the end") {
