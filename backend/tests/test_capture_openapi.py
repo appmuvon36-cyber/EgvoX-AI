@@ -120,8 +120,8 @@ def test_recording_detail_extends_the_recording_and_hides_the_reviewer():
     assert "key_id" not in schemas["AdminQaPolicy"]["properties"]  # server only, so not signed
 
 
-def test_a_list_item_is_a_recording_and_its_new_fields_are_optional_until_c10_is_live():
+def test_a_list_item_is_a_recording_with_what_a_list_needs():
     schemas = SPEC["components"]["schemas"]
     recording, item = schemas["Recording"], schemas["RecordingListItem"]
-    assert recording["properties"].items() <= item["properties"].items() and item["required"] == recording["required"]
+    assert recording["properties"].items() <= item["properties"].items() and set(item["required"]) == set(item["properties"])
     assert set(item["properties"]) - set(recording["properties"]) == {"task_title", "work_order_id", "can_submit"}
