@@ -80,20 +80,21 @@ protection against the two apps behaving differently.
 analysis is on or off. Otherwise switching a check on would change colour, heat and sharpness of the delivered data.
 
 - **Android.** The encoder keeps its own camera stream. A third camera stream for analysis is not guaranteed: CameraX refused it on
-  both test emulators. So the app takes the **preview** stream through a
-  [`CameraEffect` with target `PREVIEW`](https://developer.android.com/reference/androidx/camera/core/CameraEffect), draws it to
-  the screen, and at `sample_hz` also draws a small copy that it reads back without waiting for the GPU. That stays at two camera streams.
-  - The effect is attached only when a check or a detector is enabled, at preparation and never during a recording. If it fails,
+  both test emulators. So the app receives the **screen** stream itself in a `SurfaceTexture`,
+  draws it to the screen, and at `sample_hz` also draws a small copy that it reads back without waiting for the GPU. That stays at two camera streams.
+  - This drawing step is used only when a check or a detector is enabled, at preparation and never during a recording. If it fails,
     analysis is unavailable and recording continues.
   - The time of a sample is the camera timestamp of the preview frame, converted to the recording clock. It may differ from the nearest
     video frame, so an event is matched by time and never by frame number.
   - The copy has to show the field of view of the video. Preview and video therefore use the same aspect ratio and crop. If that cannot be
     confirmed for a camera, `framed`, `too_dark` and `too_bright` are unavailable, because they judge the whole picture.
   - The copy is RGB. Luma for §3.6 is `(54 R + 183 G + 19 B + 128) div 256`, already on the full range.
+  - Not a CameraX `CameraEffect`: the app's encoder is also a `Preview` use case, and CameraX 1.7.0 would merge both into one stream through
+    the GPU, including the recorded video (found by the Android work in the CameraX source).
   - Rejected: splitting one stream on the GPU to screen and encoder (it changes the recorded data), and analysis only on phones that allow
     three streams (few phones, and thresholds would be measured on a different set than they are used on).
 - **iOS.** A video data output gives frames next to the recording; the same rule applies: analysis works on a copy.
-- **Unverified until OD-C1 runs on phones:** heat and dropped frames with the effect on, and the match of the two fields of view.
+- **Unverified until OD-C1 runs on phones:** heat and dropped frames with this step on, and the match of the two fields of view.
 
 ### 3.2 Coverage state machine
 
