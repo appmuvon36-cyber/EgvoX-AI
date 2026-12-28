@@ -27,7 +27,7 @@ Decoding still must not run inside the API process, so the analysis is its own p
 
 | Part | Where |
 |---|---|
-| `capture_analyses`, `capture_derived_files`, `capture_analysis_links`, bucket `media-derived-private`, role `egvox_analysis` | `supabase/migrations/20261228000700_capture_c8_analysis.sql`, MD5 `d31cf4fe215a24777ccde08a68251c3c` |
+| `capture_analyses`, `capture_derived_files`, `capture_analysis_links`, bucket `media-derived-private`, role `egvox_analysis` | `supabase/migrations/20261228000700_capture_c8_analysis.sql`, MD5 `4164b6bd254ec16a88016a1494daf94d` |
 | Analysis worker | `backend/workers/capture_analysis.py` |
 | Signed links, check of the results, purge of derived files | `backend/workers/media_pipeline.py` |
 

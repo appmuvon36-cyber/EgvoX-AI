@@ -323,7 +323,7 @@ drop policy if exists capture_derived_files_read on public.capture_derived_files
 create policy capture_derived_files_read on public.capture_derived_files for select to egvox_api
  using ((select public.has_permission('capture.processing.manage',null)));
 drop policy if exists capture_analysis_links_none on public.capture_analysis_links;
-create policy capture_analysis_links_none on public.capture_analysis_links for all using (false) with check (false);
+create policy capture_analysis_links_none on public.capture_analysis_links for all to egvox_api using (false) with check (false);
 
 revoke all on public.capture_analyses,public.capture_derived_files,public.capture_analysis_links from public,anon,authenticated,egvox_api,egvox_worker,egvox_analysis;
 grant select on public.capture_analyses,public.capture_derived_files to egvox_api;
