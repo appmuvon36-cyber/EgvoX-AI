@@ -21,6 +21,8 @@ class MotionRecorder(
     private val emit: (SidecarLine.Imu) -> Unit,
 ) : SensorEventListener {
     private val sensors = context.getSystemService(SensorManager::class.java)
+    /** Time of the first sample in each batch. */
+    private val began = mutableMapOf<MotionSensor, Long>()
     private val batches = MotionSensor.entries.associateWith { mutableListOf<JsonArray>() }
 
     /** Zero of the recording clock. Samples from before it are not kept. */
@@ -45,8 +47,10 @@ class MotionRecorder(
         val (x, y, z) = event.values.map { Math.round(it * MICRO) }
         if (sensor == MotionSensor.GYROSCOPE) turned(timeUs, x, y, z)
         val batch = batches.getValue(sensor)
+        if (batch.isEmpty()) began[sensor] = timeUs
         batch += SidecarLine.sample(timeUs, x, y, z)
-        if (batch.size == BATCH) flush(sensor)
+        // Also by time: a slow sensor would otherwise lose many seconds when the app is killed.
+        if (batch.size == BATCH || timeUs - began.getValue(sensor) >= BATCH_US) flush(sensor)
     }
 
     private fun flush(sensor: MotionSensor) {
@@ -61,5 +65,6 @@ class MotionRecorder(
         const val SAMPLE_US = 10_000
         const val MICRO = 1_000_000.0
         const val BATCH = 200
+        const val BATCH_US = 2_000_000
     }
 }
