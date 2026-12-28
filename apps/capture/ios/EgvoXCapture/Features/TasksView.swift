@@ -145,24 +145,29 @@ private struct FilterMenu<Value: Hashable>: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Menu {
-            Picker(text(title), selection: $selection) {
-                Text(text(.tasksFilterAll)).tag(Value?.none)
-                ForEach(options, id: \.self) { Text(label($0)).tag(Value?.some($0)) }
-            }
-        } label: {
-            HStack(spacing: Space.xs) {
-                Text(selection.map(label) ?? text(title)).textStyle(.label)
-                Icon(.expand)
-            }
-            .foregroundStyle(selection == nil ? palette.textPrimary : palette.textLink)
-            .padding(.horizontal, Space.md)
-            .frame(minHeight: CaptureTokens.Size.touchTarget)
-            .background(palette.surfaceCard, in: Capsule())
-            .overlay { Capsule().strokeBorder(selection == nil ? palette.borderControl : palette.textLink, lineWidth: selection == nil ? 1 : 2) }
+        // A menu does not resize its own label with the text size, so the label is drawn here and the menu lies on top of it.
+        HStack(spacing: Space.xs) {
+            Text(selection.map(label) ?? text(title)).textStyle(.label)
+            Icon(.expand)
         }
-        .accessibilityLabel(text(title))
-        .accessibilityValue(selection.map(label) ?? text(.tasksFilterAll))
+        .foregroundStyle(selection == nil ? palette.textPrimary : palette.textLink)
+        .padding(.horizontal, Space.md)
+        .frame(minHeight: CaptureTokens.Size.touchTarget)
+        .background(palette.surfaceCard, in: Capsule())
+        .overlay { Capsule().strokeBorder(selection == nil ? palette.borderControl : palette.textLink, lineWidth: selection == nil ? 1 : 2) }
+        .accessibilityHidden(true)
+        .overlay {
+            Menu {
+                Picker(text(title), selection: $selection) {
+                    Text(text(.tasksFilterAll)).tag(Value?.none)
+                    ForEach(options, id: \.self) { Text(label($0)).tag(Value?.some($0)) }
+                }
+            } label: {
+                Color.clear.contentShape(Rectangle())
+            }
+            .accessibilityLabel(text(title))
+            .accessibilityValue(selection.map(label) ?? text(.tasksFilterAll))
+        }
     }
 }
 

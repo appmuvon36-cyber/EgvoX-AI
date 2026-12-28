@@ -129,6 +129,9 @@ final class ContributorFlowTests: XCTestCase {
         app.buttons["Tasks"].firstMatch.tap()
         see(TaskFixture.title)
         capture("21-tasks")
+        app.buttons["Category"].firstMatch.tap()
+        app.buttons["Laundry"].firstMatch.tap()
+        see(TaskFixture.title)
         openTask()
         see("Fold the towel so that both hands stay visible.")
         capture("22-task")
@@ -293,7 +296,7 @@ final class ContributorFlowTests: XCTestCase {
         findings += try audit("account")
         app.buttons["Close"].tap()
         app.buttons["Tasks"].firstMatch.tap()
-        if !app.staticTexts["Category"].waitForExistence(timeout: 5) { app.buttons["Tasks"].firstMatch.tap() }
+        if !app.buttons["Category"].waitForExistence(timeout: 5) { app.buttons["Tasks"].firstMatch.tap() }
         see(TaskFixture.title)
         findings += try audit("tasks")
         app.buttons["Tasks"].firstMatch.tap()
