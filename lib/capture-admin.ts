@@ -283,7 +283,8 @@ export function policyProblems(f: PolicyForm, t: Tr): string[] {
 }
 
 /** Automated evidence of one recording in a review. While it is hidden, the class and the checks are not sent. */
-export type CaptureEvaluation = { id: string; full_review: boolean; hidden: boolean; class?: string; reason_codes?: string[]; policy_version_id?: string; created_at?: string;
+/** A null id: the checks were not finished when the recording was sent. */
+export type CaptureEvaluation = { id: string | null; full_review: boolean; hidden: boolean; class?: string; reason_codes?: string[]; policy_version_id?: string | null; created_at?: string | null;
   gates?: { key: string; metric: string; operator: string; threshold: number | null; value: boolean | number | null; result: string; on_fail: string; reason_codes: string[] }[] };
 export const strictFailure = (e?: CaptureEvaluation | null) => Boolean(e && !e.hidden && STRICT_CLASSES.includes(e.class || ''));
 

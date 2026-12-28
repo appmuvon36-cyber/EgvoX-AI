@@ -8,6 +8,8 @@ export const CaptureEvidence: React.FC<{ value: CaptureEvaluation; codes: { code
   const { t } = useT(); const box = 'mt-2 space-y-1 rounded-lg border border-[var(--egvox-border-default)] p-2 text-xs [overflow-wrap:anywhere]';
   if (e.hidden) return <div className={box}><p className="font-semibold">{t('Automated checks', 'Pemeriksaan otomatis')}</p>
     <p className={muted}>{t('The result appears after you decide, so that it does not influence you. No required check failed.', 'Hasilnya muncul setelah Anda memutuskan, agar tidak memengaruhi penilaian. Tidak ada pemeriksaan wajib yang gagal.')}</p></div>;
+  if (e.id === null) return <div className={box}><p className="font-semibold">{t('Automated checks', 'Pemeriksaan otomatis')}</p>
+    <p>{t('The automated checks were not finished when this recording was sent. Check the whole recording.', 'Pemeriksaan otomatis belum selesai saat rekaman ini dikirim. Periksa seluruh rekaman.')}</p></div>;
   const reasons = [...new Set((e.reason_codes || []).map((code) => { const known = codes.find((c) => c.code === code); return known ? t(known.label_en, known.label_id) : t('Another reason', 'Alasan lain'); }))];
   const shown = (v: boolean | number | null) => (typeof v === 'number' ? String(v) : v === null ? '—' : v ? t('yes', 'ya') : t('no', 'tidak'));
   const results: Record<string, string> = { pass: t('passed', 'lolos'), fail: t('failed', 'gagal'), not_evaluated: t('not measured', 'tidak terukur') };
