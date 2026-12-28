@@ -29,7 +29,7 @@ public struct Compatibility: Equatable, Sendable {
 
 /// The state of the phone just before recording.
 public struct PhoneConditions: Equatable, Sendable {
-    public enum Thermal: Int, Sendable { case nominal, fair, serious, critical }
+    public enum Thermal: Int, CaseIterable, Sendable { case nominal, fair, serious, critical }
 
     public var hasCameraAccess: Bool
     public var hasMicrophoneAccess: Bool

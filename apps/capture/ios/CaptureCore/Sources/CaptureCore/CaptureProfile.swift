@@ -65,7 +65,7 @@ struct DocumentReader {
 
 /// The published Capture Profile: how this task must be recorded. Every limit comes from here; the app adds none.
 public struct CaptureProfile: Equatable, Sendable {
-    public enum Orientation: String, Sendable { case landscape, portrait }
+    public enum Orientation: String, Codable, Sendable { case landscape, portrait }
     public enum Container: String, Sendable { case mp4, mov }
     public enum UploadNetwork: String, Sendable { case wifiOnly = "wifi_only", anyWithConsent = "any_with_consent" }
     public enum ThermalLimit: String, Sendable { case nominal, fair, serious }

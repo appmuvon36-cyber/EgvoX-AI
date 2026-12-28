@@ -3,7 +3,7 @@ import Foundation
 /// What this installation reports about itself. Untrusted by the server.
 public struct DeviceRegistration: Encodable, Equatable, Sendable {
     public struct VideoMode: Encodable, Hashable, Sendable {
-        public enum Codec: String, Encodable, Sendable { case hevc, h264 }
+        public enum Codec: String, Codable, Sendable { case hevc, h264 }
         public let width: Int
         public let height: Int
         public let fps: Int
