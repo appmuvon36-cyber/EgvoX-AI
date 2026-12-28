@@ -131,6 +131,17 @@ export function buildTask(f: TaskForm, objectKeys: string[]): AdminTaskInput {
 /** Staff confirm two items. The other six keep the server's answer, so an unproven item is never sent as true. */
 export const releaseGate = (task: AdminTask, staff: Record<StaffGateItem, boolean>): Gate => ({ ...task.rights_gate, ...staff });
 
+// ---------------------------------------------------------------------------------------------------------- processing
+export const JOB_STATUSES = ['dead_letter', 'retry', 'running', 'queued'] as const;
+export type JobStatus = (typeof JOB_STATUSES)[number];
+export type ProcessingJob = { id: string; job_type: string; status: string; attempt_count: number; max_attempts: number; available_at: string; last_error: string | null; recording_id: string | null };
+const JOB_STATUS_LABELS: Record<string, [string, string]> = { dead_letter: ['Failed', 'Gagal'], retry: ['Waiting to retry', 'Menunggu dicoba lagi'], running: ['Running', 'Berjalan'], queued: ['Queued', 'Dalam antrean'],
+  succeeded: ['Done', 'Selesai'], cancelled: ['Cancelled', 'Dibatalkan'] };
+const JOB_TYPE_LABELS: Record<string, [string, string]> = { validate: ['Check file', 'Periksa file'], purge: ['Delete file', 'Hapus file'], capture_sidecar: ['Check recording data', 'Periksa data rekaman'] };
+const named = (labels: Record<string, [string, string]>, key: string, t: Tr) => (labels[key] ? t(...labels[key]) : key.replaceAll('_', ' '));
+export const jobStatusLabel = (status: string, t: Tr) => named(JOB_STATUS_LABELS, status, t);
+export const jobTypeLabel = (type: string, t: Tr) => named(JOB_TYPE_LABELS, type, t);
+
 // ------------------------------------------------------------------------------------------------------------ refusals
 const PATH_LABELS: [string, string, string][] = [
   ['/profile_key', 'Profile key', 'Kunci profil'], ['/version', 'Version', 'Versi'], ['/video/min_width', 'Minimum width', 'Lebar minimum'], ['/video/min_height', 'Minimum height', 'Tinggi minimum'],
@@ -170,6 +181,7 @@ export function captureErrorText(error: unknown, t: Tr, fallback: string): strin
     case 'owner_decision_unset': return fields ? t(`Some values are not decided yet: ${fields}.`, `Ada nilai yang belum diputuskan: ${fields}.`) : message;
     case 'feature_not_available': return t('Detection and voice guidance cannot be enabled yet.', 'Deteksi dan panduan suara belum dapat diaktifkan.');
     case 'signing_unavailable': return t('Publishing is not available yet because the signing key is not set up.', 'Profil belum dapat diterbitkan karena kunci tanda tangan belum disiapkan.');
+    case 'job_not_requeueable': return t('This job is no longer failed. Refresh the list.', 'Pekerjaan ini tidak lagi berstatus gagal. Muat ulang daftar.');
     case 'profile_invalid': case 'VALIDATION_ERROR': return fields ? t(`Check these fields: ${fields}.`, `Periksa kolom ini: ${fields}.`) : message;
     default: return message || fallback;
   }
