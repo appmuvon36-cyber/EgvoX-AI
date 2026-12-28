@@ -174,11 +174,16 @@ class PhoneCamera(private val context: Context, private val onCopy: (PictureCopy
         }
     }
 
-    /** The same shape as the video, so that the copies show the same part of the scene. */
+    /**
+     * The same shape as the video, so that the copies show the same part of the scene. Without a size CameraX would look for one
+     * near that of the display, which can have another shape.
+     */
     private fun sameShape(settings: CaptureSettings): ResolutionSelector {
         val wide = maxOf(settings.width, settings.height) * 3 > minOf(settings.width, settings.height) * 4
         return ResolutionSelector.Builder().setAspectRatioStrategy(
             if (wide) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY,
+        ).setResolutionStrategy(
+            ResolutionStrategy(Size(settings.width, settings.height), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER),
         ).build()
     }
 

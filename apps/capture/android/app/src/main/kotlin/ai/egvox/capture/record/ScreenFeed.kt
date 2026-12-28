@@ -97,6 +97,8 @@ class ScreenFeed private constructor(private val settings: CaptureSettings, samp
                 request.willNotProvideSurface()
                 return@post
             }
+            val size = request.resolution
+            Log.i(TAG, "Screen $size, video ${settings.width}x${settings.height}, copies: ${showsTheVideo(size)}")
             val id = externalTexture()
             val texture = SurfaceTexture(id)
             texture.setDefaultBufferSize(request.resolution.width, request.resolution.height)
