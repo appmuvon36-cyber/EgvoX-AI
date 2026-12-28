@@ -120,6 +120,7 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.media3.container)
     implementation(libs.androidx.media3.muxer)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.sqlcipher.android)
     implementation(libs.kotlinx.coroutines.android)
 

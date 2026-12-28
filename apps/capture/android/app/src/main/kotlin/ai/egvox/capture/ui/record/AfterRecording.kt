@@ -16,9 +16,11 @@ import ai.egvox.capture.ui.components.ScreenWithActions
 import ai.egvox.capture.ui.components.SecondaryButton
 import ai.egvox.capture.ui.components.StatusBadge
 import ai.egvox.capture.ui.formatLength
+import ai.egvox.capture.ui.production.UploadCard
 import ai.egvox.capture.ui.tasks.SecondaryText
 import ai.egvox.capture.ui.theme.CaptureIcons
 import ai.egvox.capture.ui.theme.CaptureTheme
+import ai.egvox.capture.upload.Uploads
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +38,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Whatever state a recording is in, there is one screen for it, whether or not the task can still be prepared. */
 @Composable
-fun RecordingScreens(log: RecordingLog, recorder: Recorder, onBack: () -> Unit, modifier: Modifier) {
+fun RecordingScreens(
+    log: RecordingLog,
+    recorder: Recorder,
+    uploads: Uploads,
+    onBack: () -> Unit,
+    onSent: () -> Unit,
+    modifier: Modifier,
+) {
     val state by recorder.state.collectAsStateWithLifecycle()
     FollowOrientation(log.terms.landscape, locked = log.state == RecordingState.RECORDING || state.starting)
     when (log.state) {
@@ -47,7 +56,20 @@ fun RecordingScreens(log: RecordingLog, recorder: Recorder, onBack: () -> Unit, 
             CaptureCard { ProgressRow(stringResource(R.string.record_finalizing)) }
         }
         RecordingState.RECORDING_FAILED, RecordingState.FINALIZE_FAILED -> Failed(log, recorder, onBack, modifier)
-        RecordingState.STAGED_ENCRYPTED -> Review(log, recorder, onBack, modifier)
+        RecordingState.STAGED_ENCRYPTED -> Review(
+            log, recorder, onBack,
+            onSend = {
+                uploads.send(log.id)
+                onSent()
+            },
+            modifier,
+        )
+        RecordingState.UPLOAD_QUEUED, RecordingState.UPLOADING, RecordingState.UPLOAD_PAUSED, RecordingState.UPLOAD_FAILED,
+        RecordingState.UPLOADED, RecordingState.CHECKSUM_MISMATCH,
+        -> ScreenWithActions(modifier, actions = null) {
+            BackHeader(stringResource(R.string.production_segment_upload), onBack)
+            UploadCard(log, uploads, recorder)
+        }
         // The camera is about to deliver the first frame, or the recording has just been removed.
         else -> ScreenWithActions(modifier, actions = null) {
             CaptureCard { ProgressRow(stringResource(R.string.status_loading)) }
@@ -108,13 +130,15 @@ private fun Failed(log: RecordingLog, recorder: Recorder, onBack: () -> Unit, mo
 }
 
 @Composable
-private fun Review(log: RecordingLog, recorder: Recorder, onBack: () -> Unit, modifier: Modifier) {
+private fun Review(log: RecordingLog, recorder: Recorder, onBack: () -> Unit, onSend: () -> Unit, modifier: Modifier) {
     var question by remember { mutableStateOf<(() -> Unit)?>(null) }
     val result = log.result ?: return
     val title = stringResource(R.string.review_title)
     ScreenWithActions(
         modifier.semantics { paneTitle = title },
         actions = {
+            SecondaryText(stringResource(R.string.review_send_note))
+            PrimaryButton(stringResource(R.string.review_send), onSend)
             SecondaryButton(
                 stringResource(R.string.review_retake), { question = { recorder.discard(log.id) } }, Modifier.fillMaxWidth(),
             )
@@ -143,13 +167,12 @@ private fun Review(log: RecordingLog, recorder: Recorder, onBack: () -> Unit, mo
             LabelledRow(stringResource(R.string.review_interruptions)) { Text("${reasons.size}") }
             for (reason in reasons) SecondaryText(stringResource(reason.label()))
         }
-        Notice(stringResource(R.string.review_send_later), tone = CaptureTheme.colors.info, icon = CaptureIcons.Info)
     }
     question?.let { confirmed -> DiscardQuestion(log, confirmed) { question = null } }
 }
 
 @Composable
-private fun DiscardQuestion(log: RecordingLog, onConfirm: () -> Unit, onDismiss: () -> Unit) = ConfirmDialog(
+fun DiscardQuestion(log: RecordingLog, onConfirm: () -> Unit, onDismiss: () -> Unit) = ConfirmDialog(
     title = stringResource(R.string.review_discard_title),
     body = stringResource(R.string.review_discard_body, formatLength(log.savedMs)),
     action = stringResource(R.string.review_discard_action),

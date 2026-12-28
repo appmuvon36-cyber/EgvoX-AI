@@ -3,6 +3,9 @@ package ai.egvox.capture.ui
 import ai.egvox.capture.AppLanguage
 import ai.egvox.capture.core.task.LocalizedText
 import android.text.format.DateUtils
+import android.text.format.Formatter
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.time.Duration
@@ -48,3 +51,6 @@ fun formatRemaining(time: Duration): String = DateUtils.formatElapsedTime(time.s
 
 /** Length of a video, for example 03:12. */
 fun formatLength(milliseconds: Long): String = DateUtils.formatElapsedTime(milliseconds / 1_000)
+
+@Composable
+fun formatBytes(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)

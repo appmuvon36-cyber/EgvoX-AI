@@ -22,7 +22,10 @@ import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import ai.egvox.capture.core.record.CaptureSettings
+import ai.egvox.capture.core.crypto.StagedFile
 import ai.egvox.capture.core.record.Interruption
+import ai.egvox.capture.core.record.StagedResult
+import java.nio.ByteBuffer
 import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.RecordingTerms
@@ -44,6 +47,7 @@ class FakeBackend : Interceptor {
     val requests = CopyOnWriteArrayList<String>()
     val bodies = ConcurrentHashMap<String, String>()
     @Volatile var offline = false
+    @Volatile var uploads: FakeUploads? = null
 
     init {
         signInAs("user-a")
@@ -72,6 +76,7 @@ class FakeBackend : Interceptor {
         val key = "${request.method} ${request.url.encodedPath}"
         requests += key
         if (offline) throw IOException("offline")
+        uploads?.answer(chain)?.let { return it }
         request.body?.let { bodies[key] = Buffer().also(it::writeTo).readUtf8() }
         val (status, body) = dynamic[key]?.invoke() ?: replies[key] ?: (404 to "{}")
         return Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status).message("test")
@@ -139,7 +144,40 @@ class FakePlatform : Platform {
         store.save(running.interrupt(Interruption.INCOMING_CALL, savedMs, clock))
     }
 
+    /** A finished recording of 02:08 with real encrypted files, stored by an earlier run of the app. */
+    fun staged(userId: String, taskId: String, number: Int = 1, reservationId: String = "res", change: (RecordingLog) -> RecordingLog = { it }): String {
+        val id = "00000000-0000-4000-8000-0000000000a$number"
+        val store = RecordingStore(recordingRoot, userId) { SecretKeySpec(ByteArray(32), "AES") }
+        val created = RecordingLog(
+            id, RecordingTerms(taskId, reservationId, "profile", "spec", true, minDurationMs = 60_000, maxDurationMs = 720_000),
+            CaptureSettings(1920, 1080, 30, "h264", false, true, 1, true), RecordingState.PREFLIGHT_PASSED, timezoneOffsetMinutes = 420)
+        store.create(created)
+        clock.ms += 200_000
+        for ((file, size) in listOf(store.video(id) to VIDEO_BYTES, store.sidecar(id) to SIDECAR_BYTES)) {
+            StagedFile.Writer(file.outputStream(), store.key(id)!!).use { it.write(ByteBuffer.wrap(ByteArray(size))) }
+        }
+        val done = created.begin(clock.elapsedUs(), clock).finish(128_000, clock).to(RecordingState.STAGED_ENCRYPTED).copy(
+            result = StagedResult(
+                128_000, 1920, 1080, 30_000, "h264", "0".repeat(64), VIDEO_BYTES.toLong(), "1".repeat(64), SIDECAR_BYTES.toLong()),
+        )
+        store.save(change(done))
+        return id
+    }
+
+    fun stored(userId: String): List<RecordingLog> =
+        RecordingStore(recordingRoot, userId) { SecretKeySpec(ByteArray(32), "AES") }.all()
+
     override var mountingTutorialSeen = false
+    @Volatile override var uploadOverMobile = false
+
+    /** The networks the background work was asked for, null when it was cancelled. */
+    val schedules = CopyOnWriteArrayList<Boolean?>()
+    override fun scheduleUploads(overMobile: Boolean) {
+        schedules += overMobile
+    }
+    override fun cancelUploads() {
+        schedules += null
+    }
     override val hardware = object : CaptureHardware {
         override fun modes(fps: Int) = modes.filter { it.fps == fps }
         override fun cameraSizes() = modes.map { it.width to it.height }
@@ -147,6 +185,9 @@ class FakePlatform : Platform {
         override fun cameraClockAligned() = true
     }
 }
+
+private const val VIDEO_BYTES = 3_000_000
+private const val SIDECAR_BYTES = 20_000
 
 fun testContainer(
     backend: FakeBackend,

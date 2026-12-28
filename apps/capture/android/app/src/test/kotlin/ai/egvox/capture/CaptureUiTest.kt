@@ -107,10 +107,8 @@ class CaptureUiTest {
         waitFor(R.string.device_registered)
         waitFor(R.string.verification_not_started)
         compose.onNodeWithText("Name of user-a", substring = true).assertIsDisplayed()
-        for (tab in listOf(R.string.nav_production, R.string.nav_earnings)) {
-            compose.onNodeWithText(text(tab)).performClick()
-            compose.onNodeWithText(text(R.string.feature_unavailable_title)).assertIsDisplayed()
-        }
+        compose.onNodeWithText(text(R.string.nav_earnings)).performClick()
+        compose.onNodeWithText(text(R.string.feature_unavailable_title)).assertIsDisplayed()
     }
 
     @Test

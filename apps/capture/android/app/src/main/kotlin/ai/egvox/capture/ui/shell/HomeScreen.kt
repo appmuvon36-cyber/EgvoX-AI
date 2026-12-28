@@ -49,6 +49,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ai.egvox.capture.core.record.RecordingLog
+import ai.egvox.capture.core.record.RecordingState
+import ai.egvox.capture.core.task.PhoneReadings
+import ai.egvox.capture.ui.tasks.SecondaryText
+import ai.egvox.capture.upload.Uploads
+import ai.egvox.capture.upload.allows
 import java.time.Instant
 
 @Composable
@@ -62,6 +68,10 @@ fun HomeScreen(
     tasks: TasksModel,
     onTask: (String) -> Unit,
     onPrepare: (String) -> Unit,
+    recordings: List<RecordingLog>,
+    uploads: Uploads,
+    justSignedIn: Boolean,
+    onUploads: () -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val taskState by tasks.state.collectAsStateWithLifecycle()
@@ -97,8 +107,46 @@ fun HomeScreen(
         } else if (taskState.saved?.value?.isEmpty() == true) {
             EmptyTasks()
         }
+        UploadsCard(recordings, uploads, justSignedIn && device is DeviceState.Registered, onUploads)
         DeviceCard(device, onRegisterDevice)
         if (snapshot != null) VerificationCard(statusOf(snapshot.verification))
+    }
+}
+
+/** Only while something is on its way. After signing in again it first says that nothing was lost (SEC-APP-9). */
+@Composable
+private fun UploadsCard(recordings: List<RecordingLog>, uploads: Uploads, restored: Boolean, onOpen: () -> Unit) {
+    val state by uploads.state.collectAsStateWithLifecycle()
+    val pending = recordings.filter { it.state.sent }
+    if (pending.isEmpty()) return
+    if (restored && state.foundPending) {
+        return Notice(
+            stringResource(R.string.pending_restored_title),
+            body = stringResource(R.string.pending_restored_body, pending.size.toString()),
+            tone = CaptureTheme.colors.info,
+            icon = CaptureIcons.Info,
+            actionLabel = stringResource(R.string.signout_open_uploads),
+            onAction = onOpen,
+        )
+    }
+    val waiting = pending.count {
+        it.state == RecordingState.UPLOAD_QUEUED && state.network != PhoneReadings.Network.NONE && !state.allows(it)
+    }
+    CaptureCard {
+        Text(stringResource(R.string.home_uploads), style = MaterialTheme.typography.titleMedium)
+        when {
+            waiting > 0 -> SecondaryText(stringResource(R.string.home_uploads_waiting_wifi, waiting.toString()))
+            pending.any { it.state == RecordingState.UPLOAD_FAILED || it.state == RecordingState.CHECKSUM_MISMATCH } ->
+                StatusBadge(stringResource(R.string.upload_state_retry), CaptureTheme.colors.warning, CaptureIcons.Alert)
+            pending.any { it.state == RecordingState.UPLOADING } ->
+                StatusBadge(stringResource(R.string.upload_state_uploading), CaptureTheme.colors.info, CaptureIcons.Up)
+            pending.all { it.state == RecordingState.UPLOADED } ->
+                StatusBadge(stringResource(R.string.upload_state_verifying), CaptureTheme.colors.info, CaptureIcons.Pending)
+            pending.all { it.state == RecordingState.UPLOAD_PAUSED || it.state == RecordingState.UPLOADED } ->
+                StatusBadge(stringResource(R.string.upload_state_paused), CaptureTheme.colors.warning, CaptureIcons.Pause)
+            else -> StatusBadge(stringResource(R.string.upload_state_waiting), CaptureTheme.colors.info, CaptureIcons.Pending)
+        }
+        SecondaryButton(stringResource(R.string.signout_open_uploads), onOpen)
     }
 }
 

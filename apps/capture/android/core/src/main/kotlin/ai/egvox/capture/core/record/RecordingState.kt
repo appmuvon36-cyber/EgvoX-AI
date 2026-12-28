@@ -1,6 +1,6 @@
 package ai.egvox.capture.core.record
 
-/** The states of a recording that live on this phone (PRD 6.1), up to the encrypted file. Uploading follows in C5. */
+/** The states of a recording that live on this phone (PRD 6.1). The server owns everything after [UPLOADED]. */
 enum class RecordingState {
     CREATED,
     PREFLIGHT_FAILED,
@@ -11,6 +11,16 @@ enum class RecordingState {
     FINALIZING,
     FINALIZE_FAILED,
     STAGED_ENCRYPTED,
+    UPLOAD_QUEUED,
+    UPLOADING,
+    UPLOAD_PAUSED,
+
+    /** Refused, and only the person can do something about it. Anything that passes by itself stays queued. */
+    UPLOAD_FAILED,
+
+    /** Everything has arrived. The files stay until the server has checked them (FR-C-35). */
+    UPLOADED,
+    CHECKSUM_MISMATCH,
     TASK_EXPIRED,
     DISCARDED_BY_USER,
     ;
@@ -24,7 +34,18 @@ enum class RecordingState {
             PAUSED_INTERRUPTED -> setOf(RECORDING, FINALIZING, RECORDING_FAILED, DISCARDED_BY_USER)
             RECORDING_FAILED, FINALIZE_FAILED -> setOf(FINALIZING, DISCARDED_BY_USER)
             FINALIZING -> setOf(STAGED_ENCRYPTED, FINALIZE_FAILED)
-            STAGED_ENCRYPTED -> setOf(DISCARDED_BY_USER)
+            STAGED_ENCRYPTED -> setOf(UPLOAD_QUEUED, DISCARDED_BY_USER)
+            UPLOAD_QUEUED -> setOf(UPLOADING, UPLOAD_PAUSED, UPLOAD_FAILED)
+            UPLOADING -> setOf(UPLOAD_QUEUED, UPLOAD_PAUSED, UPLOAD_FAILED, UPLOADED, CHECKSUM_MISMATCH)
+            UPLOAD_PAUSED -> setOf(UPLOAD_QUEUED)
+            // Only while the server knows nothing of it; see RecordingLog.canDiscard.
+            UPLOAD_FAILED -> setOf(UPLOAD_QUEUED, DISCARDED_BY_USER)
+            UPLOADED -> setOf(CHECKSUM_MISMATCH)
+            CHECKSUM_MISMATCH -> setOf(UPLOAD_QUEUED)
             TASK_EXPIRED, DISCARDED_BY_USER -> emptySet()
         }
+
+    /** Handed over by the person. Before that a recording can still be continued, reviewed or thrown away. */
+    val sent: Boolean
+        get() = this in setOf(UPLOAD_QUEUED, UPLOADING, UPLOAD_PAUSED, UPLOAD_FAILED, UPLOADED, CHECKSUM_MISMATCH)
 }

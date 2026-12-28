@@ -18,6 +18,8 @@ import ai.egvox.capture.core.task.CaptureHardware
 import ai.egvox.capture.core.task.PhoneReadings
 import ai.egvox.capture.core.task.TaskApi
 import ai.egvox.capture.core.task.TaskBundleVerifier
+import ai.egvox.capture.core.upload.RecordingApi
+import ai.egvox.capture.core.upload.TusClient
 import ai.egvox.capture.data.AccountRepository
 import ai.egvox.capture.data.CaptureDatabase
 import ai.egvox.capture.data.TaskRepository
@@ -25,16 +27,20 @@ import ai.egvox.capture.record.Recorder
 import ai.egvox.capture.ui.shell.HomeModel
 import ai.egvox.capture.ui.tasks.TaskModel
 import ai.egvox.capture.ui.tasks.TasksModel
+import ai.egvox.capture.upload.Uploads
+import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,6 +56,9 @@ class AccountScope(
     private val work: CoroutineScope,
     private val database: CaptureDatabase,
     val recorder: Recorder,
+    val uploads: Uploads,
+    /** The person has just signed in, as opposed to the app being opened again. */
+    val justSignedIn: Boolean,
 ) {
     val home = HomeModel(accounts, work)
     val taskList = TasksModel(tasks, work)
@@ -80,6 +89,13 @@ interface Platform {
     /** The recordings of [userId] on this phone. They stay, encrypted, when the session ends (SEC-APP-9). */
     fun openRecorder(userId: String, scope: CoroutineScope, io: CoroutineDispatcher): Recorder
 
+    /** Whether recordings may be sent over any network, or over Wi-Fi only. A setting of the phone, not of an account. */
+    var uploadOverMobile: Boolean
+
+    /** Lets the system start the app again to go on with uploads, once a network of the allowed kind is there. */
+    fun scheduleUploads(overMobile: Boolean)
+    fun cancelUploads()
+
     /** Whether this phone has shown the mounting tutorial; not personal, so it survives a sign-out. */
     var mountingTutorialSeen: Boolean
 }
@@ -102,7 +118,10 @@ class AppContainer(
     val deviceApi = DeviceApi(api)
     val devices: DeviceRegistrar = DeviceRegistrar(deviceApi) { withContext(io) { platform.describeDevice() } }
 
-    private val taskApi = TaskApi(api, DeviceSession(devices)) { AppLanguage.current().tag }
+    private val deviceSession = DeviceSession(devices)
+    private val taskApi = TaskApi(api, deviceSession) { AppLanguage.current().tag }
+    private val recordingApi = RecordingApi(api, deviceSession)
+    private val storage = TusClient(http, config.supabaseUrl, io)
     private val bundles = TaskBundleVerifier(SignedArtifactVerifier(signingKeys))
 
     private val mutableAccount = MutableStateFlow<AccountScope?>(null)
@@ -117,7 +136,23 @@ class AppContainer(
         scope.launch { devices.register() }
     }
 
+    /** Recordings leave the phone with the session only if the person has said so (SEC-APP-9). */
+    suspend fun signOut(deleteRecordings: Boolean) = withContext(NonCancellable) {
+        if (deleteRecordings) mutableAccount.value?.uploads?.deleteAll()
+        sessions.signOut()
+    }
+
+    /** Lets the uploads of a restored session run while the app is in the background. Returns when nothing is left to do. */
+    suspend fun finishUploads() {
+        sessions.state.first { it != AuthState.Loading }
+        val state = sessions.state.value
+        if (state is AuthState.SignedIn) account.first { it?.userId == state.userId }?.uploads?.awaitIdle()
+    }
+
+    private var signedOutBefore = false
+
     private suspend fun onAuthState(state: AuthState) {
+        if (state !is AuthState.SignedIn && state != AuthState.Loading) signedOutBefore = true
         when (state) {
             is AuthState.SignedIn -> if (mutableAccount.value?.userId != state.userId) {
                 closeAccount(next = state.userId)
@@ -127,6 +162,7 @@ class AppContainer(
             // Cached data never outlives its session, whatever ended it (SEC-APP-9).
             is AuthState.SignedOut -> {
                 closeAccount(next = null)
+                platform.cancelUploads()
                 if (state.reason == SignOutReason.DEVICE_REVOKED) withContext(io) { platform.renewInstallId() }
             }
             AuthState.Loading, AuthState.MfaRequired -> Unit
@@ -137,9 +173,14 @@ class AppContainer(
         val database = withContext(io) { platform.openDatabase(userId) }
         val accounts = AccountRepository(userId, AccountApi(api), database.accountSnapshots())
         val work = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+        val recorder = platform.openRecorder(userId, work, io)
+        val uploads = Uploads(
+            recorder, recordingApi, storage, platform, work, io,
+            currentReservation = { taskId -> taskApi.detail(taskId).reservation?.takeIf { it.holdsSlot(Instant.now()) }?.id },
+        )
         mutableAccount.value = AccountScope(
             userId, accounts, TaskRepository(taskApi, database.cachedDocuments(), bundles),
-            platform, devices.state, work, database, platform.openRecorder(userId, work, io),
+            platform, devices.state, work, database, recorder, uploads, signedOutBefore,
         )
     }
 

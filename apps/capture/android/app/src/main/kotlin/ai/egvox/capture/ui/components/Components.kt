@@ -70,7 +70,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
             disabledContentColor = CaptureTheme.colors.onActionDisabled,
         ),
         modifier = modifier.fillMaxWidth().heightIn(min = EgvoxTokens.Size.PrimaryButton),
-    ) { Text(text, style = MaterialTheme.typography.titleMedium) }
+    ) { Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
 }
 
 /** The one action a screen exists for. Only here may a button carry the brand gradient (CAPTURE_UI_UX_SPEC.md §2.3). */
@@ -83,7 +83,7 @@ fun GradientButton(text: String, onClick: () -> Unit, modifier: Modifier = Modif
         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = EgvoxTokens.Light.OnGradient),
         modifier = modifier.fillMaxWidth().heightIn(min = EgvoxTokens.Size.PrimaryButton)
             .background(BrandGradientBrush, MaterialTheme.shapes.small),
-    ) { Text(text, style = MaterialTheme.typography.titleMedium) }
+    ) { Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
 }
 
 /** A box to tick, with its text as part of the target. */
@@ -229,6 +229,9 @@ private val KNOWN_REFUSALS = mapOf(
     "rights_gate_incomplete" to R.string.error_rights_gate_incomplete,
     "capture_acknowledgement_required" to R.string.error_capture_acknowledgement_required,
     "consent_outdated" to R.string.error_consent_outdated,
+    "slot_already_recorded" to R.string.error_slot_already_recorded,
+    "checksum_mismatch" to R.string.error_checksum_mismatch,
+    "upload_incomplete" to R.string.error_upload_incomplete,
 )
 
 @Composable

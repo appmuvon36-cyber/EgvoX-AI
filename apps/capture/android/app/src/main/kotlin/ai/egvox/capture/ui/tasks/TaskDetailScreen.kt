@@ -217,7 +217,7 @@ private fun Obstacles(task: Task, now: Instant, onVerification: () -> Unit) {
         val identity = "identity_not_verified" in reasons
         Notice(
             stringResource(R.string.ineligible_title),
-            body = reasons.map { reasonText(it) }.distinct().map { stringResource(it) }.joinToString("\n"),
+            body = ineligibleText(reasons),
             tone = CaptureTheme.colors.warning,
             actionLabel = if (identity) stringResource(R.string.home_check_verification) else null,
             onAction = onVerification,
@@ -247,6 +247,11 @@ fun CountryRulesMissing(task: Task) {
 
 private fun consentDocumentsPublished(task: Task) =
     task.consent.consentDocument != null && task.consent.prohibitedScenesDocument != null
+
+/** One line for each reason the server gave. */
+@Composable
+fun ineligibleText(reasons: List<String>): String =
+    reasons.map { reasonText(it) }.distinct().map { stringResource(it) }.joinToString("\n")
 
 private fun reasonText(reason: String): Int = when (reason) {
     "identity_not_verified" -> R.string.ineligible_identity_not_verified

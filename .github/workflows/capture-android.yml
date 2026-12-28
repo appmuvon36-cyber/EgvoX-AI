@@ -39,7 +39,7 @@ jobs:
           java-version: "21"
           cache: gradle
       - name: Generated tokens and strings are current
-        run: node ../../../packages/design-system/capture/generate.mjs --phase C4 --platform android --check
+        run: node ../../../packages/design-system/capture/generate.mjs --phase C5 --platform android --check
       - name: Unit tests, including the shared signature vectors
         run: ./ci-gradle.sh :core:test :app:testDebugUnitTest
       - uses: actions/upload-artifact@v4
@@ -100,7 +100,7 @@ jobs:
           working-directory: apps/capture/android
           script: |
             adb logcat -c
-            ./ci-gradle.sh :app:connectedDebugAndroidTest || (adb logcat -d > logcat.txt; exit 1)
+            ./ci-gradle.sh :app:connectedDebugAndroidTest || (adb logcat -d > logcat.txt; ./print-failures.sh; exit 1)
       - name: Keep the phone log of a failed test
         if: failure()
         uses: actions/upload-artifact@v4

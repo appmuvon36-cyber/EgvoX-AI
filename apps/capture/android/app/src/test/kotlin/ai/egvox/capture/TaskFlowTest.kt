@@ -1,5 +1,7 @@
 package ai.egvox.capture
 
+import ai.egvox.capture.core.upload.send
+import ai.egvox.capture.core.task.PhoneReadings
 import ai.egvox.capture.core.device.VideoMode
 import ai.egvox.capture.core.task.BundleFixture
 import ai.egvox.capture.ui.CaptureRoot
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -151,6 +154,82 @@ class TaskFlowTest {
         compose.onNodeWithText(text(R.string.record_interrupted_call)).assertExists()
         tap(R.string.record_finish)
         waitFor(R.string.review_title)
+    }
+
+    @Test
+    fun `a reviewed recording is sent, waits for Wi-Fi and gives way to a new reservation`() {
+        val server = FakeUploads(backend)
+        platform.phone = platform.phone.copy(network = PhoneReadings.Network.CELLULAR)
+        platform.staged("user-a", FakeTasks.ID)
+        signIn()
+        tap(R.string.nav_production)
+        waitFor(R.string.review_title)
+        tap(R.string.review_title)
+        waitFor(R.string.review_send_note)
+        tap(R.string.review_send)
+        waitFor(R.string.upload_reason_wifi)
+        compose.onNodeWithText(text(R.string.review_discard_action)).assertDoesNotExist()
+        assertEquals(0, server.recordings.size)
+
+        compose.onAllNodes(hasText(text(R.string.nav_tasks)))[0].performClick()
+        waitFor(FakeTasks.TITLE)
+        compose.onNodeWithText(FakeTasks.TITLE).performClick()
+        waitUntilEnabled(R.string.task_take)
+        tap(R.string.task_take)
+        waitFor(R.string.task_prepare)
+        tap(R.string.task_prepare)
+        waitFor(R.string.consent_checkbox)
+        repeat(2) { compose.onNodeWithContentDescription(text(R.string.action_back)).performClick() }
+
+        tap(R.string.nav_production)
+        tap(R.string.upload_change_network)
+        waitFor(R.string.upload_mobile_body)
+        tap(R.string.upload_mobile_action)
+        waitFor(R.string.production_empty_title)
+        tap(R.string.production_segment_status)
+        waitFor(R.string.upload_state_uploaded)
+        assertEquals(1, server.recordings.size)
+    }
+
+    @Test
+    fun `signing out with recordings offers the queue first`() {
+        FakeUploads(backend)
+        platform.phone = platform.phone.copy(network = PhoneReadings.Network.NONE)
+        platform.staged("user-a", FakeTasks.ID) { it.send("res") }
+        signIn()
+        // The person has just signed in again, so the phone says that nothing was lost.
+        waitFor(R.string.pending_restored_title)
+        compose.onNodeWithContentDescription(text(R.string.nav_account)).performClick()
+        tapFar(R.string.signout_action)
+        waitFor(text(R.string.signout_pending_body, "1"))
+        tap(R.string.signout_open_uploads)
+        waitFor(R.string.upload_reason_offline)
+        assertEquals(1, platform.stored("user-a").size)
+
+        tap(R.string.nav_home)
+        compose.onNodeWithContentDescription(text(R.string.nav_account)).performClick()
+        tapFar(R.string.signout_action)
+        tap(R.string.signout_delete)
+        waitFor(R.string.signin_subtitle)
+        assertEquals(0, platform.stored("user-a").size)
+    }
+
+    private fun tapFar(@StringRes id: Int) = compose.onNodeWithText(text(id)).performScrollTo().performClick()
+
+    @Test
+    fun `a refusal names every reason and lets the recording be thrown away`() {
+        FakeUploads(backend).refusals += 403 to
+            """"code":"task_not_eligible","reasons":["identity_not_verified","work_order_not_active"]"""
+        platform.staged("user-a", FakeTasks.ID) { it.send("res") }
+        signIn()
+        tap(R.string.nav_production)
+        waitFor(R.string.upload_retry)
+        compose.onNodeWithText(
+            text(R.string.ineligible_identity_not_verified) + "\n" + text(R.string.ineligible_work_order_not_active),
+        ).assertExists()
+        tap(R.string.review_discard_action)
+        compose.onNode(hasText(text(R.string.review_discard_action)) and hasAnyAncestor(isDialog())).performClick()
+        waitFor(R.string.production_empty_title)
     }
 
     @Test

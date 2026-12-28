@@ -1,5 +1,10 @@
 package ai.egvox.capture
 
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.performScrollToNode
+import ai.egvox.capture.core.upload.send
+import ai.egvox.capture.core.record.RecordingState
+import ai.egvox.capture.core.task.PhoneReadings
 import ai.egvox.capture.core.task.ThermalState
 import ai.egvox.capture.ui.CaptureRoot
 import ai.egvox.capture.ui.formatLength
@@ -227,7 +232,8 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         compose.onNodeWithText(text(R.string.record_stop_now)).performClick()
         waitFor(R.string.review_title)
         draw("28-review")
-        reach(R.string.review_send_later)
+        reach(R.string.review_send_note)
+        reach(R.string.review_send)
         draw("29-review-end")
         tap(R.string.review_discard_action)
         waitFor(R.string.review_discard_title)
@@ -254,6 +260,76 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         draw("32-failed-empty")
         tap(R.string.review_retake)
         waitFor(R.string.compat_ok)
+    }
+
+    /** A list at 200% text shows one card at a time. */
+    private fun scrollTo(id: Int) {
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text(id)))
+        compose.onNodeWithText(text(id)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `upload queue, its question and the history`() {
+        val server = FakeUploads(backend)
+        server.stalled = true
+        server.refusals += 409 to """"code":"slot_already_recorded""""
+        val recordings = listOf(
+            platform.staged("user-a", "task-1", 1) { it.send("res") },
+            platform.staged("user-a", "task-2", 2) { it.send("res") },
+            platform.staged("user-a", "task-3", 3) { it.send("res").to(RecordingState.UPLOAD_PAUSED) },
+            platform.staged("user-a", "task-4", 4),
+        )
+        signIn()
+        waitFor(R.string.pending_restored_title)
+        compose.onNodeWithText(text(R.string.pending_restored_title)).performScrollTo()
+        draw("33-home-restored")
+        openTab(R.string.nav_production)
+        compose.waitUntil(20_000) {
+            val states = container.account.value!!.recorder.state.value.recordings.associate { it.id to it }
+            states[recordings[0]]?.state == RecordingState.UPLOAD_FAILED && (states[recordings[1]]?.upload?.sentBytes ?: 0) > 1_000_000
+        }
+        waitFor(R.string.production_segment_status)
+        scrollTo(R.string.upload_retry)
+        draw("34-uploads")
+        scrollTo(R.string.upload_resumable)
+        draw("35-uploading")
+        scrollTo(R.string.review_title)
+        draw("36-uploads-end")
+        platform.phone = platform.phone.copy(network = PhoneReadings.Network.CELLULAR)
+        compose.waitUntil(10_000) {
+            runCatching { scrollTo(R.string.upload_change_network) }.isSuccess
+        }
+        draw("37-waiting-wifi")
+        compose.onNodeWithText(text(R.string.upload_change_network)).performClick()
+        waitFor(R.string.upload_mobile_body)
+        draw("38-mobile-dialog", compose.onNode(isDialog()))
+        compose.onNodeWithText(text(R.string.upload_wait_wifi)).performClick()
+        server.stalled = false
+        platform.phone = platform.phone.copy(network = PhoneReadings.Network.WIFI)
+        compose.waitUntil(20_000) { server.recordings.any { it.verified } }
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text(R.string.production_segment_status)))
+        compose.onNodeWithText(text(R.string.production_segment_status)).performClick()
+        waitFor(R.string.upload_state_uploaded)
+        draw("39-history")
+    }
+
+    @Test
+    fun `settings and sign-out with recordings`() {
+        FakeUploads(backend)
+        platform.phone = platform.phone.copy(network = PhoneReadings.Network.CELLULAR)
+        platform.staged("user-a", FakeTasks.ID) { it.send("res") }
+        signIn()
+        waitFor(R.string.device_registered)
+        compose.onNodeWithContentDescription(text(R.string.nav_account)).performScrollTo().performClick()
+        waitFor(R.string.settings_storage)
+        reach(R.string.settings_storage)
+        draw("40-settings-storage")
+        tap(R.string.signout_action)
+        waitFor(R.string.signout_delete)
+        for (id in listOf(R.string.signout_open_uploads, R.string.signout_delete)) {
+            compose.onNodeWithText(text(id)).assertIsDisplayed()
+        }
+        draw("41-signout-pending", compose.onNode(isDialog()))
     }
 
     @Test

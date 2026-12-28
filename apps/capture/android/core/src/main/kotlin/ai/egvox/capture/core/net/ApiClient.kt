@@ -36,6 +36,7 @@ sealed class ApiException(message: String) : Exception(message) {
         val code: String?,
         val userMessage: String?,
         val requestId: String?,
+        val details: JsonObject = JsonObject(emptyMap()),
     ) : ApiException("rejected with status $status")
 }
 
@@ -143,6 +144,7 @@ class ApiClient(
             code = specific ?: envelope?.error?.code,
             userMessage = envelope?.error?.message,
             requestId = envelope?.requestId ?: reply.requestId,
+            details = envelope?.error?.details ?: JsonObject(emptyMap()),
         )
     }
 

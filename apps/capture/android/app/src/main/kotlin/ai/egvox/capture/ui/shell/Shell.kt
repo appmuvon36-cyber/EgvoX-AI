@@ -15,6 +15,7 @@ import ai.egvox.capture.ui.components.PrimaryButton
 import ai.egvox.capture.ui.components.ScreenWithActions
 import ai.egvox.capture.ui.prepare.MountingTutorial
 import ai.egvox.capture.ui.prepare.PrepareScreen
+import ai.egvox.capture.ui.production.ProductionScreen
 import ai.egvox.capture.ui.tasks.ActiveTask
 import ai.egvox.capture.ui.tasks.ListProblem
 import ai.egvox.capture.ui.tasks.TaskDetailScreen
@@ -90,7 +91,7 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
     val recorder by account.recorder.state.collectAsStateWithLifecycle()
     LaunchedEffect(recorder.loaded) {
         // A recording that the end of the app cut short is shown first, so nobody has to look for it.
-        recorder.recordings.firstOrNull { it.state != RecordingState.STAGED_ENCRYPTED }
+        recorder.recordings.firstOrNull { it.state != RecordingState.STAGED_ENCRYPTED && !it.state.sent }
             ?.let { navigation.navigate("prepare/${it.terms.taskId}") }
     }
 
@@ -102,7 +103,8 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
         NavHost(navigation, startDestination = Tab.HOME.route) {
             composable(Tab.HOME.route) {
                 HomeScreen(account.home, email, device, container::registerDevice, { navigation.navigate(ACCOUNT) }, inset,
-                    account.taskList, { navigation.navigate("task/$it") }, { navigation.navigate("prepare/$it") })
+                    account.taskList, { navigation.navigate("task/$it") }, { navigation.navigate("prepare/$it") },
+                    recorder.recordings, account.uploads, account.justSignedIn, { navigation.openTab(Tab.PRODUCTION) })
             }
             composable(Tab.TASKS.route) {
                 TasksScreen(account.taskList, { navigation.navigate("task/$it") }, inset)
@@ -126,27 +128,30 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
                     account.task(entry.arguments?.getString("id").orEmpty()),
                     container.platform,
                     account.recorder,
+                    account.uploads,
                     onBack = navigation::popBackStack,
+                    onSent = { navigation.openTab(Tab.PRODUCTION) },
                     onChooseTask = { navigation.openTab(Tab.TASKS) },
                     modifier = inset,
                 )
             }
             composable(TUTORIAL) { MountingTutorial(navigation::popBackStack, navigation::popBackStack, inset) }
-            // These sections get their API in C5 and C11. Until then the app cannot know whether data exists.
-            for (tab in listOf(Tab.PRODUCTION, Tab.EARNINGS)) {
-                composable(tab.route) {
-                    Column(inset) {
-                        // Also the only visible name of the section when large text hides the tab labels.
-                        Text(
-                            stringResource(tab.label),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.padding(EgvoxTokens.Space.Lg).semantics { heading() },
-                        )
-                        MessageScreen(
-                            stringResource(R.string.feature_unavailable_title),
-                            stringResource(R.string.feature_unavailable_body),
-                        )
-                    }
+            composable(Tab.PRODUCTION.route) {
+                ProductionScreen(account.uploads, account.recorder, { navigation.navigate("prepare/$it") }, inset)
+            }
+            // This section gets its API in C11. Until then the app cannot know whether data exists.
+            composable(Tab.EARNINGS.route) {
+                Column(inset) {
+                    // Also the only visible name of the section when large text hides the tab labels.
+                    Text(
+                        stringResource(Tab.EARNINGS.label),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(EgvoxTokens.Space.Lg).semantics { heading() },
+                    )
+                    MessageScreen(
+                        stringResource(R.string.feature_unavailable_title),
+                        stringResource(R.string.feature_unavailable_body),
+                    )
                 }
             }
             composable(ACCOUNT) {
@@ -156,7 +161,11 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
                     onBack = navigation::popBackStack,
                     onDevices = { navigation.navigate(DEVICES) },
                     onMountingTutorial = { navigation.navigate(TUTORIAL) },
-                    onSignOut = { scope.launch { container.sessions.signOut() } },
+                    recordings = recorder.recordings,
+                    uploads = account.uploads,
+                    usedBytes = account.recorder::usedBytes,
+                    onUploads = { navigation.openTab(Tab.PRODUCTION) },
+                    onSignOut = { delete -> scope.launch { container.signOut(delete) } },
                     modifier = inset,
                 )
             }
@@ -168,10 +177,15 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
 }
 
 /** Switches tabs and keeps each tab's own place. */
-private fun NavHostController.navigateTab(tab: Tab) = navigate(tab.route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
+private fun NavHostController.navigateTab(tab: Tab) {
+    val start = graph.findStartDestination().id
+    // Restoring the first tab could bring back the one just left, because the library files its state under both names.
+    if (tab == Tab.HOME && popBackStack(start, inclusive = false, saveState = true)) return
+    navigate(tab.route) {
+        popUpTo(start) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 }
 
 /** Leaves a detail screen for the start of a tab. */

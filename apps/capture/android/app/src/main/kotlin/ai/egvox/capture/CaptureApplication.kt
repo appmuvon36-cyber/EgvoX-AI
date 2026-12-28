@@ -15,6 +15,7 @@ import ai.egvox.capture.record.PhoneClock
 import ai.egvox.capture.record.PhoneFinalizer
 import ai.egvox.capture.record.Recorder
 import ai.egvox.capture.security.KeystoreKey
+import ai.egvox.capture.upload.UploadWorker
 import android.app.Application
 import android.content.Context
 import androidx.core.content.edit
@@ -83,7 +84,15 @@ private class AndroidPlatform(private val context: Context) : Platform {
         get() = preferences.getBoolean(TUTORIAL_SEEN, false)
         set(value) = preferences.edit { putBoolean(TUTORIAL_SEEN, value) }
 
+    override var uploadOverMobile: Boolean
+        get() = preferences.getBoolean(UPLOAD_OVER_MOBILE, false)
+        set(value) = preferences.edit { putBoolean(UPLOAD_OVER_MOBILE, value) }
+
+    override fun scheduleUploads(overMobile: Boolean) = UploadWorker.schedule(context, overMobile)
+    override fun cancelUploads() = UploadWorker.cancel(context)
+
     private companion object {
         const val TUTORIAL_SEEN = "mounting_tutorial_seen"
+        const val UPLOAD_OVER_MOBILE = "upload_over_mobile"
     }
 }

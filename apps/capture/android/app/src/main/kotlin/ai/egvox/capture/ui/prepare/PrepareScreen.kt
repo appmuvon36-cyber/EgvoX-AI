@@ -29,6 +29,7 @@ import ai.egvox.capture.ui.tasks.TaskModel
 import ai.egvox.capture.ui.tasks.rememberNow
 import ai.egvox.capture.ui.theme.CaptureIcons
 import ai.egvox.capture.ui.theme.CaptureTheme
+import ai.egvox.capture.upload.Uploads
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,7 +54,9 @@ fun PrepareScreen(
     model: TaskModel,
     platform: Platform,
     recorder: Recorder,
+    uploads: Uploads,
     onBack: () -> Unit,
+    onSent: () -> Unit,
     onChooseTask: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -71,9 +74,11 @@ fun PrepareScreen(
         if (reservation != null && accepted) model.loadInstructions()
     }
     // A recording on this phone comes first, also when the reservation has ended or the server cannot be reached.
-    recordings.recordings.lastOrNull { it.terms.taskId == model.taskId && it.state != RecordingState.PREFLIGHT_PASSED }?.let {
-        return RecordingScreens(it, recorder, onBack, modifier)
-    }
+    // One that was sent gives way to a new reservation, which is a new slot.
+    val taken = recordings.recordings.filter { it.terms.taskId == model.taskId && it.state != RecordingState.PREFLIGHT_PASSED }
+    val shown = taken.lastOrNull { !it.state.sent }
+        ?: taken.lastOrNull { reservation == null || it.upload?.reservationId == reservation.id }
+    if (shown != null) return RecordingScreens(shown, recorder, uploads, onBack, onSent, modifier)
     when {
         task == null -> ScreenWithActions(modifier, actions = null) {
             BackHeader(stringResource(R.string.preflight_title), onBack)

@@ -89,8 +89,13 @@ data class RecordingLog(
     /** Set while paused, so the screen can explain itself after a restart. */
     val interruption: Interruption? = null,
     val result: StagedResult? = null,
+    /** Set once the person has sent the recording. */
+    val upload: Upload? = null,
 ) {
     val savedMs: Long get() = segments.sumOf { it.durationMs ?: 0 }
+
+    /** Once the server has the recording, its slot is used and a replacement would be refused. */
+    val canDiscard: Boolean get() = RecordingState.DISCARDED_BY_USER in state.next && upload?.recordingId == null
 
     /** Why the recording was interrupted, in order. */
     fun interruptions(): List<Interruption> = events.filter { it.type == INTERRUPTION_BEGAN }.mapNotNull { event ->

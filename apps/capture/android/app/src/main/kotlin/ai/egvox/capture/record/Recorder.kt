@@ -1,5 +1,6 @@
 package ai.egvox.capture.record
 
+import ai.egvox.capture.core.crypto.StagedFile
 import ai.egvox.capture.core.record.CaptureSettings
 import ai.egvox.capture.core.record.Clock
 import ai.egvox.capture.core.record.EventContent
@@ -8,6 +9,7 @@ import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.RecordingStore
 import ai.egvox.capture.core.record.RecordingTerms
+import ai.egvox.capture.core.record.UploadKind
 import ai.egvox.capture.core.task.PhoneReadings
 import ai.egvox.capture.core.task.ThermalState
 import androidx.camera.core.SurfaceRequest
@@ -18,6 +20,7 @@ import java.time.ZoneId
 import java.util.UUID
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -192,9 +195,53 @@ class Recorder(
     }
 
     fun discard(id: String) = enqueue {
-        val log = find(id) ?: return@enqueue
-        if (RecordingState.DISCARDED_BY_USER in log.state.next) remove(log)
+        find(id)?.let { if (it.canDiscard) remove(it) }
     }
+
+    /**
+     * Changes one recording in the same order as everything else here, so nothing is overwritten. Null from [change]
+     * deletes it. Returns what is stored now, or null when the recording is gone.
+     */
+    @IgnorableReturnValue
+    suspend fun amend(id: String, change: (RecordingLog) -> RecordingLog?): RecordingLog? {
+        val done = CompletableDeferred<RecordingLog?>()
+        val taken = commands.trySend {
+            val log = find(id)
+            val changed = log?.let(change)
+            if (log != null && changed == null) remove(log) else if (changed != null && changed !== log) put(changed)
+            done.complete(changed)
+        }
+        if (taken.isFailure) throw CancellationException("The account was closed")
+        return done.await()
+    }
+
+    /** Everything of this account, whatever its state. Only after the person has confirmed it (SEC-APP-9). */
+    suspend fun deleteAll() {
+        val done = CompletableDeferred<Unit>()
+        enqueue {
+            stopTest(keep = false)
+            segment?.running?.stop()
+            segment = null
+            source.close()
+            store.deleteAll()
+            mutableState.update { it.copy(recordings = emptyList(), starting = false, alert = null) }
+            done.complete(Unit)
+        }
+        done.await()
+    }
+
+    /** One of the finished files, decrypted while it is read. */
+    fun reader(log: RecordingLog, kind: UploadKind): StagedFile.Reader? {
+        val key = store.key(log.id) ?: return null
+        return try {
+            StagedFile.Reader(if (kind == UploadKind.VIDEO) store.video(log.id) else store.sidecar(log.id), key)
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    /** What the recordings of this account take up on the phone. */
+    fun usedBytes(): Long = store.usedBytes()
 
     fun open(log: RecordingLog): StagedMedia? = store.key(log.id)?.let { mediaOrNull(store.video(log.id), it) }
 
@@ -392,6 +439,7 @@ class Recorder(
         testFile.delete()
         val found = store.all()
         for (log in found) {
+            // Every state is named: a new one must never end up being deleted here.
             when (log.state) {
                 RecordingState.RECORDING ->
                     put(log.afterProcessDeath(finalizer.measure(log, log.segments.last().index), clock))
@@ -400,8 +448,14 @@ class Recorder(
                     finalizer.clean(log)
                     put(log)
                 }
+                RecordingState.UPLOADING -> put(log.to(RecordingState.UPLOAD_QUEUED))
+                RecordingState.UPLOAD_QUEUED, RecordingState.UPLOAD_PAUSED, RecordingState.UPLOAD_FAILED,
+                RecordingState.UPLOADED, RecordingState.CHECKSUM_MISMATCH,
+                -> put(log)
                 RecordingState.PAUSED_INTERRUPTED, RecordingState.RECORDING_FAILED, RecordingState.FINALIZE_FAILED -> put(log)
-                else -> store.delete(log.id)
+                RecordingState.CREATED, RecordingState.PREFLIGHT_FAILED, RecordingState.PREFLIGHT_PASSED,
+                RecordingState.TASK_EXPIRED, RecordingState.DISCARDED_BY_USER,
+                -> store.delete(log.id)
             }
         }
         mutableState.update { it.copy(loaded = true) }

@@ -64,6 +64,8 @@ class RecordingStore(private val root: File, private val account: String, privat
         folder(id).deleteRecursively()
     }
 
+    fun usedBytes(): Long = home.walk().filter { it.isFile }.sumOf { it.length() }
+
     fun deleteAll() {
         home.listFiles().orEmpty().forEach { delete(it.name) }
         home.delete()
