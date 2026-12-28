@@ -16,7 +16,11 @@ import ai.egvox.capture.record.Recorder
 import ai.egvox.capture.security.KeystoreKey
 import android.Manifest
 import android.content.Context
+import android.graphics.ImageFormat
+import android.media.ImageReader
 import android.media.MediaMetadataRetriever
+import android.os.Handler
+import android.os.Looper
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -28,7 +32,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
@@ -62,8 +68,23 @@ class RecordingTest {
 
     private fun store(folder: String) = RecordingStore(File(root, folder), "account", key::getOrCreate)
 
+    private val views = mutableListOf<ImageReader>()
+
+    /** Stands in for the viewfinder: CameraX starts no camera until every output has a surface. */
+    private fun PhoneCamera.shown() = also {
+        scope.launch {
+            viewfinder.filterNotNull().collect { request ->
+                val size = request.resolution
+                val view = ImageReader.newInstance(size.width, size.height, ImageFormat.PRIVATE, 3)
+                view.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, Handler(Looper.getMainLooper()))
+                views += view
+                request.provideSurface(view.surface, Runnable::run) {}
+            }
+        }
+    }
+
     private fun recorder(store: RecordingStore) = Recorder(
-        store, PhoneCamera(context), PhoneFinalizer(store), PhoneClock(context), PhoneMonitor(context)::read,
+        store, PhoneCamera(context).shown(), PhoneFinalizer(store), PhoneClock(context), PhoneMonitor(context)::read,
         File(root, "clip"), scope, Dispatchers.IO,
     ).also(recorders::add)
 
@@ -79,6 +100,7 @@ class RecordingTest {
     fun clean() = runBlocking {
         recorders.forEach { it.close() }
         scope.cancel()
+        views.forEach { it.close() }
         root.deleteRecursively()
         key.delete()
         screen.close()
