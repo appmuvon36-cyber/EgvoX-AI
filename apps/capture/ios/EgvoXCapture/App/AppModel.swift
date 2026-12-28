@@ -1,3 +1,4 @@
+import AVFoundation
 import CaptureCore
 import Foundation
 import Observation
@@ -21,6 +22,9 @@ final class AppModel {
     private(set) var services: AppServices?
     /// Tasks of the signed-in contributor on this phone. Set while the phase is `ready`.
     private(set) var tasks: TaskRepository?
+    /// Recordings of this account on this phone. Set with `tasks`.
+    private(set) var library: RecordingLibrary?
+    private(set) var recordings: [RecordingRecord] = []
     private var userID: String?
     private var isEndingSession = false
 
@@ -69,6 +73,17 @@ final class AppModel {
         if error == .deviceRevoked, userID != nil { phase = .deviceRevoked }
     }
 
+    func loadRecordings() async {
+        guard let library else { return }
+        let found = (try? await library.recordings()) ?? []
+        if self.library === library { recordings = found }
+    }
+
+    func discard(_ recording: RecordingRecord) async {
+        try? await library?.delete(recording.id)
+        await loadRecordings()
+    }
+
     func recordThermalState() async {
         guard case .ready(let deviceID) = phase, let services else { return }
         let level = ProcessInfo.processInfo.thermalState.rawValue
@@ -85,6 +100,9 @@ final class AppModel {
             // Closed first, so an answer still on its way cannot be saved for the next account.
             await tasks?.close()
             tasks = nil
+            // The files stay, encrypted and locked to the account (SEC-APP-9).
+            library = nil
+            recordings = []
             await services.database.wipe()
             isEndingSession = false
             userID = nil
@@ -132,5 +150,14 @@ final class AppModel {
         let api = CaptureAPI(api: services.api, deviceID: device) { try await DeviceProfile.registration(keychain: services.keychain) }
         tasks = TaskRepository(api: api, deviceID: device, cache: services.database)
         phase = .ready(deviceID: device.uuidString.lowercased())
+        guard library == nil, let userID else { return }
+        let library = RecordingLibrary(support: services.support, account: userID, keychain: services.keychain)
+        self.library = library
+        // iOS ends an app whose camera access is withdrawn in Settings.
+        let cause: RecordingEvent.Interruption = PhoneState.access(.video) == .denied ? .permissionRevoked : .processKilled
+        Task {
+            try? await library.recover(closedBy: cause)
+            await loadRecordings()
+        }
     }
 }

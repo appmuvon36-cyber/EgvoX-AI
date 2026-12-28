@@ -29,6 +29,7 @@ struct ShellView: View {
     @State private var tab = Tab.home
     @State private var showsAccount = false
     @State private var openTask: TaskFlow?
+    @State private var openRecording: RecordingRecord?
     @State private var tasks = TaskList()
     @Environment(\.palette) private var palette
 
@@ -42,11 +43,14 @@ struct ShellView: View {
                     self.openTask = nil
                     tab = .tasks
                 }
+            } else if let openRecording {
+                ReviewView(recording: openRecording, onClose: { self.openRecording = nil })
             } else {
                 sections
             }
         }
         .onChange(of: showsAccount) { AccessibilityNotification.ScreenChanged().post() }
+        .onChange(of: openRecording?.id) { AccessibilityNotification.ScreenChanged().post() }
         .onChange(of: openTask?.id) { AccessibilityNotification.ScreenChanged().post() }
     }
 
@@ -61,7 +65,7 @@ struct ShellView: View {
                 switch tab {
                 case .home: HomeView(tasks: tasks, onOpen: open)
                 case .tasks: TasksView(tasks: tasks, onOpen: open)
-                case .record: RecordView(tasks: tasks, onOpen: open) { tab = .tasks }
+                case .record: RecordView(tasks: tasks, onOpen: open, onReview: { openRecording = $0 }) { tab = .tasks }
                 case .production, .earnings: UnavailableView(icon: tab.icon)
                 }
             }

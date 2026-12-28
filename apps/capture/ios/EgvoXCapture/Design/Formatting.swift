@@ -38,6 +38,21 @@ extension LanguageSettings {
             .units(allowed: units, width: .wide, maximumUnitCount: 2, fractionalPart: .hide(rounded: .down)).locale(current.locale))
     }
 
+    /// Position in a recording: 03:07, or 1:02:09 from one hour.
+    func clock(_ milliseconds: Int) -> String {
+        let duration = Duration.milliseconds(milliseconds)
+        let style: Duration.TimeFormatStyle = milliseconds < 3_600_000 ? .time(pattern: .minuteSecond(padMinuteToLength: 2, fractionalSecondsLength: 0, roundFractionalSeconds: .down))
+            : .time(pattern: .hourMinuteSecond(padHourToLength: 1, fractionalSecondsLength: 0, roundFractionalSeconds: .down))
+        return duration.formatted(style.locale(current.locale))
+    }
+
+    /// A length in words, in whole seconds.
+    func length(_ milliseconds: Int) -> String {
+        Duration.seconds(milliseconds / 1000).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide).locale(current.locale))
+    }
+
+    func percent(_ value: Int) -> String { (Double(value) / 100).formatted(.percent.locale(current.locale)) }
+
     func bytes(_ count: Int64) -> String { count.formatted(.byteCount(style: .file).locale(current.locale)) }
 }
 

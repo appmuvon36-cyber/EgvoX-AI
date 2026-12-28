@@ -163,13 +163,103 @@ final class ContributorFlowTests: XCTestCase {
         see("uses the camera only while")
         capture("28-camera-permission")
         tap("Not now")
-        see("Recording is not available in this version of the app.")
+        see("Record a 5-second test")
+        XCTAssertFalse(app.buttons["Start recording"].isEnabled)
         capture("29-preflight")
         app.buttons["Back"].tap()
         app.buttons["Back"].tap()
         app.buttons["Home"].firstMatch.tap()
         see("Active task")
         capture("30-home-active")
+        signOut()
+    }
+
+    /// From a reserved task with accepted rules to the checklist, with camera access.
+    private func openRecorder() {
+        app.buttons["Record"].firstMatch.tap()
+        tap("Prepare recording")
+        see("Task details")
+        tap("Prepare recording")
+        see("This phone can record this task.")
+        tap("Continue")
+        if app.buttons["Skip tutorial"].waitForExistence(timeout: 5) { tap("Skip tutorial") }
+        if app.buttons["Record a 5-second test"].waitForExistence(timeout: 3) { return }
+        tap("Allow camera")
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.matching(NSPredicate(format: "label IN {'Allow', 'OK'}")).firstMatch
+        XCTAssertTrue(allow.waitForExistence(timeout: 10), app.debugDescription)
+        allow.tap()
+        see("Record a 5-second test")
+    }
+
+    func testRecordInterruptReviewAndRecover() throws {
+        server.reply("GET /api/v1/capture/tasks", 200, TaskFixture.list(reservation: "HELD"))
+        server.reply(TaskFixture.detailRoute, 200, TaskFixture.detail(reservation: "HELD", accepted: true))
+        signIn()
+        see("Under review")
+        openRecorder()
+        XCTAssertFalse(app.buttons["Start recording"].isEnabled, "The headstrap position is not confirmed yet")
+        check("Both hands are in view")
+        XCTAssertTrue(app.buttons["Start recording"].isEnabled)
+        capture("40-preflight-ready")
+
+        tap("Record a 5-second test")
+        XCTAssertTrue(app.buttons["Play video"].waitForExistence(timeout: 30), String(app.debugDescription.prefix(6000)))
+        capture("41-test")
+
+        tap("Start recording")
+        see("Recording starts in")
+        capture("42-countdown")
+        tap("Cancel")
+        see("Record a 5-second test")
+        tap("Start recording")
+        see("Recording starts in")
+        tap("Start recording")
+        let stop = app.buttons["record.stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), String(app.debugDescription.prefix(6000)))
+        sleep(4)
+        capture("43-recording")
+
+        // A tap asks first, and the recording goes on.
+        stop.tap()
+        see("Stop recording?")
+        capture("44-stop-question")
+        app.alerts.buttons["Keep recording"].tap()
+
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        see("The app moved to the background.")
+        capture("45-paused")
+        tap("Resume recording")
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        sleep(3)
+        stop.press(forDuration: 1.5)
+        XCTAssertTrue(app.staticTexts["Video file is complete"].waitForExistence(timeout: 30), String(app.debugDescription.prefix(6000)))
+        capture("46-review")
+        tap("Play video")
+        XCTAssertTrue(app.buttons["Pause video"].waitForExistence(timeout: 10), String(app.debugDescription.prefix(6000)))
+
+        // Another recording, during which the app is closed.
+        tap("Record again")
+        see("This cannot be undone.")
+        app.alerts.buttons["Discard recording"].tap()
+        see("Record a 5-second test")
+        if !app.buttons["Start recording"].isEnabled { check("Both hands are in view") }
+        tap("Start recording")
+        see("Recording starts in")
+        tap("Start recording")
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        sleep(4)
+        app.terminate()
+        app.launch()
+        app.buttons["Record"].firstMatch.tap()
+        see("The app was closed while recording.")
+        capture("47-recovered")
+        tap("Review recording")
+        see("Video file is complete")
+        tap("Discard recording")
+        app.alerts.buttons["Discard recording"].tap()
+        XCTAssertTrue(app.staticTexts["The app was closed while recording."].waitForNonExistence(timeout: 10))
         signOut()
     }
 

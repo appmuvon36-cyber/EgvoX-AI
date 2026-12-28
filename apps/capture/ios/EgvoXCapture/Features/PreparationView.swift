@@ -154,19 +154,31 @@ struct PermissionsView: View {
     }
 }
 
-/// The checklist before recording. The recorder itself belongs to the next phase, so there is no record button yet.
+/// The checklist before recording, with the live picture and an optional test.
 struct PreflightView: View {
     let flow: TaskFlow
-    @State private var conditions = PhoneState.conditions()
+    let recorder: Recorder
+    @State private var seesHands = false
     @State private var network: CaptureStringKey?
     @Environment(\.openURL) private var openURL
     @Environment(AppModel.self) private var model
     @Environment(LanguageSettings.self) private var text
+    @Environment(\.palette) private var palette
 
     var body: some View {
         ActionScreen(title: .preflightTitle, onBack: { flow.step = .detail }) {
             if let profile = flow.bundle?.profile {
-                let preflight = Preflight(profile: profile, conditions: conditions)
+                let preflight = Preflight(profile: profile, conditions: recorder.conditions)
+                if recorder.isExpired { ErrorNotice(message: .text(.errorReservationExpired)) }
+                if case .ready(let files, let result) = recorder.test {
+                    SealedPlayer(key: result.startedAt, durationMS: result.durationMS) { files }
+                } else if let session = recorder.previewSession {
+                    CameraPreview(session: session)
+                        .aspectRatio(3 / 4, contentMode: .fit)
+                        .background(CaptureTokens.Camera.barSurface)
+                        .clipShape(RoundedRectangle(cornerRadius: CaptureTokens.Radius.card))
+                        .accessibilityHidden(true)
+                }
                 if let reservation = flow.task?.value.summary.reservation {
                     ReservationTimer(expiresAt: reservation.expiresAt) { await flow.load(model, text.code) }
                 }
@@ -174,21 +186,54 @@ struct PreflightView: View {
                     row(.preflightPermission, nil, preflight.states[.cameraAccess])
                     row(.permissionMicrophoneTitle, nil, preflight.states[.microphoneAccess])
                     row(.preflightStorage, storage(profile), preflight.states[.storage])
-                    row(.preflightBattery, conditions.batteryPercent.map { (Double($0) / 100).formatted(.percent.locale(text.current.locale)) }, preflight.states[.battery])
-                    row(.preflightTemperature, text(conditions.thermal.label), preflight.states[.temperature])
+                    row(.preflightBattery, recorder.conditions.batteryPercent.map { text.percent($0) }, preflight.states[.battery])
+                    row(.preflightTemperature, text(recorder.conditions.thermal.label), preflight.states[.temperature])
                     if let network { row(.preflightNetwork, text(.preflightNetworkInfo, text(network)), .information) }
                 }
+                if isHeadMounted {
+                    Card {
+                        SectionTitle(.preflightMounting)
+                        Toggle(text(.preflightMountingConfirm), isOn: $seesHands).toggleStyle(Checkbox())
+                    }
+                    if !seesHands { Notice(kind: .information, title: nil, message: text(.preflightBlockedMounting)) }
+                }
                 blockers(preflight)
+                if preflight.states[.cameraAccess] == .ready, recorder.isCameraMissing {
+                    Notice(kind: .warning, title: nil, message: text(.recordInterruptedCamera))
+                }
+                if !isSupported { Notice(kind: .warning, title: nil, message: text(.preflightRecordingUnavailable)) }
+                test
             }
-            Notice(kind: .information, title: nil, message: text(.preflightRecordingUnavailable))
-        } actions: {}
-        .task {
-            while !Task.isCancelled {
-                conditions = PhoneState.conditions()
-                try? await Task.sleep(for: .seconds(2))
-            }
+        } actions: {
+            Button(text(.preflightStart)) { Task { await recorder.startCountdown() } }.buttonStyle(.primary).disabled(!canStart)
         }
         .task { for await current in PhoneState.networks() { network = current } }
+    }
+
+    private var isHeadMounted: Bool { recorder.profile.mounting.contains(.head) }
+
+    private var canRecord: Bool {
+        Preflight(profile: recorder.profile, conditions: recorder.conditions).canStart && !recorder.isCameraMissing && !recorder.isTesting
+            && isSupported
+    }
+
+    /// The recorder writes MP4 without sound. The audio track waits for OD-C6.
+    private var isSupported: Bool { !recorder.profile.recordsAudio && recorder.profile.containers.contains(.mp4) }
+
+    private var canStart: Bool { canRecord && (seesHands || !isHeadMounted) }
+
+    @ViewBuilder
+    private var test: some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            switch recorder.test {
+            case .running: ProgressLabel(key: .recordStatusRecording)
+            case .saving: ProgressLabel(key: .recordFinalizing)
+            case .failed: Notice(kind: .warning, title: nil, message: text(.recordFailedTitle))
+            case .none, .ready: EmptyView()
+            }
+            Button(text(.preflightTest)) { Task { await recorder.runTest() } }.buttonStyle(.secondary).disabled(!canRecord)
+            Text(text(.preflightTestNote)).textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
+        }
     }
 
     @ViewBuilder
@@ -205,7 +250,7 @@ struct PreflightView: View {
     }
 
     private func storage(_ profile: CaptureProfile) -> String {
-        let free = text.bytes(conditions.freeStorageBytes)
+        let free = text.bytes(recorder.conditions.freeStorageBytes)
         return profile.minFreeStorageBytes.map { text(.preflightStorageValue, free, text.bytes(Int64($0))) } ?? free
     }
 
@@ -230,7 +275,7 @@ struct PreflightView: View {
     }
 }
 
-private extension PhoneConditions.Thermal {
+extension PhoneConditions.Thermal {
     var label: CaptureStringKey {
         switch self {
         case .nominal: .preflightTemperatureNormal

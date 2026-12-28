@@ -1,4 +1,5 @@
 #if DEBUG
+import AVFoundation
 import CaptureCore
 import Foundation
 
@@ -11,7 +12,53 @@ enum TestSupport {
 
     static var capabilities: DeviceRegistration.Capabilities? {
         guard value("CAMERA") != nil else { return nil }
-        return .init(videoModes: [.init(width: 1920, height: 1080, fps: 30, codec: .hevc)], imu: true, accelerators: [])
+        return .init(videoModes: [.init(width: 1920, height: 1080, fps: 30, codec: .hevc), .init(width: 1920, height: 1080, fps: 30, codec: .h264)], imu: true, accelerators: [])
+    }
+
+    /// Drawn frames in place of the camera.
+    static func source(fps: Int) -> (any FrameSource)? { value("CAMERA") == nil ? nil : DrawnFrames(fps: fps) }
+}
+
+final class DrawnFrames: FrameSource, @unchecked Sendable {
+    let queue = DispatchQueue(label: "capture.recording.drawn")
+    let session: AVCaptureSession? = nil
+    private let fps: Int
+    private var timer: (any DispatchSourceTimer)?
+    private var count = 0
+
+    init(fps: Int) { self.fps = fps }
+
+    func start(_ handler: @escaping @Sendable (FrameEvent) -> Void) {
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now(), repeating: 1 / Double(fps))
+        timer.setEventHandler { [unowned self] in
+            count += 1
+            if let image = draw() { handler(.frame(image, time: PhoneClock.now, exposureUS: 8000)) }
+        }
+        timer.resume()
+        queue.async { self.timer = timer }
+    }
+
+    func stop() { queue.async { self.timer?.cancel(); self.timer = nil } }
+    func prepare(isFirst: Bool) {}
+    func compression(for codec: DeviceRegistration.VideoMode.Codec) -> [String: Any] { [:] }
+
+    /// A bar that moves over a grey picture.
+    private func draw() -> CVPixelBuffer? {
+        var created: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 640, 360, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                            [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &created)
+        guard let image = created else { return nil }
+        CVPixelBufferLockBaseAddress(image, [])
+        defer { CVPixelBufferUnlockBaseAddress(image, []) }
+        for (plane, value) in [(0, Int32(90)), (1, Int32(128))] {
+            memset(CVPixelBufferGetBaseAddressOfPlane(image, plane), value,
+                   CVPixelBufferGetBytesPerRowOfPlane(image, plane) * CVPixelBufferGetHeightOfPlane(image, plane))
+        }
+        if let luma = CVPixelBufferGetBaseAddressOfPlane(image, 0) {
+            for row in 0..<360 { memset(luma + row * CVPixelBufferGetBytesPerRowOfPlane(image, 0) + count * 4 % 600, 200, 40) }
+        }
+        return image
     }
 }
 #endif

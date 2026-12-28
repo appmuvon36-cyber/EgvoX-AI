@@ -289,6 +289,7 @@ struct ActiveTaskCard: View {
 struct RecordView: View {
     let tasks: TaskList
     let onOpen: (TaskSummary) -> Void
+    let onReview: (RecordingRecord) -> Void
     let onChooseTask: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(LanguageSettings.self) private var text
@@ -296,10 +297,12 @@ struct RecordView: View {
     var body: some View {
         let active = tasks.active(on: model.tasks?.deviceID)
         Group {
-            if !active.isEmpty {
+            if !active.isEmpty || !model.recordings.isEmpty {
                 ScrollView {
                     VStack(spacing: Space.md) {
                         ForEach(active) { ActiveTaskCard(task: $0, onOpen: onOpen, onExpired: { await tasks.load(model) }) }
+                        SavedRecordingsCard(onOpen: onReview)
+                        if active.isEmpty { Button(text(.recordNoTaskAction), action: onChooseTask).buttonStyle(.primary) }
                     }
                     .padding(Space.lg)
                 }

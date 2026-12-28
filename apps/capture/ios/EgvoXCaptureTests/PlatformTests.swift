@@ -16,7 +16,7 @@ final class PlatformTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        for item in Keychain.Item.allCases { try keychain.remove(item) }
+        try keychain.removeAll()
         try? FileManager.default.removeItem(at: directory)
     }
 

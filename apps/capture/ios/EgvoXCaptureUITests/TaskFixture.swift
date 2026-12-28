@@ -93,7 +93,7 @@ enum TaskFixture {
     static func bundle(tampered: Bool = false) -> String {
         let profile = envelope([
             "schema_version": "1.0", "artifact_type": "capture_profile", "profile_version_id": profileID, "profile_key": "ui-test", "version": 1,
-            "video": ["min_width": 1920, "min_height": 1080, "orientation": "landscape", "fps": 30, "codec": ["hevc", "h264"], "container": ["mp4", "mov"],
+            "video": ["min_width": 640, "min_height": 360, "orientation": "landscape", "fps": 30, "codec": ["hevc", "h264"], "container": ["mp4", "mov"],
                       "min_duration_ms": 60_000, "max_duration_ms": 120_000, "audio": "off"] as [String: Any],
             "sensors": ["imu": false], "mounting": ["head"], "preflight": [String: Any](),
             "detection": ["enabled": false, "model_version_id": NSNull(), "evaluation_report_id": NSNull(), "sample_hz": NSNull(), "required_objects": [Any]()] as [String: Any],

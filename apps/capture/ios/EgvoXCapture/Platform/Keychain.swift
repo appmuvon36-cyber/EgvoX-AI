@@ -6,10 +6,14 @@ import Security
 ///
 /// Items are available after the first unlock because background transfers need the session while the phone is locked.
 struct Keychain: Sendable {
-    enum Item: String, CaseIterable, Sendable {
-        case session
-        case installID = "install-id"
-        case databaseKey = "database-key"
+    struct Item: RawRepresentable, Hashable, Sendable {
+        let rawValue: String
+
+        static let session = Item(rawValue: "session")
+        static let installID = Item(rawValue: "install-id")
+        static let databaseKey = Item(rawValue: "database-key")
+        /// The device key that wraps the keys of one account's recordings. It outlives the session (SEC-APP-9).
+        static func recordingsKey(_ account: String) -> Item { Item(rawValue: "recordings-key.\(account)") }
     }
 
     struct Failure: Error, Equatable { let status: OSStatus }
@@ -41,6 +45,12 @@ struct Keychain: Sendable {
         guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure(status: status) }
     }
 
+    func removeAll() throws {
+        let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecUseDataProtectionKeychain: true]
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure(status: status) }
+    }
+
     private func attributes(_ item: Item) -> [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: item.rawValue,
          kSecAttrSynchronizable: false, kSecUseDataProtectionKeychain: true]
@@ -68,7 +78,7 @@ struct InstallationGuard {
         // A file rather than UserDefaults, which reads as empty when the app is prewarmed before the first unlock.
         let marker = directory.appending(path: "installed")
         guard !FileManager.default.fileExists(atPath: marker.path) else { return }
-        for item in Keychain.Item.allCases { try keychain.remove(item) }
+        try keychain.removeAll()
         try Data().write(to: marker, options: .noFileProtection)
     }
 }

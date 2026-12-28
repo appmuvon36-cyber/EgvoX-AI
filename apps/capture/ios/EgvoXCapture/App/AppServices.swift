@@ -8,6 +8,8 @@ struct AppServices: Sendable {
     let api: APIClient
     let keychain: Keychain
     let database: LocalDatabase
+    /// Folder of the app for data that is not backed up.
+    let support: URL
     let telemetry: TelemetryUploader
     let verifier: SignedArtifactVerifier
 
@@ -19,7 +21,7 @@ struct AppServices: Sendable {
         #endif
         configuration = try AppConfiguration(values: bundle.infoDictionary ?? [:], allowsLoopback: allowsLoopback)
         keychain = Keychain()
-        let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         try InstallationGuard(directory: support, keychain: keychain).purgeLeftoversOfRemovedInstall()
 
         let transport = URLSessionTransport()

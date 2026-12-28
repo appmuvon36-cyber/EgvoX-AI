@@ -14,11 +14,13 @@ actor LocalDatabase {
 
     private let directory: URL
     private let keychain: Keychain
+    private let keyItem: Keychain.Item
     private var connection: (handle: OpaquePointer, key: SymmetricKey)?
 
-    init(directory: URL, keychain: Keychain) {
+    init(directory: URL, keychain: Keychain, keyItem: Keychain.Item = .databaseKey) {
         self.directory = directory
         self.keychain = keychain
+        self.keyItem = keyItem
     }
 
     var fileURL: URL { directory.appending(path: "capture.sqlite") }
@@ -32,7 +34,7 @@ actor LocalDatabase {
 
     /// Signs the user out of local storage: the key goes first, which makes any leftover bytes unreadable.
     func wipe() {
-        try? keychain.remove(.databaseKey)
+        try? keychain.remove(keyItem)
         if let connection { sqlite3_close_v2(connection.handle) }
         connection = nil
         try? FileManager.default.removeItem(at: directory)
@@ -41,13 +43,13 @@ actor LocalDatabase {
     private func open() throws -> (OpaquePointer, SymmetricKey) {
         if let connection { return connection }
         let key: SymmetricKey
-        if let stored = try keychain.data(.databaseKey) {
+        if let stored = try keychain.data(keyItem) {
             key = SymmetricKey(data: stored)
         } else {
             // Without its key an existing file is unreadable, so start clean.
             try? FileManager.default.removeItem(at: directory)
             key = SymmetricKey(size: .bits256)
-            try keychain.set(key.withUnsafeBytes { Data($0) }, for: .databaseKey)
+            try keychain.set(key.withUnsafeBytes { Data($0) }, for: keyItem)
         }
 
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
@@ -163,5 +165,13 @@ extension LocalDatabase: CaptureCache {
             sqlite3_bind_double(statement, 2, Date().timeIntervalSince1970)
             Self.bind(sealed, to: statement, at: 3)
         }
+    }
+
+    /// Keys of saved entries that start with `prefix`.
+    func keys(startingWith prefix: String) throws -> [String] {
+        let (db, _) = try open()
+        var keys: [String] = []
+        try run(db, "SELECT key FROM cache") { if let text = sqlite3_column_text($0, 0) { keys.append(String(cString: text)) } }
+        return keys.filter { $0.hasPrefix(prefix) }
     }
 }
