@@ -44,9 +44,14 @@ enum QAFixture {
             ["decision": $0, "reason_codes": ["hands_out", "a_new_code"], "notes": "Please keep both hands in view.", "evidence": evidence, "decided_at": TaskFixture.time(-600)]
         }
         let open: [String: Any]? = dispute.map { ["id": review, "status": $0, "includes_recording": true] }
-        let qa: [String: Any] = ["can_submit": canSubmit, "review": batch ?? NSNull(), "decision": decided ?? NSNull(), "dispute": open ?? NSNull(),
-                                 "revisions_used": 1, "revision_limit": 2, "record_again_until": decision == nil ? NSNull() : TaskFixture.time(86_400) as Any]
-        return TaskFixture.text(recording(state: state).merging(["qa": qa]) { $1 })
+        var qa: [String: Any] = ["can_submit": canSubmit, "revisions_used": 1, "revision_limit": 2]
+        qa["review"] = batch ?? NSNull() as Any
+        qa["decision"] = decided ?? NSNull() as Any
+        qa["dispute"] = open ?? NSNull() as Any
+        qa["record_again_until"] = decision == nil ? NSNull() as Any : TaskFixture.time(86_400)
+        var answer = recording(state: state)
+        answer["qa"] = qa
+        return TaskFixture.text(answer)
     }
 
     private static func recording(state: String) -> [String: Any] {

@@ -50,10 +50,11 @@ final class ReviewTests: XCTestCase {
     }
 
     private static func decided(_ decision: String, review status: String = "finalized", dispute: [String: Any]? = nil, limit: Any = 2, again: Any = NSNull()) -> [String: Any] {
-        qa(["review": ["id": review, "item_id": item, "status": status, "submitted_at": "2026-12-28T01:00:00.000Z", "due_at": "2026-12-31T01:00:00.000Z"],
-            "decision": ["decision": decision, "reason_codes": ["blur"], "notes": "N",
-                         "evidence": [["at_ms": NSNull(), "note": "all"], ["at_ms": 65_000, "note": "here"]] as [[String: Any]], "decided_at": "2026-12-29T01:00:00.000Z"] as [String: Any],
-            "dispute": dispute ?? NSNull() as Any, "revisions_used": 1, "revision_limit": limit, "record_again_until": again])
+        let batch: [String: Any] = ["id": review, "item_id": item, "status": status, "submitted_at": "2026-12-28T01:00:00.000Z", "due_at": "2026-12-31T01:00:00.000Z"]
+        let evidence: [[String: Any]] = [["at_ms": NSNull(), "note": "all"], ["at_ms": 65_000, "note": "here"]]
+        let made: [String: Any] = ["decision": decision, "reason_codes": ["blur"], "notes": "N", "evidence": evidence, "decided_at": "2026-12-29T01:00:00.000Z"]
+        let open: Any = dispute ?? NSNull()
+        return qa(["review": batch, "decision": made, "dispute": open, "revisions_used": 1, "revision_limit": limit, "record_again_until": again])
     }
 
     private static func dispute(_ status: String, _ isMine: Bool) -> [String: Any] { ["id": id(8), "status": status, "includes_recording": isMine] }
@@ -79,13 +80,18 @@ final class ReviewTests: XCTestCase {
 
     /// A Work Order with this recording, another one of the app and a file of the Marketplace.
     private func workOrder(milestones: Int = 1) async throws {
-        await server.answer("GET work-orders/\(Self.work)/qa", try json(200, [
-            "milestones": [["id": Self.id(20), "sequence": 9, "title": "Old", "status": "superseded"]]
-                + (0..<milestones).reversed().map { ["id": $0 == 0 ? Self.milestone : Self.id(20 + $0), "sequence": $0, "title": "M\($0)", "status": "pending"] as [String: Any] },
-            "eligible_files": [["media_file_id": Self.id(30), "duration_ms": 1], ["media_file_id": Self.id(31), "duration_ms": NSNull()],
-                               ["media_file_id": Self.media, "duration_ms": 60_000]] as [[String: Any]],
-        ] as [String: Any]))
-        let other = Self.object().merging(["id": Self.id(32), "media_file_id": Self.id(31)]) { $1 }
+        var steps: [[String: Any]] = [["id": Self.id(20), "sequence": 9, "title": "Old", "status": "superseded"]]
+        for number in (0..<milestones).reversed() {
+            let id = number == 0 ? Self.milestone : Self.id(20 + number)
+            steps.append(["id": id, "sequence": number, "title": "M\(number)", "status": "pending"])
+        }
+        let files: [[String: Any]] = [["media_file_id": Self.id(30), "duration_ms": 1], ["media_file_id": Self.id(31), "duration_ms": NSNull()],
+                                      ["media_file_id": Self.media, "duration_ms": 60_000]]
+        let answer: [String: Any] = ["milestones": steps, "eligible_files": files]
+        await server.answer("GET work-orders/\(Self.work)/qa", try json(200, answer))
+        var other = Self.object()
+        other["id"] = Self.id(32)
+        other["media_file_id"] = Self.id(31)
         await server.answer("GET capture/recordings", try json(200, ["items": [other, Self.object()], "next_cursor": NSNull()]))
     }
 
