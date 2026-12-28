@@ -52,12 +52,13 @@ No earlier migration has a table for model files, bundles or revocations.
 
 | Gap | State |
 |---|---|
-| Migration in production | Waits for the owner to run it. **It must be live before this code is deployed**: the task bundle route calls a new function |
+| Migration in production | Live since 2026-12-28. Functions, columns, constraints, indexes, policies, triggers and grants match the repository, and the history has the version |
+| Deploy | Live on `1bad5bb` since 09:18 UTC. The routes answer 401 without a session. Signed-in use is UNVERIFIED |
 | Upload of a real model to the real project | UNVERIFIED. The Supabase Free plan limits a file to 50 MB |
 | Canary release (FR-C-94) | Not in the contract yet |
 | Turning detection on | Needs the evaluation of OD-C1, then a check that the bundle covers the profile (`missing_model_classes`) |
-| Production signing key | Owner sets it in Railway; its public half then goes into `signing-keys.json` |
+| Production signing key | Set by the owner in Railway on 2026-12-28 as `cap-202612-01`; the public half from the startup log is in `signing-keys.json` |
 
 ## 6. Next
 
-Run the migration, deploy, take the public key from the log. C7 backend: signed prompt catalogues.
+C7 backend: signed prompt catalogues.

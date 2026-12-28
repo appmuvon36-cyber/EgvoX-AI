@@ -191,8 +191,6 @@ def _at(document: Any, path: str) -> Any:
 def _check_publishable(profile: dict[str, Any]) -> None:
     waiting = [name for name, on in (("detection", profile["detection"]["enabled"]), ("guidance", profile["guidance"]["voice_enabled"]),
                                  ("quality", (profile.get("quality") or {}).get("enabled"))) if on]  # quality waits for OD-C1 measurements
-    if "quality" in profile and "quality" not in waiting:  # even null: phones refuse a field that their profile reader does not know yet
-        waiting.append("quality")
     if waiting:
         raise CaptureError(422, "feature_not_available", "Detection, image quality checks and voice guidance cannot be enabled yet", {"fields": waiting})
     issues = document_issues("capture-profile.published", profile)

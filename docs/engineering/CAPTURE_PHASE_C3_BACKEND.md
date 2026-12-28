@@ -78,7 +78,7 @@ GitHub Actions and production: see section 6.
 | Point | State |
 |---|---|
 | Releasing a real task | Blocked by OD-C5, OD-C6 and by retention policies that are not approved |
-| Production signing key and `signing-keys.json` | Not set. The owner creates the seed and stores it in Railway; the public half is then added to the repository |
+| Production signing key and `signing-keys.json` | Set by the owner in Railway on 2026-12-28 as `cap-202612-01`; the public half from the startup log is in `signing-keys.json` |
 | Training permission as data | The contract has no field for it, so it is a staff confirmation in the audit event |
 | Console screens for profiles, tasks and the minimum age | Built: `CAPTURE_PHASE_C3_CONSOLE.md` |
 | Active reservations: start, expiry and submission | C4 |

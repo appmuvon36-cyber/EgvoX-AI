@@ -22,8 +22,8 @@ No earlier migration has a table for prompt texts.
 - A profile that names a catalog can be published only when the catalog is published and the profile has a cooldown for every
   `cooldown_key` (`prompt_catalog_not_published`, `cooldown_missing`).
 - A catalog signed with a revoked key is not sent: the task bundle answers 503 `signing_unavailable`, as for a profile.
-- A profile with a `quality` part is not published yet (`feature_not_available`), even when it is null. That guard goes away when both
-  phone apps read the part. `quality.enabled` stays refused until OD-C1 measurements exist.
+- A profile may carry the `quality` part, because both phone apps read it (Android `3846370`, iOS `6953931`). `quality.enabled` is
+  refused with `feature_not_available` until OD-C1 measurements exist.
 
 ## 3. Checks run
 
@@ -44,7 +44,8 @@ No earlier migration has a table for prompt texts.
 
 | Gap | State |
 |---|---|
-| Migration in production | Waits for the owner. **C6 and C7 must both be live before this code is deployed** |
+| Migration in production | Live since 2026-12-28. Functions, columns, constraints, indexes, policies, triggers and grants match the repository, and the history has the version |
+| Deploy | Live on `1bad5bb` since 09:18 UTC. The routes answer 401 without a session. Signed-in use is UNVERIFIED |
 | Catalog texts | Drafts of the UI thread; staff approve them by publishing |
 | Voice guidance | Off until the prompt evaluation and OD-C6 |
 

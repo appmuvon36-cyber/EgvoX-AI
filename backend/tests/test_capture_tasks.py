@@ -436,10 +436,10 @@ async def test_profiles_are_edited_as_drafts_and_frozen_when_signed(lab):
     assert [a["action"] for a in actions] == ["capture.profile_created", "capture.profile_updated", "capture.profile_published"]
 
 
-@pytest.mark.parametrize("quality", [None, {"enabled": False}, {"enabled": True}])
-def test_image_quality_checks_cannot_be_published_yet(quality):
+def test_image_quality_checks_can_be_named_but_not_enabled_yet():
+    admin_tasks._check_publishable({**profile_document(), "quality": None})
     with pytest.raises(CaptureError) as refused:
-        admin_tasks._check_publishable({**profile_document(), "quality": quality})
+        admin_tasks._check_publishable({**profile_document(), "quality": {"enabled": True}})
     assert (refused.value.code, refused.value.details) == ("feature_not_available", {"fields": ["quality"]})
 
 
@@ -449,7 +449,7 @@ async def test_publishing_waits_for_owner_decisions_and_later_phases(lab):
     enabled = profile_document()
     enabled["guidance"].update(voice_enabled=True, prompt_catalog_version_id=str(uuid4()), evaluation_report_id=str(uuid4()), global_cooldown_ms=1,
                                cooldowns_ms={"object_missing": 1})
-    for doc, expected in ((undecided, "owner_decision_unset"), (enabled, "feature_not_available"), ({**profile_document(), "quality": None}, "feature_not_available")):
+    for doc, expected in ((undecided, "owner_decision_unset"), (enabled, "feature_not_available")):
         assert (await lab.staff.call("POST", "/admin/capture/profiles", {"profile": doc})).status_code == 201
         assert code(await lab.staff.call("POST", f"/admin/capture/profiles/{doc['profile_version_id']}/publish")) == (422, expected)
 
