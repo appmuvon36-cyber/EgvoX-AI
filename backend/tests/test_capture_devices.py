@@ -24,7 +24,7 @@ os.environ.setdefault("SUPABASE_URL", "http://local.test")
 
 from app.main import app, require_restricted_login  # noqa: E402
 from domains.capture import attestation  # noqa: E402
-from domains.capture.api import devices  # noqa: E402
+from domains.capture.api import devices, phone_models  # noqa: E402
 from shared.config import settings  # noqa: E402
 
 URL = os.environ.get("CAPTURE_TEST_DATABASE_URL", "")
@@ -219,8 +219,12 @@ async def test_staff_revocation_is_audited_ends_the_session_and_marks_later_devi
 
 
 # ------------------------------------------------------------------------------------------------ authorization matrix
+PHONE = {"platform": "android", "brand": "Test", "name": "Test", "recommendation": "known", "camera_note": None, "identifiers": ["TEST-1"], "source_url": None,
+         "test_report": None, "status": "draft"}
+
+
 def matrix(device):
-    """(method, path, body) for every route of this module; a new route must be added here."""
+    """(method, path, body) for every C2 route; a new route must be added here."""
     token = {"provider": "play_integrity", "challenge": "c" * 43, "token": "t"}
     return {
         ("POST", "/capture/devices"): ("/capture/devices", device_body()),
@@ -231,11 +235,15 @@ def matrix(device):
         ("POST", "/capture/telemetry"): ("/capture/telemetry", METRICS),
         ("GET", "/admin/capture/devices"): ("/admin/capture/devices", None),
         ("POST", "/admin/capture/devices/{id}/revoke"): (f"/admin/capture/devices/{device}/revoke", {"reason": "Reported as stolen"}),
+        ("GET", "/capture/phone-models"): ("/capture/phone-models", None),
+        ("GET", "/admin/capture/phone-models"): ("/admin/capture/phone-models", None),
+        ("POST", "/admin/capture/phone-models"): ("/admin/capture/phone-models", PHONE),
+        ("PUT", "/admin/capture/phone-models/{id}"): (f"/admin/capture/phone-models/{uuid4()}", PHONE),
     }
 
 
 def test_the_matrix_covers_every_route_and_the_contract():
-    routes = {(m, r.path) for r in devices.router.routes for m in r.methods}
+    routes = {(m, r.path) for r in (*devices.router.routes, *phone_models.router.routes) for m in r.methods}
     contract = {(m.upper(), p) for p, item in SPEC["paths"].items() for m, op in item.items() if op["x-phase"] == "C2"}
     assert routes == set(matrix("x")) == contract
 

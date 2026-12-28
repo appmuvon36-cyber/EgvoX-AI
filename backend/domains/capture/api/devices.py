@@ -28,7 +28,7 @@ PERMISSION = "capture.device.manage"
 CHALLENGE = r"^[A-Za-z0-9_-]{43,86}$"
 UTC_MS = r"^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\.[0-9]{3}Z$"
 COLUMNS = """id,install_id,platform,model,os_version,app_version,integrity_status,integrity_checked_at,registered_at,last_seen_at,
-  revoked_at"""
+  revoked_at,public.capture_phone_model(platform,model) phone_model"""
 
 
 class Strict(BaseModel):
@@ -106,6 +106,7 @@ def _utc(value: datetime | None) -> str | None:
 
 def _device(row) -> dict[str, Any]:
     return {"id": str(row["id"]), "install_id": str(row["install_id"]), "platform": row["platform"], "model": row["model"],
+            "phone_model": json.loads(row["phone_model"]) if row["phone_model"] else None,
             "os_version": row["os_version"], "app_version": row["app_version"],
             "integrity": {"status": row["integrity_status"], "checked_at": _utc(row["integrity_checked_at"])},
             "registered_at": _utc(row["registered_at"]), "last_seen_at": _utc(row["last_seen_at"]), "revoked_at": _utc(row["revoked_at"])}

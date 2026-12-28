@@ -3512,7 +3512,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirements.
-      x-not-implemented: true
       description: Active entries with recommendation recommended, ordered by platform, brand and name.
   /admin/capture/phone-models:
     get:
@@ -3561,7 +3560,6 @@ paths:
       x-permission: capture.device.manage
       x-requires-recent-mfa: true
       x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
-      x-not-implemented: true
     post:
       operationId: adminCreateCapturePhoneModel
       summary: Add a phone
@@ -3628,7 +3626,6 @@ paths:
       x-permission: capture.device.manage
       x-requires-recent-mfa: true
       x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
-      x-not-implemented: true
       description: 'phone_model_taken: an identifier already belongs to another active entry; error.details.identifiers lists them.
         recommended without source_url is a VALIDATION_ERROR.'
   /admin/capture/phone-models/{id}:
@@ -3707,7 +3704,6 @@ paths:
       x-permission: capture.device.manage
       x-requires-recent-mfa: true
       x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
-      x-not-implemented: true
       description: 'phone_model_taken: an identifier already belongs to another active entry; error.details.identifiers lists them.
         The platform cannot change.'
 components:

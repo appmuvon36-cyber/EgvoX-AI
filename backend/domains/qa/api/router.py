@@ -224,6 +224,8 @@ async def _work_order(db, work_order_id, review_id=None) -> dict:
         if not ctx:
             raise HTTPException(404, "Work Order not found")
         out = {k: (str(v) if v is not None and k.endswith("_id") else v) for k, v in ctx.items()}
+    if w and not out["region"]:  # the contributor cannot read the billing profile that a release needs
+        out["region"] = (_loads(await db.fetchval("select public.qa_work_order_context($1::uuid,$2::uuid)", work_order_id, review_id), None) or {}).get("region")
     out["currency"] = out["currency"].strip()
     out["terms"] = _loads(out["terms"], {})
     out["fee_snapshot"] = _loads(out["fee_snapshot"], {})
@@ -283,6 +285,11 @@ def _for_contributor(rows: list[dict] | dict, *staff: str) -> Any:
 
 def _key_hash_payload(model: BaseModel) -> dict:
     return model.model_dump(mode="json")
+
+
+async def _lock_releases(db, work_order_id: str) -> None:
+    """Amounts depend on what the Work Order already released, so its batches and disputes are priced one after the other."""
+    await db.execute("select pg_advisory_xact_lock(hashtextextended('acceptance:'||$1::text,0))", str(work_order_id))
 
 
 async def _released_totals(db, work_order_id: str) -> dict[str, int]:
@@ -754,6 +761,7 @@ async def finalize_review(review_id: UUID, idempotency_key: str | None = Header(
     basis = unit_basis(terms.get("price_basis", "fixed"))
     units = units_milli(basis, accepted)
     milestone_id, milestone_amount = _milestone(wo, review["milestone_sequence"], review["milestone_id"])
+    await _lock_releases(db, wo["id"])
     totals = await _released_totals(db, wo["id"])
     rel = batch_release(price_basis=terms.get("price_basis", "fixed"), volume=terms.get("volume", 1), gross_total=int(terms["freelancer_gross_minor"]),
                         snapshot=wo["fee_snapshot"], milestone_amount=milestone_amount,
@@ -848,6 +856,7 @@ async def _apply_resolution(db, actor: Actor, d: dict) -> dict | None:
         return None
     review = await _review(db, d["review_id"])
     wo = await _work_order(db, d["work_order_id"], d["review_id"])
+    await _lock_releases(db, wo["id"])
     terms = wo["terms"]
     items = [dict(i) for i in await db.fetch("""select id::text,status,duration_ms from public.qa_review_items where id=any($1::uuid[])""",
                                                d["decision_item_ids"])]

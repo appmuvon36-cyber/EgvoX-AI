@@ -147,11 +147,18 @@ async def test_submission_waits_for_the_evidence_or_its_deadline(bench, tmp_path
     assert (await b.person.call("GET", f"/work-orders/{b.wo}/qa")).json()["eligible_files"] == []
     await b.lab.raw("update public.capture_recordings set video_verified_at=now()-interval '31 minutes',sidecar_verified_at=now()-interval '31 minutes' where id=$1::uuid", b.id)
     assert (await b.detail())["qa"]["can_submit"]
+    await b.review()
+    # Submitted before the worker came by: the reviewer is told that the evidence is missing, and the contributor sees nothing.
+    policy = str(await b.lab.pool.fetchval("select qa_policy_version_id from public.capture_tasks where id=$1::uuid", b.task))
+    seen, own = [(await p.call("GET", f"/qa/reviews/{b.batch}")).json()["items"][0].get("capture_evaluation") for p in (b.lab.staff, b.person)]
+    assert own is None and seen == {"id": None, "created_at": None, "full_review": True, "hidden": False, "class": "REVIEW_REQUIRED",
+                                    "reason_codes": ["evidence_unavailable"], "gates": [], "policy_version_id": policy}
     await mp.evaluate_recordings(b.workers)
     await mp.evaluate_recordings(b.workers)
     first = await evaluations(b)
     assert [(e["class"], e["analysis_id"]) for e in first] == [("REVIEW_REQUIRED", None)]
-    await b.review()
+    seen = (await b.lab.staff.call("GET", f"/qa/reviews/{b.batch}")).json()["items"][0]["capture_evaluation"]
+    assert seen["id"] == str(first[0]["id"]) and seen["hidden"]
     # A later analysis adds evidence and changes nothing that exists.
     version = await b.version()
     await b.lab.raw("""insert into public.capture_analyses(recording_id,version_id,analysis_version,job_id,status,summary,completed_at)

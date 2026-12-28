@@ -88,7 +88,7 @@ def test_requests_cannot_carry_money_or_location():
 def test_only_the_implemented_phases_exist_in_the_api():
     from app.main import app
     existing = {(m.upper(), path.removeprefix("/api/v1")) for path, item in app.openapi()["paths"].items() for m in item}
-    assert existing & set(OPERATIONS) == {key for key, op in OPERATIONS.items() if op["x-phase"] in ("C2", "C3", "C4", "C5", "C6", "C7", "C10")
+    assert existing & set(OPERATIONS) == {key for key, op in OPERATIONS.items() if op["x-phase"] in ("C2", "C3", "C4", "C5", "C6", "C7", "C10", "C11")
                                            and "x-not-implemented" not in op}
 
 
