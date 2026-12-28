@@ -5,7 +5,7 @@ Scope: FR-C-63 to FR-C-68, FR-C-92 and FR-C-98. FR-C-67 (partial acceptance) is 
 - Dependencies: C4 and C5 recordings, C8 analysis (optional evidence), the Phase 11 QA domain. C9 is not needed; it waits for OD-C4.
 - Touched tables: `capture_recordings`, `capture_task_reservations`, `capture_tasks`, `qa_review_items`, `qa_decisions`, `qa_reason_codes` (one label).
 - New tables: `capture_qa_policies`, `capture_qa_evaluations`. No earlier migration has a table for QA policies or automated evidence.
-- Not in production yet: the owner has to run both migrations and approve one egvox-api deploy.
+- Production: the owner ran both migrations; on 2026-12-28 17:00 UTC functions, options, grants, columns, constraints, indexes, policies and triggers matched the repository, and the history rows were added. egvox-api is pinned to `9fedb7c` (CI green, all six jobs), deployed with the owner's approval for one deploy.
 
 ## 1. Delivered
 
@@ -65,6 +65,6 @@ Submitting, reviewing, deciding and disputes use the existing `/qa` routes. Ther
 
 ## 7. Tahapan Implementasi Selanjutnya
 
-1. The owner runs both migrations; then one egvox-api deploy.
+1. Done: both migrations and one egvox-api deploy.
 2. Apps: submit, result, recording again and dispute screens against the live routes.
 3. C9 after OD-C4, C11 after OD-C3.
