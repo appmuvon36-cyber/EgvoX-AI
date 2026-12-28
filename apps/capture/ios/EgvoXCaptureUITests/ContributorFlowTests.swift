@@ -24,10 +24,8 @@ final class ContributorFlowTests: XCTestCase {
     override func tearDown() async throws { server.stop() }
 
     private func signIn(password: String = "correct") {
-        app.textFields["signin.email"].tap()
-        app.textFields["signin.email"].typeText(Self.email)
-        app.secureTextFields["signin.password"].tap()
-        app.secureTextFields["signin.password"].typeText(password + "\n")
+        type(Self.email, into: app.textFields["signin.email"])
+        type(password + "\n", into: app.secureTextFields["signin.password"])
         // iOS may offer to save the password on top of the app.
         for owner in [app!, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
             let later = owner.buttons["Not Now"]
@@ -35,10 +33,20 @@ final class ContributorFlowTests: XCTestCase {
         }
     }
 
+    /// On a slow machine a tap can come before the field is ready for the keyboard.
+    private func type(_ text: String, into field: XCUIElement) {
+        for _ in 0..<3 {
+            field.tap()
+            let focus = expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: field)
+            if XCTWaiter.wait(for: [focus], timeout: 5) == .completed { break }
+        }
+        field.typeText(text)
+    }
+
     private func signOut() {
         // The account button is on Home only.
-        if !app.buttons["Open profile and settings"].exists { app.buttons["Home"].firstMatch.tap() }
-        app.buttons["Open profile and settings"].tap()
+        if !app.buttons["Open profile and settings"].waitForExistence(timeout: 2) { tap("Home") }
+        tap("Open profile and settings")
         let button = app.buttons["account.signout"]
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         while !button.isHittable { app.swipeUp() }
@@ -221,6 +229,8 @@ final class ContributorFlowTests: XCTestCase {
         see("Record a 5-second test")
         tap("Start recording")
         see("Recording starts in")
+        // The checklist and the countdown both have this button, and the first is still leaving the screen.
+        sleep(1)
         tap("Start recording")
         let stop = app.buttons["record.stop"]
         XCTAssertTrue(stop.waitForExistence(timeout: 10), String(app.debugDescription.prefix(6000)))
@@ -255,6 +265,8 @@ final class ContributorFlowTests: XCTestCase {
         check("Both hands are in view")
         tap("Start recording")
         see("Recording starts in")
+        // The checklist and the countdown both have this button, and the first is still leaving the screen.
+        sleep(1)
         tap("Start recording")
         XCTAssertTrue(stop.waitForExistence(timeout: 10))
         sleep(4)
@@ -419,6 +431,8 @@ final class ContributorFlowTests: XCTestCase {
         check("Both hands are in view")
         tap("Start recording")
         see("Recording starts in")
+        // The checklist and the countdown both have this button, and the first is still leaving the screen.
+        sleep(1)
         tap("Start recording")
         XCTAssertTrue(app.buttons["record.stop"].waitForExistence(timeout: 10), String(app.debugDescription.prefix(6000)))
     }
