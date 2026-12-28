@@ -47,4 +47,12 @@ data class UploadFile(
 
 /** Why the server refused. [reasons] are the codes of a task that is not open to this account. */
 @Serializable
-data class UploadProblem(val code: String?, val requestId: String? = null, val reasons: List<String> = emptyList())
+data class UploadProblem(val code: String?, val requestId: String? = null, val reasons: List<String> = emptyList()) {
+    companion object {
+        /** Set by the app: the server has ended the recording without checking its files. Nothing can be sent any more. */
+        const val ENDED = "recording_ended"
+
+        /** How the server says that the grace period is over. Only it decides that, never the clock of the phone. */
+        val TOO_LATE = setOf("reservation_expired", "task_expired")
+    }
+}

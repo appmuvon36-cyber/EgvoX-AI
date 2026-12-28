@@ -1,10 +1,14 @@
 package ai.egvox.capture.core.task
 
+import ai.egvox.capture.core.model.CoverageThresholds
+import ai.egvox.capture.core.model.HandRules
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -84,7 +88,7 @@ data class CaptureProfile(
         @SerialName("max_thermal_state") val maxThermalState: ThermalState? = null,
     )
 
-    /** Values stay raw until C6, because they may be undecided while the feature is off. */
+    /** Values stay raw, because they may be undecided while the feature is off. [rules] reads them once it is on. */
     @Serializable
     data class Detection(
         val enabled: Boolean,
@@ -92,7 +96,34 @@ data class CaptureProfile(
         @SerialName("evaluation_report_id") val evaluationReportId: String?,
         @SerialName("sample_hz") val sampleHz: JsonElement,
         @SerialName("required_objects") val requiredObjects: List<JsonObject>,
-    )
+        @SerialName("max_result_gap_ms") val maxResultGapMs: JsonElement? = null,
+        val hands: JsonObject? = null,
+    ) {
+        /** Null while detection is off. @throws SerializationException when it is on with something undecided or impossible. */
+        fun rules(): DetectionRules? {
+            if (!enabled) return null
+            val rules = DetectionRules(
+                modelVersionId.orEmpty(),
+                decided(sampleHz).toInt(),
+                decided(maxResultGapMs),
+                requiredObjects.map { strict.decodeFromJsonElement(RawObject.serializer(), it).rule() },
+                hands?.let { strict.decodeFromJsonElement(HandRules.serializer(), it) },
+            )
+            if (evaluationReportId == null || !rules.usable) throw SerializationException("the detection rules are not usable")
+            return rules
+        }
+    }
+
+    @Serializable
+    private data class RawObject(
+        val key: String,
+        @SerialName("grace_ms") val graceMs: Long,
+        @SerialName("missing_threshold_ms") val missingMs: Long,
+        @SerialName("recovery_ms") val recoveryMs: Long,
+        @SerialName("min_confidence_permille") val minConfidencePermille: Int,
+    ) {
+        fun rule() = ObjectRule(key, minConfidencePermille, CoverageThresholds(graceMs, missingMs, recoveryMs))
+    }
 
     /** Values stay raw until C7, because they may be undecided while the feature is off. */
     @Serializable
@@ -117,6 +148,11 @@ data class CaptureProfile(
     companion object {
         private val strict = Json { ignoreUnknownKeys = false }
 
+        /** An undecided value is an object that names the open decision. */
+        private fun decided(value: JsonElement?): Long =
+            (value as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it in 1..Int.MAX_VALUE }
+                ?: throw SerializationException("a detection value is undecided")
+
         /** @throws SerializationException when the document is not a usable published profile. */
         fun parse(document: JsonObject): CaptureProfile {
             val profile = strict.decodeFromJsonElement(serializer(), document)
@@ -130,10 +166,27 @@ data class CaptureProfile(
                 preflight.minBatteryPercent.let { it == null || it in 1..100 } &&
                 profile.upload.chunkBytes > 0
             if (!usable) throw SerializationException("the capture profile is not usable")
+            profile.detection.rules()
             return profile
         }
     }
 }
+
+/** The decided detection values of a profile that has detection switched on. */
+data class DetectionRules(
+    val bundleVersionId: String,
+    val sampleHz: Int,
+    val maxGapMs: Long,
+    val objects: List<ObjectRule>,
+    val hands: HandRules?,
+) {
+    val usable: Boolean
+        get() = bundleVersionId.isNotEmpty() && sampleHz > 0 && maxGapMs > 0 && (objects.isNotEmpty() || hands != null) &&
+            objects.all { it.thresholds.usable && it.minConfidencePermille in 0..1_000 } && hands?.usable != false
+}
+
+@Serializable
+data class ObjectRule(val key: String, val minConfidencePermille: Int, val thresholds: CoverageThresholds)
 
 /** Ordered from cool to hot. A profile can name only the first three as its limit. */
 @Serializable

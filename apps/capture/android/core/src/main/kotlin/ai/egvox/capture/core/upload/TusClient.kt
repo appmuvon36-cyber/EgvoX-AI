@@ -2,6 +2,7 @@ package ai.egvox.capture.core.upload
 
 import ai.egvox.capture.core.crypto.StagedFile
 import ai.egvox.capture.core.net.ApiException
+import ai.egvox.capture.core.net.isStorageOf
 import java.io.IOException
 import java.time.Duration
 import java.util.Base64
@@ -138,12 +139,8 @@ class TusClient(http: OkHttpClient, private val project: HttpUrl, private val io
         else -> UploadRefusedException(status)
     }
 
-    /** `project.supabase.co`, or the host next to it that the storage recommends for large files. */
     private fun trusted(url: HttpUrl?): HttpUrl {
-        val direct = project.host.replaceFirst(".", ".storage.")
-        val known = url != null && url.scheme == project.scheme && url.port == project.port &&
-            (url.host == project.host || url.host == direct && project.host.endsWith(".supabase.co"))
-        if (!known) throw ApiException.MalformedResponse(null)
+        if (url == null || !url.isStorageOf(project)) throw ApiException.MalformedResponse(null)
         return url
     }
 }

@@ -1,5 +1,6 @@
 package ai.egvox.capture.core.record
 
+import ai.egvox.capture.core.model.GuidanceTerms
 import ai.egvox.capture.core.task.CaptureProfile
 import ai.egvox.capture.core.task.TaskBundle
 import java.time.Instant
@@ -43,14 +44,17 @@ data class RecordingTerms(
     val landscape: Boolean,
     val minDurationMs: Long,
     val maxDurationMs: Long,
+    /** Null when there is no detection, which is a normal recording. */
+    val guidance: GuidanceTerms? = null,
 ) {
     companion object {
-        fun of(bundle: TaskBundle): RecordingTerms = with(bundle.profile) {
+        fun of(bundle: TaskBundle, guidance: GuidanceTerms? = null): RecordingTerms = with(bundle.profile) {
             RecordingTerms(
                 bundle.taskId, bundle.reservationId, versionId, bundle.specificationVersionId,
                 landscape = video.orientation == CaptureProfile.Orientation.LANDSCAPE,
                 minDurationMs = video.minDurationMs,
                 maxDurationMs = video.maxDurationMs,
+                guidance = guidance,
             )
         }
     }
@@ -71,6 +75,8 @@ data class StagedResult(
     val sidecarSha256: String,
     val sidecarBytes: Long,
 )
+
+data class ObjectMoment(val key: String, val missing: Boolean, val videoMs: Long)
 
 /** Everything about one recording that must survive the end of the process. */
 @Serializable
@@ -94,12 +100,32 @@ data class RecordingLog(
 ) {
     val savedMs: Long get() = segments.sumOf { it.durationMs ?: 0 }
 
-    /** Once the server has the recording, its slot is used and a replacement would be refused. */
-    val canDiscard: Boolean get() = RecordingState.DISCARDED_BY_USER in state.next && upload?.recordingId == null
+    /** Once the server has the recording, its slot is used and a replacement would be refused, unless it ended there. */
+    val canDiscard: Boolean
+        get() = RecordingState.DISCARDED_BY_USER in state.next &&
+            (upload?.recordingId == null || upload.problem?.code == UploadProblem.ENDED)
 
     /** Why the recording was interrupted, in order. */
     fun interruptions(): List<Interruption> = events.filter { it.type == INTERRUPTION_BEGAN }.mapNotNull { event ->
         Interruption.entries.firstOrNull { it.wire == (event.data["reason"] as? JsonPrimitive)?.content }
+    }
+
+    /**
+     * Where a moment of the recording clock lies in the video, which has no gaps. A moment inside an interruption is
+     * where the video goes on.
+     */
+    fun videoMs(offsetMs: Long): Long {
+        val before = segments.takeWhile { it.startOffsetMs + (it.durationMs ?: 0) <= offsetMs }.sumOf { it.durationMs ?: 0 }
+        val within = segments.firstOrNull { offsetMs in it.startOffsetMs..<it.startOffsetMs + (it.durationMs ?: 0) }
+        return before + (within?.let { offsetMs - it.startOffsetMs } ?: 0)
+    }
+
+    /** When a required object went missing or came back, in video time. Advice, never a verdict. */
+    fun objectMoments(): List<ObjectMoment> = events.mapNotNull { event ->
+        val missing = event.type == "object_missing"
+        if (!missing && event.type != "object_recovered") return@mapNotNull null
+        val key = (event.data["object_key"] as? JsonPrimitive)?.content ?: return@mapNotNull null
+        ObjectMoment(key, missing, videoMs(event.offsetMs))
     }
 
     fun to(next: RecordingState): RecordingLog {

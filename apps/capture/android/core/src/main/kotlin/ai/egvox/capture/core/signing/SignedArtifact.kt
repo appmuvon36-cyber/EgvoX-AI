@@ -11,6 +11,7 @@ enum class ArtifactType(val wire: String) {
     CAPTURE_PROFILE("capture_profile"),
     PROMPT_CATALOG("prompt_catalog"),
     TASK_BUNDLE_MANIFEST("task_bundle_manifest"),
+    MODEL_BUNDLE_MANIFEST("model_bundle_manifest"),
 }
 
 /** Refusal reasons of the shared contract, for diagnostics only. The user always sees `profile_signature_invalid`. */

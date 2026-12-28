@@ -1,5 +1,6 @@
 package ai.egvox.capture.core.task
 
+import ai.egvox.capture.core.model.ModelBundle
 import ai.egvox.capture.core.signing.ArtifactType
 import ai.egvox.capture.core.signing.SignedArtifactException
 import ai.egvox.capture.core.signing.SignedArtifactVerifier
@@ -23,6 +24,8 @@ class TaskBundle internal constructor(
     val expiresAt: Instant,
     val specificationVersionId: String,
     val profile: CaptureProfile,
+    /** Null when there is none, or it did not pass its checks. Detection is then off and recording is not affected. */
+    val models: ModelBundle?,
 )
 
 /**
@@ -59,12 +62,27 @@ class TaskBundleVerifier(private val artifacts: SignedArtifactVerifier) {
 
         TaskBundle(
             manifest.taskId, manifest.reservationId, manifest.expiresAt, manifest.specification.versionId, profile,
+            models(bundle.models, manifest.models, profile),
         )
     } catch (e: SignedArtifactException) {
         throw BundleRefusedException(e.error.wire)
     } catch (_: IllegalArgumentException) {
         // Includes SerializationException. The message may quote content, so it is not kept.
         throw BundleRefusedException("bundle format")
+    }
+
+    private fun models(envelopes: List<JsonObject>, expected: List<ArtifactRef>, profile: CaptureProfile): ModelBundle? {
+        demand(envelopes.size <= 1 && expected.size <= 1, "too many model bundles")
+        val envelope = envelopes.singleOrNull() ?: return null
+        val pinned = expected.singleOrNull()?.takeIf { it.sha256 == envelope.sha256() } ?: return null
+        return try {
+            ModelBundle.parse(artifacts.open(envelope, ArtifactType.MODEL_BUNDLE_MANIFEST))
+                .takeIf { it.versionId == pinned.versionId && it.versionId == profile.detection.modelVersionId }
+        } catch (_: SignedArtifactException) {
+            null
+        } catch (_: SerializationException) {
+            null
+        }
     }
 
     private fun verify(document: HashedDocument, expected: ArtifactRef) {
@@ -86,7 +104,7 @@ class TaskBundleVerifier(private val artifacts: SignedArtifactVerifier) {
         @SerialName("prompt_catalog") val promptCatalog: JsonObject?,
         val specification: HashedDocument,
         val sop: HashedDocument?,
-        /** Always empty before C6. */
+        /** None or one. */
         val models: List<JsonObject>,
     )
 

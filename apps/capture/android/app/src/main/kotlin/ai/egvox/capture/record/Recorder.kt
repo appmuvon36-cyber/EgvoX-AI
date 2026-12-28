@@ -1,6 +1,8 @@
 package ai.egvox.capture.record
 
 import ai.egvox.capture.core.crypto.StagedFile
+import ai.egvox.capture.core.model.DetectorReport
+import ai.egvox.capture.core.model.Guidance
 import ai.egvox.capture.core.record.CaptureSettings
 import ai.egvox.capture.core.record.Clock
 import ai.egvox.capture.core.record.EventContent
@@ -70,6 +72,8 @@ class Recorder(
         /** The camera has been told to record and has not delivered the first frame yet. */
         val starting: Boolean = false,
         val test: Test = Test.NONE,
+        /** Null when the running recording has no detection. */
+        val guidance: Guidance.View? = null,
     ) {
         val running: RecordingLog? get() = recordings.firstOrNull { it.state == RecordingState.RECORDING }
 
@@ -80,6 +84,7 @@ class Recorder(
     private class Segment(val id: String, val index: Int, val running: SegmentSource.Running, val before: Long, val file: File) {
         val startedAtUs = CompletableDeferred<Long>()
         @Volatile var ms = 0L
+        var guidance: Guidance? = null
     }
 
     private val mutableState = MutableStateFlow(State())
@@ -224,7 +229,7 @@ class Recorder(
             segment = null
             source.close()
             store.deleteAll()
-            mutableState.update { it.copy(recordings = emptyList(), starting = false, alert = null) }
+            mutableState.update { it.copy(recordings = emptyList(), starting = false, alert = null, guidance = null) }
             done.complete(Unit)
         }
         done.await()
@@ -281,8 +286,14 @@ class Recorder(
                 val current = started.await()
                 if (segment !== current) return@enqueue
                 current.startedAtUs.complete(firstFrameUs)
-                put(find(log.id)!!.let { if (it.zeroUs == null) it.begin(firstFrameUs, clock) else it.resume(firstFrameUs, clock) })
-                mutableState.update { it.copy(starting = false) }
+                val begun = find(log.id)!!.let { if (it.zeroUs == null) it.begin(firstFrameUs, clock) else it.resume(firstFrameUs, clock) }
+                put(begun)
+                current.guidance = begun.terms.guidance?.let { Guidance(it, begun.segments.last().startOffsetMs) }
+                mutableState.update { it.copy(starting = false, guidance = current.guidance?.view) }
+            }
+
+            override fun detected(report: DetectorReport) = enqueue {
+                if (segment?.id == log.id && segment?.index == index) advise(report)
             }
 
             override fun progress(durationMs: Long) {
@@ -330,7 +341,7 @@ class Recorder(
         val ending = segment ?: return null
         val measured = ending.running.stop()
         segment = null
-        mutableState.update { it.copy(starting = false, alert = null) }
+        mutableState.update { it.copy(starting = false, alert = null, guidance = null) }
         val log = find(ending.id) ?: return null
         if (log.state != RecordingState.RECORDING) {
             if (log.zeroUs == null) remove(log)
@@ -380,6 +391,15 @@ class Recorder(
         }
         put(done)
         if (done.result != null) finalizer.clean(done)
+    }
+
+    private fun advise(report: DetectorReport) {
+        val current = segment ?: return
+        val guidance = current.guidance ?: return
+        val log = find(current.id)?.takeIf { it.state == RecordingState.RECORDING } ?: return
+        val events = guidance.next(report, log.zeroUs ?: return)
+        if (events.isNotEmpty()) put(events.fold(log) { updated, event -> updated.record(event, clock) })
+        mutableState.update { it.copy(guidance = guidance.view) }
     }
 
     private suspend fun watchPhone() {

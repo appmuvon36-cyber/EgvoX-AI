@@ -36,5 +36,6 @@ tasks.test {
     val contracts = layout.projectDirectory.dir("../../../../packages/json-schemas/capture").asFile
     inputs.dir(contracts)
     systemProperty("egvox.signingVectors", contracts.resolve("test-vectors/signing.json").absolutePath)
+    systemProperty("egvox.vectors", contracts.resolve("test-vectors").absolutePath)
     systemProperty("egvox.examples", contracts.resolve("examples").absolutePath)
 }

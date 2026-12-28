@@ -6,6 +6,12 @@ import ai.egvox.capture.core.config.CaptureConfig
 import ai.egvox.capture.core.device.DeviceCapabilities
 import ai.egvox.capture.core.device.DeviceInput
 import ai.egvox.capture.core.device.VideoMode
+import ai.egvox.capture.core.model.Accelerator
+import ai.egvox.capture.core.model.BoxesScoresV1
+import ai.egvox.capture.core.model.DetectionModel
+import ai.egvox.capture.core.model.GuidanceTerms
+import ai.egvox.capture.core.model.ModelDevice
+import ai.egvox.capture.core.model.ModelStore
 import ai.egvox.capture.core.task.BundleFixture
 import ai.egvox.capture.core.task.CaptureHardware
 import ai.egvox.capture.core.task.PhoneReadings
@@ -132,8 +138,9 @@ class FakePlatform : Platform {
     )
 
     /** A recording that was interrupted by a call after [savedMs], stored by an earlier run of the app. */
-    fun interrupted(userId: String, taskId: String, savedMs: Long = 42_000) {
-        val terms = RecordingTerms(taskId, "earlier", "profile", "spec", true, minDurationMs = 60_000, maxDurationMs = 720_000)
+    fun interrupted(userId: String, taskId: String, savedMs: Long = 42_000, guidance: GuidanceTerms? = null) {
+        val terms = RecordingTerms(
+            taskId, "earlier", "profile", "spec", true, minDurationMs = 60_000, maxDurationMs = 720_000, guidance = guidance)
         val log = RecordingLog(
             "00000000-0000-4000-8000-0000000000f1", terms,
             CaptureSettings(1920, 1080, 30, "h264", false, true, 1, true), RecordingState.PREFLIGHT_PASSED, timezoneOffsetMinutes = 420)
@@ -169,6 +176,10 @@ class FakePlatform : Platform {
 
     override var mountingTutorialSeen = false
     @Volatile override var uploadOverMobile = false
+
+    val modelRoot = File(recordingRoot, "models")
+    override val modelStore by lazy { ModelStore(modelRoot) }
+    @Volatile override var modelDevice = ModelDevice(DetectionModel.Platform.ANDROID, 36, emptyMap(), setOf(BoxesScoresV1.NAME), setOf(Accelerator.CPU))
 
     /** The networks the background work was asked for, null when it was cancelled. */
     val schedules = CopyOnWriteArrayList<Boolean?>()

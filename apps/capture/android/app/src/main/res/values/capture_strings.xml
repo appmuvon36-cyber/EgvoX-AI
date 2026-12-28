@@ -351,4 +351,15 @@
     <string name="settings_upload_mobile">Wi-Fi and mobile data</string>
     <string name="settings_storage">Recordings on this phone</string>
     <string name="settings_storage_used">%1$s used</string>
+    <string name="record_object_visible">%1$s, visible</string>
+    <string name="record_object_missing">%1$s, not visible</string>
+    <string name="record_hands_visible">Hands in view: %1$s</string>
+    <string name="review_marker_missing">Object not visible</string>
+    <string name="review_marker_recovered">Object visible again</string>
+    <string name="review_blur">Blur</string>
+    <string name="review_unstable">Unstable camera</string>
+    <string name="review_too_dark">Too dark</string>
+    <string name="review_too_bright">Too bright</string>
+    <string name="review_exposure">Exposure</string>
+    <string name="review_object_coverage">Required object in view</string>
 </resources>

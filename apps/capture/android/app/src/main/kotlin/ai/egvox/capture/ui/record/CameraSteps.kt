@@ -7,6 +7,7 @@ import ai.egvox.capture.core.task.CaptureHardware
 import ai.egvox.capture.core.task.PhoneReadings
 import ai.egvox.capture.core.task.Preflight
 import ai.egvox.capture.core.task.TaskBundle
+import ai.egvox.capture.detect.Detection
 import ai.egvox.capture.record.Recorder
 import ai.egvox.capture.ui.components.BackHeader
 import ai.egvox.capture.ui.components.CheckRow
@@ -66,6 +67,7 @@ fun CameraSteps(
     phone: PhoneReadings,
     hardware: CaptureHardware,
     recorder: Recorder,
+    detection: Detection,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
@@ -73,7 +75,8 @@ fun CameraSteps(
     val state by recorder.state.collectAsStateWithLifecycle()
     val rotation by rememberDisplayRotation()
     val settings = remember(bundle, rotation) { CaptureSettings.choose(profile, hardware, rotation) }
-    val terms = remember(bundle) { RecordingTerms.of(bundle) }
+    val detector by detection.ready.collectAsStateWithLifecycle()
+    val terms = remember(bundle, detector) { RecordingTerms.of(bundle, detector?.takeIf { it.reservationId == bundle.reservationId }?.terms) }
     var hands by rememberSaveable(bundle.reservationId) { mutableStateOf(false) }
     var counting by remember { mutableStateOf(false) }
     val preflight = Preflight.evaluate(profile, phone, mountingConfirmed = hands)

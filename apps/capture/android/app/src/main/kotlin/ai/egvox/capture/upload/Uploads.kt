@@ -241,7 +241,7 @@ class Uploads(
     /** A reservation that ended while the phone was offline may have been replaced; then that one is used once. */
     private suspend fun refuse(id: String, problem: UploadProblem) {
         val log = recorder.amend(id) { log ->
-            if (log.state != RecordingState.UPLOADING) return@amend log
+            if (log.state != RecordingState.UPLOADING && log.state != RecordingState.UPLOADED) return@amend log
             log.to(RecordingState.UPLOAD_FAILED).let { it.copy(upload = it.upload?.copy(problem = problem)) }
         }
         val upload = log?.upload

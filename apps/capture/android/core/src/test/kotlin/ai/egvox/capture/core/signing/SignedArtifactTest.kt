@@ -69,7 +69,8 @@ class SignedArtifactTest {
             val type = ArtifactType.entries.single { it.wire == envelope.text("artifact_type") }
             assertEquals(type.wire, verifier.open(envelope, type).text("artifact_type"))
         }
-        assertEquals(ArtifactType.entries.size, list("envelopes").size)
+        // Model bundles have vectors of their own.
+        assertEquals(ArtifactType.entries.size - 1, list("envelopes").size)
     }
 
     @Test

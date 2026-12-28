@@ -110,18 +110,23 @@ private fun Refused(log: RecordingLog, uploads: Uploads, recorder: Recorder) {
     val registered = log.upload?.recordingId
     val damaged = problem.code == RecordingUploader.FILE_DAMAGED
     if (damaged && registered != null) return Unsendable(registered)
+    val ended = problem.code == UploadProblem.ENDED
+    val late = registered == null && problem.code in UploadProblem.TOO_LATE
     // Trying again may not help with these, so the badge does not promise it.
-    if (damaged || problem.code == "slot_already_recorded" || problem.code == "task_not_eligible") {
+    if (ended || late) {
+        UnsendableBadge()
+    } else if (damaged || problem.code == "slot_already_recorded" || problem.code == "task_not_eligible") {
         UnsentBadge()
     } else {
         StatusBadge(stringResource(R.string.upload_state_retry), CaptureTheme.colors.warning, CaptureIcons.Alert)
     }
-    when (problem.code) {
+    if (late) Text(stringResource(R.string.upload_too_late_body)) else when (problem.code) {
         "task_not_eligible" -> Text(ineligibleText(problem.reasons.ifEmpty { listOf("") }))
+        UploadProblem.ENDED -> Text(stringResource(R.string.upload_ended_body))
         RecordingUploader.FILE_DAMAGED -> Notice(stringResource(R.string.review_integrity_failed))
         else -> ErrorNotice(ApiException.Rejected(0, problem.code, null, problem.requestId), {}, actionLabel = null)
     }
-    if (!damaged) {
+    if (!damaged && !ended && !late) {
         SecondaryButton(stringResource(R.string.upload_retry), { uploads.retry(log.id) }, Modifier.fillMaxWidth())
     }
     if (log.canDiscard) {
@@ -136,10 +141,14 @@ private fun Refused(log: RecordingLog, uploads: Uploads, recorder: Recorder) {
 @Composable
 private fun Unsendable(recordingId: String) {
     val links = LocalUriHandler.current
-    StatusBadge(stringResource(R.string.upload_state_unsendable), CaptureTheme.colors.danger, CaptureIcons.Alert)
+    UnsendableBadge()
     Text(stringResource(R.string.upload_damaged_registered, recordingId))
     SecondaryButton(stringResource(R.string.settings_help), { links.openUri(WebLinks.HELP) }, Modifier.fillMaxWidth())
 }
+
+@Composable
+private fun UnsendableBadge() =
+    StatusBadge(stringResource(R.string.upload_state_unsendable), CaptureTheme.colors.danger, CaptureIcons.Alert)
 
 @Composable
 private fun Progress(sent: Long, total: Long) {

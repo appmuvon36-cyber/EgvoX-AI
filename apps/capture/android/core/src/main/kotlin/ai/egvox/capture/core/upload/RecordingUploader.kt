@@ -55,7 +55,8 @@ class RecordingUploader(
         Outcome.Refused(e.problem)
     } catch (e: ApiException.Rejected) {
         if (passesByItself(e.status)) throw e
-        Outcome.Refused(problem(e))
+        val ended = if (e.code == ALREADY_REGISTERED) check(log) as? Outcome.Refused else null
+        ended ?: Outcome.Refused(problem(e))
     }
 
     private fun passesByItself(status: Int) = status in setOf(401, 408, 425, 429) || status >= 500
@@ -82,6 +83,7 @@ class RecordingUploader(
 
     private fun judge(server: ServerRecording) = when {
         server.verified -> Outcome.Confirmed
+        server.state in ENDED_STATES -> Outcome.Refused(UploadProblem(UploadProblem.ENDED))
         server.state == "CHECKSUM_MISMATCH" ->
             Outcome.Mismatch(UploadKind.entries.filter { it.wire in server.pendingUploads }.toSet().ifEmpty { UploadKind.entries.toSet() })
         else -> Outcome.Waiting
@@ -157,7 +159,7 @@ class RecordingUploader(
                 renew()
             } catch (e: ApiException.Rejected) {
                 when (e.code) {
-                    "recording_already_registered" -> return null
+                    ALREADY_REGISTERED -> return null
                     // An ended session answers its old key with one of these.
                     "upload_session_expired", KEY_CONFLICT -> {
                         if (renewals++ == MAX_RENEWALS) throw e
@@ -208,7 +210,9 @@ class RecordingUploader(
     companion object {
         /** Set by the app, not by the server: the copy on this phone cannot be read any more. */
         const val FILE_DAMAGED = "local_file_damaged"
+        private val ENDED_STATES = setOf("REJECTED", "POLICY_BLOCKED", "PROCESSING_FAILED", "DISCARDED_BY_USER")
         private const val KEY_CONFLICT = "idempotency_key_conflict"
+        private const val ALREADY_REGISTERED = "recording_already_registered"
         private const val MAX_EVENTS = 500
         private const val MAX_BATCH_BYTES = 200 * 1024
         private const val EVENT_OVERHEAD_BYTES = 64

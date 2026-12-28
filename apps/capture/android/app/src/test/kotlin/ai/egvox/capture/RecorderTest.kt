@@ -1,7 +1,10 @@
 package ai.egvox.capture
 
+import ai.egvox.capture.core.model.DetectorReport
+import ai.egvox.capture.core.model.Outage
 import ai.egvox.capture.core.record.CaptureSettings
 import ai.egvox.capture.core.record.Interruption
+import ai.egvox.capture.core.record.ObjectMoment
 import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.RecordingTerms
@@ -175,6 +178,38 @@ class RecorderTest {
         recorder.state.first { it.recordings.isEmpty() && !it.starting }
         die()
         assertTrue(recorder.state.first { it.loaded }.recordings.isEmpty())
+    }
+
+    @Test
+    fun `advice is logged with the recording and never stops it`() = test {
+        val advised = terms.copy(guidance = GuidanceFixture.terms)
+        recorder.openCamera(settings)
+        recorder.start(advised, settings)
+        until { camera.segment != null && recorder.state.value.starting }
+        val listener = camera.segment!!.listener
+        val zero = clock.elapsedUs()
+        listener.started(zero)
+        recorder.state.first { it.guidance != null }
+        listener.detected(GuidanceFixture.objects(zero, "wrench", "panel"))
+        clock.ms += 2_000
+        listener.detected(GuidanceFixture.objects(zero + 1_000_000, "panel"))
+        listener.detected(GuidanceFixture.objects(zero + 2_000_000, "panel"))
+        listener.detected(DetectorReport.Unavailable(zero + 2_500_000, Outage.INFERENCE_FAILED))
+        recorder.state.first { it.guidance?.outage != null }
+        camera.segment!!.film(20_000)
+        clock.ms += 18_000
+        recorder.finish(recorder.state.value.running!!.id)
+        val done = reach(RecordingState.STAGED_ENCRYPTED)
+        assertNull(recorder.state.value.guidance)
+        assertEquals(
+            listOf("recording_started", "object_missing", "guidance_degraded", "recording_finalized"),
+            done.events.map { it.type }.filter { "thermal" !in it },
+        )
+        assertEquals(listOf(ObjectMoment("wrench", true, 2_000)), done.objectMoments())
+        // A detector that reports after the end changes nothing.
+        listener.detected(GuidanceFixture.objects(zero + 3_000_000))
+        delay(100)
+        assertEquals(done.events, recorder.state.value.of("res")!!.events)
     }
 
     @Test

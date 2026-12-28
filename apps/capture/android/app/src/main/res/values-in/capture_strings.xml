@@ -351,4 +351,15 @@
     <string name="settings_upload_mobile">Wi-Fi dan data seluler</string>
     <string name="settings_storage">Rekaman di ponsel ini</string>
     <string name="settings_storage_used">%1$s terpakai</string>
+    <string name="record_object_visible">%1$s, terlihat</string>
+    <string name="record_object_missing">%1$s, tidak terlihat</string>
+    <string name="record_hands_visible">Tangan terlihat: %1$s</string>
+    <string name="review_marker_missing">Objek tidak terlihat</string>
+    <string name="review_marker_recovered">Objek terlihat lagi</string>
+    <string name="review_blur">Blur</string>
+    <string name="review_unstable">Kamera tidak stabil</string>
+    <string name="review_too_dark">Terlalu gelap</string>
+    <string name="review_too_bright">Terlalu terang</string>
+    <string name="review_exposure">Eksposur</string>
+    <string name="review_object_coverage">Objek wajib terlihat</string>
 </resources>

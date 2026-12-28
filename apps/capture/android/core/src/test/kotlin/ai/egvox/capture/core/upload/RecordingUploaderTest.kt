@@ -18,6 +18,7 @@ import ai.egvox.capture.core.record.RecordingTerms
 import ai.egvox.capture.core.record.StagedResult
 import ai.egvox.capture.core.record.Upload
 import ai.egvox.capture.core.record.UploadKind
+import ai.egvox.capture.core.record.UploadProblem
 import ai.egvox.capture.core.signing.sha256Hex
 import java.io.File
 import java.nio.ByteBuffer
@@ -167,6 +168,19 @@ class RecordingUploaderTest {
     }
 
     @Test
+    fun `a recording that the server ended can be thrown away and is not sent again`() {
+        run()
+        log = log.to(RecordingState.UPLOADING).to(RecordingState.UPLOADED)
+        assertFalse(log.canDiscard)
+        for (state in listOf("REJECTED", "POLICY_BLOCKED", "PROCESSING_FAILED", "DISCARDED_BY_USER")) {
+            server.state = state
+            val problem = (runBlocking { uploader.check(log) } as RecordingUploader.Outcome.Refused).problem
+            assertEquals(UploadProblem.ENDED, problem.code)
+            assertTrue(log.to(RecordingState.UPLOAD_FAILED).let { it.copy(upload = it.upload!!.copy(problem = problem)) }.canDiscard)
+        }
+    }
+
+    @Test
     fun `a busy server is tried again later, not reported as a refusal`() {
         server.replies["recordings"] = 503 to refusal("HTTP_ERROR")
         assertThrows(ApiException.Rejected::class.java) { run() }
@@ -228,11 +242,12 @@ class RecordingUploaderTest {
         var events = 0
         var reported: Int? = null
         var verified = false
+        var state = "UPLOADED"
         var dropAfterChunks: Int? = null
 
         fun stored(kind: String) = files.values.lastOrNull { it.kind == kind }?.bytes
 
-        private fun recording() = """{"id":"rec","client_recording_id":"c","task_id":"task","state":"UPLOADED","sha256_verified":$verified,
+        private fun recording() = """{"id":"rec","client_recording_id":"c","task_id":"task","state":"$state","sha256_verified":$verified,
             "pending_uploads":[],"last_event_seq":${reported ?: events},"created_at":"2027-01-01T00:00:00.000Z"}"""
 
         @Synchronized

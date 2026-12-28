@@ -2,6 +2,9 @@ package ai.egvox.capture
 
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.performScrollToNode
+import ai.egvox.capture.core.model.DetectorReport
+import ai.egvox.capture.core.model.GuidanceTerms
+import ai.egvox.capture.core.model.Outage
 import ai.egvox.capture.core.upload.send
 import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.UploadProblem
@@ -202,12 +205,47 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
     }
 
     /** Starts from a stored recording, as after the app was closed: the recording screens do not need the task. */
-    private fun openRecording(savedMs: Long = 42_000) {
+    private fun openRecording(savedMs: Long = 42_000, guidance: GuidanceTerms? = null) {
         tasks.reserve()
         tasks.accepted = true
-        platform.interrupted("user-a", FakeTasks.ID, savedMs)
+        platform.interrupted("user-a", FakeTasks.ID, savedMs, guidance)
         signIn()
         waitFor(R.string.record_interrupted_title)
+    }
+
+    @Test
+    fun `object guidance while recording, its outage and its marks in the review`() {
+        openRecording(guidance = GuidanceFixture.terms)
+        tap(R.string.record_resume)
+        compose.waitUntil(10_000) { platform.camera.segment != null }
+        val listener = platform.camera.segment!!.listener
+        val from = platform.clock.elapsedUs()
+        listener.started(from)
+        platform.camera.segment!!.film(20_000)
+        listener.detected(GuidanceFixture.objects(from, "wrench", "panel"))
+        listener.detected(GuidanceFixture.hands(from, 2))
+        listener.detected(GuidanceFixture.objects(from + 1_000_000, "wrench"))
+        listener.detected(GuidanceFixture.objects(from + 1_600_000, "wrench"))
+        val names = GuidanceFixture.terms.labels
+        fun name(key: String) = names.getValue(key).let { if (qualifiers.startsWith("in")) it.id else it.en }
+        val missing = text(R.string.record_object_missing, name("panel"))
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(missing)).fetchSemanticsNodes().isNotEmpty() }
+        val visible = text(R.string.record_object_visible, name("wrench"))
+        for (shown in listOf(missing, visible, text(R.string.record_hands_visible, "2"))) {
+            compose.onNodeWithText(shown).assertIsDisplayed()
+        }
+        draw("44-guidance")
+        listener.detected(DetectorReport.Unavailable(from + 2_000_000, Outage.THERMAL))
+        waitFor(R.string.record_guidance_off)
+        compose.onNodeWithText(missing).assertDoesNotExist()
+        draw("45-guidance-off")
+        platform.clock.ms += 20_000
+        compose.onNodeWithContentDescription(text(R.string.record_hold_to_stop)).performClick()
+        waitFor(R.string.record_stop_title)
+        compose.onNodeWithText(text(R.string.record_stop_now)).performClick()
+        waitFor(R.string.review_title)
+        reach(R.string.review_marker_missing)
+        draw("46-review-marks")
     }
 
     @Test
@@ -332,6 +370,26 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
             compose.onNodeWithText(text(id)).assertDoesNotExist()
         }
         draw("42-damaged")
+    }
+
+    @Test
+    fun `a recording that the server ended without checking its files`() {
+        val server = FakeUploads(backend)
+        server.checks = false
+        platform.staged("user-a", FakeTasks.ID) { it.send("res") }
+        signIn()
+        waitFor(R.string.device_registered)
+        compose.waitUntil(20_000) { container.account.value?.recorder?.state?.value?.recordings?.singleOrNull()?.state == RecordingState.UPLOADED }
+        server.recordings.single().state = "POLICY_BLOCKED"
+        openTab(R.string.nav_production)
+        waitFor(R.string.upload_ended_body)
+        scrollTo(R.string.review_discard_action)
+        for (id in listOf(R.string.upload_state_verifying, R.string.upload_retry)) {
+            compose.onNodeWithText(text(id)).assertDoesNotExist()
+        }
+        draw("43-ended")
+        compose.onNodeWithText(text(R.string.review_discard_action)).performClick()
+        waitFor(R.string.review_discard_title)
     }
 
     @Test

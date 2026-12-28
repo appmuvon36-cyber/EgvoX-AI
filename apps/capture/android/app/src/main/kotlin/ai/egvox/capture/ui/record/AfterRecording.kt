@@ -16,6 +16,7 @@ import ai.egvox.capture.ui.components.ScreenWithActions
 import ai.egvox.capture.ui.components.SecondaryButton
 import ai.egvox.capture.ui.components.StatusBadge
 import ai.egvox.capture.ui.formatLength
+import ai.egvox.capture.ui.shown
 import ai.egvox.capture.ui.production.UploadCard
 import ai.egvox.capture.ui.tasks.SecondaryText
 import ai.egvox.capture.ui.theme.CaptureIcons
@@ -158,7 +159,8 @@ private fun Review(log: RecordingLog, recorder: Recorder, onBack: () -> Unit, on
         BackHeader(title, onBack)
         // Moments in the video, which has no gaps: an interruption lies where one part ends and the next begins.
         val marks = remember(log) { log.segments.dropLast(1).runningFold(0L) { sum, part -> sum + (part.durationMs ?: 0) }.drop(1) }
-        ClipPlayer(log.id, { recorder.open(log) }, result.width.toFloat() / result.height, result.durationMs, marks)
+        val moments = remember(log) { log.objectMoments() }
+        ClipPlayer(log.id, { recorder.open(log) }, result.width.toFloat() / result.height, result.durationMs, marks + moments.map { it.videoMs })
         CaptureCard {
             // Only files that were read back completely and hashed get this far.
             StatusBadge(stringResource(R.string.review_integrity_ok), CaptureTheme.colors.success, CaptureIcons.Check)
@@ -166,6 +168,13 @@ private fun Review(log: RecordingLog, recorder: Recorder, onBack: () -> Unit, on
             val reasons = remember(log) { log.interruptions() }
             LabelledRow(stringResource(R.string.review_interruptions)) { Text("${reasons.size}") }
             for (reason in reasons) SecondaryText(stringResource(reason.label()))
+            for (moment in moments) {
+                val name = log.terms.guidance?.labels?.get(moment.key)?.shown() ?: moment.key
+                LabelledRow(
+                    stringResource(if (moment.missing) R.string.review_marker_missing else R.string.review_marker_recovered),
+                    detail = { SecondaryText(name) },
+                ) { Text(formatLength(moment.videoMs)) }
+            }
         }
     }
     question?.let { confirmed -> DiscardQuestion(log, confirmed) { question = null } }

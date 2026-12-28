@@ -40,7 +40,7 @@ enum class RecordingState {
             UPLOAD_PAUSED -> setOf(UPLOAD_QUEUED)
             // Only while the server knows nothing of it; see RecordingLog.canDiscard.
             UPLOAD_FAILED -> setOf(UPLOAD_QUEUED, DISCARDED_BY_USER)
-            UPLOADED -> setOf(CHECKSUM_MISMATCH)
+            UPLOADED -> setOf(CHECKSUM_MISMATCH, UPLOAD_FAILED)
             CHECKSUM_MISMATCH -> setOf(UPLOAD_QUEUED)
             TASK_EXPIRED, DISCARDED_BY_USER -> emptySet()
         }

@@ -1,6 +1,7 @@
 package ai.egvox.capture.ui.record
 
 import ai.egvox.capture.R
+import ai.egvox.capture.core.model.Guidance
 import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.task.PhoneReadings
 import ai.egvox.capture.record.Recorder
@@ -82,21 +83,23 @@ fun RecordScreen(log: RecordingLog, state: Recorder.State, recorder: Recorder, m
     val started = stringResource(R.string.record_started_a11y)
     Box(Modifier.fillMaxSize().background(EgvoxTokens.Camera.BarSurface).semantics { paneTitle = started }) {
         Viewfinder(recorder, Modifier.fillMaxSize())
+        state.guidance?.let { ObjectBoxes(it, log.settings.aspect(log.terms.landscape), Modifier.fillMaxSize()) }
         Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             Column {
                 TopBar(log, state.runningMs)
                 state.alert?.let { AlertBanner(it) }
             }
-            BottomBar(state.phone, onStop = stop, onAsk = { asking = true })
+            BottomBar(state.phone, state.guidance, onStop = stop, onAsk = { asking = true })
         }
     }
     if (asking) StopQuestion(log, state.runningMs, onStop = stop, onDismiss = { asking = false })
 }
 
 @Composable
-private fun Bar(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Box(
+private fun Bar(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Column(
     modifier.fillMaxWidth().background(EgvoxTokens.Camera.BarSurface.copy(alpha = EgvoxTokens.Camera.BarOpacity))
         .padding(horizontal = EgvoxTokens.Space.Lg, vertical = EgvoxTokens.Space.Sm),
+    verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Sm),
 ) { content() }
 
 @Composable
@@ -178,7 +181,11 @@ private fun AlertBanner(alert: Recorder.Alert) {
 }
 
 @Composable
-private fun BottomBar(phone: PhoneReadings?, onStop: () -> Unit, onAsk: () -> Unit) = Bar {
+private fun BottomBar(phone: PhoneReadings?, guidance: Guidance.View?, onStop: () -> Unit, onAsk: () -> Unit) = Bar {
+    // Without a model, or while it gives no results, the app says so instead of showing what was true before.
+    val advice = guidance?.takeIf { it.outage == null }
+    val stacked = largeText()
+    if (advice != null && stacked) GuidanceChips(advice)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Xs)) {
             FlowRow(
@@ -197,7 +204,11 @@ private fun BottomBar(phone: PhoneReadings?, onStop: () -> Unit, onAsk: () -> Un
                     Reading(CaptureIcons.Storage, stringResource(R.string.preflight_storage), free)
                 }
             }
-            if (!largeText()) CameraText(stringResource(R.string.record_guidance_off), secondary = true)
+            if (advice != null) {
+                if (!stacked) GuidanceChips(advice)
+            } else if (guidance != null || !stacked) {
+                CameraText(stringResource(R.string.record_guidance_off), secondary = true)
+            }
         }
         StopButton(onStop, onAsk)
     }

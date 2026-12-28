@@ -12,6 +12,9 @@ import ai.egvox.capture.core.device.DeviceInput
 import ai.egvox.capture.core.device.DeviceRegistrar
 import ai.egvox.capture.core.device.DeviceSession
 import ai.egvox.capture.core.device.DeviceState
+import ai.egvox.capture.core.model.ModelDevice
+import ai.egvox.capture.core.model.ModelStore
+import ai.egvox.capture.core.model.Models
 import ai.egvox.capture.core.net.ApiClient
 import ai.egvox.capture.core.signing.SignedArtifactVerifier
 import ai.egvox.capture.core.task.CaptureHardware
@@ -23,6 +26,7 @@ import ai.egvox.capture.core.upload.TusClient
 import ai.egvox.capture.data.AccountRepository
 import ai.egvox.capture.data.CaptureDatabase
 import ai.egvox.capture.data.TaskRepository
+import ai.egvox.capture.detect.Detection
 import ai.egvox.capture.record.Recorder
 import ai.egvox.capture.ui.shell.HomeModel
 import ai.egvox.capture.ui.tasks.TaskModel
@@ -57,6 +61,7 @@ class AccountScope(
     private val database: CaptureDatabase,
     val recorder: Recorder,
     val uploads: Uploads,
+    val detection: Detection,
     /** The person has just signed in, as opposed to the app being opened again. */
     val justSignedIn: Boolean,
 ) {
@@ -65,7 +70,7 @@ class AccountScope(
     private val openTasks = ConcurrentHashMap<String, TaskModel>()
 
     fun task(id: String): TaskModel = openTasks.getOrPut(id) {
-        TaskModel(id, tasks, platform.hardware, device, work, onReservationChanged = taskList::refresh)
+        TaskModel(id, tasks, platform.hardware, device, work, taskList::refresh, detection::prepare)
     }
 
     internal suspend fun close() {
@@ -96,14 +101,18 @@ interface Platform {
     fun scheduleUploads(overMobile: Boolean)
     fun cancelUploads()
 
+    /** Where model files are kept, apart from any account. */
+    val modelStore: ModelStore
+    val modelDevice: ModelDevice
+
     /** Whether this phone has shown the mounting tutorial; not personal, so it survives a sign-out. */
     var mountingTutorialSeen: Boolean
 }
 
 /** Wires the app together and ties local data to the account lifecycle. */
 class AppContainer(
-    config: CaptureConfig,
-    http: OkHttpClient,
+    private val config: CaptureConfig,
+    private val http: OkHttpClient,
     val platform: Platform,
     signingKeys: Map<String, ByteArray>,
     private val scope: CoroutineScope,
@@ -178,10 +187,13 @@ class AppContainer(
             recorder, recordingApi, storage, platform, work, io,
             currentReservation = { taskId -> taskApi.detail(taskId).reservation?.takeIf { it.holdsSlot(Instant.now()) }?.id },
         )
+        val models = withContext(io) { Models(api, deviceSession, http, config.supabaseUrl, platform.modelStore, platform.modelDevice, io) }
+        val detection = Detection(models, recorder, platform, work)
         mutableAccount.value = AccountScope(
             userId, accounts, TaskRepository(taskApi, database.cachedDocuments(), bundles),
-            platform, devices.state, work, database, recorder, uploads, signedOutBefore,
+            platform, devices.state, work, database, recorder, uploads, detection, signedOutBefore,
         )
+        detection.sync()
     }
 
     private suspend fun closeAccount(next: String?) {

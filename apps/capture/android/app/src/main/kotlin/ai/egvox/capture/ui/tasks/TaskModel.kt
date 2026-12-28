@@ -28,6 +28,7 @@ class TaskModel(
     private val device: StateFlow<DeviceState>,
     private val scope: CoroutineScope,
     private val onReservationChanged: () -> Unit,
+    private val onInstructions: (TaskBundle, Task) -> Unit,
 ) {
     enum class Action { RESERVE, RELEASE, CONSENT }
 
@@ -155,12 +156,14 @@ class TaskModel(
     }
 
     fun loadInstructions() {
-        val reservation = state.value.saved?.value?.reservation ?: return
+        val task = state.value.saved?.value ?: return
+        val reservation = task.reservation ?: return
         val deviceId = state.value.deviceId ?: return
         progress.update { it.copy(instructions = Instructions.Loading, phoneCheckSeen = false) }
         scope.launch {
             val instructions = try {
                 val bundle = tasks.bundle(reservation, deviceId)
+                onInstructions(bundle, task)
                 Instructions.Ready(bundle, PhoneCheck.run(bundle.profile, hardware))
             } catch (_: BundleRefusedException) {
                 Instructions.Refused

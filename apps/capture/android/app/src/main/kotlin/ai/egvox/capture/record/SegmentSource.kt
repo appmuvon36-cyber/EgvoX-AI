@@ -1,5 +1,6 @@
 package ai.egvox.capture.record
 
+import ai.egvox.capture.core.model.DetectorReport
 import ai.egvox.capture.core.record.CaptureSettings
 import ai.egvox.capture.core.record.Interruption
 import androidx.camera.core.SurfaceRequest
@@ -17,6 +18,9 @@ interface SegmentListener {
 
     /** Length of the video that the encoder has delivered so far. */
     fun progress(durationMs: Long)
+
+    /** Advice about the picture. A source without a detector never calls it. */
+    fun detected(report: DetectorReport) = Unit
 
     /** Nothing more can be written. [Running.stop] must still be called. A null [reason] is a fault of the encoder. */
     fun failed(reason: Interruption?)

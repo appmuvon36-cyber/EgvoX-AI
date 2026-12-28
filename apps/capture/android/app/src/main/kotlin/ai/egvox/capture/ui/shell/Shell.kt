@@ -129,6 +129,7 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
                     container.platform,
                     account.recorder,
                     account.uploads,
+                    account.detection,
                     onBack = navigation::popBackStack,
                     onSent = { navigation.openTab(Tab.PRODUCTION) },
                     onChooseTask = { navigation.openTab(Tab.TASKS) },

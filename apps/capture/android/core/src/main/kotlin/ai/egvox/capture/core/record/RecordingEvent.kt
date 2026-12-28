@@ -1,5 +1,8 @@
 package ai.egvox.capture.core.record
 
+import ai.egvox.capture.core.model.Accelerator
+import ai.egvox.capture.core.model.HandRequirement
+import ai.egvox.capture.core.model.Outage
 import ai.egvox.capture.core.task.ThermalState
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -38,7 +41,7 @@ data class RecordingEventBatch(
     @EncodeDefault val source: String = "device_advisory",
 )
 
-/** What the C4 engine can report. Guidance and model events belong to C6 and C7. */
+/** What the phone reports. Prompt events belong to C7. */
 sealed class EventContent(val type: String, content: JsonObjectBuilder.() -> Unit = {}) {
     val data: JsonObject = buildJsonObject(content)
 
@@ -49,4 +52,32 @@ sealed class EventContent(val type: String, content: JsonObjectBuilder.() -> Uni
     data class Thermal(val state: ThermalState) :
         EventContent("thermal_state_changed", { put("state", state.name.lowercase()) })
     data class StorageLow(val freeBytes: Long) : EventContent("storage_low", { put("free_bytes", freeBytes) })
+    data class ModelActivated(val modelVersionId: String, val bundleVersionId: String, val accelerator: Accelerator) :
+        EventContent("model_activated", {
+            put("model_version_id", modelVersionId)
+            put("bundle_version_id", bundleVersionId)
+            put("accelerator", accelerator.name.lowercase())
+        })
+    data class ObjectMissing(val key: String, val modelVersionId: String, val seenBefore: Boolean) :
+        EventContent("object_missing", { put("object_key", key); missing(modelVersionId, seenBefore) })
+    data class ObjectRecovered(val key: String, val modelVersionId: String, val missingMs: Long) :
+        EventContent("object_recovered", { put("object_key", key); recovered(modelVersionId, missingMs) })
+    data class HandsMissing(val requirement: HandRequirement, val modelVersionId: String, val seenBefore: Boolean) :
+        EventContent("hands_missing", { put("requirement", requirement.name.lowercase()); missing(modelVersionId, seenBefore) })
+    data class HandsRecovered(val requirement: HandRequirement, val modelVersionId: String, val missingMs: Long) :
+        EventContent("hands_recovered", { put("requirement", requirement.name.lowercase()); recovered(modelVersionId, missingMs) })
+    data class GuidanceDegraded(val cause: Outage) : EventContent("guidance_degraded", { put("cause", cause.wire) })
+    data class GuidanceRestored(val degradedMs: Long) : EventContent("guidance_restored", { put("degraded_ms", degradedMs) })
+
+    private companion object {
+        fun JsonObjectBuilder.missing(modelVersionId: String, seenBefore: Boolean) {
+            put("model_version_id", modelVersionId)
+            put("cause", if (seenBefore) "lost" else "never_seen")
+        }
+
+        fun JsonObjectBuilder.recovered(modelVersionId: String, missingMs: Long) {
+            put("model_version_id", modelVersionId)
+            put("missing_ms", missingMs)
+        }
+    }
 }

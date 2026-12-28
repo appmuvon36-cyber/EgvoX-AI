@@ -4,6 +4,11 @@ import ai.egvox.capture.core.auth.SealedSessionStore
 import ai.egvox.capture.core.config.CaptureConfig
 import ai.egvox.capture.core.crypto.AesGcmSealer
 import ai.egvox.capture.core.crypto.SealedFile
+import ai.egvox.capture.core.model.Accelerator
+import ai.egvox.capture.core.model.BoxesScoresV1
+import ai.egvox.capture.core.model.DetectionModel
+import ai.egvox.capture.core.model.ModelDevice
+import ai.egvox.capture.core.model.ModelStore
 import ai.egvox.capture.core.record.RecordingStore
 import ai.egvox.capture.data.DatabaseProvider
 import ai.egvox.capture.device.DeviceDescription
@@ -18,6 +23,7 @@ import ai.egvox.capture.security.KeystoreKey
 import ai.egvox.capture.upload.UploadWorker
 import android.app.Application
 import android.content.Context
+import android.os.Build
 import androidx.core.content.edit
 import java.io.File
 import java.time.Duration
@@ -87,6 +93,13 @@ private class AndroidPlatform(private val context: Context) : Platform {
     override var uploadOverMobile: Boolean
         get() = preferences.getBoolean(UPLOAD_OVER_MOBILE, false)
         set(value) = preferences.edit { putBoolean(UPLOAD_OVER_MOBILE, value) }
+
+    override val modelStore by lazy { ModelStore(File(context.noBackupFilesDir, "models")) }
+
+    /** No runtime is part of the app until one has been evaluated (OD-C1). Until then no model can be used or fetched. */
+    override val modelDevice = ModelDevice(
+        DetectionModel.Platform.ANDROID, Build.VERSION.SDK_INT, runtimes = emptyMap(), setOf(BoxesScoresV1.NAME), setOf(Accelerator.CPU),
+    )
 
     override fun scheduleUploads(overMobile: Boolean) = UploadWorker.schedule(context, overMobile)
     override fun cancelUploads() = UploadWorker.cancel(context)

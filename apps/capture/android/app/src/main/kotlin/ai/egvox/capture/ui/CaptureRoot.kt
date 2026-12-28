@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 
@@ -43,7 +44,15 @@ fun CaptureRoot(container: AppContainer?) {
             AuthState.MfaRequired -> Surface(Modifier.fillMaxSize()) { MfaScreen(signIn) }
             is AuthState.SignedIn -> {
                 val scope = account?.takeIf { it.userId == state.userId }
-                if (scope == null) Splash() else Shell(container, scope, state.email)
+                if (scope == null) {
+                    Splash()
+                } else {
+                    LifecycleStartEffect(scope) {
+                        scope.detection.sync()
+                        onStopOrDispose {}
+                    }
+                    Shell(container, scope, state.email)
+                }
             }
         }
     }

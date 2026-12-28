@@ -8,6 +8,7 @@ import ai.egvox.capture.core.task.CaptureProfile
 import ai.egvox.capture.core.task.PhoneCheck
 import ai.egvox.capture.core.task.Task
 import ai.egvox.capture.core.task.TaskBundle
+import ai.egvox.capture.detect.Detection
 import ai.egvox.capture.record.Recorder
 import ai.egvox.capture.ui.components.BackHeader
 import ai.egvox.capture.ui.components.CaptureCard
@@ -55,6 +56,7 @@ fun PrepareScreen(
     platform: Platform,
     recorder: Recorder,
     uploads: Uploads,
+    detection: Detection,
     onBack: () -> Unit,
     onSent: () -> Unit,
     onChooseTask: () -> Unit,
@@ -103,7 +105,7 @@ fun PrepareScreen(
         else -> when (val instructions = state.instructions) {
             is TaskModel.Instructions.Ready ->
                 if (instructions.check.passed && state.phoneCheckSeen) {
-                    ReadySteps(instructions.bundle, platform, recorder, onBack, modifier)
+                    ReadySteps(instructions.bundle, platform, recorder, detection, onBack, modifier)
                 } else {
                     PhoneCheckStep(task, state, instructions.check, model, onBack, onChooseTask, modifier)
                 }
@@ -187,7 +189,14 @@ private fun CheckResult(@StringRes label: Int, passed: Boolean) = LabelledRow(st
 
 /** Camera access, then the mounting tutorial on first use, then the live checklist. */
 @Composable
-private fun ReadySteps(bundle: TaskBundle, platform: Platform, recorder: Recorder, onBack: () -> Unit, modifier: Modifier) {
+private fun ReadySteps(
+    bundle: TaskBundle,
+    platform: Platform,
+    recorder: Recorder,
+    detection: Detection,
+    onBack: () -> Unit,
+    modifier: Modifier,
+) {
     val profile = bundle.profile
     val phone by produceState(platform.readPhone()) {
         while (true) {
@@ -208,7 +217,7 @@ private fun ReadySteps(bundle: TaskBundle, platform: Platform, recorder: Recorde
             onBack = onBack,
             modifier = modifier,
         )
-        else -> CameraSteps(bundle, phone, platform.hardware, recorder, onBack, modifier)
+        else -> CameraSteps(bundle, phone, platform.hardware, recorder, detection, onBack, modifier)
     }
 }
 
