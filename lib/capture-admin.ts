@@ -201,8 +201,34 @@ export function modelIssueText(issues: unknown, t: Tr): string {
     const path = String(i?.path ?? ''); const rule = String(i?.rule ?? ''); const known = MODEL_RULES[rule]; if (!known) return `${path}: ${rule}`;
     const at = path.match(/^\/models\/(\d+)(?:\/files\/(\d+))?/);
     const place = at ? `Model ${Number(at[1]) + 1}${at[2] ? `, file ${Number(at[2]) + 1}` : ''}` : t('Bundle', 'Bundel');
-    return `${place}: ${t(...known)}`;
+    return path === '/' ? t(...known) : `${place}: ${t(...known)}`;
   }).join('; ');
+}
+
+// ------------------------------------------------------------------------------------------ prompt catalogs (prompt-catalog.schema.json)
+export type Prompt = { key: string; trigger: string; priority: string; cooldown_key: string; channels: { voice: boolean; visual: true; haptic: boolean }; text: Localized };
+export type PromptCatalog = { schema_version: '1.0'; artifact_type: 'prompt_catalog'; catalog_version_id: string; version: number; prompts: Prompt[] };
+export type AdminPromptCatalog = { id: string; status: 'draft' | 'published'; sha256: string | null; key_id: string | null; catalog: PromptCatalog; published_at: string | null };
+export const PROMPT_TRIGGERS: Record<string, [string, string]> = { object_missing: ['Object missing', 'Objek hilang'], hands_not_visible: ['Hands not visible', 'Tangan tidak terlihat'], framing_off: ['Camera aimed wrong', 'Arah kamera salah'],
+  too_dark: ['Too dark', 'Terlalu gelap'], too_bright: ['Too bright', 'Terlalu terang'], camera_unstable: ['Camera unstable', 'Kamera goyang'], storage_low: ['Storage low', 'Penyimpanan hampir penuh'],
+  thermal_warning: ['Phone too hot', 'Ponsel terlalu panas'], recording_stopped: ['Recording stopped', 'Rekaman berhenti'] };
+export const PROMPT_PRIORITIES: Record<string, [string, string]> = { critical: ['Critical', 'Kritis'], high: ['High', 'Tinggi'], medium: ['Medium', 'Sedang'], low: ['Low', 'Rendah'] };
+export const emptyPrompt = (): Prompt => ({ key: '', trigger: '', priority: '', cooldown_key: '', channels: { voice: false, visual: true, haptic: false }, text: { en: '', id: '' } });
+/** Choosing the trigger fills the two keys that are still empty; staff can change them. */
+export const withTrigger = (p: Prompt, trigger: string): Prompt => ({ ...p, trigger, key: p.key || trigger, cooldown_key: p.cooldown_key || trigger });
+const PROMPT_KEY = /^[a-z][a-z0-9_]{1,59}$/;
+const PROMPT_TEXT = /^[^\s{}<>]+(?: [^\s{}<>]+){0,5}$/;
+const tidy = (text: string) => text.trim().replace(/\s+/g, ' ');
+export const buildCatalog = (prompts: Prompt[], version: string, id: string): PromptCatalog => ({ schema_version: '1.0', artifact_type: 'prompt_catalog', catalog_version_id: id, version: Number(version),
+  prompts: prompts.map((p) => ({ ...p, key: p.key.trim(), cooldown_key: p.cooldown_key.trim(), text: { en: tidy(p.text.en), id: tidy(p.text.id) } })) });
+/** Checks before sending, in the order of the form. */
+export function catalogProblems(catalog: PromptCatalog, t: Tr): string[] {
+  const problems: string[] = [];
+  catalog.prompts.forEach((p, n) => { const at = (en: string, id: string) => problems.push(t(`Text ${n + 1}: ${en}`, `Teks ${n + 1}: ${id}`));
+    if (!PROMPT_KEY.test(p.key) || !PROMPT_KEY.test(p.cooldown_key)) at('keys use 2 to 60 lowercase letters, digits and underscores, starting with a letter.', 'kunci memakai 2 sampai 60 huruf kecil, angka, dan garis bawah, diawali huruf.');
+    if ([p.text.en, p.text.id].some((x) => x.length > 80 || !PROMPT_TEXT.test(x))) at('write 1 to 6 words in each language, at most 80 characters, without { } < >.', 'tulis 1 sampai 6 kata per bahasa, paling banyak 80 karakter, tanpa { } < >.'); });
+  if (new Set(catalog.prompts.map((p) => p.key)).size !== catalog.prompts.length) problems.push(t('Each text needs its own key.', 'Tiap teks perlu kunci sendiri.'));
+  return problems;
 }
 
 // ------------------------------------------------------------------------------------------------------------ refusals
@@ -247,6 +273,8 @@ export function captureErrorText(error: unknown, t: Tr, fallback: string): strin
     case 'job_not_requeueable': return t('This job is no longer failed. Refresh the list.', 'Pekerjaan ini tidak lagi berstatus gagal. Muat ulang daftar.');
     case 'model_bundle_invalid': { const found = modelIssueText(details.issues, t); return found ? t(`Fix these points: ${found}.`, `Perbaiki hal ini: ${found}.`) : message; }
     case 'model_bundle_immutable': return t('A published bundle cannot be changed. Create a new version.', 'Bundel yang sudah terbit tidak dapat diubah. Buat versi baru.');
+    case 'prompt_catalog_immutable': return t('Published texts cannot be changed. Create a new version.', 'Teks yang sudah terbit tidak dapat diubah. Buat versi baru.');
+    case 'prompt_catalog_invalid': { const found = modelIssueText(details.issues, t); return found ? t(`Fix these points: ${found}.`, `Perbaiki hal ini: ${found}.`) : message; }
     case 'model_file_conflict': return t('This file is already registered with another format.', 'File ini sudah terdaftar dengan format lain.');
     case 'upload_incomplete': return t('The file has not fully arrived, or it is being checked. Try again in a moment, or upload it again.', 'File belum terkirim utuh atau sedang diperiksa. Coba lagi sebentar lagi, atau unggah ulang.');
     case 'checksum_mismatch': return t('The uploaded file was damaged and has been removed. Upload it again.', 'File yang terkirim rusak dan sudah dihapus. Unggah lagi.');
