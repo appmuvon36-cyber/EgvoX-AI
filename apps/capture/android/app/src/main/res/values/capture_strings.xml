@@ -384,6 +384,7 @@
     <string name="production_result_policy">Stopped by a rights or privacy rule</string>
     <string name="production_result_failed">Processing did not finish</string>
     <string name="production_reason_title">What to fix</string>
+    <string name="production_reason_heading">Reason</string>
     <string name="production_revisions_left">Revisions left: %1$s</string>
     <string name="production_dispute">Dispute this result</string>
     <string name="production_step_done">Done, %1$s</string>
@@ -412,8 +413,8 @@
     <string name="production_record_again_until">Record again before %1$s, %2$s. The same reservation is used.</string>
     <string name="production_other_slot_first">Another recording of the same Work Order is not finished. Finish it first, then record this one again.</string>
     <string name="production_submit_blocked">This recording cannot be sent to QA yet. Check its Work Order on the EgvoX website.</string>
-    <string name="production_no_replacement">A replacement recording is not possible for this reservation.</string>
-    <string name="production_rejected_final">This recording cannot be replaced. You can dispute the result.</string>
+    <string name="production_no_replacement">This recording can no longer be replaced.</string>
+    <string name="production_rejected_final">This recording cannot be replaced.</string>
     <string name="production_dispute_claim">Why should this result change?</string>
     <string name="production_dispute_note">Write at least %1$s characters. The organization and EgvoX can read it.</string>
     <string name="production_dispute_send">Send dispute</string>

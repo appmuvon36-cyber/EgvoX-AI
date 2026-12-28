@@ -384,6 +384,7 @@
     <string name="production_result_policy">Dihentikan oleh aturan hak atau privasi</string>
     <string name="production_result_failed">Pemrosesan belum selesai</string>
     <string name="production_reason_title">Yang perlu diperbaiki</string>
+    <string name="production_reason_heading">Alasan</string>
     <string name="production_revisions_left">Sisa revisi: %1$s</string>
     <string name="production_dispute">Ajukan sengketa</string>
     <string name="production_step_done">Selesai, %1$s</string>
@@ -412,8 +413,8 @@
     <string name="production_record_again_until">Rekam ulang sebelum %1$s, %2$s. Reservasi yang sama dipakai.</string>
     <string name="production_other_slot_first">Rekaman lain dari Work Order yang sama belum selesai. Selesaikan dulu, lalu rekam ulang yang ini.</string>
     <string name="production_submit_blocked">Rekaman ini belum dapat dikirim ke QA. Periksa Work Order-nya di situs web EgvoX.</string>
-    <string name="production_no_replacement">Rekaman pengganti tidak dapat dikirim untuk reservasi ini.</string>
-    <string name="production_rejected_final">Rekaman ini tidak dapat diganti. Anda dapat mengajukan sengketa atas hasilnya.</string>
+    <string name="production_no_replacement">Rekaman ini tidak dapat diganti lagi.</string>
+    <string name="production_rejected_final">Rekaman ini tidak dapat diganti.</string>
     <string name="production_dispute_claim">Mengapa hasil ini perlu diubah?</string>
     <string name="production_dispute_note">Tulis paling sedikit %1$s karakter. Organisasi pemberi kerja dan EgvoX dapat membacanya.</string>
     <string name="production_dispute_send">Kirim sengketa</string>

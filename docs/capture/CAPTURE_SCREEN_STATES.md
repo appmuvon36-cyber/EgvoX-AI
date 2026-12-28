@@ -273,6 +273,12 @@ Data: `GET /capture/recordings/{id}`. Rekaman tidak masuk QA dengan sendirinya: 
 menjadi langkah sendiri, karena setiap keputusan QA dibuat manusia. Waktu hanya ditulis bila server memberikannya
 (`submitted_at`, `decided_at`); selain itu `production_step_finished`.
 
+Bila rekaman berakhir tanpa keputusan QA (`POLICY_BLOCKED`, `DISCARDED_BY_USER`), hanya langkah yang selesai dan `production_step_result`
+yang tampil. Langkah yang dilewati tidak ditulis "Belum dimulai", karena tidak akan berjalan.
+
+"Kirim ke QA" dan "Ajukan sengketa" boleh berupa layar tersendiri; pada teks 200% atau saat papan ketik terbuka, lembar terlalu sempit.
+Tombol `settings_help` tampil di kartu alasan bila ada `production_reason_unknown`, atau `POLICY_BLOCKED` tanpa keputusan.
+
 | Keadaan | Tampilan | Aksi |
 |---|---|---|
 | Belum dapat dikirim (`SERVER_REGISTERED` atau `SERVER_PROCESSING`, `can_submit` = false) | `production_checking_note` | Tidak ada |
@@ -283,12 +289,13 @@ menjadi langkah sendiri, karena setiap keputusan QA dibuat manusia. Waktu hanya 
 | `decision` = `rework` | `production_result_revision`, alasan, sisa revisi | Lihat "Rekam ulang" di bawah; sengketa |
 | `decision` = `rejected` | `production_result_rejected`, alasan, `production_rejected_final` | Sengketa |
 
-**Kirim ke QA.** Lembar konfirmasi memuat semua rekaman Capture dari Work Order yang sama yang ada di `eligible_files`, semuanya
+**Kirim ke QA.** Konfirmasi memuat semua rekaman Capture dari Work Order yang sama yang ada di `eligible_files`, semuanya
 tercentang (`production_submit_select`). File Marketplace di daftar itu tidak ditampilkan. Milestone berasal dari
 `GET /work-orders/{id}/qa`: bila hanya satu yang `pending`, pakai langsung; bila lebih, kontributor memilih tanpa pilihan bawaan.
 `production_submit_note` tampil di atas tombol. Kirim dengan `Idempotency-Key` yang sama saat mencoba lagi.
 
-**Alasan.** Judul `production_reason_title`, lalu label dari `GET /qa/reason-codes?include_inactive=true`. Parameter itu wajib,
+**Alasan.** Judul `production_reason_title` hanya untuk keputusan `rework`; selain itu `production_reason_heading`, karena tidak ada yang
+dapat diperbaiki. Sesudahnya label dari `GET /qa/reason-codes?include_inactive=true`. Parameter itu wajib,
 karena kode yang dipasang server (misalnya `sidecar_invalid`) berstatus tidak aktif. `dispute_decision` memakai
 `production_reason_dispute`; kode lain yang tidak ada di daftar memakai `production_reason_unknown`, bukan kode mentah. Catatan
 peninjau ditampilkan apa adanya sebagai teks biasa, tanpa tautan aktif. Bukti memakai `production_evidence_at` atau, bila `at_ms`
@@ -297,7 +304,7 @@ peninjau ditampilkan apa adanya sebagai teks biasa, tanpa tautan aktif. Bukti me
 **Rekam ulang.** `review_retake` hanya tampil bila `record_again_until` terisi, bersama `production_record_again_until`. Yang direkam
 ulang adalah seluruh video, bukan satu segmen, melalui layar persiapan dengan reservasi yang sama. Bila `null` pada
 `REVISION_REQUIRED`, tampilkan `production_no_replacement`. `production_revisions_left` = `revision_limit` - `revisions_used`, dan
-tidak ditampilkan bila `revision_limit` `null`. Aplikasi tidak menghitung kelayakan sendiri.
+tidak ditampilkan bila `revision_limit` atau `record_again_until` `null`. Aplikasi tidak menghitung kelayakan sendiri.
 
 **Sengketa** memakai `POST /qa/disputes` dengan `review_id` = `qa.review.id`, `item_ids` = [`qa.review.item_id`], kategori `rejection`
 atau `rework_request`, dan alasan 20 sampai 4000 karakter. Satu batch hanya boleh punya satu sengketa terbuka. Terbuka berarti
