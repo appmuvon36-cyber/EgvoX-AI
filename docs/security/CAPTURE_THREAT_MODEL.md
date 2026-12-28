@@ -69,24 +69,24 @@ F0 was fixed by the owner on 2026-12-27. The owner also reports resetting the ol
 
 ### 3.1 Status after review, 2026-12-28
 
-The table above describes the code as first inspected. This one gives the state on `main` at `26b12c6`. None of these fixes to the media worker is deployed yet.
+The table above describes the code as first inspected. This one gives the state in production since 2026-12-28 17:01 UTC: egvox-api on `9fedb7c` and migrations up to `20261228000900`.
 
 | ID | Status | What remains |
 |---|---|---|
 | F0 | Fixed | The API also refuses to start with a login that can bypass RLS (`5376da2`) |
 | F1 | **Open** | Scanning approach for large recordings is an owner decision |
-| F2 | Fixed in code | The tool gets an empty environment and limits. It runs as the same user as the API, so the API process is also non-dumpable (`26b12c6`): a test shows that reading its secrets from `/proc` works without this and fails with it. Full separation stays in C8 |
-| F3 | Fixed in code | The retry resumes from `technical_validation` (`8edd051`) |
-| F4 | Fixed in code | Bounded attempts, lease check on every result, claim by known type (`8edd051`) |
-| F5 | **Open** | Duplicate content hash check |
-| F6 | **Partly fixed** | Common location tags are reported. A GPS value in an XMP block, coordinates in a comment tag and Apple timed-metadata tracks (`mebx`) were not. For Capture files, allow only the expected tracks and tags and reject the rest, instead of searching for known location names |
-| F7 | Fixed in code | A second purge runs 26 hours after the session ends |
-| F8 | Fixed in code | Infected files are refused for everyone. Until the scan passes, only the uploader can download a file (`26b12c6`) |
+| F2 | Fixed | The tool gets an empty environment and limits. It runs as the same user as the API, so the API process is also non-dumpable (`26b12c6`): a test shows that reading its secrets from `/proc` works without this and fails with it. Capture analysis is a separate process without storage credentials, and its Railway service needs owner approval |
+| F3 | Fixed | The retry resumes from `technical_validation` (`8edd051`) |
+| F4 | Fixed | Bounded attempts, lease check on every result, claim by known type (`8edd051`) |
+| F5 | Fixed for Capture | The database refuses a second acceptance of a file with the same SHA-256 when either one comes from Capture, and more than one accepted recording per slot, also through a dispute (`20261228000800`). Two limits: a re-encoded or trimmed copy has another hash and needs reviewer or similarity evidence, and two Marketplace files are not compared |
+| F6 | Fixed for Capture | Capture files may hold only listed tracks, tags and top-level boxes; XMP, `uuid` and telemetry data are refused (`media_rules.py`). For Marketplace files, location is only reported |
+| F7 | Fixed | A second purge runs 26 hours after the session ends |
+| F8 | Fixed | Infected files are refused for everyone. Until the scan passes, only the uploader can download a file (`26b12c6`) |
 | F9 | Open | C8, C11 |
 | F10 | Fixed | CI runs every file in `supabase/tests` |
 | F11, F12 | Not reviewed again | |
 
-Checked by reading the code and running the media tests locally. Tests that need a database were skipped, and CI had not finished for `26b12c6`.
+Checked by reading the code and migrations, and read-only in production: the triggers for F5 are enabled, and the new QA tables have RLS and no write grants. No real upload or acceptance has exercised these fixes. The security review did not rerun the full test suites.
 
 Two corrections to `CAPTURE_ENGINEERING_SPEC.md`:
 
