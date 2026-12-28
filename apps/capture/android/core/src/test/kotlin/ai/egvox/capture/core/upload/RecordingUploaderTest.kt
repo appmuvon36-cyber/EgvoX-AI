@@ -181,6 +181,21 @@ class RecordingUploaderTest {
     }
 
     @Test
+    fun `only a refusal that may pass can be tried again`() {
+        fun failed(code: String?, recordingId: String? = null) = log.to(RecordingState.UPLOAD_FAILED).let {
+            it.copy(upload = it.upload!!.copy(recordingId = recordingId, problem = UploadProblem(code)))
+        }
+        for (code in listOf("reservation_expired", "task_expired", UploadProblem.ENDED, UploadProblem.FILE_DAMAGED)) {
+            assertFalse(code, failed(code).canRetry)
+        }
+        assertTrue(failed("task_not_eligible").canRetry)
+        assertTrue(failed(null, "rec").canRetry)
+        assertTrue(failed(UploadProblem.FILE_DAMAGED).canDiscard)
+        assertTrue(failed(UploadProblem.FILE_DAMAGED, "rec").canGiveUp)
+        assertTrue(failed(UploadProblem.REGISTERED).canGiveUp)
+    }
+
+    @Test
     fun `a busy server is tried again later, not reported as a refusal`() {
         server.replies["recordings"] = 503 to refusal("HTTP_ERROR")
         assertThrows(ApiException.Rejected::class.java) { run() }
@@ -214,7 +229,7 @@ class RecordingUploaderTest {
     fun `an altered file on the phone is never sent as if it were whole`() {
         val video = file(UploadKind.VIDEO)
         video.writeBytes(video.readBytes().also { it[100] = (it[100] + 1).toByte() })
-        assertEquals(RecordingUploader.FILE_DAMAGED, (run() as RecordingUploader.Outcome.Refused).problem.code)
+        assertEquals(UploadProblem.FILE_DAMAGED, (run() as RecordingUploader.Outcome.Refused).problem.code)
     }
 
     @Test

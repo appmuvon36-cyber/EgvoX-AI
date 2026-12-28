@@ -8,7 +8,6 @@ import ai.egvox.capture.core.model.Outage
 import ai.egvox.capture.core.upload.send
 import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.UploadProblem
-import ai.egvox.capture.core.upload.RecordingUploader
 import ai.egvox.capture.core.task.BundleFixture
 import ai.egvox.capture.core.task.PhoneReadings
 import ai.egvox.capture.core.task.ThermalState
@@ -236,7 +235,7 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         val missing = text(R.string.record_object_missing, name("panel"))
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(missing)).fetchSemanticsNodes().isNotEmpty() }
         // The gauge was never seen, and is missing after the same time; two or four objects fit, the rest is counted.
-        val more = text(R.string.record_objects_more, if (fontScale > 1) "4" else "2")
+        val more = text(R.string.record_objects_more, if (fontScale > 1 || "land" in qualifiers) "4" else "2")
         for (shown in listOf(missing, text(R.string.record_hands_near_edge), text(R.string.advisory_label), more)) {
             compose.onNodeWithText(shown).assertIsDisplayed()
         }
@@ -366,7 +365,7 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         platform.staged("user-a", FakeTasks.ID) {
             val sent = it.send("res").to(RecordingState.UPLOAD_FAILED)
             sent.copy(upload = sent.upload!!.copy(
-                recordingId = "00000000-0000-4000-9000-000000000001", problem = UploadProblem(RecordingUploader.FILE_DAMAGED)))
+                recordingId = "00000000-0000-4000-9000-000000000001", problem = UploadProblem(UploadProblem.FILE_DAMAGED)))
         }
         signIn()
         waitFor(R.string.device_registered)

@@ -169,7 +169,7 @@ class PhoneFinalizer(private val store: RecordingStore) : RecordingFinalizer {
                 val measured = store.segmentMeasurements(log.id, segment.index)
                 val part = times.copyOfRange(from, until)
                 if (measured.exists() && part.isNotEmpty()) {
-                    StagedFile.Reader(measured, key, SegmentRecorder.MEASUREMENT_CHUNK).use {
+                    StagedFile.Reader(measured, key).use {
                         assembler.segment(segment.startOffsetMs * 1_000, part, SidecarLine.wholeLines(StagedInput(it)))
                     }
                 } else {

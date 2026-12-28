@@ -7,6 +7,7 @@ import ai.egvox.capture.ui.components.largeText
 import ai.egvox.capture.ui.shown
 import ai.egvox.capture.ui.theme.CaptureIcons
 import ai.egvox.capture.ui.theme.EgvoxTokens
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,7 +76,8 @@ fun GuidanceChips(view: Guidance.View) = Column(verticalArrangement = Arrangemen
         style = MaterialTheme.typography.labelMedium, color = EgvoxTokens.Camera.BarTextSecondary,
     )
     val objects = view.objects.sortedBy { it.urgency() }
-    val shown = objects.take(if (largeText()) 2 else 4).groupBy { it.urgency() }
+    val little = largeText() || LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val shown = objects.take(if (little) 2 else 4).groupBy { it.urgency() }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Sm),
         verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Xs),

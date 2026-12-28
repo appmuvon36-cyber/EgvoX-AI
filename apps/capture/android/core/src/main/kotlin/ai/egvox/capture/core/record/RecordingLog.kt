@@ -109,6 +109,18 @@ data class RecordingLog(
                 else -> upload?.recordingId == null
             }
 
+    /** Whether sending it again could help. The person decides that, for example after freeing a slot. */
+    val canRetry: Boolean
+        get() = when (state) {
+            RecordingState.CHECKSUM_MISMATCH -> true
+            RecordingState.UPLOAD_FAILED -> when (upload?.problem?.code) {
+                UploadProblem.ENDED, UploadProblem.FILE_DAMAGED -> false
+                in UploadProblem.TOO_LATE -> upload?.recordingId != null
+                else -> true
+            }
+            else -> false
+        }
+
     /** Whether the server has to give it up first, because it holds or may hold a slot there. Not while it is being sent. */
     val canGiveUp: Boolean
         get() = !canDiscard && state in setOf(

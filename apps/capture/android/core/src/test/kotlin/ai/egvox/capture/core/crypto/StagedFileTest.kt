@@ -20,7 +20,7 @@ import org.junit.rules.TemporaryFolder
 class StagedFileTest {
     @get:Rule val folder = TemporaryFolder()
     private val key: SecretKey = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
-    private val sealedChunk = CHUNK_BYTES + 16
+    private val sealedChunk = CHUNK_BYTES + 20
 
     @Test
     fun `the same content never looks the same twice`() {
@@ -86,6 +86,28 @@ class StagedFileTest {
         StagedFile.Reader(folder.newFile(), key).use {
             assertFalse(it.complete)
             assertEquals(0, it.size)
+        }
+    }
+
+    @Test
+    fun `what was flushed outlives the writer, however little it is`() {
+        val file = folder.newFile()
+        val writer = StagedFile.Writer(file.outputStream(), key)
+        val plain = Random(4).nextBytes(CHUNK_BYTES + 300)
+        for ((from, to) in listOf(0 to 10, 10 to 200, 200 to CHUNK_BYTES + 250)) {
+            writer.write(ByteBuffer.wrap(plain, from, to - from))
+            writer.flush()
+            writer.flush()
+        }
+        writer.write(ByteBuffer.wrap(plain, CHUNK_BYTES + 250, 50))
+        StagedFile.Reader(file, key).use {
+            assertFalse(it.complete)
+            assertArrayEquals(plain.copyOf(CHUNK_BYTES + 250), it.all())
+        }
+        writer.close()
+        StagedFile.Reader(file, key).use {
+            assertTrue(it.complete)
+            assertArrayEquals(plain, it.all())
         }
     }
 

@@ -48,12 +48,14 @@ class SegmentRecorder(
     private val video = MediaCodec.createEncoderByType(EncoderFormats.mime(settings.codec))
     private val audio = if (settings.audio) AudioEncoder(handler, ::audioFormat, ::audioSample, ::fail) else null
     private val motion = if (settings.imu) MotionRecorder(context, handler) { measure(it) } else null
-    private val measurements = files.measurements?.let { StagedFile.Writer(it.outputStream(), files.key, MEASUREMENT_CHUNK) }
+    private val measurements = files.measurements?.let { StagedFile.Writer(it.outputStream(), files.key) }
     private val frameUs = 1_000_000L / settings.fps
     private val matcher = ExposureMatcher(frameUs) { measure(it) }
 
     private val surface: Surface
     private var muxer: FragmentedMp4Muxer? = null
+    private var stored: StagedFile.Writer? = null
+    private var storedBytes = 0L
     private var rotationDegrees = 0
     private var videoTrack: MediaFormat? = null
     private var audioTrack: MediaFormat? = null
@@ -181,7 +183,9 @@ class SegmentRecorder(
         val videoFormat = videoTrack ?: return
         if (muxer != null || audio != null && audioTrack == null) return
         try {
-            val opened = FragmentedMp4Muxer.Builder(StagedFile.Writer(files.video.outputStream(), files.key))
+            val target = StagedFile.Writer(files.video.outputStream(), files.key)
+            stored = target
+            val opened = FragmentedMp4Muxer.Builder(target)
                 .setFragmentDurationMs(FRAGMENT_MS)
                 .build()
             muxer = opened
@@ -199,10 +203,20 @@ class SegmentRecorder(
         val open = muxer
         if (open != null) {
             open.writeSampleData(if (sample.audio) audioTrackId else videoTrackId, sample.data, sample.info)
+            keep()
         } else {
             val copy = ByteBuffer.allocateDirect(sample.data.remaining()).put(sample.data).apply { flip() }
             waiting += Sample(sample.audio, copy, sample.info)
         }
+    }
+
+    /** The muxer writes a whole fragment at once. From then on it must outlive the app, however few bytes it has. */
+    private fun keep() {
+        val target = stored ?: return
+        if (target.size == storedBytes) return
+        target.flush()
+        measurements?.flush()
+        storedBytes = target.size
     }
 
     private fun measure(line: SidecarLine) {
@@ -240,9 +254,6 @@ class SegmentRecorder(
         private const val FRAGMENT_MS = 1_000L
         private const val STOP_TIMEOUT_MS = 3_000L
         private const val BUFFER_KEY_FRAME = androidx.media3.common.C.BUFFER_FLAG_KEY_FRAME
-
-        /** Small, so that little is lost with the process. A reader must use the same value. */
-        const val MEASUREMENT_CHUNK = 4 * 1024
 
         private fun Throwable.isStorageFull(): Boolean =
             generateSequence(this) { it.cause }.any { it is ErrnoException && it.errno == OsConstants.ENOSPC }

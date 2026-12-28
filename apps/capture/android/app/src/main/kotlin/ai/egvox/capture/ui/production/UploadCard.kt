@@ -6,7 +6,6 @@ import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.UploadProblem
 import ai.egvox.capture.core.task.PhoneReadings.Network
-import ai.egvox.capture.core.upload.RecordingUploader
 import ai.egvox.capture.record.Recorder
 import ai.egvox.capture.ui.components.CaptureCard
 import ai.egvox.capture.ui.components.ErrorNotice
@@ -111,7 +110,7 @@ private fun Refused(log: RecordingLog, uploads: Uploads, recorder: Recorder) {
     var discarding by rememberSaveable { mutableStateOf(false) }
     val problem = log.upload?.problem ?: UploadProblem(null)
     val registered = log.upload?.recordingId
-    val damaged = problem.code == RecordingUploader.FILE_DAMAGED
+    val damaged = problem.code == UploadProblem.FILE_DAMAGED
     val ended = problem.code == UploadProblem.ENDED
     val late = registered == null && problem.code in UploadProblem.TOO_LATE
     // Trying again may not help with these, so the badge does not promise it.
@@ -125,7 +124,7 @@ private fun Refused(log: RecordingLog, uploads: Uploads, recorder: Recorder) {
     if (late) Text(stringResource(R.string.upload_too_late_body)) else when (problem.code) {
         "task_not_eligible" -> Text(ineligibleText(problem.reasons.ifEmpty { listOf("") }))
         UploadProblem.ENDED -> Text(stringResource(R.string.upload_ended_body))
-        RecordingUploader.FILE_DAMAGED ->
+        UploadProblem.FILE_DAMAGED ->
             if (registered == null) {
                 Notice(stringResource(R.string.review_integrity_failed))
             } else {
@@ -133,7 +132,7 @@ private fun Refused(log: RecordingLog, uploads: Uploads, recorder: Recorder) {
             }
         else -> ErrorNotice(ApiException.Rejected(0, problem.code, null, problem.requestId), {}, actionLabel = null)
     }
-    if (!damaged && !ended && !late) {
+    if (log.canRetry) {
         SecondaryButton(stringResource(R.string.upload_retry), { uploads.retry(log.id) }, Modifier.fillMaxWidth())
     }
     if (log.canDiscard) {

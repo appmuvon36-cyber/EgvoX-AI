@@ -136,8 +136,10 @@ private fun UploadsCard(recordings: List<RecordingLog>, uploads: Uploads, restor
         Text(stringResource(R.string.home_uploads), style = MaterialTheme.typography.titleMedium)
         when {
             waiting > 0 -> SecondaryText(stringResource(R.string.home_uploads_waiting_wifi, waiting.toString()))
-            pending.any { it.state == RecordingState.UPLOAD_FAILED || it.state == RecordingState.CHECKSUM_MISMATCH } ->
+            pending.any { it.canRetry } ->
                 StatusBadge(stringResource(R.string.upload_state_retry), CaptureTheme.colors.warning, CaptureIcons.Alert)
+            pending.any { it.state == RecordingState.UPLOAD_FAILED } ->
+                StatusBadge(stringResource(R.string.upload_state_unsendable), CaptureTheme.colors.danger, CaptureIcons.Alert)
             pending.any { it.state == RecordingState.UPLOADING } ->
                 StatusBadge(stringResource(R.string.upload_state_uploading), CaptureTheme.colors.info, CaptureIcons.Up)
             pending.all { it.state == RecordingState.UPLOADED } ->

@@ -171,7 +171,7 @@ class RecordingUploader(
             } catch (_: UploadRefusedException) {
                 throw Refusal(UploadProblem(code = null))
             } catch (_: StagedFileException) {
-                throw Refusal(UploadProblem(FILE_DAMAGED))
+                throw Refusal(UploadProblem(UploadProblem.FILE_DAMAGED))
             }
         }
     }
@@ -186,7 +186,7 @@ class RecordingUploader(
         onProgress: (Long) -> Unit,
     ) {
         if (target.protocol != "tus" || target.chunkSize <= 0) throw ApiException.MalformedResponse(null)
-        val reader = open(log, kind)?.takeIf { it.complete && it.size == bytes } ?: throw Refusal(UploadProblem(FILE_DAMAGED))
+        val reader = open(log, kind)?.takeIf { it.complete && it.size == bytes } ?: throw Refusal(UploadProblem(UploadProblem.FILE_DAMAGED))
         reader.use {
             var offset = 0L
             val location = file.location?.also { offset = tus.offset(target, it) } ?: tus.create(target, bytes)
@@ -208,8 +208,6 @@ class RecordingUploader(
     )
 
     companion object {
-        /** Set by the app, not by the server: the copy on this phone cannot be read any more. */
-        const val FILE_DAMAGED = "local_file_damaged"
         private val ENDED_STATES = setOf("REJECTED", "POLICY_BLOCKED", "PROCESSING_FAILED", "DISCARDED_BY_USER")
         private const val KEY_CONFLICT = "idempotency_key_conflict"
         private const val MAX_EVENTS = 500

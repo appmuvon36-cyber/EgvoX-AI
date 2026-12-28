@@ -129,7 +129,7 @@ class Uploads(
         val log = recorder.amend(id) { it }?.takeIf { it.canGiveUp } ?: return false
         // The answer to the registration may have been lost.
         val known = log.upload?.recordingId ?: api.list().firstOrNull { it.clientRecordingId == id }?.id ?: return true
-        api.discard(known, damaged = log.upload?.problem?.code == RecordingUploader.FILE_DAMAGED)
+        api.discard(known, damaged = log.upload?.problem?.code == UploadProblem.FILE_DAMAGED)
         return true
     }
 
@@ -146,7 +146,7 @@ class Uploads(
                 outcome == RecordingUploader.Outcome.Confirmed -> null
                 it.state == RecordingState.UPLOAD_FAILED && outcome is RecordingUploader.Outcome.Refused ->
                     it.copy(upload = it.upload?.copy(problem = outcome.problem))
-                it.upload?.problem?.code == RecordingUploader.FILE_DAMAGED || !it.canGiveUp -> it
+                it.upload?.problem?.code == UploadProblem.FILE_DAMAGED || !it.canGiveUp -> it
                 it.state == RecordingState.UPLOAD_QUEUED -> it
                 else -> it.to(RecordingState.UPLOAD_QUEUED)
             }

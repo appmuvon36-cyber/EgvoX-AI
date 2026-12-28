@@ -6,7 +6,6 @@ import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.UploadProblem
 import ai.egvox.capture.core.task.BundleFixture
 import ai.egvox.capture.core.task.PhoneReadings.Network
-import ai.egvox.capture.core.upload.RecordingUploader
 import ai.egvox.capture.core.upload.send
 import android.app.Application
 import kotlinx.coroutines.CoroutineScope
@@ -197,7 +196,7 @@ class UploadsTest {
         val id = platform.staged("user-a", "task") {
             val sent = it.send("res").to(RecordingState.UPLOAD_FAILED)
             sent.copy(upload = sent.upload!!.copy(
-                recordingId = server.recordings.single().id, problem = UploadProblem(RecordingUploader.FILE_DAMAGED)))
+                recordingId = server.recordings.single().id, problem = UploadProblem(UploadProblem.FILE_DAMAGED)))
         }
         val account = open()
         account.uploads.giveUp(id)
