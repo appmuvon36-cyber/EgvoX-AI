@@ -4567,6 +4567,14 @@ components:
           maxItems: 1
           description: The signed model bundle manifest that the profile names. Empty while detection is off, or when the bundle is
             revoked.
+        max_video_bytes:
+          type: integer
+          minimum: 1
+          maximum: 1900000000
+          description: 'The largest video file that the server accepts now. The app ends the recording normally, as at max_duration_ms,
+            before the finished file with its container would be larger. At preparation it estimates the length from the bit rate of
+            the encoder: shorter than min_duration_ms means that this phone cannot record the task now, and shorter than max_duration_ms
+            is shown as the real maximum. A server from before this field leaves it out; the app then uses 1,900,000,000.'
     HashedDocument:
       type: object
       additionalProperties: false
@@ -5084,11 +5092,12 @@ components:
         size_bytes:
           type: integer
           minimum: 1
-          maximum: 5368709120
+          maximum: 1900000000
         sha256:
           $ref: ../../json-schemas/capture/common.schema.json#/$defs/sha256
-      description: The size maximum is the bucket setting and is provisional. The storage plan and the malware scanner allow less today;
-        C5 sets the final value. For a sidecar, sha256 and size_bytes must equal RecordingInput.sidecar; otherwise 422.
+      description: The size maximum is what the malware scanner can read (F1). The server can allow less, see Bundle.max_video_bytes;
+        a larger file gives 422 VALIDATION_ERROR. For a sidecar, sha256 and size_bytes must equal RecordingInput.sidecar; otherwise
+        422.
       allOf:
       - if:
           properties:
@@ -5173,7 +5182,7 @@ components:
         size_bytes:
           type: integer
           minimum: 1
-          maximum: 5368709120
+          maximum: 1900000000
     DiscardInput:
       type: object
       additionalProperties: false
