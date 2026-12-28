@@ -10,6 +10,7 @@ import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
+import android.util.Log
 import android.util.Range
 import android.util.Size
 import android.view.Surface
@@ -138,6 +139,7 @@ class PhoneCamera(private val context: Context) : SegmentSource {
                 provider.bindToLifecycle(session, CameraSelector.DEFAULT_BACK_CAMERA, *wanted.toTypedArray())
             } catch (e: IllegalArgumentException) {
                 if (wanted.size == 1) throw e
+                Log.w(LightMeter.TAG, "Recording without light checks: ${e.message}")
                 bind(provider, wanted.take(1))
             }
         }

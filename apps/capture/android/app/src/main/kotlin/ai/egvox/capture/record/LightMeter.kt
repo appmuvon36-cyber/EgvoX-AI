@@ -11,6 +11,7 @@ import android.graphics.ImageFormat
 import android.hardware.DataSpace
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import android.util.Size
 import androidx.annotation.OptIn
 import androidx.camera.core.ExperimentalGetImage
@@ -28,6 +29,8 @@ import java.util.concurrent.Executors
 class LightMeter(private val rules: QualityRules, private val settings: CaptureSettings, private val listener: SegmentListener) {
     private val executor = Executors.newSingleThreadExecutor()
     private val sampler = FrameSampler(rules.sampleHz)
+
+    private var seen = false
 
     val useCase: ImageAnalysis = ImageAnalysis.Builder()
         .setTargetRotation(settings.displayRotation)
@@ -50,6 +53,10 @@ class LightMeter(private val rules: QualityRules, private val settings: CaptureS
     }
 
     private fun measure(image: ImageProxy) {
+        if (!seen) {
+            seen = true
+            Log.i(TAG, "First picture: ${image.width}x${image.height}, format ${image.format}")
+        }
         val frameUs = settings.elapsedUs(image.imageInfo.timestamp / 1_000)
         if (!sampler.take(frameUs)) return
         val count = videoRange(image)?.let { videoRange ->
@@ -73,10 +80,11 @@ class LightMeter(private val rules: QualityRules, private val settings: CaptureS
         }
     }
 
-    private companion object {
-        val SMALL = Size(640, 360)
+    companion object {
+        const val TAG = "egvox.light"
+        private val SMALL = Size(640, 360)
 
-        fun CaptureSettings.isWide() = maxOf(width, height) * 3 > minOf(width, height) * 4
+        private fun CaptureSettings.isWide() = maxOf(width, height) * 3 > minOf(width, height) * 4
     }
 }
 
