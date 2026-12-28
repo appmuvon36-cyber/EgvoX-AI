@@ -32,6 +32,9 @@ in the repository.
 React reports an occasional hydration warning (#418) on `/admin` under load. It happened at the same rate before this change (6 of 64
 loads, then 5 of 64).
 
+The public site header and footer no longer show around the console under `/id/ops` and `/id/admin` (`SiteHeader.tsx`, `SiteFooter.tsx`).
+`/id/workspace` and the `/id` dashboards have the same path check and were left unchanged, because they belong to the Marketplace.
+
 ## 3. Security notes
 
 - FastAPI checks role, AAL2 and a recent TOTP again on every call; the screens only hide what cannot work.

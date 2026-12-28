@@ -66,6 +66,9 @@ export const SiteHeader: React.FC = () => {
   const isDedicatedPortal =
     pathname.startsWith('/admin') ||
     pathname.startsWith('/ops') ||
+    // The internal consoles under the Indonesian prefix.
+    pathname.startsWith('/id/admin') ||
+    pathname.startsWith('/id/ops') ||
     pathname.startsWith('/workspace') ||
     pathname.startsWith('/freelancer/dashboard') ||
     pathname.startsWith('/vendor/dashboard') ||
