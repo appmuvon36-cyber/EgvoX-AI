@@ -8,7 +8,7 @@
   screen rules `CAPTURE_SCREEN_STATES.md` §5 and §5.1, shared strings (`--phase C10`).
 - Touches: `apps/capture/ios` and its workflow. No server table, migration or endpoint.
 - Evidence required: tests of the requests, the timeline and every command; a UI flow from an arrived recording to recording again;
-  accessibility audit; large text; release build and bundle scan. A real decision needs the deployed server.
+  accessibility audit; large text; release build and bundle scan. A real decision needs a signed-in account on the server.
 
 ## 1. Delivered
 
@@ -55,7 +55,7 @@ Server, recordings, decisions and keys in the tests are synthetic and exist only
 
 | Point | State |
 |---|---|
-| The production API | UNVERIFIED. It needs an account, and the C10 server has to be deployed first |
+| The production API | UNVERIFIED with a signed-in account. The C10 server runs since 2026-12-28 17:01 UTC (reported by the backend thread) |
 | A whole round: send, revision, record again, accept | Tested only against stand-ins with the shapes of the contract |
 | Answering a dispute | Not in the app, by design. The app points to the website |
 | News while the screen is open | Read when the screen opens, returns or is pulled down. There is no push message |

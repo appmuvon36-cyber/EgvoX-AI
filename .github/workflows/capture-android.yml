@@ -108,6 +108,12 @@ jobs:
             adb logcat -c
             ./ci-gradle.sh :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.camera=${{ matrix.camera }} || (adb logcat -d > logcat.txt; ./print-failures.sh; exit 1)
             adb logcat -d -s egvox.light egvox.camera
+            ./ci-gradle.sh :app:assembleRelease
+            ./smoke-release.sh
+        env:
+          EGVOX_API_URL: https://api.example.invalid
+          EGVOX_SUPABASE_URL: https://auth.example.invalid
+          EGVOX_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-not-a-secret
       - name: Keep the phone log of a failed test
         if: failure()
         uses: actions/upload-artifact@v4

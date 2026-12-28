@@ -4383,12 +4383,13 @@ components:
     RecordingListItem:
       type: object
       additionalProperties: false
-      description: Recording plus what a list needs. task_title, work_order_id and can_submit arrive with C10; a server before that
-        leaves them out.
+      description: Recording plus what a list needs.
       required:
       - id
       - client_recording_id
       - task_id
+      - task_title
+      - work_order_id
       - reservation_id
       - capture_session_id
       - state
@@ -4399,6 +4400,7 @@ components:
       - reason_codes
       - created_at
       - updated_at
+      - can_submit
       properties:
         id:
           $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
