@@ -305,7 +305,7 @@ State yang tidak dikenal menampilkan `production_step_active`, bukan galat.
 | Tangan | `record_hands_visible`. Bila tangan dekat tepi, chip peringatan berisi `record_hands_near_edge`; warna dan ikon saja tidak cukup |
 | Tidak ada model, atau model berhenti memberi hasil | `record_guidance_off`; tidak ada kotak atau chip |
 
-- Urutan chip: hilang, netral, tangan, terlihat. Paling banyak 4 chip objek, atau 2 pada teks besar; sisanya diringkas dalam
+- Urutan chip: hilang, netral, tangan, terlihat. Paling banyak 4 chip objek, atau 2 pada teks besar dan pada layar mendatar; sisanya diringkas dalam
   `record_objects_more`. Objek yang hilang tidak boleh masuk ringkasan selama masih ada chip lain yang dapat diringkas.
 - `advisory_label` selalu tampil di dekat chip. Di Tinjau, momen objek dikelompokkan di bawah `advisory_note`, terpisah dari
   durasi dan interupsi, karena hasil di ponsel tidak menentukan penerimaan (FR-C-44).
