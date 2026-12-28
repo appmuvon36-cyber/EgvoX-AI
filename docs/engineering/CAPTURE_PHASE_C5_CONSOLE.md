@@ -1,6 +1,7 @@
 # Capture C5: processing monitor in the admin console
 
-A third tab, "Processing", in the console module for Capture (FR-C-96). Staff see the media queue, filter it by status, and queue a
+A third tab, "Processing", in the console module for Capture (FR-C-96). Staff see the depth of the whole queue per status,
+the jobs with a status filter, and queue a
 failed job again with a reason that the server writes to the audit log.
 
 | Part | Files |
@@ -19,6 +20,5 @@ No migration and no new endpoint.
 | Gap | State |
 |---|---|
 | Use against the real API | UNVERIFIED: C5 is not active on the server |
-| Queue depth as a number (FR-C-96) | Not shown. The API returns pages of jobs without totals |
 | Marketplace files in the list | Shown and marked "Not a Capture recording", because one queue serves both |
 | Device list and revocation (FR-C-95) | The API exists; no console screen yet |
