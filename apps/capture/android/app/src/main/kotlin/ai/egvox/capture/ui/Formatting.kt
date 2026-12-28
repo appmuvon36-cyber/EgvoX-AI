@@ -45,3 +45,6 @@ fun formatMinutes(milliseconds: Long): String =
 fun countryName(code: String): String = Locale.Builder().setRegion(code).build().getDisplayCountry(appLocale())
 
 fun formatRemaining(time: Duration): String = DateUtils.formatElapsedTime(time.seconds.coerceAtLeast(0))
+
+/** Length of a video, for example 03:12. */
+fun formatLength(milliseconds: Long): String = DateUtils.formatElapsedTime(milliseconds / 1_000)

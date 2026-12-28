@@ -3,10 +3,12 @@ package ai.egvox.capture.ui.prepare
 import ai.egvox.capture.Platform
 import ai.egvox.capture.R
 import ai.egvox.capture.core.net.ApiException
+import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.task.CaptureProfile
 import ai.egvox.capture.core.task.PhoneCheck
-import ai.egvox.capture.core.task.PhoneReadings
 import ai.egvox.capture.core.task.Task
+import ai.egvox.capture.core.task.TaskBundle
+import ai.egvox.capture.record.Recorder
 import ai.egvox.capture.ui.components.BackHeader
 import ai.egvox.capture.ui.components.CaptureCard
 import ai.egvox.capture.ui.components.ErrorNotice
@@ -17,6 +19,10 @@ import ai.egvox.capture.ui.components.PrimaryButton
 import ai.egvox.capture.ui.components.ProgressRow
 import ai.egvox.capture.ui.components.ScreenWithActions
 import ai.egvox.capture.ui.components.StatusBadge
+import ai.egvox.capture.ui.record.CameraSteps
+import ai.egvox.capture.ui.record.OnLeave
+import ai.egvox.capture.ui.record.RecordingScreens
+import ai.egvox.capture.ui.record.ReleaseOrientation
 import ai.egvox.capture.ui.tasks.RefreshOnExpiry
 import ai.egvox.capture.ui.tasks.ReleaseButton
 import ai.egvox.capture.ui.tasks.TaskModel
@@ -40,18 +46,22 @@ import kotlinx.coroutines.delay
 
 /**
  * From a reservation to a phone that is ready to record: consent, signed instructions, phone check, permissions,
- * mounting, checklist. Each step appears only when the one before it is done.
+ * mounting, camera and checklist, countdown. Then the recording itself. Each step appears only when the one before it is done.
  */
 @Composable
 fun PrepareScreen(
     model: TaskModel,
     platform: Platform,
+    recorder: Recorder,
     onBack: () -> Unit,
     onChooseTask: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
+    val recordings by recorder.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { model.refresh() }
+    OnLeave(recorder::leave)
+    ReleaseOrientation()
     val now by rememberNow()
     val task = state.saved?.value
     val reservation = task?.reservation?.takeIf { it.holdsSlot(now) }
@@ -59,6 +69,10 @@ fun PrepareScreen(
     val accepted = task?.consent?.accepted == true
     LaunchedEffect(reservation?.id, state.deviceId, accepted) {
         if (reservation != null && accepted) model.loadInstructions()
+    }
+    // A recording on this phone comes first, also when the reservation has ended or the server cannot be reached.
+    recordings.recordings.lastOrNull { it.terms.taskId == model.taskId && it.state != RecordingState.PREFLIGHT_PASSED }?.let {
+        return RecordingScreens(it, recorder, onBack, modifier)
     }
     when {
         task == null -> ScreenWithActions(modifier, actions = null) {
@@ -84,7 +98,7 @@ fun PrepareScreen(
         else -> when (val instructions = state.instructions) {
             is TaskModel.Instructions.Ready ->
                 if (instructions.check.passed && state.phoneCheckSeen) {
-                    ReadySteps(instructions.bundle.profile, platform, onBack, modifier)
+                    ReadySteps(instructions.bundle, platform, recorder, onBack, modifier)
                 } else {
                     PhoneCheckStep(task, state, instructions.check, model, onBack, onChooseTask, modifier)
                 }
@@ -168,7 +182,8 @@ private fun CheckResult(@StringRes label: Int, passed: Boolean) = LabelledRow(st
 
 /** Camera access, then the mounting tutorial on first use, then the live checklist. */
 @Composable
-private fun ReadySteps(profile: CaptureProfile, platform: Platform, onBack: () -> Unit, modifier: Modifier) {
+private fun ReadySteps(bundle: TaskBundle, platform: Platform, recorder: Recorder, onBack: () -> Unit, modifier: Modifier) {
+    val profile = bundle.profile
     val phone by produceState(platform.readPhone()) {
         while (true) {
             delay(READING_INTERVAL_MS)
@@ -188,16 +203,8 @@ private fun ReadySteps(profile: CaptureProfile, platform: Platform, onBack: () -
             onBack = onBack,
             modifier = modifier,
         )
-        else -> ChecklistStep(profile, phone, onBack, modifier)
+        else -> CameraSteps(bundle, phone, platform.hardware, recorder, onBack, modifier)
     }
 }
 
 private const val READING_INTERVAL_MS = 1_000L
-
-@Composable
-private fun ChecklistStep(profile: CaptureProfile, phone: PhoneReadings, onBack: () -> Unit, modifier: Modifier) =
-    ScreenWithActions(modifier, actions = null) {
-        BackHeader(stringResource(R.string.preflight_title), onBack)
-        Checklist(profile, phone)
-        Notice(stringResource(R.string.preflight_recording_unavailable), tone = CaptureTheme.colors.info, icon = CaptureIcons.Info)
-    }

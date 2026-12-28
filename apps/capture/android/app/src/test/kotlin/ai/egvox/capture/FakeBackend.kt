@@ -21,6 +21,11 @@ import java.nio.file.Files
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import ai.egvox.capture.core.record.CaptureSettings
+import ai.egvox.capture.core.record.Interruption
+import ai.egvox.capture.core.record.RecordingLog
+import ai.egvox.capture.core.record.RecordingState
+import ai.egvox.capture.core.record.RecordingTerms
 import ai.egvox.capture.core.record.RecordingStore
 import ai.egvox.capture.record.Recorder
 import okhttp3.Interceptor
@@ -120,6 +125,20 @@ class FakePlatform : Platform {
         RecordingStore(recordingRoot, userId) { SecretKeySpec(ByteArray(32), "AES") },
         camera, finalizer, clock, ::readPhone, File(recordingRoot, "test-recording"), scope, io,
     )
+
+    /** A recording that was interrupted by a call after 42 seconds, stored by an earlier run of the app. */
+    fun interrupted(userId: String, taskId: String) {
+        val terms = RecordingTerms(taskId, "earlier", "profile", "spec", true, minDurationMs = 60_000, maxDurationMs = 720_000)
+        val log = RecordingLog(
+            "00000000-0000-4000-8000-0000000000f1", terms,
+            CaptureSettings(1920, 1080, 30, "h264", false, true, 1, true), RecordingState.PREFLIGHT_PASSED, timezoneOffsetMinutes = 420)
+        val store = RecordingStore(recordingRoot, userId) { SecretKeySpec(ByteArray(32), "AES") }
+        store.create(log)
+        val running = log.begin(clock.elapsedUs(), clock)
+        clock.ms += 42_000
+        store.save(running.interrupt(Interruption.INCOMING_CALL, 42_000, clock))
+    }
+
     override var mountingTutorialSeen = false
     override val hardware = object : CaptureHardware {
         override fun modes(fps: Int) = modes.filter { it.fps == fps }

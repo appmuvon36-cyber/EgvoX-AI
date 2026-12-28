@@ -12,6 +12,7 @@ import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonPrimitive
 
 private object InstantText : KSerializer<Instant> {
     override val descriptor = PrimitiveSerialDescriptor("Instant", PrimitiveKind.STRING)
@@ -91,6 +92,11 @@ data class RecordingLog(
 ) {
     val savedMs: Long get() = segments.sumOf { it.durationMs ?: 0 }
 
+    /** Why the recording was interrupted, in order. */
+    fun interruptions(): List<Interruption> = events.filter { it.type == INTERRUPTION_BEGAN }.mapNotNull { event ->
+        Interruption.entries.firstOrNull { it.wire == (event.data["reason"] as? JsonPrimitive)?.content }
+    }
+
     fun to(next: RecordingState): RecordingLog {
         check(next in state.next) { "$state cannot become $next" }
         return copy(state = next)
@@ -155,9 +161,10 @@ data class RecordingLog(
 
     private fun offsetOfLastEvent() = events.last().offsetMs
 
-    private fun lastInterruptionMs() = events.last { it.type == "interruption_began" }.offsetMs
+    private fun lastInterruptionMs() = events.last { it.type == INTERRUPTION_BEGAN }.offsetMs
 
     companion object {
+        private const val INTERRUPTION_BEGAN = "interruption_began"
         private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC)
 
         /** UTC with exactly three fraction digits, as the contract requires. */

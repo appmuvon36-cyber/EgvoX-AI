@@ -2,6 +2,7 @@ package ai.egvox.capture.ui.components
 
 import ai.egvox.capture.R
 import ai.egvox.capture.core.net.ApiException
+import ai.egvox.capture.ui.theme.BrandGradientBrush
 import ai.egvox.capture.ui.theme.CaptureIcons
 import ai.egvox.capture.ui.theme.CaptureTheme
 import ai.egvox.capture.ui.theme.EgvoxTokens
@@ -20,10 +21,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,10 +44,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -65,6 +71,34 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         ),
         modifier = modifier.fillMaxWidth().heightIn(min = EgvoxTokens.Size.PrimaryButton),
     ) { Text(text, style = MaterialTheme.typography.titleMedium) }
+}
+
+/** The one action a screen exists for. Only here may a button carry the brand gradient (CAPTURE_UI_UX_SPEC.md §2.3). */
+@Composable
+fun GradientButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    if (!enabled) return PrimaryButton(text, onClick, modifier, enabled = false)
+    Button(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = EgvoxTokens.Light.OnGradient),
+        modifier = modifier.fillMaxWidth().heightIn(min = EgvoxTokens.Size.PrimaryButton)
+            .background(BrandGradientBrush, MaterialTheme.shapes.small),
+    ) { Text(text, style = MaterialTheme.typography.titleMedium) }
+}
+
+/** A box to tick, with its text as part of the target. */
+@Composable
+fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .toggleable(checked, role = Role.Checkbox, onValueChange = onChange)
+            .heightIn(min = EgvoxTokens.Size.TouchTarget),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
+    ) {
+        Checkbox(checked, onCheckedChange = null)
+        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    }
 }
 
 @Composable
@@ -89,7 +123,14 @@ fun SecondaryButton(
 
 /** Asks before something that cannot be undone. */
 @Composable
-fun ConfirmDialog(title: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit, body: String? = null) {
+fun ConfirmDialog(
+    title: String,
+    action: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    body: String? = null,
+    dismiss: String = stringResource(R.string.action_cancel),
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = MaterialTheme.shapes.large,
@@ -101,7 +142,7 @@ fun ConfirmDialog(title: String, action: String, onConfirm: () -> Unit, onDismis
                 colors = ButtonDefaults.textButtonColors(contentColor = CaptureTheme.colors.danger.text),
             ) { Text(action) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(dismiss) } },
     )
 }
 
@@ -217,6 +258,10 @@ fun StatusBadge(text: String, tone: Tone, icon: ImageVector, modifier: Modifier 
 @Composable
 fun largeText(): Boolean = LocalDensity.current.fontScale >= 1.5f
 
+/** A phone held on its side. Pinned buttons would cover most of it. */
+@Composable
+fun lowScreen(): Boolean = LocalWindowInfo.current.containerDpSize.height.value < 480
+
 /** A label with its value or status: side by side, or below each other when the text is large. */
 @Composable
 fun LabelledRow(
@@ -246,14 +291,14 @@ fun LabelledRow(
     }
 }
 
-/** Scrolling content with its main action always in reach, except when large text needs the whole screen. */
+/** Scrolling content with its main action always in reach, except when large text or a phone on its side needs the whole screen. */
 @Composable
 fun ScreenWithActions(
     modifier: Modifier = Modifier,
     actions: (@Composable ColumnScope.() -> Unit)?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val scrollActions = largeText()
+    val scrollActions = largeText() || lowScreen()
     Column(modifier.fillMaxSize()) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(EgvoxTokens.Space.Lg),

@@ -29,8 +29,7 @@ import java.text.NumberFormat
 
 /** Only a limit stated in the signed profile can say "required"; the rest is information (FR-C-15). */
 @Composable
-fun Checklist(profile: CaptureProfile, phone: PhoneReadings) {
-    val preflight = Preflight.evaluate(profile, phone, mountingConfirmed = false)
+fun Checklist(profile: CaptureProfile, phone: PhoneReadings, preflight: Preflight) {
     val limits = profile.preflight
     CaptureCard {
         Item(R.string.preflight_permission, if (preflight.camera) Preflight.Item.READY else Preflight.Item.BLOCKED)
@@ -58,6 +57,11 @@ fun Checklist(profile: CaptureProfile, phone: PhoneReadings) {
             R.string.preflight_network,
             Preflight.Item.INFORMATION,
             stringResource(R.string.preflight_network_info, stringResource(phone.network.label())),
+        )
+        Item(
+            R.string.preflight_mounting,
+            if (preflight.mountingConfirmed) Preflight.Item.READY else Preflight.Item.BLOCKED,
+            blockedHelp = stringResource(R.string.preflight_blocked_mounting),
             last = true,
         )
     }
@@ -97,7 +101,7 @@ private fun Item(
 @Composable
 private fun fileSize(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)
 
-private fun ThermalState.label(): Int = when (this) {
+fun ThermalState.label(): Int = when (this) {
     ThermalState.NOMINAL -> R.string.preflight_temperature_normal
     ThermalState.FAIR -> R.string.preflight_temperature_fair
     ThermalState.SERIOUS -> R.string.preflight_temperature_serious

@@ -1,6 +1,8 @@
 package ai.egvox.capture
 
+import ai.egvox.capture.core.task.ThermalState
 import ai.egvox.capture.ui.CaptureRoot
+import ai.egvox.capture.ui.formatLength
 import ai.egvox.capture.ui.theme.CaptureTheme
 import android.app.Application
 import android.graphics.Bitmap
@@ -11,7 +13,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -37,7 +41,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Draws every C2 and C3 screen in both languages, light and dark, and at 200% text. Images go to build/screens. */
+/** Draws every screen in both languages, light and dark, at 200% text and lying on its side. Images go to build/screens. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [36], application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -57,7 +61,8 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
 
     @After fun stop() = scope.cancel()
 
-    private fun text(id: Int) = ApplicationProvider.getApplicationContext<Application>().getString(id)
+    private fun text(id: Int, vararg arguments: Any) =
+        ApplicationProvider.getApplicationContext<Application>().getString(id, *arguments)
 
     private fun waitFor(id: Int) =
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(text(id))).fetchSemanticsNodes().isNotEmpty() }
@@ -176,7 +181,68 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         tap(R.string.headstrap_skip)
         waitFor(R.string.preflight_storage)
         draw("21-checklist")
-        reach(R.string.preflight_recording_unavailable)
+        reach(R.string.preflight_mounting_confirm).performClick()
+        waitUntilEnabled(R.string.preflight_start)
+        reach(R.string.preflight_storage)
+        draw("23-checklist-ready")
+        tap(R.string.preflight_start)
+        waitFor(R.string.countdown_title)
+        draw("24-countdown")
+    }
+
+    private fun waitUntilEnabled(id: Int) = compose.waitUntil(10_000) {
+        runCatching { compose.onNodeWithText(text(id)).assertIsEnabled() }.isSuccess
+    }
+
+    /** Starts from a stored recording, as after the app was closed: the recording screens do not need the task. */
+    private fun openRecording() {
+        tasks.reserve()
+        tasks.accepted = true
+        platform.interrupted("user-a", FakeTasks.ID)
+        signIn()
+        waitFor(R.string.record_interrupted_title)
+    }
+
+    @Test
+    fun `interrupted, running and finished recording`() {
+        openRecording()
+        draw("25-interrupted")
+        reach(R.string.record_finish)
+        tap(R.string.record_resume)
+        compose.waitUntil(10_000) { platform.camera.segment != null }
+        platform.camera.segment!!.run {
+            listener.started(platform.clock.elapsedUs())
+            film(63_000)
+        }
+        val stop = hasContentDescription(text(R.string.record_hold_to_stop))
+        compose.waitUntil(10_000) { compose.onAllNodes(stop).fetchSemanticsNodes().isNotEmpty() }
+        platform.phone = platform.phone.copy(thermalState = ThermalState.SERIOUS)
+        waitFor(R.string.record_alert_temperature)
+        compose.onNode(stop).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.record_status_a11y, formatLength(105_000))).assertIsDisplayed()
+        draw("26-recording")
+        compose.onNode(stop).performClick()
+        waitFor(R.string.record_stop_title)
+        draw("27-stop-dialog", compose.onNode(isDialog()))
+        compose.onNodeWithText(text(R.string.record_stop_now)).performClick()
+        waitFor(R.string.review_title)
+        draw("28-review")
+        reach(R.string.review_send_later)
+        draw("29-review-end")
+        tap(R.string.review_discard_action)
+        waitFor(R.string.review_discard_title)
+        draw("30-discard-dialog", compose.onNode(isDialog()))
+    }
+
+    @Test
+    fun `recording that could not be completed`() {
+        platform.finalizer.broken = true
+        openRecording()
+        tap(R.string.record_finish)
+        waitFor(R.string.record_failed_title)
+        draw("31-failed")
+        reach(R.string.record_finish)
+        reach(R.string.review_retake)
     }
 
     @Test
@@ -246,6 +312,7 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
             arrayOf<Any>("id-light", "in-w360dp-h780dp-notnight-xhdpi", 1f),
             arrayOf<Any>("en-dark", "en-w360dp-h780dp-night-xhdpi", 1f),
             arrayOf<Any>("id-large", "in-w360dp-h780dp-notnight-xhdpi", 2f),
+            arrayOf<Any>("en-wide", "en-w780dp-h360dp-land-notnight-xhdpi", 1f),
         )
     }
 }

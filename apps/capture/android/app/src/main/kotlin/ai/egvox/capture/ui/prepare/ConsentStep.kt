@@ -7,6 +7,7 @@ import ai.egvox.capture.core.task.LegalReference
 import ai.egvox.capture.core.task.Task
 import ai.egvox.capture.ui.components.BackHeader
 import ai.egvox.capture.ui.components.CaptureCard
+import ai.egvox.capture.ui.components.CheckRow
 import ai.egvox.capture.ui.components.ErrorNotice
 import ai.egvox.capture.ui.components.LoadingCard
 import ai.egvox.capture.ui.components.Notice
@@ -20,13 +21,6 @@ import ai.egvox.capture.ui.tasks.SecondaryText
 import ai.egvox.capture.ui.tasks.Section
 import ai.egvox.capture.ui.tasks.TaskModel
 import ai.egvox.capture.ui.theme.CaptureTheme
-import ai.egvox.capture.ui.theme.EgvoxTokens
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,10 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 
 /** Both boxes always start empty, and empty again whenever the rules or documents change. */
 @Composable
@@ -124,18 +116,4 @@ private fun Documents(task: Task, legal: TaskModel.Legal.Ready) = CaptureCard {
 private fun Document(reference: LegalReference?, document: LegalDocument) = Section(document.title, initiallyOpen = true) {
     if (reference != null) SecondaryText(stringResource(R.string.consent_document_version, reference.version))
     Text(document.body)
-}
-
-@Composable
-private fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth()
-            .toggleable(checked, role = Role.Checkbox, onValueChange = onChange)
-            .heightIn(min = EgvoxTokens.Size.TouchTarget),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
-    ) {
-        Checkbox(checked, onCheckedChange = null)
-        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-    }
 }

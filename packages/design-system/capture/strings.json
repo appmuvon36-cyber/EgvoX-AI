@@ -299,6 +299,7 @@
     "review_duration": {"phase": "C4", "en": "Duration", "id": "Durasi"},
     "review_interruptions": {"phase": "C4", "en": "Interruptions", "id": "Interupsi"},
     "review_send": {"phase": "C4", "en": "Send recording", "id": "Kirim rekaman"},
+    "review_send_later": {"phase": "C4", "en": "Sending opens in the next update. The recording stays encrypted on this phone.", "id": "Pengiriman dibuka pada pembaruan berikutnya. Rekaman tetap terenkripsi di ponsel ini."},
     "review_retake": {"phase": "C4", "en": "Record again", "id": "Rekam ulang"},
     "review_discard_title": {"phase": "C4", "en": "Discard this recording?", "id": "Buang rekaman ini?"},
     "review_discard_body": {"phase": "C4", "en": "The {duration} video is deleted from this phone. This cannot be undone.", "id": "Video {duration} dihapus dari ponsel ini. Tindakan ini tidak dapat dibatalkan."},

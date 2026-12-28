@@ -183,6 +183,8 @@ class Recorder(
         begin(log)
     }
 
+    fun canResume(log: RecordingLog): Boolean = log.canResume(clock)
+
     /** Ends the recording, or completes one that is paused or could not be completed before. */
     fun finish(id: String) {
         val now = moment()
@@ -438,11 +440,11 @@ class Recorder(
         }
     }
 
-    private companion object {
+    companion object {
         const val TEST_MS = 5_000L
-        const val WATCH_INTERVAL_MS = 1_000L
+        private const val WATCH_INTERVAL_MS = 1_000L
 
         /** Before that the size of the file says little about the rate. */
-        const val RATE_AFTER_MS = 5_000L
+        private const val RATE_AFTER_MS = 5_000L
     }
 }

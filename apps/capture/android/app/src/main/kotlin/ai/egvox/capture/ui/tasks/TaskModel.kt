@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 
 /** One task from its detail screen to the preparation checklist. Belongs to the signed-in account. */
 class TaskModel(
-    private val taskId: String,
+    val taskId: String,
     private val tasks: TaskRepository,
     private val hardware: CaptureHardware,
     private val device: StateFlow<DeviceState>,

@@ -9,12 +9,16 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +27,8 @@ import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,7 +56,7 @@ class TaskFlowTest {
     private fun waitFor(@StringRes id: Int) = waitFor(text(id))
     private fun tap(@StringRes id: Int) = compose.onNodeWithText(text(id)).performClick()
 
-    private fun signIn(keys: Map<String, ByteArray> = BundleFixture.keys) {
+    private fun signIn(keys: Map<String, ByteArray> = BundleFixture.keys, settled: Boolean = true) {
         val container = testContainer(backend, platform, scope, keys)
         container.start()
         compose.setContent { CaptureTheme { CaptureRoot(container) } }
@@ -58,7 +64,7 @@ class TaskFlowTest {
         compose.onNodeWithText(text(R.string.signin_email_label)).performTextInput("user-a@example.com")
         compose.onNodeWithText(text(R.string.signin_password_label)).performTextInput("password")
         compose.onAllNodes(hasText(text(R.string.signin_action))).let { it[it.fetchSemanticsNodes().lastIndex] }.performClick()
-        waitFor(R.string.device_registered)
+        if (settled) waitFor(R.string.device_registered)
     }
 
     private fun openTask() {
@@ -85,7 +91,7 @@ class TaskFlowTest {
     }
 
     @Test
-    fun `a contributor reserves, consents, passes the phone check and reaches the checklist`() {
+    fun `a contributor reserves, consents, passes the phone check and records`() {
         signIn()
         openTask()
         waitUntilEnabled(R.string.task_take)
@@ -99,11 +105,52 @@ class TaskFlowTest {
             waitFor(R.string.headstrap_title)
             tap(R.string.action_continue)
         }
-        waitFor(R.string.preflight_recording_unavailable)
+        waitFor(R.string.preflight_mounting_confirm)
+        compose.onNodeWithText(text(R.string.preflight_start)).assertIsNotEnabled()
+        compose.onNodeWithText(text(R.string.preflight_mounting_confirm)).performScrollTo().performClick()
+        waitUntilEnabled(R.string.preflight_start)
+        assertNotNull(platform.camera.opened)
+
+        tap(R.string.preflight_start)
+        waitFor(R.string.countdown_title)
+        tap(R.string.action_cancel)
+        waitUntilEnabled(R.string.preflight_start)
+        tap(R.string.preflight_start)
+        waitFor(R.string.countdown_title)
+        assertNull(platform.camera.segment)
+        tap(R.string.preflight_start)
+        compose.waitUntil(10_000) { platform.camera.segment != null }
+        platform.camera.segment!!.run {
+            listener.started(platform.clock.elapsedUs())
+            film(1_000)
+        }
+        val stop = hasContentDescription(text(R.string.record_hold_to_stop))
+        compose.waitUntil(10_000) { compose.onAllNodes(stop).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(stop).performTouchInput { down(center); advanceEventTime(700); up() }
+        compose.waitForIdle()
+        assertNotNull("Letting go early keeps recording", platform.camera.segment)
+        compose.onNode(stop).performTouchInput { down(center); advanceEventTime(1_200); up() }
+        waitFor(R.string.review_title)
+
+        tap(R.string.review_retake)
+        waitFor(R.string.review_discard_title)
+        compose.onNode(hasText(text(R.string.review_discard_action)) and hasAnyAncestor(isDialog())).performClick()
+        waitFor(R.string.preflight_mounting_confirm)
         assertEquals(
             """{"binding_version":3,"consent_document_id":"doc-consent","prohibited_scenes_document_id":"doc-scenes","minimum_age_confirmed":true}""",
             backend.bodies["POST /api/v1/capture/tasks/${FakeTasks.ID}/consent"],
         )
+    }
+
+    @Test
+    fun `an interrupted recording is shown first when the app opens, also without the server`() {
+        platform.interrupted("user-a", FakeTasks.ID)
+        backend.replies["GET /api/v1/capture/tasks/${FakeTasks.ID}"] = 500 to "{}"
+        signIn(settled = false)
+        waitFor(R.string.record_interrupted_title)
+        compose.onNodeWithText(text(R.string.record_interrupted_call)).assertExists()
+        tap(R.string.record_finish)
+        waitFor(R.string.review_title)
     }
 
     @Test

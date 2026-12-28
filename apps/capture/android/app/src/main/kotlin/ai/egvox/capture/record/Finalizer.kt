@@ -148,7 +148,7 @@ class PhoneFinalizer(private val store: RecordingStore) : RecordingFinalizer {
 
     private fun writeSidecar(log: RecordingLog, key: SecretKey, counts: List<Int>, times: LongArray): Digest {
         val file = store.sidecar(log.id)
-        val recovered = log.events.any { it.data["reason"].toString() == "\"${Interruption.PROCESS_KILLED.wire}\"" }
+        val recovered = Interruption.PROCESS_KILLED in log.interruptions()
         StagedFile.Writer(file.outputStream(), key).use { out ->
             val assembler = SidecarAssembler(1_000_000L / log.settings.fps) { out.write(ByteBuffer.wrap(it.toByteArray())) }
             assembler.header(

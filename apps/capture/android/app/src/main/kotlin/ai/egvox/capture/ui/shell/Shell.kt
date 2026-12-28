@@ -4,6 +4,7 @@ import ai.egvox.capture.AccountScope
 import ai.egvox.capture.AppContainer
 import ai.egvox.capture.BuildConfig
 import ai.egvox.capture.R
+import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.ui.account.AccountScreen
 import ai.egvox.capture.ui.account.DevicesScreen
 import ai.egvox.capture.ui.account.DevicesViewModel
@@ -86,6 +87,13 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
     val scope = rememberCoroutineScope()
     val device by container.devices.state.collectAsStateWithLifecycle()
 
+    val recorder by account.recorder.state.collectAsStateWithLifecycle()
+    LaunchedEffect(recorder.loaded) {
+        // A recording that the end of the app cut short is shown first, so nobody has to look for it.
+        recorder.recordings.firstOrNull { it.state != RecordingState.STAGED_ENCRYPTED }
+            ?.let { navigation.navigate("prepare/${it.terms.taskId}") }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = { if (Tab.entries.any { it.route == current }) TabBar(current, navigation) },
@@ -117,6 +125,7 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
                 PrepareScreen(
                     account.task(entry.arguments?.getString("id").orEmpty()),
                     container.platform,
+                    account.recorder,
                     onBack = navigation::popBackStack,
                     onChooseTask = { navigation.openTab(Tab.TASKS) },
                     modifier = inset,

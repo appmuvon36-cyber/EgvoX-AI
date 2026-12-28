@@ -27,6 +27,12 @@ object CaptureIcons {
     val Pending = line("pending", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2")
     val Phone = line("phone", "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2")
 
+    val Battery = line("battery", "M4 8h13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM21 11v2")
+    val Temperature = line("temperature", "M14 14.5V5a2 2 0 1 0-4 0v9.500a4 4 0 1 0 4 0z")
+    val Storage = line("storage", "M12 3c4.400 0 8 1.300 8 3s-3.600 3-8 3-8-1.300-8-3 3.600-3 8-3zM4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3")
+    val Play = line("play", "M7 5l12 7-12 7z")
+    val Pause = line("pause", "M8 5v14M16 5v14")
+
     private fun line(name: String, path: String, mirrored: Boolean = false): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = mirrored)
             .addPath(
