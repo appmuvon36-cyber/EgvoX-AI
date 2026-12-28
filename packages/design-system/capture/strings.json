@@ -288,6 +288,7 @@
     "record_resume": {"phase": "C4", "en": "Resume recording", "id": "Lanjutkan rekaman"},
     "record_finish": {"phase": "C4", "en": "Finish and review", "id": "Selesai dan tinjau"},
     "record_finalizing": {"phase": "C4", "en": "Saving and encrypting the video…", "id": "Menyimpan dan mengenkripsi video…"},
+    "error_slot_already_recorded": {"phase": "C4", "en": "This reservation already has a recording. This video was not sent and stays on this phone.", "id": "Reservasi ini sudah memiliki rekaman. Video ini belum terkirim dan tetap ada di ponsel ini."},
     "record_failed_title": {"phase": "C4", "en": "The recording could not be completed", "id": "Rekaman tidak dapat diselesaikan"},
     "record_failed_body": {"phase": "C4", "en": "Saved parts: {duration}. Review them or record again.", "id": "Bagian yang tersimpan: {duration}. Tinjau atau rekam ulang."},
     "review_title": {"phase": "C4", "en": "Review recording", "id": "Tinjau rekaman"},

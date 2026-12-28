@@ -163,6 +163,16 @@ Dokumen diminta dengan `kind` `capture_consent` dan `capture_prohibited_scenes`,
 | Terjeda | C4 | Lokal | Satu teks per `reason`: lihat §6. Selalu menyebut durasi yang tersimpan |
 | Tinjau | C4 | Lokal | Menyimpan, siap, berkas rusak, buang dengan konfirmasi. Rekaman yang sudah terkirim tidak dapat dibuang |
 
+#### 4.3.1 Pendaftaran rekaman ditolak
+
+`POST /capture/recordings` dikirim setelah rekaman selesai, jadi videonya sudah ada di ponsel. Penolakan apa pun
+**tidak menghapus video**. Video hanya terhapus lewat `review_discard_action` dengan konfirmasi `review_discard_*`.
+
+| Kode | Teks | Aksi |
+|---|---|---|
+| 409 `slot_already_recorded` | `error_slot_already_recorded`. Jangan mengulang otomatis: slot baru terbuka lagi bila rekaman sebelumnya perlu direvisi, ditolak, diblokir kebijakan, atau gagal diproses | `review_keep`, `review_discard_action` |
+| 403 `task_not_eligible` | Semua alasan dari `error.details.reasons` menurut tabel §4.2.4, dengan `error_task_not_eligible` bila daftarnya kosong atau tidak dikenal | Aksi di tabel §4.2.4, `review_keep`, `review_discard_action` |
+
 ### 4.4 Produksi dan pendapatan
 
 | Layar | Fase | Data | State khusus |
@@ -201,6 +211,7 @@ State yang tidak dikenal menampilkan `production_step_active`, bukan galat.
 |---|---|
 | `device_revoked` | `device_revoked_*` satu layar penuh |
 | `task_not_eligible`, `reservation_expired`, `slots_exhausted`, `task_expired`, `rights_gate_incomplete`, `capture_acknowledgement_required`, `consent_outdated` | `error_<kode>` |
+| `slot_already_recorded` | `error_slot_already_recorded`, lihat §4.3.1 |
 | `profile_signature_invalid` | `error_profile_signature_invalid`. Tidak ada pilihan "tetap lanjut" (SEC-APP-3) |
 | `checksum_mismatch`, `upload_incomplete` | `error_<kode>` |
 | `upload_session_expired`, `event_sequence_conflict`, `attestation_challenge_invalid` | Ditangani otomatis; bila tetap gagal, `error_server_*` |
