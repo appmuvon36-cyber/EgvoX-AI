@@ -76,4 +76,8 @@ C4 Android: the CameraX recorder, countdown, recording state machine, interrupti
 
 ## 8. CI
 
-The workflow runs unit tests, lint, the release check and emulator tests on Android 10 and 16. Its result is added when it ends.
+The workflow runs unit tests, lint, the release check and emulator tests on Android 10 and 16.
+
+Run [52190354680](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52190354680) on `bf11b53`, which contains all of C3 and the first,
+still unused C4 core classes, passed on 2026-12-27 UTC: unit tests, lint, the release APK check, and the Keystore and encrypted database tests on
+API 29 and API 36. An earlier run stopped because Maven Central answered with status 429; `ci-gradle.sh` now waits and tries again in that case only.
