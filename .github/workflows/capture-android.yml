@@ -101,6 +101,7 @@ jobs:
           script: |
             adb logcat -c
             ./ci-gradle.sh :app:connectedDebugAndroidTest || (adb logcat -d > logcat.txt; ./print-failures.sh; exit 1)
+            adb logcat -d -s egvox.light
       - name: Keep the phone log of a failed test
         if: failure()
         uses: actions/upload-artifact@v4
