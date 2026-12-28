@@ -893,6 +893,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      description: 'For the reservation that GET /capture/tasks/{id} returns, also during a revision. The manifest expires with that
+        reservation. reservation_expired: it is not HELD or ACTIVE, or it belongs to another phone.'
   /admin/capture/profiles:
     get:
       operationId: adminListCaptureProfiles
@@ -4037,8 +4039,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/Reservation'
           - type: 'null'
-          description: The actor's latest reservation in any state, so that the app can explain one that expired or was revoked. null
-            when there is none or the actor released it (RELEASED_BY_USER). The task list only carries HELD and ACTIVE.
+          description: 'One own reservation: the open one (HELD or ACTIVE), else the one that has waited longest for a new recording
+            after a revision, else the latest in any state, so that the app can explain one that expired or was revoked. null when there
+            is none or the chosen one was released (RELEASED_BY_USER). Several revisions of one task are recorded one after another:
+            compare reservation.id with the reservation_id of the recording. The task list only carries HELD and ACTIVE.'
         purpose:
           $ref: '#/components/schemas/LocalizedText'
         steps:
@@ -4178,6 +4182,9 @@ components:
             and the end of the task, plus the grace period. ACTIVE: the end of the task plus the grace period. Null in every other state
             and for a revoked task. Display only: the server decides, and a slot that is taken again is refused earlier. The app shows
             no deadline when it is null.'
+      description: A slot that waits for a new recording after REVISION_REQUIRED is sent as ACTIVE, with expires_at equal to qa.record_again_until,
+        although the slot was already used. This holds in every answer and in the bundle manifest, so an app needs no separate path.
+        When record_again_until is null, the stored state is sent.
     Bundle:
       type: object
       additionalProperties: false
