@@ -135,6 +135,8 @@ struct RecordingView: View {
             Button(text(.recordStopNow), role: .destructive) { stop() }
             Button(text(.recordKeep), role: .cancel) {}
         } message: { Text(stopMessage) }
+        // On a container of its own. Otherwise SwiftUI gives the action to every text, which then counts as a control.
+        .accessibilityElement(children: .contain)
         .accessibilityAction(.magicTap) { confirmsStop = true }
     }
 

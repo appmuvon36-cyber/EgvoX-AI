@@ -120,7 +120,7 @@ struct SendBefore: View {
 
     var body: some View {
         if let end = recording.acceptUntil, recording.upload?.recordingID == nil, recording.upload?.problem == nil {
-            Text(text(.uploadSendBefore, text.date(end), text.time(end))).textStyle(.bodySmall).foregroundStyle(palette.warningText)
+            Text(text(.uploadSendBefore, text.date(end), text.time(end))).textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
         }
     }
 }
@@ -218,7 +218,7 @@ struct UploadCard: View {
         case (.ended?, _):
             unsendable
             Text(text(.uploadEndedBody)).textStyle(.body).foregroundStyle(palette.textPrimary)
-        case _ where problem?.refusal == .reservationExpired || problem?.refusal == .taskExpired:
+        case _ where !recording.canBeSentAgain:
             unsendable
             Text(text(.uploadTooLateBody)).textStyle(.body).foregroundStyle(palette.textPrimary)
         default:
@@ -291,7 +291,11 @@ struct UploadsSummary: View {
         if waiting > 0 {
             Text(text(.homeUploadsWaitingWifi, text.number(Decimal(waiting)))).textStyle(.body).foregroundStyle(palette.textSecondary)
         } else if !states.isDisjoint(with: [.uploadFailed, .checksumMismatch]) {
-            StatusBadge(icon: .alert, label: .uploadStateRetry, color: palette.warningText)
+            if pending.contains(where: \.canBeSentAgain) {
+                StatusBadge(icon: .alert, label: .uploadStateRetry, color: palette.warningText)
+            } else {
+                StatusBadge(icon: .alert, label: .uploadStateUnsendable, color: palette.dangerText)
+            }
         } else if states.contains(.uploading) {
             StatusBadge(icon: .upload, label: .uploadStateUploading, color: palette.infoText)
         } else if states.contains(.uploadQueued) {

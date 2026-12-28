@@ -24,7 +24,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: capture-ios-${{ github.ref }}
+  # A push replaces a waiting push, but not a waiting run of chosen tests.
+  group: capture-ios-${{ github.ref }}-${{ inputs.only }}
   cancel-in-progress: false
 
 jobs:

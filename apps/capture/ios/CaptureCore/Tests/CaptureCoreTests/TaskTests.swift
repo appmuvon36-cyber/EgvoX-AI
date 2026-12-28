@@ -275,6 +275,8 @@ final class TaskTests: XCTestCase {
         XCTAssertNoThrow(try Fixture.profile(detection("hands", NSNull())))
         XCTAssertNoThrow(try Fixture.profile(detection("hands", ["min_hands": 2])))
         XCTAssertThrowsError(try Fixture.profile(detection("hand", NSNull())))
+        XCTAssertNoThrow(try Fixture.profile { $0["quality"] = NSNull() })
+        XCTAssertNoThrow(try Fixture.profile { $0["quality"] = ["sample_hz": 2] })
         XCTAssertThrowsError(try Fixture.profile { $0["extra"] = 1 })
         XCTAssertThrowsError(try Fixture.profile { $0["schema_version"] = "2.0" })
         XCTAssertThrowsError(try Fixture.profile { $0["mounting"] = [String]() })

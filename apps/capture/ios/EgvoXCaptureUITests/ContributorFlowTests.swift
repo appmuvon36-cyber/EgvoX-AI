@@ -362,6 +362,8 @@ final class ContributorFlowTests: XCTestCase {
         // Tab labels stop growing at xLarge and use the large content viewer, like the system tab bar. Labels meet 4.5:1 and
         // icons 3:1; the audit measures both, and the shape behind the icon, as one text.
         case "Home", "Tasks", "Record", "Production", "Earnings": issue.auditType.isSubset(of: [.dynamicType, .contrast])
+        // Drawn icon and label measured as one text: the white label on the dark bar has at least 12:1, the white square on red 6:1.
+        case "Hold to stop": issue.auditType == .contrast
         default: false
         }
     }

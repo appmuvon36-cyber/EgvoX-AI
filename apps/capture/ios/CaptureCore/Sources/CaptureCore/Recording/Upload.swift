@@ -66,6 +66,14 @@ public struct Upload: Codable, Equatable, Sendable {
 }
 
 extension RecordingRecord {
+    /// It stopped, and trying again could help. A damaged, ended or late recording can only be discarded.
+    public var canBeSentAgain: Bool {
+        guard state == .uploadFailed || state == .checksumMismatch else { return false }
+        let problem = upload?.problem
+        return problem?.local != .damagedFile && problem?.local != .ended
+            && problem?.refusal != .reservationExpired && problem?.refusal != .taskExpired
+    }
+
     /// While it is being sent it has to be paused first.
     public var canDiscard: Bool { state != .uploading && state.canBecome(.discardedByUser) }
 

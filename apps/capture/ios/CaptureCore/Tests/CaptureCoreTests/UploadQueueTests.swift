@@ -162,6 +162,7 @@ final class UploadQueueTests: XCTestCase {
         queue.network = .wifi
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(state(id), .uploadFailed, "Never repeated on its own")
+        XCTAssertTrue(queue.recordings[0].canBeSentAgain)
         try await queue.discard(id)
         XCTAssertTrue(queue.recordings.isEmpty)
     }
@@ -174,6 +175,7 @@ final class UploadQueueTests: XCTestCase {
         queue.network = .wifi
         queue.start()
         await wait("refused twice") { state(id) == .uploadFailed && queue.recordings[0].reservationID == next && queue.isIdle }
+        XCTAssertFalse(queue.recordings[0].canBeSentAgain, "Too late")
         await queue.retry(id)
         await wait("confirmed") { queue.recordings.isEmpty }
         let registrations = await server.registrations
@@ -188,6 +190,7 @@ final class UploadQueueTests: XCTestCase {
         await wait("sent") { state(id) == .uploaded }
         await server.set { $0.ended = "REJECTED" }
         await wait("ended") { state(id) == .uploadFailed && queue.isIdle }
+        XCTAssertFalse(queue.recordings[0].canBeSentAgain)
         await queue.retry(id)
         XCTAssertEqual(state(id), .uploadFailed)
         try await queue.discard(id)

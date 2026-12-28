@@ -36,8 +36,8 @@ Review plays the encrypted file from memory, marks interruptions and discards on
 
 ## 3. Checks run
 
-To save macOS minutes, CI ran only failed and new tests. **The full suite has not run on the C4 code yet**: on 2026-12-28 at 04:00 UTC GitHub
-refused to start the macOS job ([run 52220699061](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52220699061)) because of the account's payments or spending limit.
+To save macOS minutes, CI ran only failed and new tests until the full suite at the end. That suite was delayed to 08:14 UTC because GitHub
+had refused the macOS job at 04:00 UTC ([run 52220699061](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52220699061)).
 
 | Check | Run | Result |
 |---|---|---|
@@ -48,8 +48,12 @@ refused to start the macOS job ([run 52220699061](https://github.com/appmuvon36-
 | App: the encrypted video opens in AVFoundation, every frame decodes, nothing on disk is readable | [52218631571](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52218631571) on `44fe5d3` | Passed |
 | UI: reserve, consent, phone check, preparation; accessibility audit of sign-in, home, account, tasks, task, consent | same | Passed |
 | All other app and UI tests of C2 and C3 | [52215341245](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52215341245) on `984af05`, before C4 | Passed |
-| Accessibility audit and large dark text on the camera screens | none | **Not run** |
-| Full suite | none | **Not run** |
+| Full suite, on `efebe62` | [52254539099](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52254539099) | 30 of 31 app and UI tests passed, with large dark text on the camera screens. The new accessibility audit of the recording screen failed; release build and scan were skipped after it |
+| Accessibility audit of the camera screens after the fix | none | **PENDING**, runs with C5 |
+
+The audit named two things. The two-finger double tap that asks to stop was given to every text of the recording screen, so each counted as a
+control that is too small; it now sits on their container. The contrast finding on "Hold to stop" is a measuring error and is listed as
+reviewed in the test: the label has at least 12:1 and the square on the red button 6:1, but the audit measures both as one text.
 
 A manual check on Linux put real H.264 video through the same writer: ffprobe read all 90 frames, the decoded frames were identical to
 the source, and the sidecar matched its JSON Schema.

@@ -87,7 +87,7 @@ public struct CaptureProfile: Equatable, Sendable {
     public let minFreeStorageBytes: Int?
     public let minBatteryPercent: Int?
     public let maxThermalState: ThermalLimit?
-    /// Advisory detection and voice belong to C6 and C7. This version records without them, whatever the profile says.
+    /// Advisory detection, voice and image quality checks belong to C6 and C7. This version records without them, whatever the profile says.
     public let requestsDetection: Bool
     public let requestsVoice: Bool
     public let uploadNetwork: UploadNetwork
@@ -97,7 +97,7 @@ public struct CaptureProfile: Equatable, Sendable {
         let root = try DocumentReader(.object(document), fields: [
             "schema_version", "artifact_type", "profile_version_id", "profile_key", "version", "video", "sensors", "mounting",
             "preflight", "detection", "guidance", "upload",
-        ])
+        ], optional: ["quality"])
         guard try root.string("schema_version") == DocumentReader.schemaVersion else { throw DocumentReader.Invalid(field: "schema_version") }
         versionID = try root.uuid("profile_version_id")
         _ = try root.string("profile_key")

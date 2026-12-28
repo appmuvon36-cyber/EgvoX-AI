@@ -37,13 +37,13 @@ struct ReviewView: View {
                         Text(verbatim: "\(text.clock(mark.position)) · \(text(mark.reason.label))").textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
                     }
                 }
-                SendBefore(recording: recording)
             } else {
                 Notice(kind: .warning, title: nil, message: text(.reviewIntegrityFailed))
             }
         } actions: {
             if isBusy, recording.staged == nil { ProgressLabel(key: .recordFinalizing) }
             if recording.staged != nil {
+                SendBefore(recording: recording).frame(maxWidth: .infinity, alignment: .leading)
                 Text(text(.reviewSendNote)).textStyle(.bodySmall).foregroundStyle(palette.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
                 Button(text(.reviewSend)) { Task { await send(recording) } }.buttonStyle(.primary).disabled(isBusy)
             } else {
