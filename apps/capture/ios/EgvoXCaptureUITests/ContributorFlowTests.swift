@@ -229,11 +229,8 @@ final class ContributorFlowTests: XCTestCase {
         see("Record a 5-second test")
         tap("Start recording")
         see("Recording starts in")
-        // The checklist and the countdown both have this button, and the first is still leaving the screen.
-        sleep(1)
-        tap("Start recording")
         let stop = app.buttons["record.stop"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 10), String(app.debugDescription.prefix(6000)))
+        XCTAssertTrue(stop.waitForExistence(timeout: 20), String(app.debugDescription.prefix(6000)))
         sleep(4)
         capture("43-recording")
 
@@ -264,11 +261,7 @@ final class ContributorFlowTests: XCTestCase {
         see("Record a 5-second test")
         check("Both hands are in view")
         tap("Start recording")
-        see("Recording starts in")
-        // The checklist and the countdown both have this button, and the first is still leaving the screen.
-        sleep(1)
-        tap("Start recording")
-        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        XCTAssertTrue(stop.waitForExistence(timeout: 20))
         sleep(4)
         app.terminate()
         app.launch()
@@ -427,14 +420,12 @@ final class ContributorFlowTests: XCTestCase {
         signOut()
     }
 
+    /// The countdown runs out by itself: on a slow machine it can end before a tap on its button.
     private func startRecording() {
         check("Both hands are in view")
         tap("Start recording")
         see("Recording starts in")
-        // The checklist and the countdown both have this button, and the first is still leaving the screen.
-        sleep(1)
-        tap("Start recording")
-        XCTAssertTrue(app.buttons["record.stop"].waitForExistence(timeout: 10), String(app.debugDescription.prefix(6000)))
+        XCTAssertTrue(app.buttons["record.stop"].waitForExistence(timeout: 20), String(app.debugDescription.prefix(6000)))
     }
 
     private func discardReviewed() {

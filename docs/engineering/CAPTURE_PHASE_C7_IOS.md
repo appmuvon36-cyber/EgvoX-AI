@@ -36,8 +36,10 @@ Prompts, voice and picture checks run only when a signed profile switches them o
 |---|---|
 | CaptureCore on Linux | 107 tests passed, including the shared prompt and image quality vectors |
 | Secret scan of `apps/capture/ios` | No leaks |
-| Compilation of the app, guidance test and camera tests on macOS | **PENDING** |
-| Complete suite, release build and bundle scan with C7 | **PENDING** |
+| First macOS run, [52317148810](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52317148810) | Did not compile: overlapping access in the prompt closure, fixed in `16c784a` |
+| Guidance test, both audits, and camera screens in dark mode with large text, on `16c784a`, [52317840255](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52317840255) | All passed |
+| Release build and bundle scan, same run | Passed |
+| Complete suite with C6 and C7, `ddee0c1`, [52320610869](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52320610869) | 34 of 36 passed. In `testCameraScreensAccessibilityAudit` and `testRecordInterruptReviewAndRecover` the countdown ended before the test could tap "Start recording". The tests now wait for the countdown. Both run again with C10: see `CAPTURE_PHASE_C10_IOS.md` |
 
 Servers, catalogs, limits, accounts and keys in the tests are synthetic and exist only in test sources and the debug build.
 
