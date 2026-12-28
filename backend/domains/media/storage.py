@@ -64,6 +64,9 @@ class MediaStorage:
         key = settings.supabase_service_role_key or ""
         self.headers = {"Authorization": f"Bearer {key}", "apikey": key}
 
+    def in_bucket(self, bucket: str) -> MediaStorage:
+        return MediaStorage(bucket)
+
     def _client(self, timeout: float = 30) -> httpx.AsyncClient:
         transport = _TRANSPORT()
         return httpx.AsyncClient(timeout=timeout, transport=transport) if transport else httpx.AsyncClient(timeout=timeout)
@@ -78,6 +81,11 @@ class MediaStorage:
         if not token:
             raise StorageError("signed upload token missing")
         return token
+
+    async def signed_upload_url(self, object_key: str) -> str:
+        """A link that accepts one PUT of this object within two hours. An existing object is never replaced."""
+        token = await self.create_signed_upload(object_key)
+        return f"{self.base}/object/upload/sign/{self.bucket}/{object_key}?token={token}"
 
     async def info(self, object_key: str) -> ObjectInfo | None:
         async with self._client() as client:

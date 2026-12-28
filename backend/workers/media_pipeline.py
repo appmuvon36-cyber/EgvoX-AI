@@ -5,6 +5,9 @@ stored object once to a temporary file while computing SHA-256, then checks size
 metadata and a clamd malware scan. Media only leaves quarantine when every check passes; a missing scanner keeps it
 quarantined (fail closed) and the job is retried with backoff.
 
+It also serves the separate analysis worker, which has no storage credential: it signs links for the exact objects of a running
+job, reads uploaded results back before they count, and deletes derived files with their source.
+
 Queue rules: a worker claims only job types it has a handler for, a running job keeps its lease with a heartbeat, and only
 the current lease owner may record results or complete the job. A job that uses all its attempts becomes dead_letter.
 """
@@ -38,6 +41,8 @@ LOCATION_TAG = re.compile(r"location|gps|iso6709|xyz|latitude|longitude", re.I)
 LOCATION_TRACKS = {"gpmd", "camm"}  # GoPro and Android camera motion metadata
 # Upload tokens last two hours and a started resumable upload can run for a day, so a late object can still arrive that long.
 LATE_UPLOAD_HOURS = 26
+DERIVED_BUCKET = "media-derived-private"
+ANALYSIS_DOWNLOAD_SECONDS = 3600
 # Technical limits that keep one file from occupying the worker: about nine hours of frames at 30 per second.
 SIDECAR_LINE_BYTES, SIDECAR_LINES = 1024 * 1024, 1_000_000
 
@@ -321,7 +326,7 @@ async def purge(pool, job, storage: MediaStorage) -> None:
                 await storage.delete([s["object_key"]])
             return
         v = await conn.fetchrow("select id,object_key,status,retention_until from public.media_file_versions where id=$1::uuid", job["version_id"])
-    if not v or v["status"] == "deleted":
+    if not v:
         return
     if v["status"] not in ("rejected", "rework_required", "expired") or not v["retention_until"] or v["retention_until"] > _now():
         return
@@ -336,6 +341,66 @@ async def purge(pool, job, storage: MediaStorage) -> None:
             await conn.execute("update public.media_file_versions set status='deleted',deleted_at=now() where id=$1::uuid", v["id"])
             await conn.execute("insert into public.media_access_events(version_id,action) values($1::uuid,'purged')", v["id"])
             await conn.execute("select public.expire_capture_sidecar($1::uuid)", v["id"])
+    await purge_derived(pool, v["id"], storage)
+
+
+async def purge_derived(pool, version_id, storage: MediaStorage) -> None:
+    async with pool.acquire() as conn:
+        files = await conn.fetch("select file_id,object_key from public.capture_derived_due($1::uuid)", version_id)
+    if files:
+        await storage.in_bucket(DERIVED_BUCKET).delete([f["object_key"] for f in files])
+        async with pool.acquire() as conn:
+            await conn.execute("select public.capture_derived_deleted($1::uuid[])", [f["file_id"] for f in files])
+
+
+async def check_derived(pool, job, storage: MediaStorage) -> None:
+    """Read every uploaded result back. The analysis worker only claims what it uploaded; this proves it."""
+    async with pool.acquire() as conn:
+        files = await conn.fetch("select object_key,sha256,size_bytes from public.capture_derived_check_files($1::uuid)", job["id"])
+    derived, same = storage.in_bucket(DERIVED_BUCKET), bool(files)
+    for file in files:
+        info = await derived.info(file["object_key"])
+        if info is None or info.size != file["size_bytes"]:
+            same = False
+            break
+        digest = hashlib.sha256()
+        try:
+            async for chunk in derived.stream(file["object_key"]):
+                digest.update(chunk)
+        except StorageError as exc:
+            raise RetryLater(str(exc)) from exc
+        if digest.hexdigest() != file["sha256"]:
+            same = False
+            break
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await require_lease(conn, job)
+            await conn.execute("select public.record_capture_derived_check($1::uuid,$2)", job["id"], same)
+
+
+async def sign_links(pool, storage: MediaStorage) -> int:
+    """Sign the links that a running analysis waits for. Links are never logged."""
+    async with pool.acquire() as conn:
+        links = await conn.fetch("select * from public.capture_links_to_sign()")
+    for link in links:
+        bucket = storage.in_bucket(link["bucket"])
+        if link["purpose"] == "upload":
+            url = await bucket.signed_upload_url(link["object_key"])
+        else:
+            url = await bucket.signed_download_url(link["object_key"], ANALYSIS_DOWNLOAD_SECONDS, link["purpose"])
+        async with pool.acquire() as conn:
+            await conn.execute("select public.sign_capture_link($1::uuid,$2)", link["id"], url)
+    return len(links)
+
+
+async def _link_signer(pool) -> None:
+    """Runs beside the jobs, so an analysis does not wait for a long validation."""
+    while True:
+        try:
+            await sign_links(pool, MediaStorage())
+        except Exception as exc:  # the message of an HTTP error can contain the link
+            logger.warning("capture_link_signing_failed", extra={"error": type(exc).__name__})
+        await asyncio.sleep(max(1, settings.media_worker_poll_seconds))
 
 
 def _now() -> datetime:
@@ -357,6 +422,10 @@ async def enqueue_due(conn) -> None:
       select 'purge',id,'purge-version:'||id from public.media_file_versions
       where status in ('rejected','rework_required','expired') and retention_until < now() and deleted_at is null
         and not public.media_version_on_hold(id)
+      on conflict(idempotency_key) do nothing""")
+    # Derived files that a purge of their source could not delete yet, and those of attempts that did not become the result.
+    await conn.execute("""insert into public.media_processing_jobs(job_type,version_id,idempotency_key)
+      select 'capture_derived_purge',version_id,'capture:derived-purge:'||min(file_id::text) from public.capture_derived_due() group by version_id
       on conflict(idempotency_key) do nothing""")
     # Versions left in technical_validation by a job that already ended: validate them once more.
     await conn.execute("""insert into public.media_processing_jobs(job_type,version_id,idempotency_key)
@@ -425,7 +494,12 @@ async def fail(conn, job, error: str) -> None:
             logger.error("media_job_dead_letter", extra={"job_id": str(job["id"]), "job_type": job["job_type"]})
 
 
-HANDLERS = {"validate": validate_version, "purge": purge, "capture_sidecar": validate_sidecar}
+async def purge_derived_job(pool, job, storage: MediaStorage) -> None:
+    await purge_derived(pool, job["version_id"], storage)
+
+
+HANDLERS = {"validate": validate_version, "purge": purge, "capture_sidecar": validate_sidecar, "capture_derived_check": check_derived,
+            "capture_derived_purge": purge_derived_job}
 
 
 async def _heartbeat(pool, job) -> None:
@@ -463,6 +537,7 @@ async def run_media_worker() -> None:
                                      server_settings={"application_name": "egvox-media-worker"},
                                      init=lambda conn: conn.execute("SET ROLE egvox_worker"))
     logger.info("media_worker_started", extra={"worker_id": str(worker_id)})
+    signer = asyncio.create_task(_link_signer(pool))
     try:
         while True:
             try:
@@ -494,4 +569,6 @@ async def run_media_worker() -> None:
                 logger.exception("media_worker_iteration_failed")
                 await asyncio.sleep(max(1, settings.media_worker_poll_seconds))
     finally:
+        signer.cancel()
+        await asyncio.gather(signer, return_exceptions=True)
         await pool.close()
