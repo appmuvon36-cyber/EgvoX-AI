@@ -80,8 +80,31 @@ Revisi → Detail status → Persiapan rekam
 | Verifikasi identitas | C2 | `GET /verification/status` | Delapan status `verification_*`. Unggah dokumen dilanjutkan di Web |
 | Profil dan pengaturan | C2 | Profil + lokal | Baris jaringan dan penyimpanan mulai C5, panduan suara mulai C7 |
 | Perangkat | C2 | `/capture/devices` | Perangkat ini ditandai; pencabutan memakai konfirmasi bernama |
+| Ponsel yang disarankan | C2 | `/capture/phone-models` | Lihat §4.1.1 |
 | Keluar | C2 | Lokal | Mulai C5, bila ada rekaman tertunda: `signout_open_uploads` sebagai aksi utama, `signout_delete` sebagai aksi merah |
 | Masuk lagi dengan rekaman tertunda | C5 | Lokal + server | Setelah sesi berakhir tanpa konfirmasi hapus: akun yang sama melihat `pending_restored_*` setelah server mengizinkan perangkat. Akun lain **tidak diberi tahu apa pun**, termasuk jumlah atau ruang yang terpakai |
+
+#### 4.1.1 Pengenalan ponsel dan daftar ponsel (FR-C-07)
+
+Daftar ini saran. Yang menentukan boleh atau tidaknya merekam tetap pemeriksaan ponsel di task (§4.2). Jangan memakai kata "tidak
+didukung" untuk ponsel yang tidak ada di daftar.
+
+| `Device.phone_model` | Layar Perangkat, baris ponsel ini |
+|---|---|
+| Tidak dikirim (server belum punya daftar) | Seperti sekarang: `model`. Semua bagian daftar ponsel disembunyikan |
+| `null` | `model`, lalu `phone_not_listed` |
+| `known` | `brand` dan `name`. Tanpa lencana, tanpa penilaian |
+| `recommended` | `brand` dan `name`, lencana `phone_recommended`, `camera_note`, lalu sumbernya |
+
+- Sumber: `team_tested` memakai `phone_source_tested`; semua nilai lain `phone_source_published`. Kata "teruji" tidak dipakai di tempat lain.
+- Bila `name` sudah diawali `brand`, `brand` tidak diulang. Ponsel lain di layar Perangkat hanya memakai namanya, tanpa lencana.
+  Konfirmasi pencabutan juga memakai nama itu.
+- Kartu "Ponsel ini terdaftar" di Beranda menambah nama ponsel, tanpa lencana atau catatan.
+- `phones_action` membuka daftar dari dua tempat: layar Perangkat, dan layar pemeriksaan ponsel di bawah `compat_blocked`.
+- Layar daftar: `phones_title`, `phones_body`, lalu pilihan `phones_android` dan `phones_iphone`. Pilihan awal mengikuti ponsel ini.
+  Dikelompokkan per merek menurut urutan server; tiap baris memuat nama, `camera_note`, dan sumber. Ponsel ini ditandai
+  `settings_device_this`. Platform tanpa isi menampilkan `phones_empty`.
+- Tidak ada tautan toko, harga, atau gambar ponsel.
 
 ### 4.2 Beranda dan task
 
@@ -190,8 +213,8 @@ Aturan layar C4:
 | Upload | C5 | Antrean lokal + `/capture/recordings` | Tujuh status spesifikasi §4.H |
 | Status | C10 | `GET /capture/recordings` | Lihat §5 |
 | Detail status | C10 | `GET /capture/recordings/{id}` | Alasan memakai `label_en`/`label_id` dari `GET /qa/reason-codes`; kode tak dikenal memakai label server, bukan kode mentah |
-| Pendapatan | C11 | `/capture/earnings/summary` | Alasan tidak bisa menarik dana berasal dari server. Pending selalu diberi "Estimasi, belum final" |
-| Tarik dana | C11 | `/payments/{region}/payouts` (sudah ada) | Meminta, menunggu tinjauan, dibayar, gagal |
+| Pendapatan | C11 | `/capture/earnings/summary`, `/capture/earnings` | Lihat §5.2 |
+| Tarik dana | C11 | `/payments/{region}/payouts` (sudah ada) | Lihat §5.3 |
 
 Aturan C5:
 
@@ -289,10 +312,17 @@ Tombol `settings_help` tampil di kartu alasan bila ada `production_reason_unknow
 | `decision` = `rework` | `production_result_revision`, alasan, sisa revisi | Lihat "Rekam ulang" di bawah; sengketa |
 | `decision` = `rejected` | `production_result_rejected`, alasan, `production_rejected_final` | Sengketa |
 
-**Kirim ke QA.** Konfirmasi memuat semua rekaman Capture dari Work Order yang sama yang ada di `eligible_files`, semuanya
-tercentang (`production_submit_select`). File Marketplace di daftar itu tidak ditampilkan. Milestone berasal dari
-`GET /work-orders/{id}/qa`: bila hanya satu yang `pending`, pakai langsung; bila lebih, kontributor memilih tanpa pilihan bawaan.
-`production_submit_note` tampil di atas tombol. Kirim dengan `Idempotency-Key` yang sama saat mencoba lagi.
+**Kirim ke QA.** Satu pengiriman berisi satu rekaman, supaya tiap rekaman punya pendapatan sendiri (FR-C-71). Data berasal dari
+`GET /work-orders/{id}/qa`.
+
+| `terms.unit_basis` | Isi pengiriman | Tampilan |
+|---|---|---|
+| `count`, `duration` | Hanya rekaman yang sedang dibuka | Tanpa kotak centang. Rekaman lain dikirim dari layar detailnya sendiri |
+| `milestone` | Semua rekaman Capture dari Work Order itu yang ada di `eligible_files` | Daftar `production_submit_select` tanpa kotak centang, dengan `production_submit_together` |
+
+File Marketplace di `eligible_files` tidak ditampilkan. Milestone: bila hanya satu yang `pending`, pakai langsung; bila lebih,
+kontributor memilih tanpa pilihan bawaan. `production_submit_note` tampil di atas tombol. Kirim dengan `Idempotency-Key` yang sama saat
+mencoba lagi.
 
 **Alasan.** Judul `production_reason_title` hanya untuk keputusan `rework`; selain itu `production_reason_heading`, karena tidak ada yang
 dapat diperbaiki. Sesudahnya label dari `GET /qa/reason-codes?include_inactive=true`. Parameter itu wajib,
@@ -336,6 +366,88 @@ memakai waktu rekaman dan tidak ada tanda siap kirim.
 | Offline | Data terakhir dengan `error_network_title`. Mengirim ke QA, menarik, dan sengketa tidak diantrekan |
 
 **Beranda.** `home_latest_qa` memuat paling banyak tiga keputusan terbaru dan hanya muncul bila ada keputusan.
+
+### 5.2 Pendapatan (C11)
+
+Semua nominal berasal dari server, dalam minor unit. Aplikasi tidak menjumlahkan wilayah atau mata uang, dan tidak menghitung tarif.
+IDR ditulis tanpa desimal.
+
+**Ringkasan** diulang untuk setiap isi `balances`, menurut urutan server. Judul mata uang hanya tampil bila isinya lebih dari satu.
+
+| Bagian | Isi |
+|---|---|
+| `earnings_account` | `earnings_available` sebagai angka terbesar, `earnings_account_note`, lalu `earnings_in_progress` dan `earnings_paid` bila lebih dari nol. Tombol `earnings_withdraw` |
+| `earnings_capture` | `earnings_pending` dan `earnings_approved`, masing-masing dengan `earnings_recordings`, nominal, dan `earnings_estimate_note` |
+
+- Kedua bagian terpisah, karena yang pertama mencakup seluruh akun dan yang kedua hanya Capture. Jangan menjumlahkannya.
+- `available_minor` di bawah nol: tampilkan minusnya dan `earnings_negative_note`.
+- `recordings_without_amount` lebih dari nol: nominal bagian itu tidak ditampilkan sama sekali, diganti `earnings_without_amount`.
+- Baris dengan `recordings` = 0 disembunyikan. Bila keduanya nol, bagian `earnings_capture` tidak tampil.
+
+**Riwayat** (`earnings_history`): satu kartu per entri, terbaru di atas, dengan `earnings_more` bila ada `next_cursor`. Judulnya
+`task_title`; bila `recordings` lebih dari satu, `earnings_recordings`. Di bawahnya tanggal, nominal `net_minor`, dan lencana. Entri
+`adjustment` menambah `earnings_adjustment`.
+
+| `status` | Lencana | Warna | Nominal |
+|---|---|---|---|
+| `released` | `earnings_status_released` | sukses | `net_minor` |
+| `reversed` | `earnings_status_reversed` | peringatan | Diawali tanda minus |
+| `release_waiting` | `earnings_status_waiting` | info | `net_minor` dengan `earnings_estimate_note` |
+| `not_payable` | `earnings_status_not_payable` | netral | Tidak ada |
+
+**Rincian** (`earnings_detail_title`) dibuka dengan mengetuk entri:
+
+- `earnings_units` memakai `task_reward_basis` dan `units_milli`; tidak tampil bila `units_milli` = 0. `price_basis` yang tidak dikenal
+  hanya menampilkan angkanya.
+- `earnings_gross`, `earnings_deductions`, `earnings_net`. Untuk `reversal`, baris terakhir memakai `earnings_net_reversed`. Ketiganya
+  tidak tampil bila `direction` = `none`.
+- `reason` memakai `earnings_reason_{kode}`. Kode yang tidak dikenal memakai `earnings_reason_other` dengan tombol `settings_help`.
+- Lebih dari satu rekaman: `earnings_shared_amount`. `batch_files` lebih banyak dari `recordings`: `earnings_other_files`.
+- Tiap rekaman memuat judul dan status (§5). `earnings_view_decision` membuka detail status rekaman itu.
+
+**Beranda** menampilkan `home_balance_available` dari isi pertama `balances`, dan membuka tab Pendapatan. Kartunya disembunyikan bila
+`available_minor` = 0. Estimasi tidak ditampilkan di Beranda.
+
+**State:** kosong `earnings_empty_*`, hanya untuk riwayat; ringkasan tetap tampil. Offline: data terakhir beserta waktunya
+(`status_offline_body`), dan `earnings_withdraw` nonaktif. `earnings_referral` membuka program referral di web.
+
+### 5.3 Tarik dana (C11)
+
+Memakai `GET /payments/{region}/payouts/eligibility`, `GET .../payout-accounts`, dan `GET` serta `POST .../payouts`. Rekening ditambah
+dan diubah hanya di web, dengan `verification_action_web`. Aplikasi tidak meminta nomor rekening.
+
+`eligible` dari server yang menentukan. `reason` dan `notice` hanya berbahasa Inggris, jadi tidak ditampilkan. Bila `eligible` = false,
+formulir diganti satu alasan, yaitu yang pertama cocok:
+
+| Data | Teks |
+|---|---|
+| `payable_minor` = 0 atau kurang | `withdraw_block_nothing` |
+| Tidak ada rekening dengan `status` = `active` | `withdraw_block_account` + `verification_action_web` |
+| `payout_hold_until` belum lewat | `withdraw_block_hold` |
+| `open_payout_id` terisi | `withdraw_block_open` |
+| `payable_minor` di bawah `min_amount_minor` | `withdraw_block_minimum` |
+| Lainnya, atau 403 | `withdraw_block_other` + `verification_action_web` |
+
+- Formulir: saldo tersedia, `withdraw_amount` yang awalnya kosong, `withdraw_minimum` bila `min_amount_minor` terisi, `withdraw_to` dengan
+  `display_hint`, dan `withdraw_review_note`. Galat jumlah tampil di bawah kolomnya. IDR hanya rupiah bulat (`amount_minor` kelipatan
+  100), jadi batas atasnya dibulatkan ke bawah.
+- `earnings_withdraw` membuka konfirmasi `withdraw_confirm_title` yang memuat `withdraw_to` dan `withdraw_review_note`. Kirim dengan
+  `Idempotency-Key` yang sama saat mencoba lagi. Tidak diantrekan saat offline.
+- 409 atau 422: muat ulang kelayakan, lalu tampilkan alasannya. Bila masih `eligible`, tampilkan `withdraw_block_other`.
+- Biometrik (FR-C-05) opsional dan bukan bagian C11.
+
+| `payouts.status` | Teks | Tambahan |
+|---|---|---|
+| `requested`, `queued` | `withdraw_status_review` | `queued`: `withdraw_cancel` dengan konfirmasi |
+| `approved` | `withdraw_status_approved` | |
+| `pending_provider` | `withdraw_status_sending` | |
+| `paid` | `withdraw_status_paid` | Tanggal `paid_at` |
+| `rejected` | `withdraw_status_rejected` | `decided_reason` sebagai teks biasa, `withdraw_returned_note` |
+| `failed` | `withdraw_status_failed` | `withdraw_returned_note`. `failure_reason` tidak ditampilkan |
+| `cancelled` | `withdraw_status_cancelled` | `withdraw_returned_note` |
+| `reversed` | `withdraw_status_returned` | `withdraw_returned_note` |
+
+Status yang tidak dikenal memakai `production_step_active`. Bila pembatalan ditolak dengan 409, muat ulang dan tampilkan `withdraw_changed`.
 
 ## 6. Pemetaan kode galat dan interupsi
 

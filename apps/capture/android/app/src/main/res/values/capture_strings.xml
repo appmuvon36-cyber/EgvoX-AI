@@ -84,6 +84,16 @@
     <string name="settings_device_revoke">Remove access</string>
     <string name="settings_device_revoke_title">Remove access for %1$s?</string>
     <string name="settings_device_revoke_body">That phone can no longer use EgvoX Capture or upload the recordings still on it.</string>
+    <string name="phone_recommended">Recommended</string>
+    <string name="phone_source_published">According to published specifications</string>
+    <string name="phone_source_tested">Tested by the EgvoX team</string>
+    <string name="phone_not_listed">This phone is not on the list yet. It can still record when it passes the phone check of a task.</string>
+    <string name="phones_title">Recommended phones</string>
+    <string name="phones_body">This list is advice. Other phones can record too when they pass the phone check of a task.</string>
+    <string name="phones_android">Android</string>
+    <string name="phones_iphone">iPhone</string>
+    <string name="phones_empty">No phones are listed here yet.</string>
+    <string name="phones_action">See recommended phones</string>
     <string name="settings_legal">Legal documents</string>
     <string name="settings_help">Help</string>
     <string name="settings_version">Version %1$s</string>
@@ -395,6 +405,7 @@
     <string name="production_submit_title">Ready for QA</string>
     <string name="production_submit_body">The file check is done. Send the recording so a QA reviewer can decide.</string>
     <string name="production_submit_select">Recordings to send</string>
+    <string name="production_submit_together">This Work Order is paid per milestone, so all its recordings are sent together. Send them once every recording is ready.</string>
     <string name="production_submit_milestone">Work Order milestone</string>
     <string name="production_submit_note">You can withdraw it until the review starts.</string>
     <string name="production_submit_action">Send to QA</string>
@@ -402,7 +413,7 @@
     <string name="production_review_due">Review target: %1$s, %2$s</string>
     <string name="production_withdraw_action">Withdraw from QA</string>
     <string name="production_withdraw_title">Withdraw from QA?</string>
-    <string name="production_withdraw_body">Recordings sent together with this one are withdrawn too. You can send them again later.</string>
+    <string name="production_withdraw_body">You can send it again later. Recordings that were sent together with it are withdrawn too.</string>
     <string name="production_withdraw_keep">Keep in QA</string>
     <string name="production_status_changed">The status has changed. The latest status is shown.</string>
     <string name="production_notes_title">Reviewer\'s note</string>

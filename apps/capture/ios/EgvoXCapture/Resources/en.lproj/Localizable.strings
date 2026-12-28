@@ -82,6 +82,16 @@
 "settings_device_revoke" = "Remove access";
 "settings_device_revoke_title" = "Remove access for %1$@?";
 "settings_device_revoke_body" = "That phone can no longer use EgvoX Capture or upload the recordings still on it.";
+"phone_recommended" = "Recommended";
+"phone_source_published" = "According to published specifications";
+"phone_source_tested" = "Tested by the EgvoX team";
+"phone_not_listed" = "This phone is not on the list yet. It can still record when it passes the phone check of a task.";
+"phones_title" = "Recommended phones";
+"phones_body" = "This list is advice. Other phones can record too when they pass the phone check of a task.";
+"phones_android" = "Android";
+"phones_iphone" = "iPhone";
+"phones_empty" = "No phones are listed here yet.";
+"phones_action" = "See recommended phones";
 "settings_legal" = "Legal documents";
 "settings_help" = "Help";
 "settings_version" = "Version %1$@";
@@ -393,6 +403,7 @@
 "production_submit_title" = "Ready for QA";
 "production_submit_body" = "The file check is done. Send the recording so a QA reviewer can decide.";
 "production_submit_select" = "Recordings to send";
+"production_submit_together" = "This Work Order is paid per milestone, so all its recordings are sent together. Send them once every recording is ready.";
 "production_submit_milestone" = "Work Order milestone";
 "production_submit_note" = "You can withdraw it until the review starts.";
 "production_submit_action" = "Send to QA";
@@ -400,7 +411,7 @@
 "production_review_due" = "Review target: %1$@, %2$@";
 "production_withdraw_action" = "Withdraw from QA";
 "production_withdraw_title" = "Withdraw from QA?";
-"production_withdraw_body" = "Recordings sent together with this one are withdrawn too. You can send them again later.";
+"production_withdraw_body" = "You can send it again later. Recordings that were sent together with it are withdrawn too.";
 "production_withdraw_keep" = "Keep in QA";
 "production_status_changed" = "The status has changed. The latest status is shown.";
 "production_notes_title" = "Reviewer's note";
