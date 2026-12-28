@@ -1,4 +1,5 @@
 """Media safety before C5: tools without secrets, location tags, late uploads and infected files. Synthetic files only."""
+import asyncio
 import inspect
 import os
 import shutil
@@ -66,9 +67,11 @@ async def test_hanging_and_flooding_tools_are_stopped(tmp_path, monkeypatch):
     with pytest.raises(TimeoutError):
         await media_tools.run_tool(["ffprobe"], timeout=0.3)
     fake_tool(tmp_path, monkeypatch, "exec yes\n")
-    with pytest.raises(mp.Reject) as caught:
-        await mp.ffprobe("x")
-    assert caught.value.reason == "media_unreadable"
+    for _ in range(5):  # stopping a tool with a full pipe used to hang now and then on Python 3.12
+        with pytest.raises(mp.Reject) as caught:
+            async with asyncio.timeout(10):
+                await mp.ffprobe("x")
+        assert caught.value.reason == "media_unreadable"
 
 
 @needs_ffmpeg

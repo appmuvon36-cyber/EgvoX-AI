@@ -52,11 +52,16 @@ async def run_tool(command: list[str], timeout: float) -> tuple[int, bytes, byte
     """Returns the exit code, stdout and stderr. The process never outlives this call."""
     process = await asyncio.create_subprocess_exec(*limited(command), env=tool_env(), stdin=asyncio.subprocess.DEVNULL,
                                                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    readers = [asyncio.create_task(_bounded(stream)) for stream in (process.stdout, process.stderr)]
     try:
         async with asyncio.timeout(timeout):
-            out, err = await asyncio.gather(_bounded(process.stdout), _bounded(process.stderr))
+            out, err = await asyncio.gather(*readers)
             return await process.wait(), out, err
     finally:
+        for reader in readers:
+            reader.cancel()
+        await asyncio.gather(*readers, return_exceptions=True)
         if process.returncode is None:
             process.kill()
-            await process.wait()
+            # Empty the pipes: while one is full, asyncio (before Python 3.13) never reports that the process has ended.
+            await process.communicate()
