@@ -30,7 +30,7 @@ No earlier migration has a table for prompt texts.
 | pytest, Python 3.13, all backend tests against PostgreSQL 16 | Passed; `test_capture_prompts.py` has 6 tests |
 | pgTAP `capture_c7_prompts.test.sql` | 11 of 11; the six Capture files pass together |
 | ruff, static migration check, migration applied twice | Passed |
-| GitHub EgvoX CI | Pending |
+| GitHub EgvoX CI | Green on `36535ab` (run 52258137137) |
 
 ## 4. Security notes
 
