@@ -54,7 +54,6 @@ struct RecorderView: View {
 struct CountdownView: View {
     let recorder: Recorder
     let end: Date
-    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 96
     @Environment(LanguageSettings.self) private var text
     @Environment(\.palette) private var palette
 
@@ -63,7 +62,8 @@ struct CountdownView: View {
             VStack(spacing: Space.lg) {
                 TimelineView(.periodic(from: end.addingTimeInterval(-Double(Recorder.countdownSeconds)), by: 1)) { context in
                     let left = max(1, Int(end.timeIntervalSince(context.date).rounded(.up)))
-                    Text(String(left)).font(.custom("Inter-Bold", fixedSize: size)).monospacedDigit()
+                    // Read from arm's length, so it does not follow the text size.
+                    Text(String(left)).font(.custom("Inter-Bold", fixedSize: 144)).monospacedDigit()
                         .foregroundStyle(palette.textPrimary)
                         .minimumScaleFactor(0.5)
                 }
@@ -252,7 +252,7 @@ private struct RecordingFailedView: View {
 
     var body: some View {
         ActionScreen(title: .preflightTitle, onBack: { recorder.prepareAgain() }) {
-            Notice(kind: .warning, title: text(.recordFailedTitle), message: text(.recordFailedBody, text.length(0)))
+            Notice(kind: .warning, title: text(.recordFailedTitle), message: text(.recordFailedEmptyBody))
         } actions: {
             Button(text(.reviewRetake)) { recorder.prepareAgain() }.buttonStyle(.primary)
         }

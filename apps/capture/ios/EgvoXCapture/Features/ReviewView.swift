@@ -36,6 +36,7 @@ struct ReviewView: View {
                         Text(verbatim: "\(text.clock(mark.position)) · \(text(mark.reason.label))").textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
                     }
                 }
+                Notice(kind: .information, title: nil, message: text(.reviewSendLater))
             } else {
                 Notice(kind: .warning, title: nil, message: text(.reviewIntegrityFailed))
             }

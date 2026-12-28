@@ -283,6 +283,7 @@
 "error_slot_already_recorded" = "This reservation already has a recording. This video was not sent and stays on this phone.";
 "record_failed_title" = "The recording could not be completed";
 "record_failed_body" = "Saved parts: %1$@. Review them or record again.";
+"record_failed_empty_body" = "No video was saved. Record again.";
 "review_title" = "Review recording";
 "review_play" = "Play video";
 "review_pause" = "Pause video";
@@ -291,6 +292,7 @@
 "review_duration" = "Duration";
 "review_interruptions" = "Interruptions";
 "review_send" = "Send recording";
+"review_send_later" = "Sending opens in the next update. The recording stays encrypted on this phone.";
 "review_retake" = "Record again";
 "review_discard_title" = "Discard this recording?";
 "review_discard_body" = "The %1$@ video is deleted from this phone. This cannot be undone.";

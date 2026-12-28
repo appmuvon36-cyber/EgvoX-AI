@@ -283,6 +283,7 @@
 "error_slot_already_recorded" = "Reservasi ini sudah memiliki rekaman. Video ini belum terkirim dan tetap ada di ponsel ini.";
 "record_failed_title" = "Rekaman tidak dapat diselesaikan";
 "record_failed_body" = "Bagian yang tersimpan: %1$@. Tinjau atau rekam ulang.";
+"record_failed_empty_body" = "Tidak ada video yang tersimpan. Rekam ulang.";
 "review_title" = "Tinjau rekaman";
 "review_play" = "Putar video";
 "review_pause" = "Jeda video";
@@ -291,6 +292,7 @@
 "review_duration" = "Durasi";
 "review_interruptions" = "Interupsi";
 "review_send" = "Kirim rekaman";
+"review_send_later" = "Pengiriman dibuka pada pembaruan berikutnya. Rekaman tetap terenkripsi di ponsel ini.";
 "review_retake" = "Rekam ulang";
 "review_discard_title" = "Buang rekaman ini?";
 "review_discard_body" = "Video %1$@ dihapus dari ponsel ini. Tindakan ini tidak dapat dibatalkan.";

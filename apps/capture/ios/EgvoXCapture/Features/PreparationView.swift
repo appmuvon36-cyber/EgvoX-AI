@@ -195,26 +195,36 @@ struct PreflightView: View {
                         SectionTitle(.preflightMounting)
                         Toggle(text(.preflightMountingConfirm), isOn: $seesHands).toggleStyle(Checkbox())
                     }
-                    if !seesHands { Notice(kind: .information, title: nil, message: text(.preflightBlockedMounting)) }
                 }
                 blockers(preflight)
-                if preflight.states[.cameraAccess] == .ready, recorder.isCameraMissing {
-                    Notice(kind: .warning, title: nil, message: text(.recordInterruptedCamera))
-                }
-                if !isSupported { Notice(kind: .warning, title: nil, message: text(.preflightRecordingUnavailable)) }
                 test
             }
         } actions: {
-            Button(text(.preflightStart)) { Task { await recorder.startCountdown() } }.buttonStyle(.primary).disabled(!canStart)
+            if let reason { Notice(kind: .warning, title: nil, message: reason) }
+            Button(text(.preflightStart)) { Task { await recorder.startCountdown() } }.buttonStyle(.primary).disabled(reason != nil || recorder.isTesting)
         }
         .task { for await current in PhoneState.networks() { network = current } }
     }
 
     private var isHeadMounted: Bool { recorder.profile.mounting.contains(.head) }
 
-    private var canRecord: Bool {
-        Preflight(profile: recorder.profile, conditions: recorder.conditions).canStart && !recorder.isCameraMissing && !recorder.isTesting
-            && isSupported
+    /// The first thing in the way, in the order of the list, stated right above the button.
+    private var reason: String? {
+        recordingBlock ?? (isHeadMounted && !seesHands ? text(.preflightBlockedMounting) : nil)
+    }
+
+    /// What also prevents a test.
+    private var recordingBlock: String? {
+        let preflight = Preflight(profile: recorder.profile, conditions: recorder.conditions)
+        let media = blockedMedia(preflight)
+        if !media.isEmpty {
+            return media.contains { PhoneState.access($0) == .undecided } ? "\(text(.preflightPermission)): \(text(.preflightStateRequired))" : text(.permissionDeniedBody)
+        }
+        if preflight.states[.storage] == .blocked { return text(.preflightBlockedStorage, text.bytes(preflight.missingStorageBytes)) }
+        if preflight.states[.battery] == .blocked { return text(.preflightBlockedBattery) }
+        if preflight.states[.temperature] == .blocked { return text(.preflightBlockedTemperature) }
+        if !isSupported { return text(.preflightRecordingUnavailable) }
+        return recorder.isCameraMissing ? text(.recordInterruptedCamera) : nil
     }
 
     /// The recorder writes MP4 without sound. The audio track waits for OD-C6.
@@ -231,7 +241,7 @@ struct PreflightView: View {
             case .failed: Notice(kind: .warning, title: nil, message: text(.recordFailedTitle))
             case .none, .ready: EmptyView()
             }
-            Button(text(.preflightTest)) { Task { await recorder.runTest() } }.buttonStyle(.secondary).disabled(!canRecord)
+            Button(text(.preflightTest)) { Task { await recorder.runTest() } }.buttonStyle(.secondary).disabled(recordingBlock != nil || recorder.isTesting)
             Text(text(.preflightTestNote)).textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
         }
     }
@@ -264,14 +274,8 @@ struct PreflightView: View {
         if let undecided = blocked.first(where: { PhoneState.access($0) == .undecided }) {
             Button(text(undecided == .video ? .permissionCameraAction : .permissionMicrophoneAction)) { flow.step = .permissions }.buttonStyle(.secondary)
         } else if !blocked.isEmpty {
-            Notice(kind: .warning, title: nil, message: text(.permissionDeniedBody))
             Button(text(.actionOpenSettings)) { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.buttonStyle(.secondary)
         }
-        if preflight.states[.storage] == .blocked {
-            Notice(kind: .warning, title: nil, message: text(.preflightBlockedStorage, text.bytes(preflight.missingStorageBytes)))
-        }
-        if preflight.states[.battery] == .blocked { Notice(kind: .warning, title: nil, message: text(.preflightBlockedBattery)) }
-        if preflight.states[.temperature] == .blocked { Notice(kind: .warning, title: nil, message: text(.preflightBlockedTemperature)) }
     }
 }
 
