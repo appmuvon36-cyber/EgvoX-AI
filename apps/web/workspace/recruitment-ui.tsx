@@ -7,6 +7,8 @@ import { useAppState } from '@/lib/hooks/useAppState';
 export const card = 'rounded-2xl border border-[var(--egvox-border-default)] bg-[var(--egvox-bg-surface)] p-5';
 export const input = 'mt-1 w-full rounded-lg border bg-[var(--egvox-bg-canvas)] p-2 text-sm';
 export const primaryBtn = 'rounded-xl bg-[#027F86] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50';
+/** For an action that cannot be undone. */
+export const dangerBtn = 'rounded-xl bg-[var(--egvox-danger-solid)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50';
 export const secondaryBtn = 'rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-50';
 
 /** Format integer minor units for an ISO-4217 currency without floating-point accumulation. */

@@ -6,7 +6,7 @@ import { captureErrorText, type Localized, type Tr } from '@/lib/capture-admin';
 import { EgvoxApiError, egvoxApi } from '@/lib/egvox-api';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { Modal } from '@/packages/design-system';
-import { input, Notice, primaryBtn, secondaryBtn } from './recruitment-ui';
+import { dangerBtn, input, Notice, primaryBtn, secondaryBtn } from './recruitment-ui';
 
 export const muted = 'text-xs text-[var(--egvox-text-muted)]';
 export function useT(): { t: Tr; locale: string } { const { locale } = useAppState(); const t = useMemo<Tr>(() => (en, id) => (locale === 'id' ? id : en), [locale]); return { t, locale }; }
@@ -46,12 +46,12 @@ export const ActionNotice: React.FC<{ action: CaptureAction; onVerified?: () => 
   return <div className="space-y-3"><Notice error={error} notice={notice} />{needsMfa ? <MfaSettingsPanel onChange={onChange} /> : null}</div>;
 };
 
-export const ConfirmDialog: React.FC<{ open: boolean; title: string; confirmLabel: string; busy: boolean; disabled?: boolean; action?: CaptureAction; onClose: () => void; onConfirm: () => void; children: React.ReactNode }> =
-  ({ open, title, confirmLabel, busy, disabled, action, onClose, onConfirm, children }) => {
+export const ConfirmDialog: React.FC<{ open: boolean; title: string; confirmLabel: string; busy: boolean; disabled?: boolean; danger?: boolean; action?: CaptureAction; onClose: () => void; onConfirm: () => void; children: React.ReactNode }> =
+  ({ open, title, confirmLabel, busy, disabled, danger, action, onClose, onConfirm, children }) => {
     const { t } = useT();
     return <Modal open={open} onClose={onClose} title={title}><div className="space-y-4 text-sm">{children}
       {action ? <ActionNotice action={action} /> : null}
-      <div className="flex flex-wrap gap-2"><button type="button" className={primaryBtn} disabled={busy || disabled} onClick={onConfirm}>{confirmLabel}</button>
+      <div className="flex flex-wrap gap-2"><button type="button" className={danger ? dangerBtn : primaryBtn} disabled={busy || disabled} onClick={onConfirm}>{confirmLabel}</button>
         <button type="button" className={secondaryBtn} disabled={busy} onClick={onClose}>{t('Cancel', 'Batal')}</button></div></div></Modal>;
   };
 

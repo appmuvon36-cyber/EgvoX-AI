@@ -114,7 +114,7 @@ const TaskDetail: React.FC<{ task: AdminTask; profile?: AdminProfile; ended: boo
       {task.rights_gate_passed_at ? <span className={muted}>{t('Rights confirmed', 'Hak dikonfirmasi')}: {when(task.rights_gate_passed_at, locale)}</span> : null}</div>
     <ConfirmDialog open={confirm === 'release'} title={t('Release task', 'Rilis task')} confirmLabel={t('Release task', 'Rilis task')} busy={dialog.busy} action={dialog} onClose={close} onConfirm={() => void release()}>
       <p>{t(`Release "${x.title}"? Eligible contributors can take it as soon as it opens.`, `Rilis "${x.title}"? Kontributor yang memenuhi syarat dapat mengambilnya begitu task dibuka.`)}</p></ConfirmDialog>
-    <ConfirmDialog open={confirm === 'revoke'} title={t('Revoke task', 'Cabut task')} confirmLabel={t('Revoke task', 'Cabut task')} busy={dialog.busy} disabled={reason.trim().length < 5} action={dialog} onClose={close} onConfirm={() => void revoke()}>
+    <ConfirmDialog danger open={confirm === 'revoke'} title={t('Revoke task', 'Cabut task')} confirmLabel={t('Revoke task', 'Cabut task')} busy={dialog.busy} disabled={reason.trim().length < 5} action={dialog} onClose={close} onConfirm={() => void revoke()}>
       <p>{t(`Revoke "${x.title}"? About ${task.slots_held} open reservations end now. Submitted recordings are kept. This cannot be undone.`, `Cabut "${x.title}"? Sekitar ${task.slots_held} reservasi terbuka langsung berakhir. Rekaman yang sudah dikirim tetap disimpan. Tindakan ini tidak dapat dibatalkan.`)}</p>
       <Labelled label={t('Reason (5 to 500 characters)', 'Alasan (5 sampai 500 karakter)')}><textarea rows={3} maxLength={500} className={input} value={reason} onChange={(e) => setReason(e.target.value)} /></Labelled></ConfirmDialog>
   </article>;
