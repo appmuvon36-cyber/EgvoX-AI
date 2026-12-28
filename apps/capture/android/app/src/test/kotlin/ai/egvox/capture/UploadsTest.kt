@@ -3,8 +3,10 @@ package ai.egvox.capture
 import ai.egvox.capture.core.auth.AuthState
 import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.record.RecordingState
+import ai.egvox.capture.core.record.UploadProblem
 import ai.egvox.capture.core.task.BundleFixture
 import ai.egvox.capture.core.task.PhoneReadings.Network
+import ai.egvox.capture.core.upload.RecordingUploader
 import ai.egvox.capture.core.upload.send
 import android.app.Application
 import kotlinx.coroutines.CoroutineScope
@@ -134,6 +136,73 @@ class UploadsTest {
         account.reach(id, RecordingState.UPLOAD_FAILED)
         account.recorder.discard(id)
         account.reach(id) { it == null }
+    }
+
+    private suspend fun AccountScope.registered(id: String) {
+        reach(id) { (it?.upload?.sentBytes ?: 0) > 1_000_000 }
+        uploads.pause(id)
+        reach(id, RecordingState.UPLOAD_PAUSED)
+    }
+
+    @Test
+    fun `a recording that the server knows is deleted here only after the server has given it up`() = test {
+        server.stalled = true
+        val id = platform.staged("user-a", "task") { it.send("res") }
+        val account = open()
+        account.registered(id)
+        server.offline = true
+        account.recorder.discard(id)
+        account.uploads.giveUp(id)
+        account.uploads.state.first { it.givingUp[id] != null }
+        assertEquals(1, platform.stored("user-a").size)
+        assertEquals("UPLOADING", server.recordings.single().state)
+        server.offline = false
+        account.uploads.giveUp(id)
+        account.reach(id) { it == null }
+        assertEquals("DISCARDED_BY_USER", server.recordings.single().state)
+        assertEquals(listOf("not_wanted"), server.discards)
+        assertTrue(platform.stored("user-a").isEmpty())
+    }
+
+    @Test
+    fun `a recording that arrived completely cannot be given up, and its state is read again`() = test {
+        server.stalled = true
+        val id = platform.staged("user-a", "task") { it.send("res") }
+        val account = open()
+        account.registered(id)
+        server.confirm(server.recordings.single(), "sidecar", "video")
+        account.uploads.giveUp(id)
+        account.reach(id) { it == null }
+        assertEquals("SERVER_REGISTERED", server.recordings.single().state)
+    }
+
+    @Test
+    fun `a registration whose answer was lost is found and given up`() = test {
+        platform.phone = platform.phone.copy(network = Network.CELLULAR)
+        val id = platform.staged("user-a", "task") { it.send("res") }
+        val other = platform.staged("user-a", "task", 2) { it.send("res") }
+        val account = open()
+        server.register(id)
+        account.uploads.giveUp(id)
+        account.reach(id) { it == null }
+        assertEquals("DISCARDED_BY_USER", server.recordings.single().state)
+        account.uploads.giveUp(other)
+        account.reach(other) { it == null }
+        assertEquals(1, server.discards.size)
+    }
+
+    @Test
+    fun `a damaged file is given up with its own reason`() = test {
+        server.register("00000000-0000-4000-8000-0000000000a1")
+        val id = platform.staged("user-a", "task") {
+            val sent = it.send("res").to(RecordingState.UPLOAD_FAILED)
+            sent.copy(upload = sent.upload!!.copy(
+                recordingId = server.recordings.single().id, problem = UploadProblem(RecordingUploader.FILE_DAMAGED)))
+        }
+        val account = open()
+        account.uploads.giveUp(id)
+        account.reach(id) { it == null }
+        assertEquals(listOf("local_file_damaged"), server.discards)
     }
 
     @Test

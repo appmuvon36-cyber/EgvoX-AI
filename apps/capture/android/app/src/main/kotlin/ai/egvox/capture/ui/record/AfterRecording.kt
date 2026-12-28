@@ -17,6 +17,7 @@ import ai.egvox.capture.ui.components.SecondaryButton
 import ai.egvox.capture.ui.components.StatusBadge
 import ai.egvox.capture.ui.formatLength
 import ai.egvox.capture.ui.shown
+import ai.egvox.capture.ui.production.SendBefore
 import ai.egvox.capture.ui.production.UploadCard
 import ai.egvox.capture.ui.tasks.SecondaryText
 import ai.egvox.capture.ui.theme.CaptureIcons
@@ -58,7 +59,7 @@ fun RecordingScreens(
         }
         RecordingState.RECORDING_FAILED, RecordingState.FINALIZE_FAILED -> Failed(log, recorder, onBack, modifier)
         RecordingState.STAGED_ENCRYPTED -> Review(
-            log, recorder, onBack,
+            log, recorder, uploads, onBack,
             onSend = {
                 uploads.send(log.id)
                 onSent()
@@ -127,17 +128,18 @@ private fun Failed(log: RecordingLog, recorder: Recorder, onBack: () -> Unit, mo
             },
         )
     }
-    if (discarding) DiscardQuestion(log, { recorder.discard(log.id) }, { discarding = false })
+    if (discarding) DiscardQuestion(log, { recorder.discard(log.id) }) { discarding = false }
 }
 
 @Composable
-private fun Review(log: RecordingLog, recorder: Recorder, onBack: () -> Unit, onSend: () -> Unit, modifier: Modifier) {
+private fun Review(log: RecordingLog, recorder: Recorder, uploads: Uploads, onBack: () -> Unit, onSend: () -> Unit, modifier: Modifier) {
     var question by remember { mutableStateOf<(() -> Unit)?>(null) }
     val result = log.result ?: return
     val title = stringResource(R.string.review_title)
     ScreenWithActions(
         modifier.semantics { paneTitle = title },
         actions = {
+            SendBefore(log, uploads)
             SecondaryText(stringResource(R.string.review_send_note))
             PrimaryButton(stringResource(R.string.review_send), onSend)
             SecondaryButton(
@@ -168,12 +170,18 @@ private fun Review(log: RecordingLog, recorder: Recorder, onBack: () -> Unit, on
             val reasons = remember(log) { log.interruptions() }
             LabelledRow(stringResource(R.string.review_interruptions)) { Text("${reasons.size}") }
             for (reason in reasons) SecondaryText(stringResource(reason.label()))
-            for (moment in moments) {
-                val name = log.terms.guidance?.labels?.get(moment.key)?.shown() ?: moment.key
-                LabelledRow(
-                    stringResource(if (moment.missing) R.string.review_marker_missing else R.string.review_marker_recovered),
-                    detail = { SecondaryText(name) },
-                ) { Text(formatLength(moment.videoMs)) }
+        }
+        if (moments.isNotEmpty()) {
+            // Apart from the facts about the file: what the phone saw does not decide whether it is accepted (FR-C-44).
+            CaptureCard {
+                SecondaryText(stringResource(R.string.advisory_note))
+                for (moment in moments) {
+                    val name = log.terms.guidance?.labels?.get(moment.key)?.shown() ?: moment.key
+                    LabelledRow(
+                        stringResource(if (moment.missing) R.string.review_marker_missing else R.string.review_marker_recovered),
+                        detail = { SecondaryText(name) },
+                    ) { Text(formatLength(moment.videoMs)) }
+                }
             }
         }
     }
@@ -181,9 +189,14 @@ private fun Review(log: RecordingLog, recorder: Recorder, onBack: () -> Unit, on
 }
 
 @Composable
-fun DiscardQuestion(log: RecordingLog, onConfirm: () -> Unit, onDismiss: () -> Unit) = ConfirmDialog(
+fun DiscardQuestion(
+    log: RecordingLog,
+    onConfirm: () -> Unit,
+    @StringRes body: Int = R.string.review_discard_body,
+    onDismiss: () -> Unit,
+) = ConfirmDialog(
     title = stringResource(R.string.review_discard_title),
-    body = stringResource(R.string.review_discard_body, formatLength(log.savedMs)),
+    body = stringResource(body, formatLength(log.savedMs)),
     action = stringResource(R.string.review_discard_action),
     onConfirm = {
         onDismiss()

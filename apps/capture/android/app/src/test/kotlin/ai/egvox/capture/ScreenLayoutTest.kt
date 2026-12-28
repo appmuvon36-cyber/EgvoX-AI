@@ -9,10 +9,13 @@ import ai.egvox.capture.core.upload.send
 import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.UploadProblem
 import ai.egvox.capture.core.upload.RecordingUploader
+import ai.egvox.capture.core.task.BundleFixture
 import ai.egvox.capture.core.task.PhoneReadings
 import ai.egvox.capture.core.task.ThermalState
 import ai.egvox.capture.ui.CaptureRoot
+import ai.egvox.capture.ui.formatDate
 import ai.egvox.capture.ui.formatLength
+import ai.egvox.capture.ui.formatTime
 import ai.egvox.capture.ui.theme.CaptureTheme
 import android.app.Application
 import android.graphics.Bitmap
@@ -37,6 +40,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -215,23 +219,25 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
 
     @Test
     fun `object guidance while recording, its outage and its marks in the review`() {
-        openRecording(guidance = GuidanceFixture.terms)
+        openRecording(guidance = GuidanceFixture.crowded)
         tap(R.string.record_resume)
         compose.waitUntil(10_000) { platform.camera.segment != null }
         val listener = platform.camera.segment!!.listener
         val from = platform.clock.elapsedUs()
         listener.started(from)
         platform.camera.segment!!.film(20_000)
-        listener.detected(GuidanceFixture.objects(from, "wrench", "panel"))
-        listener.detected(GuidanceFixture.hands(from, 2))
-        listener.detected(GuidanceFixture.objects(from + 1_000_000, "wrench"))
-        listener.detected(GuidanceFixture.objects(from + 1_600_000, "wrench"))
-        val names = GuidanceFixture.terms.labels
+        val others = arrayOf("wrench", "bolt", "gasket", "cover")
+        listener.detected(GuidanceFixture.objects(from, "panel", *others))
+        listener.detected(GuidanceFixture.hands(from, 2, nearEdge = true))
+        listener.detected(GuidanceFixture.objects(from + 1_000_000, *others))
+        listener.detected(GuidanceFixture.objects(from + 1_600_000, *others))
+        val names = GuidanceFixture.crowded.labels
         fun name(key: String) = names.getValue(key).let { if (qualifiers.startsWith("in")) it.id else it.en }
         val missing = text(R.string.record_object_missing, name("panel"))
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(missing)).fetchSemanticsNodes().isNotEmpty() }
-        val visible = text(R.string.record_object_visible, name("wrench"))
-        for (shown in listOf(missing, visible, text(R.string.record_hands_visible, "2"))) {
+        // The gauge was never seen, and is missing after the same time; two or four objects fit, the rest is counted.
+        val more = text(R.string.record_objects_more, if (fontScale > 1) "4" else "2")
+        for (shown in listOf(missing, text(R.string.record_hands_near_edge), text(R.string.advisory_label), more)) {
             compose.onNodeWithText(shown).assertIsDisplayed()
         }
         draw("44-guidance")
@@ -244,7 +250,8 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         waitFor(R.string.record_stop_title)
         compose.onNodeWithText(text(R.string.record_stop_now)).performClick()
         waitFor(R.string.review_title)
-        reach(R.string.review_marker_missing)
+        compose.onNodeWithText(text(R.string.advisory_note)).assertExists()
+        compose.onNodeWithText(name("gauge")).performScrollTo().assertIsDisplayed()
         draw("46-review-marks")
     }
 
@@ -365,8 +372,9 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         waitFor(R.string.device_registered)
         openTab(R.string.nav_production)
         waitFor(R.string.upload_state_unsendable)
-        scrollTo(R.string.settings_help)
-        for (id in listOf(R.string.review_retake, R.string.upload_retry, R.string.review_discard_action)) {
+        scrollTo(R.string.review_discard_action)
+        compose.onNodeWithText(text(R.string.upload_damaged_discard_body)).assertExists()
+        for (id in listOf(R.string.review_retake, R.string.upload_retry, R.string.settings_help)) {
             compose.onNodeWithText(text(id)).assertDoesNotExist()
         }
         draw("42-damaged")
@@ -390,6 +398,48 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         draw("43-ended")
         compose.onNodeWithText(text(R.string.review_discard_action)).performClick()
         waitFor(R.string.review_discard_title)
+    }
+
+    @Test
+    fun `a recording that is too late`() {
+        val server = FakeUploads(backend)
+        server.refusals += 410 to """"code":"task_expired""""
+        platform.staged("user-a", FakeTasks.ID) { it.send("res") }
+        signIn()
+        waitFor(R.string.device_registered)
+        openTab(R.string.nav_production)
+        waitFor(R.string.upload_too_late_body)
+        scrollTo(R.string.review_discard_action)
+        for (id in listOf(R.string.error_task_expired, R.string.upload_retry)) {
+            compose.onNodeWithText(text(id)).assertDoesNotExist()
+        }
+        draw("47-too-late")
+    }
+
+    @Test
+    fun `the deadline to send, and giving up a recording that waits`() {
+        FakeUploads(backend)
+        val until = Instant.parse("2027-01-02T08:30:00Z")
+        tasks.acceptUntil = until
+        tasks.reserve()
+        platform.phone = platform.phone.copy(network = PhoneReadings.Network.CELLULAR)
+        platform.staged("user-a", FakeTasks.ID, reservationId = BundleFixture.reservation.id)
+        openTask()
+        compose.onNodeWithContentDescription(text(R.string.action_back)).performClick()
+        openTab(R.string.nav_production)
+        scrollTo(R.string.review_title)
+        compose.onNodeWithText(text(R.string.review_title)).performClick()
+        val deadline = text(R.string.upload_send_before, formatDate(until), formatTime(until))
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(deadline)).fetchSemanticsNodes().isNotEmpty() }
+        draw("48-review-deadline")
+        tap(R.string.review_send)
+        waitFor(R.string.upload_reason_wifi)
+        scrollTo(R.string.review_discard_action)
+        draw("49-waiting")
+        compose.onNodeWithText(text(R.string.review_discard_action)).performClick()
+        waitFor(R.string.review_discard_title)
+        compose.onNodeWithText(text(R.string.upload_discard_body, formatLength(128_000))).assertExists()
+        draw("50-give-up-dialog", compose.onNode(isDialog()))
     }
 
     @Test

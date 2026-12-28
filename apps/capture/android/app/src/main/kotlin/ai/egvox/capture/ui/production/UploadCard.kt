@@ -8,13 +8,14 @@ import ai.egvox.capture.core.record.UploadProblem
 import ai.egvox.capture.core.task.PhoneReadings.Network
 import ai.egvox.capture.core.upload.RecordingUploader
 import ai.egvox.capture.record.Recorder
-import ai.egvox.capture.ui.WebLinks
 import ai.egvox.capture.ui.components.CaptureCard
 import ai.egvox.capture.ui.components.ErrorNotice
 import ai.egvox.capture.ui.components.Notice
 import ai.egvox.capture.ui.components.SecondaryButton
 import ai.egvox.capture.ui.components.StatusBadge
 import ai.egvox.capture.ui.formatBytes
+import ai.egvox.capture.ui.formatDate
+import ai.egvox.capture.ui.formatTime
 import ai.egvox.capture.ui.record.DiscardQuestion
 import ai.egvox.capture.ui.tasks.SecondaryText
 import ai.egvox.capture.ui.tasks.ineligibleText
@@ -37,11 +38,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -58,6 +59,7 @@ fun UploadCard(log: RecordingLog, uploads: Uploads, recorder: Recorder) {
     val wide = Modifier.fillMaxWidth()
     CaptureCard {
         RecordingHeader(log)
+        if (log.upload?.recordingId == null && log.state != RecordingState.UPLOAD_FAILED) SendBefore(log, uploads)
         when (log.state) {
             RecordingState.UPLOAD_QUEUED -> {
                 StatusBadge(stringResource(R.string.upload_state_waiting), CaptureTheme.colors.info, CaptureIcons.Pending)
@@ -93,6 +95,7 @@ fun UploadCard(log: RecordingLog, uploads: Uploads, recorder: Recorder) {
             }
             else -> Refused(log, uploads, recorder)
         }
+        GiveUp(log, state, uploads)
     }
     if (askMobile) {
         MobileQuestion(formatBytes(total - sent), { askMobile = false }) {
@@ -109,11 +112,10 @@ private fun Refused(log: RecordingLog, uploads: Uploads, recorder: Recorder) {
     val problem = log.upload?.problem ?: UploadProblem(null)
     val registered = log.upload?.recordingId
     val damaged = problem.code == RecordingUploader.FILE_DAMAGED
-    if (damaged && registered != null) return Unsendable(registered)
     val ended = problem.code == UploadProblem.ENDED
     val late = registered == null && problem.code in UploadProblem.TOO_LATE
     // Trying again may not help with these, so the badge does not promise it.
-    if (ended || late) {
+    if (ended || late || damaged && registered != null) {
         UnsendableBadge()
     } else if (damaged || problem.code == "slot_already_recorded" || problem.code == "task_not_eligible") {
         UnsentBadge()
@@ -123,7 +125,12 @@ private fun Refused(log: RecordingLog, uploads: Uploads, recorder: Recorder) {
     if (late) Text(stringResource(R.string.upload_too_late_body)) else when (problem.code) {
         "task_not_eligible" -> Text(ineligibleText(problem.reasons.ifEmpty { listOf("") }))
         UploadProblem.ENDED -> Text(stringResource(R.string.upload_ended_body))
-        RecordingUploader.FILE_DAMAGED -> Notice(stringResource(R.string.review_integrity_failed))
+        RecordingUploader.FILE_DAMAGED ->
+            if (registered == null) {
+                Notice(stringResource(R.string.review_integrity_failed))
+            } else {
+                Text(stringResource(R.string.upload_damaged_discard_body))
+            }
         else -> ErrorNotice(ApiException.Rejected(0, problem.code, null, problem.requestId), {}, actionLabel = null)
     }
     if (!damaged && !ended && !late) {
@@ -134,16 +141,28 @@ private fun Refused(log: RecordingLog, uploads: Uploads, recorder: Recorder) {
             stringResource(R.string.review_discard_action), { discarding = true }, Modifier.fillMaxWidth(), destructive = true,
         )
     }
-    if (discarding) DiscardQuestion(log, { recorder.discard(log.id) }, { discarding = false })
+    if (discarding) DiscardQuestion(log, { recorder.discard(log.id) }) { discarding = false }
 }
 
-/** The server counts on a file that this phone can no longer read. Only EgvoX can free the slot. */
+/** The server holds a slot for this recording, so it has to let go first. */
 @Composable
-private fun Unsendable(recordingId: String) {
-    val links = LocalUriHandler.current
-    UnsendableBadge()
-    Text(stringResource(R.string.upload_damaged_registered, recordingId))
-    SecondaryButton(stringResource(R.string.settings_help), { links.openUri(WebLinks.HELP) }, Modifier.fillMaxWidth())
+private fun GiveUp(log: RecordingLog, state: Uploads.State, uploads: Uploads) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    state.givingUp[log.id]?.let { ErrorNotice(it, {}, actionLabel = null) }
+    if (log.canGiveUp) {
+        SecondaryButton(
+            stringResource(R.string.review_discard_action), { asking = true }, Modifier.fillMaxWidth(), destructive = true,
+            enabled = !state.isGivingUp(log.id),
+        )
+        if (asking) DiscardQuestion(log, { uploads.giveUp(log.id) }, R.string.upload_discard_body) { asking = false }
+    }
+}
+
+/** Shown only when the server has named the time. The app never works it out, and never acts on it. */
+@Composable
+fun SendBefore(log: RecordingLog, uploads: Uploads) {
+    val until by remember(log.id, log.upload?.reservationId) { uploads.acceptUntil(log) }.collectAsStateWithLifecycle(null)
+    until?.let { SecondaryText(stringResource(R.string.upload_send_before, formatDate(it), formatTime(it))) }
 }
 
 @Composable

@@ -11,9 +11,13 @@ class FakeTasks(backend: FakeBackend) {
     var accepted = false
     private var reservation: String? = null
 
+    /** As the server sends it, or null. */
+    var acceptUntil: Instant? = null
+
     fun reserve(state: String = "HELD") {
         reservation = """{"id":"${BundleFixture.reservation.id}","task_id":"$ID","work_order_id":"${BundleFixture.reservation.workOrderId}",
-            "device_id":"${BundleFixture.DEVICE}","state":"$state","expires_at":"${stamp(Instant.now().plusSeconds(6_730))}"}"""
+            "device_id":"${BundleFixture.DEVICE}","state":"$state","expires_at":"${stamp(Instant.now().plusSeconds(6_730))}",
+            "recording_accept_until":${acceptUntil?.let { "\"${stamp(it)}\"" }}}"""
     }
 
     init {

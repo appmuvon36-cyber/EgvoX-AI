@@ -108,6 +108,8 @@ data class Reservation(
     @SerialName("device_id") val deviceId: String,
     val state: String,
     @SerialName("expires_at") val expiresAt: UtcTime,
+    /** Until when a recording that began in time can still be registered. Only shown: the server decides. */
+    @SerialName("recording_accept_until") val recordingAcceptUntil: UtcTime? = null,
 ) {
     /** The server decides; the clock only stops the app from offering what the server would refuse (FR-C-17). */
     fun holdsSlot(now: Instant): Boolean = state in HOLDING && now < expiresAt

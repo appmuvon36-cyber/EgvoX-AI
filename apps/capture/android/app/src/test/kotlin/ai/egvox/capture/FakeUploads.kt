@@ -4,9 +4,11 @@ import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
@@ -27,6 +29,12 @@ class FakeUploads(backend: FakeBackend) {
 
     /** Codes that the next registrations are refused with. */
     val refusals = CopyOnWriteArrayList<Pair<Int, String>>()
+
+    /** The reasons of all discard requests. */
+    val discards = CopyOnWriteArrayList<String>()
+
+    /** Discarding is answered with an error that passes. */
+    @Volatile var offline = false
 
     /** Whether the server confirms a file as soon as it has arrived. */
     @Volatile var checks = true
@@ -63,6 +71,16 @@ class FakeUploads(backend: FakeBackend) {
                 val id = "00000000-0000-4000-9000-00000000000${recordings.size}"
                 201 to json(Recording(id, body!!).also(recordings::add))
             }
+            "discard" -> {
+                if (offline) return 503 to "{}"
+                discards += body!!["reason"]!!.jsonPrimitive.content
+                if (recording!!.state !in setOf("CREATED", "UPLOADING", "CHECKSUM_MISMATCH", "DISCARDED_BY_USER")) {
+                    return 409 to """{"error":{"code":"HTTP_ERROR","message":"m","details":{"code":"recording_not_discardable"}},"request_id":"r-2"}"""
+                }
+                recording.state = "DISCARDED_BY_USER"
+                recording.pending.clear()
+                200 to json(recording)
+            }
             "events" -> {
                 recording!!.events = body!!["events"]!!.jsonArray.size
                 200 to """{"accepted":1,"duplicates":0,"last_seq":${recording.events}}"""
@@ -75,11 +93,17 @@ class FakeUploads(backend: FakeBackend) {
                     "metadata":{"objectName":"$kind"},"chunk_size":$CHUNK}}"""
             }
             else -> {
-                recording!!.state = "UPLOADED"
-                if (checks) confirm(recording, body!!["upload_session_id"]!!.jsonPrimitive.content.substringBefore('-'))
+                val kind = body!!["upload_session_id"]!!.jsonPrimitive.content.substringBefore('-')
+                recording!!.state = if (kind == "video") "UPLOADED" else "UPLOADING"
+                if (checks) confirm(recording, kind)
                 200 to json(recording)
             }
         }
+    }
+
+    /** A registration that the phone does not know of. */
+    fun register(clientId: String) {
+        recordings += Recording("00000000-0000-4000-9000-00000000000${recordings.size}", buildJsonObject { put("client_recording_id", clientId) })
     }
 
     fun confirm(recording: Recording, vararg kinds: String) {

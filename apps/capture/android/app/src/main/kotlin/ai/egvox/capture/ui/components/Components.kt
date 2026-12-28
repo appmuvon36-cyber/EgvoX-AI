@@ -231,6 +231,7 @@ private val KNOWN_REFUSALS = mapOf(
     "consent_outdated" to R.string.error_consent_outdated,
     "slot_already_recorded" to R.string.error_slot_already_recorded,
     "checksum_mismatch" to R.string.error_checksum_mismatch,
+    "recording_not_discardable" to R.string.error_recording_not_discardable,
     "upload_incomplete" to R.string.error_upload_incomplete,
 )
 

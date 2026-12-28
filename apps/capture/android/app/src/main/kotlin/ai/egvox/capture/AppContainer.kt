@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -183,14 +184,16 @@ class AppContainer(
         val accounts = AccountRepository(userId, AccountApi(api), database.accountSnapshots())
         val work = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
         val recorder = platform.openRecorder(userId, work, io)
+        val tasks = TaskRepository(taskApi, database.cachedDocuments(), bundles)
         val uploads = Uploads(
             recorder, recordingApi, storage, platform, work, io,
             currentReservation = { taskId -> taskApi.detail(taskId).reservation?.takeIf { it.holdsSlot(Instant.now()) }?.id },
+            savedReservation = { taskId -> tasks.task(taskId).map { it?.value?.reservation } },
         )
         val models = withContext(io) { Models(api, deviceSession, http, config.supabaseUrl, platform.modelStore, platform.modelDevice, io) }
         val detection = Detection(models, recorder, platform, work)
         mutableAccount.value = AccountScope(
-            userId, accounts, TaskRepository(taskApi, database.cachedDocuments(), bundles),
+            userId, accounts, tasks,
             platform, devices.state, work, database, recorder, uploads, detection, signedOutBefore,
         )
         detection.sync()

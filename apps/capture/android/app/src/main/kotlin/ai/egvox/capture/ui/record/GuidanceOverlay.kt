@@ -3,6 +3,7 @@ package ai.egvox.capture.ui.record
 import ai.egvox.capture.R
 import ai.egvox.capture.core.model.Coverage
 import ai.egvox.capture.core.model.Guidance
+import ai.egvox.capture.ui.components.largeText
 import ai.egvox.capture.ui.shown
 import ai.egvox.capture.ui.theme.CaptureIcons
 import ai.egvox.capture.ui.theme.EgvoxTokens
@@ -11,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
@@ -61,37 +63,63 @@ fun ObjectBoxes(view: Guidance.View, aspect: Float, modifier: Modifier = Modifie
     }
 }
 
-/** One chip for each required object and for the hands. Colour never stands alone: there is an icon and a sentence. */
+/**
+ * One chip for each required object and for the hands, the ones that need attention first. Colour never stands alone:
+ * there is an icon and a sentence.
+ */
 @Composable
-fun GuidanceChips(view: Guidance.View) = FlowRow(
-    horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Sm),
-    verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Xs),
-) {
-    for (status in view.objects) {
-        val name = status.name()
-        when {
-            status.state == Coverage.State.MISSING || status.state == Coverage.State.RECOVERING -> Chip(
-                stringResource(R.string.record_object_missing, name), CaptureIcons.Alert,
+fun GuidanceChips(view: Guidance.View) = Column(verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Xs)) {
+    Text(
+        stringResource(R.string.advisory_label),
+        style = MaterialTheme.typography.labelMedium, color = EgvoxTokens.Camera.BarTextSecondary,
+    )
+    val objects = view.objects.sortedBy { it.urgency() }
+    val shown = objects.take(if (largeText()) 2 else 4).groupBy { it.urgency() }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Sm),
+        verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Xs),
+    ) {
+        for (status in shown[Urgency.MISSING].orEmpty()) {
+            Chip(
+                stringResource(R.string.record_object_missing, status.name()), CaptureIcons.Alert,
                 EgvoxTokens.Camera.AlertSurface, EgvoxTokens.Camera.OnAlertSurface,
             )
-            // Not seen yet, or gone for a moment: neither of the two sentences would be true.
-            status.state == Coverage.State.UNKNOWN || status.searching ->
-                Chip(name, CaptureIcons.Pending, EgvoxTokens.Camera.BarSurface, EgvoxTokens.Camera.BarText)
-            else -> Chip(
-                stringResource(R.string.record_object_visible, name), CaptureIcons.Check,
+        }
+        for (status in shown[Urgency.UNSURE].orEmpty()) NeutralChip(status.name(), CaptureIcons.Pending)
+        view.handCount?.let {
+            if (view.handsNearEdge) {
+                Chip(
+                    stringResource(R.string.record_hands_near_edge), CaptureIcons.Alert,
+                    EgvoxTokens.Camera.AlertSurface, EgvoxTokens.Camera.OnAlertSurface,
+                )
+            } else {
+                NeutralChip(stringResource(R.string.record_hands_visible, "$it"), CaptureIcons.Info)
+            }
+        }
+        for (status in shown[Urgency.VISIBLE].orEmpty()) {
+            Chip(
+                stringResource(R.string.record_object_visible, status.name()), CaptureIcons.Check,
                 EgvoxTokens.Camera.ObjectVisible, EgvoxTokens.Camera.OnObjectVisible,
             )
         }
-    }
-    view.handCount?.let {
-        val near = view.handsNearEdge
-        Chip(
-            stringResource(R.string.record_hands_visible, "$it"), if (near) CaptureIcons.Alert else CaptureIcons.Info,
-            if (near) EgvoxTokens.Camera.AlertSurface else EgvoxTokens.Camera.BarSurface,
-            if (near) EgvoxTokens.Camera.OnAlertSurface else EgvoxTokens.Camera.BarText,
-        )
+        val more = objects.size - shown.values.sumOf { it.size }
+        if (more > 0) NeutralChip(stringResource(R.string.record_objects_more, "$more"), CaptureIcons.Info)
     }
 }
+
+/** In the order in which the chips are shown and kept. */
+private enum class Urgency { MISSING, UNSURE, VISIBLE }
+
+private fun Guidance.ObjectStatus.urgency() = when {
+    state == Coverage.State.MISSING -> Urgency.MISSING
+    // Not seen yet, gone for a moment, or back but not for long enough: neither sentence would be true.
+    state == Coverage.State.UNKNOWN || state == Coverage.State.RECOVERING || searching -> Urgency.UNSURE
+    else -> Urgency.VISIBLE
+}
+
+@Composable
+private fun NeutralChip(text: String, icon: ImageVector) =
+    Chip(text, icon, EgvoxTokens.Camera.BarSurface, EgvoxTokens.Camera.BarText)
 
 @Composable
 private fun Chip(text: String, icon: ImageVector, surface: Color, on: Color) = Row(

@@ -52,6 +52,9 @@ data class UploadProblem(val code: String?, val requestId: String? = null, val r
         /** Set by the app: the server has ended the recording without checking its files. Nothing can be sent any more. */
         const val ENDED = "recording_ended"
 
+        /** The server had it before, although this phone never got the answer. */
+        const val REGISTERED = "recording_already_registered"
+
         /** How the server says that the grace period is over. Only it decides that, never the clock of the phone. */
         val TOO_LATE = setOf("reservation_expired", "task_expired")
     }

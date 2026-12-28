@@ -6,6 +6,7 @@ import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.UploadProblem
 import ai.egvox.capture.core.task.PhoneReadings.Network
+import ai.egvox.capture.core.task.Reservation
 import ai.egvox.capture.core.upload.RecordingApi
 import ai.egvox.capture.core.upload.RecordingUploader
 import ai.egvox.capture.core.upload.ServerRecording
@@ -14,6 +15,7 @@ import ai.egvox.capture.core.upload.mismatch
 import ai.egvox.capture.core.upload.retry
 import ai.egvox.capture.core.upload.send
 import ai.egvox.capture.record.Recorder
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -23,11 +25,13 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -46,6 +50,8 @@ class Uploads(
     io: CoroutineDispatcher,
     /** The reservation that now holds a slot of a task for this account, if there is one. */
     private val currentReservation: suspend (taskId: String) -> String?,
+    /** The reservation of a task as it was last seen, also without a network. */
+    private val savedReservation: (taskId: String) -> Flow<Reservation?>,
 ) {
     data class State(
         /** Bytes of the recording being sent that have left the phone. */
@@ -58,7 +64,11 @@ class Uploads(
         val history: List<ServerRecording>? = null,
         val refreshing: Boolean = false,
         val error: ApiException? = null,
-    )
+        /** Recordings that the server is asked to give up, null, or why it did not. */
+        val givingUp: Map<String, ApiException?> = emptyMap(),
+    ) {
+        fun isGivingUp(id: String) = id in givingUp && givingUp[id] == null
+    }
 
     private val uploader = RecordingUploader(api, storage, recorder::reader)
     private val mutableState = MutableStateFlow(State(network = platform.readPhone().network, overMobile = platform.uploadOverMobile))
@@ -87,6 +97,60 @@ class Uploads(
 
     fun retry(id: String) = change(id) { log ->
         if (log.state == RecordingState.UPLOAD_FAILED || log.state == RecordingState.CHECKSUM_MISMATCH) log.retry(null) else log
+    }
+
+    /** Until when the server registers this recording, if it has said so. */
+    fun acceptUntil(log: RecordingLog): Flow<Instant?> = savedReservation(log.terms.taskId).map { reservation ->
+        reservation?.takeIf { it.id == (log.upload?.reservationId ?: log.terms.reservationId) }?.recordingAcceptUntil
+    }
+
+    /** The server gives the recording up first; only then the video leaves this phone. */
+    fun giveUp(id: String) {
+        val log = recorder.state.value.recordings.firstOrNull { it.id == id }
+        if (log?.canGiveUp != true || mutableState.value.isGivingUp(id)) return
+        mutableState.update { it.copy(givingUp = it.givingUp + (id to null)) }
+        scope.launch {
+            val error = try {
+                if (giveUpOnServer(id)) recorder.amend(id) { null }
+                null
+            } catch (e: ApiException) {
+                e
+            }
+            mutableState.update { it.copy(givingUp = if (error == null) it.givingUp - id else it.givingUp + (id to error)) }
+            if ((error as? ApiException.Rejected)?.code == NOT_DISCARDABLE) reload(id)
+            schedule()
+            refresh()
+            wake.trySend(Unit)
+        }
+    }
+
+    private suspend fun giveUpOnServer(id: String): Boolean {
+        // Read through the queue of the recorder: the transfer has either begun by now or sees the mark and does not begin.
+        val log = recorder.amend(id) { it }?.takeIf { it.canGiveUp } ?: return false
+        // The answer to the registration may have been lost.
+        val known = log.upload?.recordingId ?: api.list().firstOrNull { it.clientRecordingId == id }?.id ?: return true
+        api.discard(known, damaged = log.upload?.problem?.code == RecordingUploader.FILE_DAMAGED)
+        return true
+    }
+
+    /** The server has the whole file after all, so what it says about it decides. */
+    private suspend fun reload(id: String) {
+        val log = recorder.state.value.recordings.firstOrNull { it.id == id } ?: return
+        val outcome = try {
+            uploader.check(log)
+        } catch (_: ApiException) {
+            return
+        }
+        recorder.amend(id) {
+            when {
+                outcome == RecordingUploader.Outcome.Confirmed -> null
+                it.state == RecordingState.UPLOAD_FAILED && outcome is RecordingUploader.Outcome.Refused ->
+                    it.copy(upload = it.upload?.copy(problem = outcome.problem))
+                it.upload?.problem?.code == RecordingUploader.FILE_DAMAGED || !it.canGiveUp -> it
+                it.state == RecordingState.UPLOAD_QUEUED -> it
+                else -> it.to(RecordingState.UPLOAD_QUEUED)
+            }
+        }
     }
 
     /** Agrees to the cost for this one recording only. */
@@ -154,7 +218,7 @@ class Uploads(
     private suspend fun pass() {
         readNetwork()
         val next = recorder.state.value.takeIf { it.running == null && !it.starting }?.recordings.orEmpty()
-            .filter { it.waits(mutableState.value) }.sortedBy { it.startedAt }
+            .filter { it.waits(mutableState.value) && !mutableState.value.isGivingUp(it.id) }.sortedBy { it.startedAt }
         var tryAgain = false
         for (log in next) tryAgain = !deliver(log) || tryAgain
         if (tryAgain) failures++ else failures = 0
@@ -178,7 +242,7 @@ class Uploads(
     }
 
     private suspend fun transfer(id: String): Boolean {
-        val log = recorder.amend(id) { if (it.state == RecordingState.UPLOAD_QUEUED) it.to(RecordingState.UPLOADING) else it }
+        val log = recorder.amend(id) { if (it.state == RecordingState.UPLOAD_QUEUED && !mutableState.value.isGivingUp(id)) it.to(RecordingState.UPLOADING) else it }
         if (log?.state != RecordingState.UPLOADING) return true
         val outcome = whileAllowed(id) {
             uploader.run(
@@ -254,6 +318,7 @@ class Uploads(
 
     companion object {
         private val UNFINISHED = setOf(RecordingState.UPLOAD_QUEUED, RecordingState.UPLOADING, RecordingState.UPLOADED)
+        private const val NOT_DISCARDABLE = "recording_not_discardable"
         private const val WATCH_MS = 1_000L
         private const val LOOK_MS = 5_000L
         private const val FIRST_RETRY_MS = 5_000L

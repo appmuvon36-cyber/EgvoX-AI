@@ -168,7 +168,7 @@ class TaskFlowTest {
         waitFor(R.string.review_send_note)
         tap(R.string.review_send)
         waitFor(R.string.upload_reason_wifi)
-        compose.onNodeWithText(text(R.string.review_discard_action)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.review_discard_action)).assertExists()
         assertEquals(0, server.recordings.size)
 
         compose.onAllNodes(hasText(text(R.string.nav_tasks)))[0].performClick()

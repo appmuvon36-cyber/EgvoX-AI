@@ -84,6 +84,14 @@ class RecordingApi(private val api: ApiClient, private val device: DeviceSession
         )
     }
 
+    /** Gives up a recording whose files have not all arrived. Repeating it is harmless, so it needs no key. */
+    suspend fun discard(recordingId: String, damaged: Boolean): ServerRecording = device.command {
+        api.call(
+            HttpMethod.POST, "capture/recordings/$recordingId/discard", ServerRecording.serializer(),
+            buildJsonObject { put("reason", if (damaged) "local_file_damaged" else "not_wanted") },
+        )
+    }
+
     /** Newest first, as the server sends them. */
     suspend fun list(): List<ServerRecording> = device.command {
         val recordings = mutableListOf<ServerRecording>()

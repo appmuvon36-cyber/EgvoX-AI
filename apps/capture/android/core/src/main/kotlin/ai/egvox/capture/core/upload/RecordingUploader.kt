@@ -55,7 +55,7 @@ class RecordingUploader(
         Outcome.Refused(e.problem)
     } catch (e: ApiException.Rejected) {
         if (passesByItself(e.status)) throw e
-        val ended = if (e.code == ALREADY_REGISTERED) check(log) as? Outcome.Refused else null
+        val ended = if (e.code == UploadProblem.REGISTERED) check(log) as? Outcome.Refused else null
         ended ?: Outcome.Refused(problem(e))
     }
 
@@ -159,7 +159,7 @@ class RecordingUploader(
                 renew()
             } catch (e: ApiException.Rejected) {
                 when (e.code) {
-                    ALREADY_REGISTERED -> return null
+                    UploadProblem.REGISTERED -> return null
                     // An ended session answers its old key with one of these.
                     "upload_session_expired", KEY_CONFLICT -> {
                         if (renewals++ == MAX_RENEWALS) throw e
@@ -212,7 +212,6 @@ class RecordingUploader(
         const val FILE_DAMAGED = "local_file_damaged"
         private val ENDED_STATES = setOf("REJECTED", "POLICY_BLOCKED", "PROCESSING_FAILED", "DISCARDED_BY_USER")
         private const val KEY_CONFLICT = "idempotency_key_conflict"
-        private const val ALREADY_REGISTERED = "recording_already_registered"
         private const val MAX_EVENTS = 500
         private const val MAX_BATCH_BYTES = 200 * 1024
         private const val EVENT_OVERHEAD_BYTES = 64

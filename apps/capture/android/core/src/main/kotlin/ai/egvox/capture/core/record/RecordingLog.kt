@@ -100,10 +100,20 @@ data class RecordingLog(
 ) {
     val savedMs: Long get() = segments.sumOf { it.durationMs ?: 0 }
 
-    /** Once the server has the recording, its slot is used and a replacement would be refused, unless it ended there. */
+    /** Whether it can be thrown away on this phone alone: the server never had it, refused it, or has ended it. */
     val canDiscard: Boolean
         get() = RecordingState.DISCARDED_BY_USER in state.next &&
-            (upload?.recordingId == null || upload.problem?.code == UploadProblem.ENDED)
+            when (upload?.problem?.code) {
+                UploadProblem.ENDED -> true
+                UploadProblem.REGISTERED -> false
+                else -> upload?.recordingId == null
+            }
+
+    /** Whether the server has to give it up first, because it holds or may hold a slot there. Not while it is being sent. */
+    val canGiveUp: Boolean
+        get() = !canDiscard && state in setOf(
+            RecordingState.UPLOAD_QUEUED, RecordingState.UPLOAD_PAUSED, RecordingState.CHECKSUM_MISMATCH, RecordingState.UPLOAD_FAILED,
+        )
 
     /** Why the recording was interrupted, in order. */
     fun interruptions(): List<Interruption> = events.filter { it.type == INTERRUPTION_BEGAN }.mapNotNull { event ->
