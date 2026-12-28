@@ -213,7 +213,7 @@ Existing endpoints that are reused: `/capture/spec-versions/{id}`, `/work-orders
 - Capture-specific codes:
   - `task_not_eligible`, `reservation_expired`, `slots_exhausted`;
   - `device_revoked`, `profile_signature_invalid`;
-  - `checksum_mismatch`, `upload_incomplete`, `recording_not_discardable`;
+  - `checksum_mismatch`, `upload_incomplete`, `recording_not_discardable`, `other_slot_open`;
   - `task_expired`, `rights_gate_incomplete`.
 
 ---

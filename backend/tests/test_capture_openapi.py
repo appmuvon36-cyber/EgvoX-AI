@@ -10,7 +10,7 @@ from domains.contracts.api.router import PriceBasis
 DRAFT = Path(__file__).resolve().parents[2] / "packages/api-contracts/capture/openapi-c2-c5.draft.yaml"
 SPEC = yaml.safe_load(DRAFT.read_text())
 OPERATIONS = {(method.upper(), path): op for path, item in SPEC["paths"].items() for method, op in item.items()}
-# CAPTURE_ENGINEERING_SPEC.md section 5, phases C2-C7.
+# CAPTURE_ENGINEERING_SPEC.md section 5, phases C2-C10.
 REQUIRED = {
     ("POST", "/capture/devices"): "C2", ("POST", "/capture/devices/{id}/attestation"): "C2", ("DELETE", "/capture/devices/{id}"): "C2",
     ("POST", "/capture/telemetry"): "C2", ("GET", "/admin/capture/devices"): "C2", ("POST", "/admin/capture/devices/{id}/revoke"): "C2",
@@ -24,6 +24,7 @@ REQUIRED = {
     ("POST", "/capture/recordings/{id}/discard"): "C5",
     ("GET", "/capture/recordings"): "C5", ("GET", "/admin/capture/processing"): "C5",
     ("POST", "/admin/capture/processing/jobs/{id}/requeue"): "C5",
+    ("GET", "/capture/recordings/{id}"): "C10",
     ("GET", "/capture/model-files/{sha256}"): "C6", ("GET", "/capture/model-revocations"): "C6",
     ("POST", "/admin/capture/prompt-catalogs"): "C7", ("POST", "/admin/capture/prompt-catalogs/{id}/publish"): "C7",
 }
@@ -109,3 +110,11 @@ def test_recording_can_be_discarded_only_through_a_final_state_and_models_are_ne
     assert OPERATIONS[("POST", "/capture/recordings/{id}/discard")]["responses"]["409"]["x-error-codes"] == ["recording_not_discardable"]
     assert set(SPEC["paths"]["/admin/capture/model-revocations"]) == {"get", "post"}
     assert {op["x-permission"] for (_, path), op in OPERATIONS.items() if path.startswith("/admin/capture/model-")} == {"capture.model.manage"}
+
+
+def test_recording_detail_extends_the_recording_and_hides_the_reviewer():
+    schemas = SPEC["components"]["schemas"]
+    recording, detail = schemas["Recording"], schemas["RecordingDetail"]
+    assert recording["properties"].items() <= detail["properties"].items() and set(recording["required"]) <= set(detail["required"])
+    assert not any(word in yaml.safe_dump(detail["properties"]["qa"]) for word in ("reviewer_user_id", "reviewer_type", "policy", "threshold"))
+    assert "key_id" not in schemas["AdminQaPolicy"]["properties"]  # server only, so not signed

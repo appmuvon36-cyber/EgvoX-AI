@@ -424,8 +424,8 @@ The device event log is context for the reviewer. No stage may use it as proof t
 
 ### 7.2 Evidence timing
 
-When a recording passes `validate`, an evidence deadline starts. Its length comes from the QA Policy; the C1
-schema has no field for it yet, so C10 adds one. The contributor can submit
+When a recording passes `validate`, an evidence deadline starts. Its length is `routing.evidence_deadline_minutes` in
+the QA Policy. The contributor can submit
 the recording when the evaluation is finished or the deadline has passed. With a passed deadline the class is
 `REVIEW_REQUIRED` with reason `evidence_unavailable`. So a slow or broken pipeline never blocks a contributor's payment and
 never lets a recording skip review.
@@ -453,8 +453,8 @@ the component version. The class is the **first match** in this order:
 - `PROCESSING_FAILED` is our failure, not the contributor's. It uses no revision allowance.
 - `REJECTED` and `REVISION_REQUIRED` map to the existing active `qa_reason_codes`. The schema checks
   only the format of a code, so the server must check it against the table when a policy is published (C10).
-- "Fast review" means the reviewer sees the evidence summary first and may decide a batch at once. A
-  policy field, to be added in C10, sets the share that gets a full review. That share and all thresholds stay unset until OD-C1.
+- "Fast review" means the reviewer sees the evidence summary first and may decide a batch at once.
+  `routing.full_review_permille` sets the share that gets a full review. That share and all thresholds stay unset until OD-C1.
 - Reviewers of a random sample do not see the automated class before they decide. Otherwise the false-acceptance rate would
   measure agreement with the machine.
 

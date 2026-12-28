@@ -212,6 +212,14 @@
         "independent_human_qa": {
           "description": "Every final decision needs an assigned human reviewer (qa_decisions). There is no automatic acceptance.",
           "const": true
+        },
+        "evidence_deadline_minutes": {
+          "$ref": "common.schema.json#/$defs/positiveIntOrUnset",
+          "description": "Counted from the verified upload. After it the contributor can submit without the automated evidence, and the class is REVIEW_REQUIRED. Needed to publish."
+        },
+        "full_review_permille": {
+          "$ref": "common.schema.json#/$defs/permilleOrUnset",
+          "description": "Random share of recordings that passed every gate and still get a full review. Left out or unset: all of them."
         }
       }
     }

@@ -340,8 +340,10 @@ HELD → (rekaman pertama dimulai) ACTIVE → SUBMITTED → CLOSED
      → EXPIRED | RELEASED_BY_USER | REVOKED_BY_OPS
 ```
 
-- Satu slot berisi satu rekaman. Rekaman pengganti hanya boleh bila rekaman sebelumnya berakhir `REVISION_REQUIRED`, `REJECTED`,
+- Satu slot berisi satu rekaman. Rekaman pengganti hanya boleh bila rekaman sebelumnya berakhir `REVISION_REQUIRED` (dalam batas revisi),
+  `REJECTED` karena berkasnya ditolak saat upload,
   `POLICY_BLOCKED`, `PROCESSING_FAILED`, atau `DISCARDED_BY_USER`.
+- `REJECTED` oleh keputusan QA bersifat final untuk slot itu. Jalurnya adalah sengketa. Batas revisi dihitung per slot.
 - Rekaman yang sudah tercatat di server dapat dibuang selama server belum menerima semua berkasnya, misalnya bila berkas di ponsel
   rusak. Reservasinya tidak diperpanjang.
 

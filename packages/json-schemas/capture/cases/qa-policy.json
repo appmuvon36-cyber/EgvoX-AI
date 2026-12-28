@@ -158,5 +158,58 @@
     "expect": {
       "semantic": "duplicate_gate_key"
     }
+  },
+  {
+    "name": "evidence deadline not decided",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/routing/evidence_deadline_minutes",
+        "value": {
+          "owner_decision": "OD-C1",
+          "status": "unset"
+        }
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "evidence deadline with a synthetic value",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/routing/evidence_deadline_minutes",
+        "value": 1
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "evidence deadline of zero",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/routing/evidence_deadline_minutes",
+        "value": 0
+      }
+    ],
+    "expect": {
+      "keyword": "minimum",
+      "path": "/routing/evidence_deadline_minutes"
+    }
+  },
+  {
+    "name": "review share above everything",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/routing/full_review_permille",
+        "value": 1001
+      }
+    ],
+    "expect": {
+      "keyword": "maximum",
+      "path": "/routing/full_review_permille"
+    }
   }
 ]
