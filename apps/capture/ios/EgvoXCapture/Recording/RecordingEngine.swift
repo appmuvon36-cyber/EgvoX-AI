@@ -20,6 +20,8 @@ final class RecordingEngine: @unchecked Sendable {
         case prompt(Prompting.Shown?)
         case paused(RecordingEvent.Interruption)
         case reachedMaximum
+        /// The largest video that the server accepts.
+        case reachedSize
         case failed
     }
 
@@ -270,6 +272,11 @@ final class RecordingEngine: @unchecked Sendable {
                 try writer.add(frame)
                 startAdvice(at: time)
                 if writer.durationMS / 1000 != before { report.yield(.progress(durationMS: writer.durationMS, bytes: writer.bytes)) }
+            } catch RecordingWriter.Failure.sizeReached {
+                // Frames that were still in the encoder also end here.
+                guard isRunning else { return }
+                halt()
+                report.yield(.reachedSize)
             } catch RecordingWriter.Failure.storageFull {
                 // The writer keeps the frame and saves it with the pause.
                 pause(.storageFull)

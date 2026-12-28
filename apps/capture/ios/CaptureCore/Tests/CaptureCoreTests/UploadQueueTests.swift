@@ -129,7 +129,12 @@ final class UploadQueueTests: XCTestCase {
         await server.set { $0.holdsChunks = false }
         queue.isRecording = false
         await wait("confirmed") { queue.recordings.isEmpty }
-        let registrations = await server.calls.filter { $0 == "recordings" }.count
+        // The list is fetched just after the recording has left the queue.
+        var registrations = 0
+        for _ in 0..<2000 where registrations < 2 {
+            registrations = await server.calls.filter { $0 == "recordings" }.count
+            try? await Task.sleep(for: .milliseconds(5))
+        }
         XCTAssertEqual(registrations, 2, "Registered once, listed once at the end")
     }
 

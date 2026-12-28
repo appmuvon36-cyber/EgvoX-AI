@@ -149,7 +149,7 @@ enum TaskFixture {
          "too_dark": ["luma_max": 120, "pixels_permille": 500, "onset_ms": 500, "clear_ms": 500]]
     }
 
-    static func bundle(tampered: Bool = false, guided: Bool = false) -> String {
+    static func bundle(tampered: Bool = false, guided: Bool = false, maxVideoBytes: Int = 1_900_000_000) -> String {
         let prompts: Any = guided ? catalog : NSNull()
         let models = guided ? [modelBundle] : []
         let profile = envelope([
@@ -173,7 +173,7 @@ enum TaskFixture {
             "capture_profile": ["version_id": profileID, "sha256": profile["sha256"]!],
         ])
         if tampered { manifest["signature"] = base64URL(Data(repeating: 1, count: 64)) }
-        return text(["manifest": manifest, "capture_profile": profile, "prompt_catalog": prompts, "sop": NSNull(), "models": models,
+        return text(["manifest": manifest, "capture_profile": profile, "prompt_catalog": prompts, "sop": NSNull(), "models": models, "max_video_bytes": maxVideoBytes,
                      "specification": ["version_id": specificationID, "sha256": hash, "content": base64URL(content)]])
     }
 }

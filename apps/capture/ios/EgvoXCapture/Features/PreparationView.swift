@@ -165,7 +165,9 @@ struct PermissionsView: View {
 /// The checklist before recording, with the live picture and an optional test.
 struct PreflightView: View {
     let flow: TaskFlow
+    let onChooseTask: () -> Void
     @Bindable var recorder: Recorder
+    @State private var showsPhones = false
     @State private var network: CaptureStringKey?
     @Environment(\.openURL) private var openURL
     @Environment(AppModel.self) private var model
@@ -174,6 +176,10 @@ struct PreflightView: View {
     @Environment(\.verticalSizeClass) private var heightClass
 
     var body: some View {
+        if showsPhones { PhonesView { showsPhones = false } } else { checklist }
+    }
+
+    private var checklist: some View {
         ActionScreen(title: .preflightTitle, onBack: { flow.step = .detail }) {
             if let profile = flow.bundle?.profile {
                 let preflight = Preflight(profile: profile, conditions: recorder.conditions)
@@ -191,6 +197,9 @@ struct PreflightView: View {
                 }
                 if let reservation = flow.task?.value.summary.reservation {
                     ReservationTimer(expiresAt: reservation.expiresAt) { await flow.load(model, text.code) }
+                }
+                if !recorder.isTooLarge, recorder.maxDurationMS < profile.maxDurationMS {
+                    Notice(kind: .information, title: nil, message: text(.preflightMaxLength, text.length(recorder.maxDurationMS)))
                 }
                 Card {
                     row(.preflightPermission, nil, preflight.states[.cameraAccess])
@@ -212,15 +221,20 @@ struct PreflightView: View {
         } actions: {
             if let reason { Notice(kind: .warning, title: nil, message: reason) }
             Button(text(.preflightStart)) { Task { await recorder.startCountdown() } }.buttonStyle(.primary).disabled(reason != nil || recorder.isTesting)
+            if recorder.isTooLarge {
+                Button(text(.recordNoTaskAction), action: onChooseTask).buttonStyle(.secondary)
+                if model.listing != .unavailable { Button(text(.phonesAction)) { showsPhones = true }.buttonStyle(.secondary) }
+            }
         }
         .task { for await current in PhoneState.networks() { network = current } }
     }
 
     private var isHeadMounted: Bool { recorder.profile.mounting.contains(.head) }
 
-    /// The first thing in the way, in the order of the list, stated right above the button.
+    /// The first thing in the way, in the order of the list after what cannot be put right, stated right above the button.
     private var reason: String? {
-        recordingBlock ?? (isHeadMounted && !recorder.seesHands ? text(.preflightBlockedMounting) : nil)
+        if recorder.isTooLarge { return text(.preflightBlockedLength) }
+        return recordingBlock ?? (isHeadMounted && !recorder.seesHands ? text(.preflightBlockedMounting) : nil)
     }
 
     /// What also prevents a test.

@@ -23,6 +23,7 @@
 | Dispute | Only on a final batch with a revision or rejection and no open dispute. The text survives a refusal | same |
 | Slot still in use | A recording that cannot be registered yet stays on the phone, with "retry" and "discard" | `Features/ProductionView` |
 | Phone list (FR-C-07, added to C2) | The known name of a phone, advice for this one, and a list of recommended phones. Hidden while the server sends no `phone_model` | `Devices`, `Features/PhonesView`, `Features/AccountView`, `Features/PreparationView` |
+| Video size limit (`max_video_bytes`, added to C4 and C5) | The value of the bundle, or 1,900,000,000. The recording ends normally before the finished file with its index would be larger. The preparation screen estimates the longest video from the bit rate of the encoder, says when it is shorter than the task allows, and blocks the start when the minimum does not fit | `RecordingWriter`, `VideoSizeLimit`, `Recording/Recorder`, `Features/PreparationView`, `Features/ReviewView` |
 | Home | At most three newest decisions, and only if there are any | `Features/HomeView` |
 
 ## 2. Decisions
@@ -39,10 +40,10 @@
 
 | Check | Result |
 |---|---|
-| CaptureCore on Linux | 121 tests passed, 14 of them new (`ReviewTests`, `EndpointTests`) |
+| CaptureCore on Linux | 123 tests passed, 16 of them new (`ReviewTests`, `EndpointTests`, `RecordingFileTests`) |
 | Secret scan of `apps/capture/ios` | No leaks |
 | Generated files `--check` (C10) | Passed |
-| macOS: compilation, `testRecordingGoesThroughQA`, `testRecommendedPhones`, `testDarkModeAndLargeText`, release build and bundle scan | **PENDING** |
+| macOS: compilation, `testRecordingGoesThroughQA`, `testRecommendedPhones`, `testVideoSizeLimitIsSaidBeforeRecording`, `testRecordingEndsAtTheSizeLimit`, `testDarkModeAndLargeText`, release build and bundle scan | **PENDING** |
 | Complete suite with C10 | **PENDING** |
 
 Server, recordings, decisions and keys in the tests are synthetic and exist only in test sources.
@@ -60,6 +61,7 @@ Server, recordings, decisions and keys in the tests are synthetic and exist only
 | The production API | UNVERIFIED with a signed-in account. The C10 server runs since 2026-12-28 17:01 UTC (reported by the backend thread) |
 | A whole round: send, revision, record again, accept | Tested only against stand-ins with the shapes of the contract |
 | Phone list | `/capture/phone-models` is in the contract, but the server does not have it yet. Tested only against a stand-in |
+| Longest video on a real iPhone | UNVERIFIED. The estimate uses the bit rate that iOS recommends for the camera. If iOS names none, nothing is said beforehand and the recording still ends in time |
 | Answering a dispute | Not in the app, by design. The app points to the website |
 | News while the screen is open | Read when the screen opens, returns or is pulled down. There is no push message |
 | VoiceOver | UNVERIFIED on an iPhone |

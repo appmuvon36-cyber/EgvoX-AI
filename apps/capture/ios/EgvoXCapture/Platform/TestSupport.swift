@@ -73,7 +73,7 @@ final class DrawnFrames: FrameSource, @unchecked Sendable {
 
     func stop() { queue.async { self.timer?.cancel(); self.timer = nil } }
     func prepare(isFirst: Bool) {}
-    func compression(for codec: DeviceRegistration.VideoMode.Codec) -> [String: Any] { [:] }
+    func compression(for codec: DeviceRegistration.VideoMode.Codec) -> [String: Any] { [AVVideoAverageBitRateKey: 1_000_000] }
 
     /// A bar that moves over a grey picture.
     private func draw() -> CVPixelBuffer? {

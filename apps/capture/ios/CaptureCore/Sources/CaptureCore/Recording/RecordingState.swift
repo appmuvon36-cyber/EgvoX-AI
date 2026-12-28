@@ -76,6 +76,10 @@ public struct RecordingRecord: Codable, Equatable, Identifiable, Sendable {
     public let fps: Int
     public let minDurationMS: Int
     public let maxDurationMS: Int
+    /// The largest video that the server accepted when the instructions were fetched. Nil in recordings made before this rule.
+    public let maxVideoBytes: Int?
+    /// The video ended because the next frame would have made it larger than that.
+    public var endedBySize: Bool?
     public let orientation: CaptureProfile.Orientation
     public let timezoneOffsetMinutes: Int
     /// The key of this recording only. The app stores the record sealed under the device key, which wraps this one.
@@ -91,7 +95,7 @@ public struct RecordingRecord: Codable, Equatable, Identifiable, Sendable {
     /// The sentences of the catalog by key, for the review. Nil without prompts.
     public let sentences: [String: LocalizedText]?
 
-    public init(id: UUID = UUID(), task: CaptureTask, reservation: Reservation, profile: CaptureProfile, specificationVersionID: UUID, mediaKey: Data, guidance: GuidanceTerms? = nil, prompts: PromptTerms? = nil,
+    public init(id: UUID = UUID(), task: CaptureTask, reservation: Reservation, profile: CaptureProfile, specificationVersionID: UUID, maxVideoBytes: Int, mediaKey: Data, guidance: GuidanceTerms? = nil, prompts: PromptTerms? = nil,
                 timeZone: TimeZone = .current, now: Date = Date()) {
         self.id = id
         taskID = task.id
@@ -105,6 +109,7 @@ public struct RecordingRecord: Codable, Equatable, Identifiable, Sendable {
         fps = profile.fps
         minDurationMS = profile.minDurationMS
         maxDurationMS = profile.maxDurationMS
+        self.maxVideoBytes = maxVideoBytes
         orientation = profile.orientation
         timezoneOffsetMinutes = timeZone.secondsFromGMT(for: now) / 60
         self.mediaKey = mediaKey

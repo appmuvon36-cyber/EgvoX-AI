@@ -27,6 +27,19 @@ public struct Compatibility: Equatable, Sendable {
     }
 }
 
+/// How the largest video that the server accepts bounds the length of a recording.
+public enum VideoSizeLimit {
+    /// For servers that do not send a limit (contract of `max_video_bytes`).
+    public static let standard = 1_900_000_000
+
+    /// An estimate from the bit rate of the encoder, in whole seconds, rounded down.
+    public static func longestMS(bytes: Int, bitRate: Int, fps: Int) -> Int {
+        // About one group of frames is written each second.
+        let perSecond = bitRate / 8 + fps * MP4.frameIndex + MP4.groupIndex + MP4.boxHeader
+        return max(0, bytes - MP4.indexLimit(frames: 0, groups: 0, formats: [])) / max(1, perSecond) * 1000
+    }
+}
+
 /// The state of the phone just before recording.
 public struct PhoneConditions: Equatable, Sendable {
     public enum Thermal: Int, CaseIterable, Sendable { case nominal, fair, serious, critical }

@@ -38,6 +38,13 @@ enum MP4 {
 
     static func mediaHeader(_ group: FrameGroup) -> Data { u32(UInt32(group.storedSize)) + Data("mdat".utf8) }
 
+    /// At least as large as `index` for this many frames and groups.
+    static func indexLimit(frames: Int, groups: Int, formats: [VideoFormat]) -> Int {
+        1024 + frames * frameIndex + groups * groupIndex + formats.reduce(0) { $0 + 128 + $1.configuration.count }
+    }
+
+    static let frameIndex = 16, groupIndex = 20
+
     static func index(formats: [VideoFormat], groups: [FrameGroup], frameDuration: Int64) -> Data {
         let times = groups.flatMap(\.times)
         let duration = UInt64(times.last.map { $0 + frameDuration } ?? 0)
