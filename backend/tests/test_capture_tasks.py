@@ -331,7 +331,7 @@ async def test_revoking_a_task_ends_its_reservations_and_is_audited(lab):
     r = await lab.staff.call("POST", f"/admin/capture/tasks/{task}/revoke", {"reason": "Wrong specification"})
     assert r.status_code == 200 and conforms("AdminTask", r.json())["state"] == "revoked" and r.json()["slots_held"] == 0
     detail = (await person.call("GET", f"/capture/tasks/{task}")).json()
-    assert detail["reservation"] == {**held, "state": "REVOKED_BY_OPS"} and detail["ineligible_reasons"] == ["window_not_open"]
+    assert detail["reservation"] == {**held, "state": "REVOKED_BY_OPS", "recording_accept_until": None} and detail["ineligible_reasons"] == ["window_not_open"]
     for method, path in (("POST", "reservations"), ("GET", "bundle")):
         assert code(await person.call(method, f"/capture/tasks/{task}/{path}", key=key())) == (410, "task_expired")
     events = await lab.pool.fetch("select action,actor_user_id::text from public.audit_events where target_id=$1::uuid order by id", task)
