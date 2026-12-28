@@ -4373,6 +4373,90 @@ components:
           $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
         updated_at:
           $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+    RecordingListItem:
+      type: object
+      additionalProperties: false
+      description: Recording plus what a list needs. task_title, work_order_id and can_submit arrive with C10; a server before that
+        leaves them out.
+      required:
+      - id
+      - client_recording_id
+      - task_id
+      - reservation_id
+      - capture_session_id
+      - state
+      - sha256_verified
+      - pending_uploads
+      - media_file_id
+      - last_event_seq
+      - reason_codes
+      - created_at
+      - updated_at
+      properties:
+        id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        client_recording_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        task_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        task_title:
+          type: string
+          minLength: 3
+          maxLength: 180
+        work_order_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        reservation_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        capture_session_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+          description: 'Set by the server: one session per reservation.'
+        state:
+          type: string
+          enum:
+          - CREATED
+          - UPLOADING
+          - UPLOADED
+          - SERVER_REGISTERED
+          - SERVER_PROCESSING
+          - QA_PENDING
+          - ACCEPTED
+          - REVISION_REQUIRED
+          - REJECTED
+          - REVIEW_REQUIRED
+          - POLICY_BLOCKED
+          - CHECKSUM_MISMATCH
+          - PROCESSING_FAILED
+          - DISCARDED_BY_USER
+        sha256_verified:
+          type: boolean
+          description: True when the video and the sidecar are both verified. The app may delete its local copies only then.
+        pending_uploads:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - video
+            - sidecar
+          description: Files that the server has not verified yet. Empty once the recording has ended.
+        media_file_id:
+          anyOf:
+          - $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+          - type: 'null'
+        last_event_seq:
+          type: integer
+          minimum: 0
+        reason_codes:
+          type: array
+          items:
+            $ref: ../../json-schemas/capture/common.schema.json#/$defs/reasonCode
+        created_at:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+        updated_at:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+        can_submit:
+          type: boolean
+          description: The recording can go into a QA batch now.
     RecordingDetail:
       type: object
       additionalProperties: false
@@ -4468,6 +4552,7 @@ components:
           - can_submit
           - review
           - decision
+          - dispute
           - revisions_used
           - revision_limit
           - record_again_until
@@ -4481,12 +4566,16 @@ components:
                 additionalProperties: false
                 required:
                 - id
+                - item_id
                 - status
                 - submitted_at
                 - due_at
                 properties:
                   id:
                     $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+                  item_id:
+                    $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+                    description: This recording in the batch, for item_ids of POST /qa/disputes.
                   status:
                     type: string
                     enum:
@@ -4547,6 +4636,33 @@ components:
               - type: 'null'
               description: The last human decision, or the outcome of a dispute. An automated result is never shown here. It names no
                 reviewer.
+            dispute:
+              anyOf:
+              - type: object
+                additionalProperties: false
+                required:
+                - id
+                - status
+                - includes_recording
+                properties:
+                  id:
+                    $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+                  status:
+                    type: string
+                    enum:
+                    - opened
+                    - evidence_requested
+                    - under_review
+                    - decision_proposed
+                    - appealed
+                    - resolved
+                    - withdrawn
+                  includes_recording:
+                    type: boolean
+                    description: 'False: the dispute is about other files of the batch.'
+              - type: 'null'
+              description: The open dispute of the batch in qa.review, else its newest one. A batch has at most one open dispute (every
+                status but resolved and withdrawn), so an open one blocks a new one.
             revisions_used:
               type: integer
               minimum: 0
@@ -5022,7 +5138,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/Recording'
+            $ref: '#/components/schemas/RecordingListItem'
         next_cursor:
           anyOf:
           - type: string

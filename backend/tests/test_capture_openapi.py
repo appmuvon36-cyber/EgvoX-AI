@@ -118,3 +118,10 @@ def test_recording_detail_extends_the_recording_and_hides_the_reviewer():
     assert recording["properties"].items() <= detail["properties"].items() and set(recording["required"]) <= set(detail["required"])
     assert not any(word in yaml.safe_dump(detail["properties"]["qa"]) for word in ("reviewer_user_id", "reviewer_type", "policy", "threshold"))
     assert "key_id" not in schemas["AdminQaPolicy"]["properties"]  # server only, so not signed
+
+
+def test_a_list_item_is_a_recording_and_its_new_fields_are_optional_until_c10_is_live():
+    schemas = SPEC["components"]["schemas"]
+    recording, item = schemas["Recording"], schemas["RecordingListItem"]
+    assert recording["properties"].items() <= item["properties"].items() and item["required"] == recording["required"]
+    assert set(item["properties"]) - set(recording["properties"]) == {"task_title", "work_order_id", "can_submit"}

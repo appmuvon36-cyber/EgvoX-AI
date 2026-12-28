@@ -433,6 +433,11 @@ never lets a recording skip review.
 At submission, `technical_results` stores the evaluation ID and its class. Later evaluations are visible to the reviewer by
 media version, but do not change the frozen item.
 
+The contributor is a party to the review, so the existing QA routes answer them too. For the contributor the server leaves out the
+evaluation entry of `technical_results`, and `technical_outcome` never depends on the evaluation. It also leaves out who reviewed or
+decided: `reviewer_user_id`, and `assigned_to` and `decided_by` of a dispute. The specification checks of Phase 11 stay visible.
+This has to be live before the first evaluation is attached.
+
 ### 7.3 Decision class
 
 Each rule returns `pass`, `fail` or `not_evaluated`, with the measured value, the policy threshold, the evidence reference and
