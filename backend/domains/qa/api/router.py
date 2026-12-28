@@ -445,7 +445,7 @@ async def work_order_qa(work_order_id: UUID, actor: Actor = Depends(require_acto
           public.qa_reworks_used(f.id) reworks_used
           from public.media_files f join public.media_file_versions v on v.media_file_id=f.id and v.version=f.current_version
           where f.work_order_id=$1::uuid and v.status='human_review'
-            and not exists(select 1 from public.capture_recordings c where c.media_file_id=f.id and c.state<>'SERVER_REGISTERED')
+            and public.capture_review_ready(f.id)
             and not exists(select 1 from public.qa_review_items i where i.version_id=v.id and i.active) order by v.uploaded_at""", work_order_id)]
     totals = await _released_totals(db, wo["id"])
     snapshot = wo["fee_snapshot"]
@@ -489,7 +489,7 @@ async def submit_review(work_order_id: UUID, payload: ReviewInput, idempotency_k
     ids = list(dict.fromkeys(str(i) for i in payload.media_file_ids))
     files = await db.fetch("""select f.id::text media_file_id,v.id::text version_id,v.status,v.mime_type,v.video_codec,v.audio_codec,v.duration_ms,v.width,v.height,
       v.frame_rate::float frame_rate,exists(select 1 from public.qa_review_items i where i.version_id=v.id and i.active)
-        or exists(select 1 from public.capture_recordings c where c.media_file_id=f.id and c.state<>'SERVER_REGISTERED') in_review
+        or not public.capture_review_ready(f.id) in_review
       from public.media_files f join public.media_file_versions v on v.media_file_id=f.id and v.version=f.current_version
       where f.work_order_id=$1::uuid and f.freelancer_user_id=$2::uuid and f.id=any($3::uuid[])""", work_order_id, actor.user_id, ids)
     if len(files) != len(ids):
@@ -670,6 +670,11 @@ async def get_review(review_id: UUID, actor: Actor = Depends(require_actor), db=
     can_decide = bool(assignment and assignment["reviewer_user_id"] == actor.user_id and review["status"] in OPEN_REVIEW)
     pending = sum(1 for i in items if i["active"] and i["status"] == "pending")
     can_finalize = review["status"] in OPEN_REVIEW and pending == 0 and await _finalize_authority(db, actor, review, assignment)
+    # Automated evidence of Capture recordings. The function returns nothing to the contributor.
+    evidence = {str(e["item_id"]): _loads(e["evaluation"], None) for e in await db.fetch("select * from public.capture_review_evaluations($1::uuid)", review_id)}
+    for i in items:
+        if i["id"] in evidence:
+            i["capture_evaluation"] = evidence[i["id"]]
     if review["contributor_user_id"] == actor.user_id:
         decisions = _for_contributor(decisions, "reviewer_user_id")
         assignment = _for_contributor(assignment, "reviewer_user_id", "qa_work_order_id") if assignment else None

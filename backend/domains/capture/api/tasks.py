@@ -30,7 +30,8 @@ OPEN = ("HELD", "ACTIVE")
 TASKS = """from public.capture_tasks t
   left join public.my_capture_task_work_orders() m on m.task_id=t.id
   left join lateral (select x.* from public.capture_task_reservations x where x.task_id=t.id and x.contributor_user_id=$1::uuid
-    order by x.created_at desc limit 1) r on true
+    order by (x.state='ACTIVE' or (x.state='HELD' and x.expires_at>now())) desc,
+      case when public.capture_revision_requested(x.id) then x.created_at end asc nulls last,x.created_at desc limit 1) r on true
   join public.work_orders w on w.id=coalesce(m.work_order_id,r.work_order_id)
   join public.work_order_term_versions v on v.work_order_id=w.id and v.version_number=w.current_terms_version
   join public.capture_profile_versions p on p.id=t.profile_version_id
@@ -38,14 +39,16 @@ TASKS = """from public.capture_tasks t
   left join public.capture_taxonomy_nodes n on n.id=sv.taxonomy_node_id
   cross join lateral public.capture_task_slots(t.id) s"""
 REMAINING = "greatest(least(t.slots_total-s.held,t.slots_per_contributor-s.mine),0)"
-# A slot whose recording needs a revision takes another recording, like an active one.
+# A slot whose recording needs a revision takes another recording until the task ends, so the app sees it as an active one.
 RECORD_UNTIL = """public.capture_recording_end(case when public.capture_revision_requested(r.id) then 'ACTIVE' else r.state end,r.expires_at,
   t.state,t.window_end)"""
+REVISING = f"(coalesce(public.capture_revision_requested(r.id),false) and {RECORD_UNTIL} is not null)"
+SLOT = f"case when {REVISING} then 'ACTIVE' else r.state end reservation_state,case when {REVISING} then {RECORD_UNTIL} else r.expires_at end expires_at"
 ACCEPT_UNTIL = f"{RECORD_UNTIL}+public.capture_recording_grace() accept_until"
 COLUMNS = f"""t.id,t.title,t.content,t.allowed_countries,t.window_start,t.window_end,t.state,t.spec_version_id,t.sop_version_id,
   t.profile_version_id,w.id work_order_id,w.code work_order_code,v.version_number,v.terms,p.profile,p.envelope,p.key_id,sv.fields,sv.fields_sha256,
   n.slug,n.label_en,n.label_id,{REMAINING} slots_remaining,r.id reservation_id,r.work_order_id reservation_work_order_id,r.device_id,
-  r.state reservation_state,r.expires_at,{ACCEPT_UNTIL}"""
+  {SLOT},{ACCEPT_UNTIL}"""
 
 
 class ConsentInput(Strict):
@@ -138,8 +141,8 @@ def _refuse(outcome: str, reasons: list[str] | None = None) -> None:
 
 
 async def _reservation_by_id(db, reservation_id) -> dict[str, Any]:
-    row = await db.fetchrow(f"""select r.task_id id,r.id reservation_id,r.work_order_id reservation_work_order_id,r.device_id,r.state reservation_state,
-      r.expires_at,{ACCEPT_UNTIL} from public.capture_task_reservations r join public.capture_tasks t on t.id=r.task_id where r.id=$1::uuid""", reservation_id)
+    row = await db.fetchrow(f"""select r.task_id id,r.id reservation_id,r.work_order_id reservation_work_order_id,r.device_id,
+      {SLOT},{ACCEPT_UNTIL} from public.capture_task_reservations r join public.capture_tasks t on t.id=r.task_id where r.id=$1::uuid""", reservation_id)
     return _reservation(row)
 
 
@@ -150,7 +153,7 @@ async def my_tasks(cursor: str | None = Query(None, min_length=1, max_length=400
                    _device: UUID = Depends(require_capture_device), db=Depends(db_connection)):
     at, last_id = parse_cursor(cursor)
     rows = await db.fetch(f"""select {COLUMNS} {TASKS} where m.task_id is not null and t.state='released' and t.window_end>now()
-      and w.status<>'canceled' and ({REMAINING}>0 or r.state='ACTIVE' or (r.state='HELD' and r.expires_at>now()))
+      and w.status<>'canceled' and ({REMAINING}>0 or r.state='ACTIVE' or (r.state='HELD' and r.expires_at>now()) or {REVISING})
       and ($2::timestamptz is null or (t.window_end,t.id)>($2::timestamptz,$3::uuid)) order by t.window_end,t.id limit $4""",
       actor.user_id, at, last_id, limit + 1)
     return {"items": [_summary(r) for r in rows[:limit]],

@@ -65,7 +65,7 @@ COLUMNS = """id,client_recording_id,task_id,reservation_id,capture_session_id,st
   video_verified_at,sidecar_verified_at,created_at,updated_at"""
 
 _C_COLUMNS = ",".join("c." + x.strip() for x in COLUMNS.split(","))
-CAN_SUBMIT = """(c.state='SERVER_REGISTERED' and exists(select 1 from public.media_files m join public.media_file_versions n on n.media_file_id=m.id
+CAN_SUBMIT = """(c.state='SERVER_REGISTERED' and public.capture_review_ready(c.media_file_id) and exists(select 1 from public.media_files m join public.media_file_versions n on n.media_file_id=m.id
   and n.version=m.current_version where m.id=c.media_file_id and n.status='human_review'))"""
 
 

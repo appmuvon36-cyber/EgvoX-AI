@@ -5,6 +5,7 @@ from uuid import uuid4
 import asyncpg
 import pytest
 
+from domains.capture.contracts import _unb64
 from test_capture_devices import code, conforms, needs_db, world  # noqa: F401
 from test_capture_recordings import send, slot
 from test_capture_tasks import key, lab, reserve  # noqa: F401
@@ -118,16 +119,29 @@ async def test_a_revision_is_recorded_again_in_the_same_slot_within_the_limit(be
     assert d["qa"]["decision"]["evidence"] == [{"at_ms": 500, "note": "Synthetic moment"}] and d["qa"]["record_again_until"]
     assert await b.reservation() == "SUBMITTED"
 
-    # Another open slot of the task has to be finished first.
+    # The app prepares the slot like an active one, also when the rules have to be accepted again.
+    slot_now = (await b.person.call("GET", f"/capture/tasks/{b.task}")).json()["reservation"]
+    assert (slot_now["id"], slot_now["state"], slot_now["expires_at"]) == (b.body["reservation_id"], "ACTIVE", d["qa"]["record_again_until"])
+    assert b.task in [t["id"] for t in (await b.person.call("GET", "/capture/tasks")).json()["items"]]
+    package = conforms("Bundle", (await b.person.call("GET", f"/capture/tasks/{b.task}/bundle")).json())
+    manifest = json.loads(_unb64(package["manifest"]["payload"]))
+    assert (manifest["reservation_id"], manifest["expires_at"]) == (slot_now["id"], slot_now["expires_at"])
+    assert (await b.person.call("POST", f"/capture/tasks/{b.task}/consent", b.lab.consent())).status_code == 200
+
+    # Another open slot of the task has to be finished first, and that one is what the app sees.
     held = await slot(b.lab, b.person, b.task)
     assert code(await send(b.person, {**b.body, "client_recording_id": str(uuid4())})) == (409, "other_slot_open")
+    assert (await b.person.call("GET", f"/capture/tasks/{b.task}")).json()["reservation"]["id"] == held["reservation_id"]
     await b.lab.pool.execute("update public.capture_task_reservations set state='RELEASED_BY_USER' where id=$1::uuid", held["reservation_id"])
 
+    # A newer slot that is over no longer hides the revision.
+    assert (await b.person.call("GET", f"/capture/tasks/{b.task}")).json()["reservation"]["id"] == slot_now["id"]
     await b.again(make_video(tmp_path / "w.mp4"))
     assert b.id != old and await b.reservation() == "ACTIVE"
     assert (await b.detail(recording=old))["qa"]["record_again_until"] is None
     await b.send_files()
     assert (await b.detail())["qa"]["revisions_used"] == 1
+    assert code(await b.person.call("GET", f"/capture/tasks/{b.task}/bundle")) == (409, "reservation_expired")
     # The limit counts for the slot, so the new file does not start again at zero.
     await b.review()
     r = await b.decide("rework", "file_corrupt")

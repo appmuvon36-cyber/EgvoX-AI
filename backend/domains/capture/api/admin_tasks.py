@@ -83,6 +83,7 @@ class AdminTaskInput(Strict):
     title: str = Field(min_length=3, max_length=180, pattern=r"^[^\x00-\x1f\x7f]+$")
     content: TaskContent
     profile_version_id: UUID
+    qa_policy_version_id: UUID | None = None
     slots_total: int = Field(ge=1, le=100_000, strict=True)
     slots_per_contributor: int = Field(ge=1, le=100_000, strict=True)
     window_start: Timestamp
@@ -235,6 +236,7 @@ async def _admin_task(db, row) -> dict[str, Any]:
               if row["work_order_id"] else {"kind": "official_work_package", "work_package_id": str(row["work_package_id"])})
     return {"id": str(row["id"]), "state": row["state"], "rights_gate": gate, "rights_gate_passed_at": _utc(row["rights_gate_passed_at"]),
             "input": {"source": source, "title": row["title"], "content": _json(row["content"]), "profile_version_id": str(row["profile_version_id"]),
+                      "qa_policy_version_id": str(row["qa_policy_version_id"]) if row["qa_policy_version_id"] else None,
                       "slots_total": row["slots_total"], "slots_per_contributor": row["slots_per_contributor"],
                       "window_start": _utc(row["window_start"]), "window_end": _utc(row["window_end"]),
                       "allowed_countries": row["allowed_countries"], "reservation_ttl_seconds": row["reservation_ttl_seconds"]},
@@ -304,10 +306,12 @@ async def create_task(payload: AdminTaskInput, _rate=Depends(rate_limit("capture
     if len(set(keys)) != len(keys) or set(keys) != {o["key"] for o in profile["detection"]["required_objects"]}:
         raise _invalid("The required objects must be those of the Capture Profile")
     await _check_specification(db, profile, found["spec_version_id"])
-    task_id = await db.fetchval("""select public.create_capture_task($1::uuid,$2,$3::uuid,$4::uuid,$5::uuid,$6,$7::jsonb,$8,$9,$10,$11,$12::text[],$13)""",
+    if payload.qa_policy_version_id and not await db.fetchval("select public.capture_qa_policy_published($1::uuid)", payload.qa_policy_version_id):
+        raise _invalid("Choose a published QA policy")
+    task_id = await db.fetchval("""select public.create_capture_task($1::uuid,$2,$3::uuid,$4::uuid,$5::uuid,$6,$7::jsonb,$8,$9,$10,$11,$12::text[],$13,$14::uuid)""",
         *ids, found["spec_version_id"], payload.profile_version_id, payload.title, payload.content.model_dump_json(), payload.slots_total,
         payload.slots_per_contributor, datetime.fromisoformat(payload.window_start), datetime.fromisoformat(payload.window_end),
-        payload.allowed_countries, payload.reservation_ttl_seconds)
+        payload.allowed_countries, payload.reservation_ttl_seconds, payload.qa_policy_version_id)
     return await _admin_task(db, await _get_task(db, task_id))
 
 

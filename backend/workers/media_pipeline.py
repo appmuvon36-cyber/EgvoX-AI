@@ -27,6 +27,7 @@ from uuid import UUID, uuid4
 
 import asyncpg
 
+from domains.capture.evaluation import EVALUATOR_VERSION, evaluate_bytes
 from domains.capture.media_rules import box_problem, track_problem
 from domains.capture.schemas import sidecar_issues
 from domains.media.storage import MediaStorage, ScanUnavailable, StorageError, StorageUnavailable, clamd_scan
@@ -393,9 +394,28 @@ async def sign_links(pool, storage: MediaStorage) -> int:
     return len(links)
 
 
+async def evaluate_recordings(pool) -> int:
+    """Stores the automated evidence that is due (FR-C-63). A result is advice; the database refuses to change one."""
+    async with pool.acquire() as conn:
+        due = [json.loads(r[0]) for r in await conn.fetch("select public.capture_qa_evaluations_due($1,20)", EVALUATOR_VERSION)]
+    for item in due:
+        try:  # one bad recording must not hold up the others
+            decision, result = evaluate_bytes(item)
+            async with pool.acquire() as conn:
+                await conn.execute("select public.record_capture_qa_evaluation($1::uuid,$2::uuid,$3::uuid,$4,$5,$6)", item["version_id"],
+                                   item["policy_version_id"], item["analysis_id"], EVALUATOR_VERSION, decision, result.decode())
+        except Exception:
+            logger.exception("capture_evaluation_failed", extra={"version_id": item["version_id"]})
+    return len(due)
+
+
 async def _link_signer(pool) -> None:
     """Runs beside the jobs, so an analysis does not wait for a long validation."""
     while True:
+        try:
+            await evaluate_recordings(pool)
+        except Exception:
+            logger.exception("capture_evaluation_query_failed")
         try:
             await sign_links(pool, MediaStorage())
         except Exception as exc:  # the message of an HTTP error can contain the link

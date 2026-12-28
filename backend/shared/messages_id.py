@@ -2,6 +2,14 @@
 from __future__ import annotations
 
 MESSAGES_ID: dict[str, str] = {
+    "QA policy not found": "Kebijakan QA tidak ditemukan",
+    "A published QA policy cannot be changed; create a new version": "Kebijakan QA yang sudah terbit tidak dapat diubah; buat versi baru",
+    "The QA policy cannot be published": "Kebijakan QA ini tidak dapat diterbitkan",
+    "The QA policy is not valid": "Kebijakan QA ini tidak valid",
+    "The policy carries another policy_version_id": "Kebijakan ini membawa policy_version_id yang berbeda",
+    "This QA policy id or version already exists": "ID atau versi kebijakan QA ini sudah ada",
+    "Choose a published QA policy": "Pilih kebijakan QA yang sudah terbit",
+    "accepting a recording that failed a hard gate of the QA policy needs a documented tolerance": "Menerima rekaman yang gagal pada gerbang wajib kebijakan QA memerlukan catatan toleransi",
     "Finish or release your other open slot of this task first": "Selesaikan atau lepaskan slot lain Anda yang masih terbuka di task ini terlebih dahulu",
     "the same video was already accepted": "Video yang sama sudah pernah diterima",
     "this slot already has an accepted recording": "Slot ini sudah memiliki rekaman yang diterima",

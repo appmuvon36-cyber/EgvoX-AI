@@ -190,6 +190,46 @@ begin
  outcome := 'ok';
 end $$;
 
+-- The C3 command; new is that the rules can also be accepted for a slot that has to be recorded again.
+create or replace function public.record_capture_consent(
+ p_task_id uuid,p_device_id uuid,p_binding_version integer,p_consent_document_id uuid,p_prohibited_scenes_document_id uuid,
+ out outcome text,out reasons text[]
+) language plpgsql security definer set search_path=pg_catalog,public as $$
+declare t public.capture_tasks; v_uid uuid := auth.uid(); v_wo uuid; v_country text; v_age smallint;
+begin
+ if not public.has_permission('freelancer.capture.manage',null) or public.check_capture_device(p_device_id)<>'ok' then
+   raise exception 'Insufficient permission' using errcode='42501';
+ end if;
+ select * into t from public.capture_tasks where id=p_task_id for share;
+ select m.work_order_id into v_wo from public.my_capture_task_work_orders() m where m.task_id=p_task_id;
+ if v_wo is null then outcome := 'not_found'; return; end if;
+ if t.state<>'released' or t.window_end<=now() then outcome := 'expired'; return; end if;
+ if not exists(select 1 from public.capture_task_reservations r where r.task_id=p_task_id and r.contributor_user_id=v_uid
+     and r.device_id=p_device_id and (r.state='ACTIVE' or (r.state='HELD' and r.expires_at>now()) or public.capture_revision_requested(r.id))) then
+   outcome := 'reservation_expired'; return;
+ end if;
+ reasons := public.capture_task_ineligible_reasons(p_task_id);
+ if cardinality(reasons)>0 then outcome := 'not_eligible'; return; end if;
+ select p.country_code::text,c.capture_minimum_age into v_country,v_age from public.profiles p
+   left join public.country_configurations c on c.country_code=p.country_code where p.id=v_uid;
+ if v_age is null or p_binding_version is distinct from (public.capture_current_binding(v_wo)).binding_version
+    or not exists(select 1 from public.country_legal_documents d where d.id=p_consent_document_id
+      and d.document_kind='capture_consent' and d.country_code=v_country and d.status='published')
+    or not exists(select 1 from public.country_legal_documents d where d.id=p_prohibited_scenes_document_id
+      and d.document_kind='capture_prohibited_scenes' and d.country_code=v_country and d.status='published') then
+   outcome := 'outdated'; return;
+ end if;
+ if not exists(select 1 from public.capture_acknowledgements a where a.work_order_id=v_wo and a.binding_version=p_binding_version
+     and a.contributor_user_id=v_uid) then
+   raise exception 'acknowledge the capture specification first' using errcode='55000';
+ end if;
+ insert into public.capture_consents(task_id,contributor_user_id,work_order_id,binding_version,consent_document_id,
+   prohibited_scenes_document_id,country_code,minimum_age_confirmed)
+   values(p_task_id,v_uid,v_wo,p_binding_version,p_consent_document_id,p_prohibited_scenes_document_id,v_country,v_age)
+   on conflict do nothing;
+ outcome := 'ok';
+end $$;
+
 -- The QA item is the only source of these states. Marketplace files pass through unchanged.
 create or replace function public.capture_qa_item_sync() returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
 declare r public.capture_recordings; v_state text; v_reasons text[] := '{}';
@@ -288,8 +328,8 @@ end $$;
 
 revoke all on function public.capture_recording_guard(),public.capture_reservation_guard(),public.qa_decision_before(),public.capture_qa_item_sync(),
  public.capture_qa_item_unique(),public.qa_reworks_used(uuid),public.capture_revision_requested(uuid),
- public.create_capture_recording(uuid,text,text,jsonb) from public,anon,authenticated,egvox_api,egvox_worker,egvox_analysis;
+ public.create_capture_recording(uuid,text,text,jsonb),public.record_capture_consent(uuid,uuid,integer,uuid,uuid) from public,anon,authenticated,egvox_api,egvox_worker,egvox_analysis;
 grant execute on function public.qa_reworks_used(uuid),public.capture_revision_requested(uuid),
- public.create_capture_recording(uuid,text,text,jsonb) to egvox_api;
+ public.create_capture_recording(uuid,text,text,jsonb),public.record_capture_consent(uuid,uuid,integer,uuid,uuid) to egvox_api;
 
 commit;

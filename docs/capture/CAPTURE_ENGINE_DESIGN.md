@@ -430,11 +430,11 @@ the recording when the evaluation is finished or the deadline has passed. With a
 `REVIEW_REQUIRED` with reason `evidence_unavailable`. So a slow or broken pipeline never blocks a contributor's payment and
 never lets a recording skip review.
 
-At submission, `technical_results` stores the evaluation ID and its class. Later evaluations are visible to the reviewer by
-media version, but do not change the frozen item.
+Evaluations stay in their own table and are never copied into `technical_results`. The reviewer gets the newest one of the media version as
+`capture_evaluation` of the item. A later evaluation adds a row and changes neither an earlier one nor the item.
 
-The contributor is a party to the review, so the existing QA routes answer them too. For the contributor the server leaves out the
-evaluation entry of `technical_results`, and `technical_outcome` never depends on the evaluation. It also leaves out who reviewed or
+The contributor is a party to the review, so the existing QA routes answer them too. The server never gives them an evaluation, also when the
+same account has a QA role, and `technical_outcome` never depends on it. It also leaves out who reviewed or
 decided: `reviewer_user_id`, and `assigned_to` and `decided_by` of a dispute. The specification checks of Phase 11 stay visible.
 This has to be live before the first evaluation is attached.
 
@@ -454,6 +454,8 @@ the component version. The class is the **first match** in this order:
 
 - In the C1 schema a `hard` gate can only give `POLICY_BLOCKED` or `PROCESSING_FAILED`. Failures of the content itself, such as
   a missing required object, are `soft` gates. They still decide the class on their own and are never averaged.
+- A class is advice in every case. A failed hard gate does not change the recording and does not stop the contributor from submitting; a person
+  decides, and accepting such a recording needs a documented tolerance. Otherwise a contributor could lose pay to a machine without a review or a dispute.
 - There is no overall score. If one is added later for sorting the queue, it cannot change the class.
 - `PROCESSING_FAILED` is our failure, not the contributor's. It uses no revision allowance.
 - `REJECTED` and `REVISION_REQUIRED` map to the existing active `qa_reason_codes`. The schema checks
