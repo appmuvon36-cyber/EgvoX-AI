@@ -3586,6 +3586,14 @@ components:
           - REVOKED_BY_OPS
         expires_at:
           $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+        recording_accept_until:
+          anyOf:
+          - $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+          - type: 'null'
+          description: 'Until when the server accepts a recording that started in time (FR-C-17). HELD or EXPIRED: the earlier of expires_at
+            and the end of the task, plus the grace period. ACTIVE: the end of the task plus the grace period. Null in every other state
+            and for a revoked task. Display only: the server decides, and a slot that is taken again is refused earlier. Optional until
+            the backend sends it; the app shows no deadline when it is absent or null.'
     Bundle:
       type: object
       additionalProperties: false
