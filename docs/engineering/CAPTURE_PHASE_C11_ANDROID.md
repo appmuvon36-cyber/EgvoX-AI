@@ -55,7 +55,7 @@ CI and what it found:
 - Run 52363268428 (408ae75, with C11) failed in one layout test, so the emulator jobs did not start. The test reported video before the
   recorder had taken up the first frame. A real camera goes on reporting; the test now waits. It failed in one of three local runs before
   and in none of six afterwards.
-- A CI run that passes with C11 is still outstanding.
+- Run 52371532265 (fd6edab, with C11 and both corrections): build, unit tests, lint, release check, API 29 and API 36 passed.
 
 ## 4. Security notes
 
