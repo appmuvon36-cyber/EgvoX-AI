@@ -209,6 +209,10 @@ Aturan C5:
   `sha256_verified` = false): lencana `upload_state_unsendable`, `upload_ended_body`, dan `review_discard_action` dengan konfirmasi
   biasa. "Buang" di sini hanya lokal, tanpa memanggil server. Alasannya tidak disebut sebelum C10, dan kartu tidak
   menjanjikan slot baru; layar task yang menunjukkan apakah task dapat diambil lagi.
+- Kartu antrean di Beranda: `upload_state_retry` hanya bila ada rekaman yang memang punya tombol `upload_retry`. Bila semua yang
+  gagal tidak dapat dikirim lagi, lencananya `upload_state_unsendable`.
+- `upload_send_before` di Tinjau berada tepat di atas `review_send_note`, dalam area tombol, supaya terlihat tanpa menggulir.
+  Warnanya teks sekunder di kedua platform.
 - Tab Produksi berisi `production_segment_upload` (antrean ponsel ini) dan `production_segment_status` (riwayat server).
 - Sampai C10, status server memakai `upload_state_uploaded` dan `upload_state_server_check` saja. Hasil QA tidak ditebak.
 
