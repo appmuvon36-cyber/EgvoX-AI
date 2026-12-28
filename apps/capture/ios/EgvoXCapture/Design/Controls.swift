@@ -166,7 +166,7 @@ struct Notice: View {
 /// they follow the content so that they do not cover it.
 struct ActionScreen<Content: View, Actions: View>: View {
     let title: CaptureStringKey
-    let onBack: () -> Void
+    let onBack: (() -> Void)?
     @ViewBuilder let content: Content
     @ViewBuilder let actions: Actions
     @Environment(\.palette) private var palette
@@ -192,7 +192,7 @@ struct ActionScreen<Content: View, Actions: View>: View {
             }
         }
         .background(palette.surfaceBase)
-        .accessibilityAction(.escape, onBack)
+        .accessibilityAction(.escape) { onBack?() }
     }
 }
 
@@ -228,5 +228,37 @@ struct Checkbox: ToggleStyle {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Places views next to each other and continues on the next line when they do not fit. The views keep their identity while
+/// the text size changes, unlike in `ViewThatFits`.
+struct WrappingRow: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(subviews, width: proposal.width ?? .infinity)
+        return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(_ views: Subviews, width: CGFloat) -> [CGRect] {
+        var origin = CGPoint.zero, lineHeight: CGFloat = 0
+        return views.map { view in
+            var size = view.sizeThatFits(.unspecified)
+            if size.width > width { size = view.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+            if origin.x > 0, origin.x + size.width > width {
+                origin = CGPoint(x: 0, y: origin.y + lineHeight + spacing)
+                lineHeight = 0
+            }
+            defer { origin.x += size.width + spacing }
+            lineHeight = max(lineHeight, size.height)
+            return CGRect(origin: origin, size: size)
+        }
     }
 }

@@ -106,10 +106,7 @@ private struct FilterBar: View {
     @Environment(LanguageSettings.self) private var text
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.sm) { menus }
-            VStack(alignment: .leading, spacing: Space.sm) { menus }
-        }
+        WrappingRow(spacing: Space.sm) { menus }
     }
 
     @ViewBuilder
