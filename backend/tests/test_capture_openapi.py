@@ -1,4 +1,5 @@
 """Phase C1: the C2-C5 OpenAPI draft is valid, complete and consistent with the existing API."""
+import json
 from pathlib import Path
 
 import yaml
@@ -139,3 +140,13 @@ def test_the_phone_list_is_advice_and_never_claims_an_untested_phone():
     assert {"recommendation", "verification"} <= set(schemas["PhoneModel"]["required"]) and "identifiers" not in schemas["PhoneModel"]["properties"]
     assert not any("phone" in reason for reason in schemas["IneligibleReason"]["enum"])
     assert "phone_model" not in schemas["Device"]["required"]  # until the server has the list
+
+
+def test_the_drafted_phone_list_fits_the_contract():
+    phones = json.loads((DRAFT.parent / "phone-models.draft.json").read_text())
+    check = Draft202012Validator({"$ref": "#/components/schemas/PhoneModelInput", "components": SPEC["components"]})
+    codes = [(p["platform"], code.casefold()) for p in phones for code in p["identifiers"]]
+    assert {p["platform"] for p in phones} == {"android", "ios"} and len(codes) == len(set(codes))
+    for phone in phones:
+        check.validate(phone)
+        assert phone["status"] == "draft" and phone["test_report"] is None and phone["source_url"]

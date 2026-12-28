@@ -1,0 +1,616 @@
+[
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 18 Pro Max",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 120 fps. Has a gyroscope. Weighs about 249 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 120 fps. Punya giroskop. Berat sekitar 249 g."
+    },
+    "identifiers": [
+      "iPhone19,3",
+      "iPhone19,7"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_18_pro_max-14716.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 18 Pro",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 120 fps. Has a gyroscope. Weighs about 211 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 120 fps. Punya giroskop. Berat sekitar 211 g."
+    },
+    "identifiers": [
+      "iPhone19,2"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_18_pro-14934.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 17 Pro Max",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 120 fps. Has a gyroscope. Weighs about 233 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 120 fps. Punya giroskop. Berat sekitar 233 g."
+    },
+    "identifiers": [
+      "iPhone18,2"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_17_pro_max-13964.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 17 Pro",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 120 fps. Has a gyroscope. Weighs about 206 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 120 fps. Punya giroskop. Berat sekitar 206 g."
+    },
+    "identifiers": [
+      "iPhone18,1"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_17_pro-14049.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 17",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 177 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 177 g."
+    },
+    "identifiers": [
+      "iPhone18,3"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_17-14050.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone Air",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 165 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 165 g."
+    },
+    "identifiers": [
+      "iPhone18,4"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_17_air-13502.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 17e",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 169 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 169 g."
+    },
+    "identifiers": [
+      "iPhone18,5"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_17e-14487.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 16 Pro Max",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 120 fps. Has a gyroscope. Weighs about 227 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 120 fps. Punya giroskop. Berat sekitar 227 g."
+    },
+    "identifiers": [
+      "iPhone17,2"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_16_pro_max-13123.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 16 Pro",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 120 fps. Has a gyroscope. Weighs about 199 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 120 fps. Punya giroskop. Berat sekitar 199 g."
+    },
+    "identifiers": [
+      "iPhone17,1"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_16_pro-13315.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 16 Plus",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 199 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 199 g."
+    },
+    "identifiers": [
+      "iPhone17,4"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_16_plus-13316.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 16",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 170 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 170 g."
+    },
+    "identifiers": [
+      "iPhone17,3"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_16-13317.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 16e",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 167 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 167 g."
+    },
+    "identifiers": [
+      "iPhone17,5"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_16e-13395.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 15 Pro Max",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 221 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 221 g."
+    },
+    "identifiers": [
+      "iPhone16,2"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_15_pro_max-12548.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 15 Pro",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 187 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 187 g."
+    },
+    "identifiers": [
+      "iPhone16,1"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_15_pro-12557.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 15 Plus",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 201 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 201 g."
+    },
+    "identifiers": [
+      "iPhone15,5"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_15_plus-12558.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "ios",
+    "brand": "Apple",
+    "name": "iPhone 15",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 171 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 171 g."
+    },
+    "identifiers": [
+      "iPhone15,4"
+    ],
+    "source_url": "https://www.gsmarena.com/apple_iphone_15-12559.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "Samsung",
+    "name": "Galaxy S26 Ultra",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 120 fps. Has a gyroscope. Weighs about 214 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 120 fps. Punya giroskop. Berat sekitar 214 g."
+    },
+    "identifiers": [
+      "SC-53G",
+      "SCG37",
+      "SM-S9480",
+      "SM-S948B",
+      "SM-S948C",
+      "SM-S948N",
+      "SM-S948Q",
+      "SM-S948U",
+      "SM-S948U1",
+      "SM-S948W",
+      "SM-S948Z"
+    ],
+    "source_url": "https://www.gsmarena.com/samsung_galaxy_s26_ultra_5g-14320.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "Samsung",
+    "name": "Galaxy S26",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 167 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 167 g."
+    },
+    "identifiers": [
+      "SC-51G",
+      "SCG36",
+      "SM-S9420",
+      "SM-S942B",
+      "SM-S942C",
+      "SM-S942N",
+      "SM-S942Q",
+      "SM-S942U",
+      "SM-S942U1",
+      "SM-S942W",
+      "SM-S942Z"
+    ],
+    "source_url": "https://www.gsmarena.com/samsung_galaxy_s26_5g-14456.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "Samsung",
+    "name": "Galaxy S26 FE",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 120 fps. Has a gyroscope. Weighs about 193 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 120 fps. Punya giroskop. Berat sekitar 193 g."
+    },
+    "identifiers": [
+      "SM-S741B",
+      "SM-S741N",
+      "SM-S741U",
+      "SM-S741U1",
+      "SM-S741W"
+    ],
+    "source_url": "https://www.gsmarena.com/samsung_galaxy_s26_fe_5g-14870.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "Samsung",
+    "name": "Galaxy A57 5G",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 30 fps. Has a gyroscope. Weighs about 179 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 30 fps. Punya giroskop. Berat sekitar 179 g."
+    },
+    "identifiers": [
+      "SC-54G",
+      "SM-A5760",
+      "SM-A576B",
+      "SM-A576Q",
+      "SM-A576U",
+      "SM-A576U1",
+      "SM-A576W",
+      "SM-A576Z"
+    ],
+    "source_url": "https://www.gsmarena.com/samsung_galaxy_a57_5g-14379.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "Samsung",
+    "name": "Galaxy A37 5G",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 30 fps. Has a gyroscope. Weighs about 196 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 30 fps. Punya giroskop. Berat sekitar 196 g."
+    },
+    "identifiers": [
+      "SM-A3760",
+      "SM-A376B",
+      "SM-A376E",
+      "SM-A376N",
+      "SM-A376U",
+      "SM-A376U1",
+      "SM-A376W",
+      "SM-S376V"
+    ],
+    "source_url": "https://www.gsmarena.com/samsung_galaxy_a37_5g-14378.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "vivo",
+    "name": "X300 Pro",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 120 fps. Has a gyroscope. Weighs about 226 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 120 fps. Punya giroskop. Berat sekitar 226 g."
+    },
+    "identifiers": [
+      "V2502A",
+      "V2502DA",
+      "V2514"
+    ],
+    "source_url": "https://www.gsmarena.com/vivo_x300_pro_5g-14225.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "vivo",
+    "name": "X300",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 120 fps. Has a gyroscope. Weighs about 190 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 120 fps. Punya giroskop. Berat sekitar 190 g."
+    },
+    "identifiers": [
+      "V2509A",
+      "V2515"
+    ],
+    "source_url": "https://www.gsmarena.com/vivo_x300_5g-14224.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "vivo",
+    "name": "V70",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 194 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 194 g."
+    },
+    "identifiers": [
+      "V2538",
+      "V2539",
+      "V2540",
+      "V2588"
+    ],
+    "source_url": "https://www.gsmarena.com/vivo_v70_5g-14505.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "OPPO",
+    "name": "Find X9",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 120 fps. Has a gyroscope. Weighs about 203 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 120 fps. Punya giroskop. Berat sekitar 203 g."
+    },
+    "identifiers": [
+      "CPH2797",
+      "OPG07",
+      "PLJ110"
+    ],
+    "source_url": "https://www.gsmarena.com/oppo_find_x9_5g-14235.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "OPPO",
+    "name": "Reno16 5G",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 191 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 191 g."
+    },
+    "identifiers": [
+      "CPH2865"
+    ],
+    "source_url": "https://www.gsmarena.com/oppo_reno16_5g-14747.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "OPPO",
+    "name": "Reno16 F / Reno16 FS / Reno16c",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 30 fps. Has a gyroscope. Weighs about 197 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 30 fps. Punya giroskop. Berat sekitar 197 g."
+    },
+    "identifiers": [
+      "CPH2859",
+      "CPH2967"
+    ],
+    "source_url": "https://www.gsmarena.com/oppo_reno16_f_5g-14751.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "Xiaomi",
+    "name": "Xiaomi 17",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 191 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 191 g."
+    },
+    "identifiers": [
+      "25113PN0EC",
+      "25113PN0EG",
+      "25113PN0EI"
+    ],
+    "source_url": "https://www.gsmarena.com/xiaomi_17_5g-14134.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "Xiaomi",
+    "name": "Xiaomi 17T",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 200 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 200 g."
+    },
+    "identifiers": [
+      "2602DPT53G",
+      "2602DPT53I",
+      "M531DA"
+    ],
+    "source_url": "https://www.gsmarena.com/xiaomi_17t_5g-14652.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "Redmi",
+    "name": "REDMI Note 17 Pro Max 5G",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 30 fps. Has a gyroscope. Weighs about 230 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 30 fps. Punya giroskop. Berat sekitar 230 g."
+    },
+    "identifiers": [
+      "2609FRA74G",
+      "2609FRA74I"
+    ],
+    "source_url": "https://www.gsmarena.com/xiaomi_redmi_note_17_pro_max_5g-14845.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "POCO",
+    "name": "POCO X8 Pro / REDMI Turbo 5",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 202 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 202 g."
+    },
+    "identifiers": [
+      "2511FPC34G",
+      "2511FPC34I"
+    ],
+    "source_url": "https://www.gsmarena.com/xiaomi_poco_x8_pro_5g-14506.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "realme",
+    "name": "realme 16 Pro 5G",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 30 fps. Has a gyroscope. Weighs about 192 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 30 fps. Punya giroskop. Berat sekitar 192 g."
+    },
+    "identifiers": [
+      "RMX5120"
+    ],
+    "source_url": "https://www.gsmarena.com/realme_16_pro_5g-14400.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "Infinix",
+    "name": "NOTE 60 Pro",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 30 fps. Has a gyroscope. Weighs about 202 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 30 fps. Punya giroskop. Berat sekitar 202 g."
+    },
+    "identifiers": [
+      "Infinix X6878"
+    ],
+    "source_url": "https://www.gsmarena.com/infinix_note_60_pro_5g-14499.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "Motorola",
+    "name": "motorola edge 70 fusion / edge 70 plus",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 30 fps. Has a gyroscope. Weighs about 193 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 30 fps. Punya giroskop. Berat sekitar 193 g."
+    },
+    "identifiers": [
+      "motorola edge 70 fusion"
+    ],
+    "source_url": "https://www.gsmarena.com/motorola_edge_70_fusion_5g-14432.php",
+    "test_report": null,
+    "status": "draft"
+  },
+  {
+    "platform": "android",
+    "brand": "Motorola",
+    "name": "moto g86 power 5G",
+    "recommendation": "recommended",
+    "camera_note": {
+      "en": "Main camera with optical stabilisation, 1080p at 60 fps and up to 4K at 60 fps. Has a gyroscope. Weighs about 198 g.",
+      "id": "Kamera utama dengan stabilisasi optik, 1080p 60 fps, dan 4K hingga 60 fps. Punya giroskop. Berat sekitar 198 g."
+    },
+    "identifiers": [
+      "moto g86 power 5G"
+    ],
+    "source_url": "https://www.gsmarena.com/motorola_moto_g86_power_5g-13918.php",
+    "test_report": null,
+    "status": "draft"
+  }
+]
