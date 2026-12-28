@@ -28,7 +28,9 @@ export const CaptureDevicesView: React.FC = () => {
         {d.revoked_at ? <p className="text-xs">{t('Revoked', 'Dicabut')} {when(d.revoked_at, locale)}{d.revoke_reason ? `: ${d.revoke_reason}` : ''}</p> : null}</div>
         {d.revoked_at ? null : <button type="button" className={secondaryBtn} aria-label={t(`Revoke ${d.model} ${d.id.slice(0, 8)}`, `Cabut ${d.model} ${d.id.slice(0, 8)}`)} onClick={() => setConfirm(d)}>{t('Revoke', 'Cabut')}</button>}</li>; }} />
     <ConfirmDialog danger open={Boolean(confirm)} title={t('Revoke phone', 'Cabut ponsel')} confirmLabel={t('Revoke phone', 'Cabut ponsel')} busy={dialog.busy} disabled={reason.trim().length < 5} action={dialog} onClose={close} onConfirm={() => void revoke()}>
-      <p>{t(`Revoke ${confirm?.model || ''}? This installation of the app is signed out and can no longer be used for Capture. This cannot be undone.`, `Cabut ${confirm?.model || ''}? Instalasi aplikasi ini keluar dari akun dan tidak dapat lagi dipakai untuk Capture. Tindakan ini tidak dapat dibatalkan.`)}</p>
+      <p>{t(`Revoke ${confirm?.model || ''}? The app on this phone is signed out. The contributor can sign in again and register the phone as new; that registration is flagged. This does not block the account. This cannot be undone.`,
+        `Cabut ${confirm?.model || ''}? Aplikasi di ponsel ini keluar dari akun. Kontributor dapat masuk lagi dan mendaftarkannya sebagai ponsel baru; pendaftaran itu diberi tanda. Akunnya tidak diblokir. Tindakan ini tidak dapat dibatalkan.`)}</p>
+      {confirm ? <p className={muted + ' [overflow-wrap:anywhere]'}>{t('Account', 'Akun')} {confirm.user_id}<br />{t('Registered', 'Terdaftar')} {when(confirm.registered_at, locale)}</p> : null}
       <ReasonField min={5} value={reason} onChange={setReason} /></ConfirmDialog>
   </section>;
 };

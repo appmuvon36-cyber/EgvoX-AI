@@ -8,7 +8,7 @@ import { ActionNotice, ConfirmDialog, Labelled, muted, PagedList, ReasonField, s
 import { card, input, primaryBtn, secondaryBtn } from './recruitment-ui';
 
 const row = 'flex flex-wrap items-start justify-between gap-3 py-3';
-const text = 'min-w-0 flex-1 space-y-1 [overflow-wrap:anywhere]';
+const text = 'w-full min-w-0 sm:w-auto sm:flex-1 space-y-1 [overflow-wrap:anywhere]';
 const megabytes = (bytes: number, locale: string) => `${(bytes / 1e6).toLocaleString(locale === 'id' ? 'id-ID' : 'en-US', { maximumFractionDigits: 2 })} MB`;
 const PROVENANCE_LIMITS: Record<keyof Provenance, number> = { source: 500, license: 200, rights_reference: 500 };
 

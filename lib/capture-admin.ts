@@ -209,7 +209,7 @@ export function modelIssueText(issues: unknown, t: Tr): string {
 export type Prompt = { key: string; trigger: string; priority: string; cooldown_key: string; channels: { voice: boolean; visual: true; haptic: boolean }; text: Localized };
 export type PromptCatalog = { schema_version: '1.0'; artifact_type: 'prompt_catalog'; catalog_version_id: string; version: number; prompts: Prompt[] };
 export type AdminPromptCatalog = { id: string; status: 'draft' | 'published'; sha256: string | null; key_id: string | null; catalog: PromptCatalog; published_at: string | null };
-export const PROMPT_TRIGGERS: Record<string, [string, string]> = { object_missing: ['Object missing', 'Objek hilang'], hands_not_visible: ['Hands not visible', 'Tangan tidak terlihat'], framing_off: ['Camera aimed wrong', 'Arah kamera salah'],
+export const PROMPT_TRIGGERS: Record<string, [string, string]> = { object_missing: ['Object not visible', 'Objek tidak terlihat'], hands_not_visible: ['Hands not visible', 'Tangan tidak terlihat'], framing_off: ['Camera aimed wrong', 'Arah kamera salah'],
   too_dark: ['Too dark', 'Terlalu gelap'], too_bright: ['Too bright', 'Terlalu terang'], camera_unstable: ['Camera unstable', 'Kamera goyang'], storage_low: ['Storage low', 'Penyimpanan hampir penuh'],
   thermal_warning: ['Phone too hot', 'Ponsel terlalu panas'], recording_stopped: ['Recording stopped', 'Rekaman berhenti'] };
 export const PROMPT_PRIORITIES: Record<string, [string, string]> = { critical: ['Critical', 'Kritis'], high: ['High', 'Tinggi'], medium: ['Medium', 'Sedang'], low: ['Low', 'Rendah'] };
