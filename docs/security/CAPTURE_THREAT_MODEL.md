@@ -74,7 +74,7 @@ The table above describes the code as first inspected. This one gives the state 
 | ID | Status | What remains |
 |---|---|---|
 | F0 | Fixed | The API also refuses to start with a login that can bypass RLS (`5376da2`) |
-| F1 | **Open** | Scanning approach for large recordings is an owner decision |
+| F1 | **Open** | Scanning approach for large recordings is an owner decision. Tested locally on 2026-12-28 with ClamAV 1.5.5 and one test signature: with `StreamMaxLength`, `MaxFileSize` and `MaxScanSize` at 2000 MB, `MaxScanTime 0` and `AlertExceedsMax yes`, a signature at the end of a 1900 MB file was found, and a 2100 MB file was refused, not reported clean. A clean 1900 MB scan took 60 seconds. Not tested: the full signature database, which needs much more memory, and the production scanner |
 | F2 | Fixed | The tool gets an empty environment and limits. It runs as the same user as the API, so the API process is also non-dumpable (`26b12c6`): a test shows that reading its secrets from `/proc` works without this and fails with it. Capture analysis is a separate process without storage credentials, and its Railway service needs owner approval |
 | F3 | Fixed | The retry resumes from `technical_validation` (`8edd051`) |
 | F4 | Fixed | Bounded attempts, lease check on every result, claim by known type (`8edd051`) |
@@ -191,7 +191,7 @@ Two corrections to `CAPTURE_ENGINEERING_SPEC.md`:
 
 | Point | Who | Recommendation |
 |---|---|---|
-| How to scan large recordings (F1) | Owner, because it affects cost | Record in segments below a tested scanner limit. The scanner currently has 1 GB of memory, so a higher limit may need a larger plan |
+| How to scan large recordings (F1) | Owner, because it affects cost | Raise all scanner limits together to about 1.9 GB (SEC-WK-7) and refuse larger files before upload. Record in segments only if tasks need longer videos. The scanner has 1 GB of memory, so check memory with the full signature database first |
 | Physical-device checks of key storage, encryption and background upload | OD-C1 | Emulator and simulator only until then; hardware behaviour is UNVERIFIED |
 | Play Integrity and App Attest enrolment | OD-C2 | Build the server checks with test vectors first |
 | Hosted Auth settings: token lifetime, refresh rotation, password policy | Release gate, AGENTS §14 | UNVERIFIED. None of the 148 existing sessions has a fixed end date |
