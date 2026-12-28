@@ -15,6 +15,7 @@ from pydantic import Field, StringConstraints, model_validator
 
 from domains.capture.api.devices import RevokeInput, Strict, _utc, page_cursor, parse_cursor, require_capture_device
 from domains.capture.api.recordings import WORK, _invalid, _recording, _sha256
+from domains.capture.api.tasks import _json
 from domains.capture.contracts import canonical_bytes
 from domains.capture.errors import CaptureError
 from domains.contracts.api.router import _require_key
@@ -144,7 +145,7 @@ async def list_jobs(status: Literal["queued", "running", "retry", "dead_letter"]
     await require_permission(db, actor, MONITOR)
     at, last_id = parse_cursor(cursor)
     rows = await db.fetch("select * from public.list_capture_jobs($1,$2::timestamptz,$3::uuid,$4)", status, at, last_id, limit + 1)
-    return {"items": [_job(r) for r in rows[:limit]],
+    return {"items": [_job(r) for r in rows[:limit]], "counts": _json(await db.fetchval("select public.count_capture_jobs()")),
             "next_cursor": page_cursor(rows[limit - 1]["created_at"], rows[limit - 1]["id"]) if len(rows) > limit else None}
 
 

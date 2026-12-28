@@ -374,6 +374,7 @@ async def test_staff_watch_the_queue_and_requeue_a_dead_job(desk):
     Storage.down = False
     staff, path = d.lab.staff, f"/admin/capture/processing/jobs/{job}/requeue"
     page = conforms("ProcessingJobPage", (await staff.call("GET", "/admin/capture/processing?status=dead_letter&limit=1")).json())
+    assert page["counts"]["dead_letter"] == 1 and page["counts"]["running"] == 0
     assert (page["items"][0]["id"], page["items"][0]["recording_id"], page["items"][0]["attempt_count"]) == (job, d.id, 1)
     assert (await d.recording())["state"] == "UPLOADING"  # a failure on our side never blames the contributor
     r = await staff.call("POST", path, {"reason": "Storage is back"})

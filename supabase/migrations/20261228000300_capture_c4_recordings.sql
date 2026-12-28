@@ -107,15 +107,33 @@ drop trigger if exists capture_recording_events_immutable on public.capture_reco
 create trigger capture_recording_events_immutable before update or delete on public.capture_recording_events
  for each row execute function public.capture_reject_mutation();
 
+-- C3 rule plus one transition: a recording that arrives within the grace period takes its expired slot again.
+create or replace function public.capture_reservation_guard() returns trigger language plpgsql set search_path=pg_catalog,public as $$
+begin
+ if row(new.id,new.task_id,new.work_order_id,new.contributor_user_id,new.device_id,new.created_at)
+    is distinct from row(old.id,old.task_id,old.work_order_id,old.contributor_user_id,old.device_id,old.created_at) then
+   raise exception 'capture reservation identity is immutable' using errcode='55000';
+ end if;
+ if new.state<>old.state and (old.state,new.state) not in (('HELD','ACTIVE'),('HELD','EXPIRED'),('HELD','RELEASED_BY_USER'),
+    ('HELD','REVOKED_BY_OPS'),('ACTIVE','SUBMITTED'),('ACTIVE','EXPIRED'),('ACTIVE','REVOKED_BY_OPS'),('SUBMITTED','CLOSED'),('EXPIRED','ACTIVE')) then
+   raise exception 'invalid capture reservation transition from % to %',old.state,new.state using errcode='55000';
+ end if;
+ new.updated_at := now();
+ return new;
+end $$;
+
 -- Commands -----------------------------------------------------------------------------------------------------------------
 -- Outcome: ok, key_conflict, reservation_expired, slot_recorded, expired, not_eligible, consent_required, version_mismatch or
--- audio_not_allowed. A repeated request returns the first recording, also after the reservation has ended. The body is validated by
+-- audio_not_allowed. A recording that started in time is accepted until 24 hours after its reservation or task ended, because the
+-- phone may have been offline (FR-C-17, owner decision of 2026-12-28). A revoked task or a slot that someone else took stays refused.
+-- The start time comes from the phone, so it is a claim. A repeated request returns the first recording, also after the reservation has ended. The body is validated by
 -- FastAPI and p_request_hash covers all of it.
 create or replace function public.create_capture_recording(
  p_device_id uuid,p_key_hash text,p_request_hash text,p_input jsonb,out recording_id uuid,out outcome text,out reasons text[]
 ) language plpgsql security definer set search_path=pg_catalog,public as $$
 declare v_uid uuid := auth.uid(); v_key public.command_idempotency; v_seen public.capture_recordings; r public.capture_task_reservations;
  t public.capture_tasks; v_profile jsonb; v_session uuid; v_mounts jsonb;
+ v_end timestamptz; v_late boolean; v_slots record;
 begin
  if not public.has_permission('freelancer.capture.manage',null) or public.check_capture_device(p_device_id)<>'ok' then
    raise exception 'Insufficient permission' using errcode='42501';
@@ -136,11 +154,24 @@ begin
      where x.id=(p_input->>'reservation_id')::uuid and x.contributor_user_id=v_uid) for update;
    select * into r from public.capture_task_reservations x where x.id=(p_input->>'reservation_id')::uuid and x.contributor_user_id=v_uid for update;
    if r.id is null or r.device_id<>p_device_id then outcome := 'reservation_expired'; return; end if;
-   if t.state<>'released' or t.window_end<=now() then outcome := 'expired'; return; end if;
-   if r.state not in ('HELD','ACTIVE') or (r.state='HELD' and r.expires_at<=now()) then outcome := 'reservation_expired'; return; end if;
+   -- A held slot ends with its reservation, a used one with the task.
+   v_end := case when r.state='ACTIVE' then t.window_end else least(r.expires_at,t.window_end) end;
+   v_late := r.state='EXPIRED' or v_end<=now();
+   if t.state<>'released' or t.window_end+interval '24 hours'<=now() then outcome := 'expired'; return; end if;
+   if r.state not in ('HELD','ACTIVE','EXPIRED') or (v_late and (v_end+interval '24 hours'<=now() or (p_input->>'started_at')::timestamptz>=v_end)) then
+     outcome := case when t.window_end<=now() then 'expired' else 'reservation_expired' end; return;
+   end if;
    if exists(select 1 from public.capture_recordings x where x.reservation_id=r.id
        and x.state not in ('REVISION_REQUIRED','REJECTED','POLICY_BLOCKED','PROCESSING_FAILED')) then outcome := 'slot_recorded'; return; end if;
+   if v_late and r.state<>'ACTIVE' then
+     select * into v_slots from public.capture_task_slots(t.id);
+     if v_slots.held>=t.slots_total or v_slots.mine>=t.slots_per_contributor or exists(select 1 from public.capture_task_reservations x
+         where x.task_id=t.id and x.contributor_user_id=v_uid and x.id<>r.id and x.state in ('HELD','ACTIVE')) then
+       outcome := 'reservation_expired'; return;
+     end if;
+   end if;
    reasons := public.capture_task_ineligible_reasons(t.id);
+   if v_late then reasons := array_remove(reasons,'window_not_open'); end if;
    if cardinality(reasons)>0 then outcome := 'not_eligible'; return; end if;
    if not public.capture_consent_accepted(t.id) then outcome := 'consent_required'; return; end if;
    if (p_input->>'profile_version_id')::uuid<>t.profile_version_id or (p_input->>'specification_version_id')::uuid<>t.spec_version_id then
@@ -165,7 +196,7 @@ begin
      (p_input->>'started_at')::timestamptz,(p_input->>'timezone_offset_minutes')::smallint,(p_input->>'duration_ms')::int,(p_input->>'width')::int,
      (p_input->>'height')::int,(p_input->>'fps_milli')::int,p_input->>'video_codec',(p_input->>'has_audio')::boolean,p_input->>'orientation',
      p_input#>>'{sidecar,sha256}',(p_input#>>'{sidecar,size_bytes}')::bigint,p_request_hash) returning id into recording_id;
-   if r.state='HELD' then update public.capture_task_reservations set state='ACTIVE' where id=r.id; end if;
+   if r.state<>'ACTIVE' then update public.capture_task_reservations set state='ACTIVE' where id=r.id; end if;
  end if;
  insert into public.command_idempotency(actor_user_id,command,resource_id,key_hash,request_hash,response)
    values(v_uid,'capture.recording.create',recording_id,p_key_hash,p_request_hash,jsonb_build_object('recording_id',recording_id));

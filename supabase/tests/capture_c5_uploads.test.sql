@@ -6,10 +6,10 @@ select plan(24);
 
 create temp table f(n text, api boolean, worker boolean);
 insert into f values('capture_recording_guard',false,false),('capture_upload_allowed',false,false),('capture_file_received',false,false),
- ('open_capture_upload',true,false),('complete_capture_upload',true,false),('list_capture_jobs',true,false),('requeue_capture_job',true,false),
+ ('open_capture_upload',true,false),('complete_capture_upload',true,false),('list_capture_jobs',true,false),('requeue_capture_job',true,false),('count_capture_jobs',true,false),
  ('capture_upload_context',false,true),('record_capture_upload_result',false,true),('expire_capture_sidecar',false,true);
 create temp view p as select x.oid,x.proname,x.prosecdef,x.proconfig,f.* from pg_proc x join pg_namespace s on s.oid=x.pronamespace and s.nspname='public' join f on f.n=x.proname;
-select is((select count(*)::int from p),10,'Every function exists once');
+select is((select count(*)::int from p),11,'Every function exists once');
 select is((select count(*)::int from p where has_function_privilege('anon',oid,'EXECUTE') or has_function_privilege('authenticated',oid,'EXECUTE')),0,'Browser roles execute none of them');
 select is((select string_agg(n,',') from p where has_function_privilege('egvox_api',oid,'EXECUTE')<>api),null,'The API role executes only its own');
 select is((select string_agg(n,',') from p where has_function_privilege('egvox_worker',oid,'EXECUTE')<>worker),null,'The worker executes only its own');

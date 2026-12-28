@@ -272,6 +272,16 @@ begin
   order by j.created_at desc,j.id desc limit least(greatest(p_limit,1),101);
 end $$;
 
+-- Queue depth: how many jobs wait, run, retry or gave up.
+create or replace function public.count_capture_jobs() returns jsonb
+language plpgsql stable security definer set search_path=pg_catalog,public as $$
+begin
+ perform public.capture_require_staff('capture.processing.manage');
+ return (select jsonb_build_object('queued',count(*) filter(where j.status='queued'),'running',count(*) filter(where j.status='running'),
+   'retry',count(*) filter(where j.status='retry'),'dead_letter',count(*) filter(where j.status='dead_letter'))
+   from public.media_processing_jobs j where j.status in ('queued','running','retry','dead_letter'));
+end $$;
+
 create or replace function public.requeue_capture_job(p_job_id uuid,p_reason text) returns text
 language plpgsql security definer set search_path=pg_catalog,public as $$
 declare j public.media_processing_jobs;
@@ -306,11 +316,11 @@ revoke all on function public.capture_recording_guard(),public.capture_upload_al
  public.open_capture_upload(uuid,uuid,text,text,text,bigint,text),
  public.complete_capture_upload(uuid,uuid,text,text,uuid,text,bigint,bigint),public.capture_upload_context(uuid),
  public.record_capture_upload_result(uuid,text,text,integer),public.expire_capture_sidecar(uuid),
- public.list_capture_jobs(text,timestamptz,uuid,integer,uuid),public.requeue_capture_job(uuid,text)
+ public.list_capture_jobs(text,timestamptz,uuid,integer,uuid),public.requeue_capture_job(uuid,text),public.count_capture_jobs()
  from public,anon,authenticated,egvox_api,egvox_worker;
 grant execute on function public.open_capture_upload(uuid,uuid,text,text,text,bigint,text),
  public.complete_capture_upload(uuid,uuid,text,text,uuid,text,bigint,bigint),
- public.list_capture_jobs(text,timestamptz,uuid,integer,uuid),public.requeue_capture_job(uuid,text) to egvox_api;
+ public.list_capture_jobs(text,timestamptz,uuid,integer,uuid),public.requeue_capture_job(uuid,text),public.count_capture_jobs() to egvox_api;
 grant execute on function public.capture_upload_context(uuid),public.record_capture_upload_result(uuid,text,text,integer),
  public.expire_capture_sidecar(uuid) to egvox_worker;
 

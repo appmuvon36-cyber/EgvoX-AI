@@ -49,7 +49,7 @@ Contract changes: `POST /capture/recordings` can also return 409 `slot_already_r
 
 | Point | State |
 |---|---|
-| Grace period for recordings finished before a task ended (FR-C-17) | Owner decision. Without one, the server answers 410 after the end of the task. After a reservation ends, the app can reserve again while slots are left |
+| Grace period (FR-C-17) | Decided by the owner on 2026-12-28: 24 hours after the end of the task or of the held reservation, for a recording that started before that end. A revoked task, or a slot taken by someone else, stays refused. Added to the C4 migration, which was not live yet; two more tests |
 | How long an active slot without an upload stays reserved | Owner decision, needed before C5 is released. Staff can revoke the task meanwhile |
 | Upload, checksum verification, later states | C5 |
 | Signed-in requests in production | UNVERIFIED: C4 is not applied to the production database and not deployed |

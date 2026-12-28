@@ -3653,6 +3653,7 @@ components:
       required:
       - items
       - next_cursor
+      - counts
       properties:
         items:
           type: array
@@ -3662,6 +3663,28 @@ components:
           anyOf:
           - type: string
           - type: 'null'
+        counts:
+          type: object
+          description: Depth of the whole queue, whatever the filter (FR-C-96).
+          additionalProperties: false
+          required:
+          - queued
+          - running
+          - retry
+          - dead_letter
+          properties:
+            queued:
+              type: integer
+              minimum: 0
+            running:
+              type: integer
+              minimum: 0
+            retry:
+              type: integer
+              minimum: 0
+            dead_letter:
+              type: integer
+              minimum: 0
     EventBatch:
       $ref: ../../json-schemas/capture/recording-event-log.schema.json
     Sop:

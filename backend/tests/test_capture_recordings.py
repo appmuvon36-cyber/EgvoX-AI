@@ -87,14 +87,71 @@ async def test_what_refuses_a_recording(lab):  # noqa: F811
     await under(f"update public.country_configurations set capture_minimum_age=25 where country_code='{lab.country}'",
                 f"update public.country_configurations set capture_minimum_age=21 where country_code='{lab.country}'",
                 (409, "capture_acknowledgement_required", None))
-    await under("update public.capture_tasks set window_end=now()-interval '1 minute' where id=$1::uuid",
+    await under("update public.capture_tasks set window_start=now()-interval '3 days',window_end=now()-interval '25 hours' where id=$1::uuid",
                 "update public.capture_tasks set window_end=now()+interval '1 day' where id=$1::uuid", (410, "task_expired", None), task)
-    await lab.raw("update public.capture_task_reservations set created_at=created_at-interval '2 hours',expires_at=expires_at-interval '2 hours' where id=$1::uuid",
-                  body["reservation_id"])
+    assert (await send(person, body)).status_code == 201
+
+
+async def end(lab, ago, reservation=None, task=None):  # noqa: F811
+    """Let a reservation or a task end some time ago."""
+    if reservation:
+        await lab.raw("""update public.capture_task_reservations set created_at=now()-interval '5 days',expires_at=now()-$2::text::interval
+          where id=$1::uuid""", reservation, ago)
+    if task:
+        await lab.raw("update public.capture_tasks set window_start=now()-interval '9 days',window_end=now()-$2::text::interval where id=$1::uuid", task, ago)
+
+
+@needs_db
+async def test_a_recording_made_offline_is_accepted_for_a_day(lab):  # noqa: F811
+    # Reservation over, task still open.
+    person, _, task, body = await prepared(lab)
+    body["started_at"] = at(hours=-30)
+    await end(lab, "24 hours 1 minute", body["reservation_id"])
     assert code(await send(person, body)) == (409, "reservation_expired")
-    # A recording made offline is not lost: a new reservation accepts it while slots are left.
+    await end(lab, "23 hours", body["reservation_id"])
+    assert code(await send(person, {**body, "started_at": at(hours=-22)})) == (409, "reservation_expired")  # it claims to have started too late
+    assert (await send(person, body)).status_code == 201
+    assert (await person.call("GET", f"/capture/tasks/{task}")).json()["reservation"]["state"] == "ACTIVE"
+
+    # Task over too.
+    person, _, task, body = await prepared(lab)
+    body["started_at"] = at(hours=-30)
+    await end(lab, "24 hours 1 minute", body["reservation_id"], task)
+    assert code(await send(person, body)) == (410, "task_expired")
+    await end(lab, "23 hours", body["reservation_id"], task)
+    assert code(await send(person, {**body, "started_at": at(hours=-22)})) == (410, "task_expired")
+    assert (await send(person, body)).status_code == 201
+
+
+@needs_db
+async def test_the_grace_period_never_takes_a_slot_or_a_revoked_task(lab):  # noqa: F811
+    # The contributor reserved again: the old reservation is closed, the new one takes the recording.
+    person, _, task, body = await prepared(lab)
+    body["started_at"] = at(hours=-3)
+    await end(lab, "1 hour", body["reservation_id"])
     again = (await reserve(person, task)).json()["id"]
+    assert again != body["reservation_id"]
+    assert code(await send(person, body)) == (409, "reservation_expired")
     assert (await send(person, {**body, "reservation_id": again})).status_code == 201
+    # Someone else holds the last slot; marked as expired by that reservation.
+    person, _, task, body = await prepared(lab)
+    body["started_at"] = at(hours=-3)
+    await end(lab, "1 hour", body["reservation_id"])
+    await lab.raw("update public.capture_task_reservations set state='EXPIRED' where id=$1::uuid", body["reservation_id"])
+    slots = await lab.pool.fetchval("select slots_total from public.capture_tasks where id=$1::uuid", task)
+    other = await lab.contributor()
+    for _ in range(slots):
+        await lab.raw("""insert into public.capture_task_reservations(task_id,work_order_id,contributor_user_id,device_id,expires_at,state)
+          select task_id,work_order_id,$2::uuid,device_id,now()+interval '1 hour','SUBMITTED' from public.capture_task_reservations where id=$1::uuid""",
+                      body["reservation_id"], other.user)
+    assert code(await send(person, body)) == (409, "reservation_expired")
+    await lab.raw("update public.capture_task_reservations set state='EXPIRED' where contributor_user_id=$1::uuid", other.user)
+    assert (await send(person, body)).status_code == 201
+    # Revoked.
+    person, _, task, body = await prepared(lab)
+    await end(lab, "1 hour", body["reservation_id"])
+    assert (await lab.staff.call("POST", f"/admin/capture/tasks/{task}/revoke", {"reason": "Test revocation"})).status_code == 200
+    assert code(await send(person, {**body, "started_at": at(hours=-3)})) == (410, "task_expired")
 
 
 @needs_db

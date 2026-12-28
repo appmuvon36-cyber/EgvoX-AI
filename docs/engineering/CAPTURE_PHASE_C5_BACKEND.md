@@ -13,19 +13,21 @@
 | `GET /admin/capture/processing`, `POST /admin/capture/processing/jobs/{id}/requeue` | `backend/domains/capture/api/uploads.py` |
 | Verification of the video and the sidecar | `backend/workers/media_pipeline.py`, `backend/domains/capture/media_rules.py` |
 
-No new table: uploads, versions, jobs and the bucket are the existing ones. Migration MD5 `fdd237c3ece17f3e5ba6238dcaedd14c`.
+No new table: uploads, versions, jobs and the bucket are the existing ones. Migration MD5 `8390a42911aca6958ca335a8c7a0ff56`.
 
 ## 2. Behaviour
 
 - A session is open for 24 hours and belongs to one file of one recording. The same `Idempotency-Key` returns the same session with a new
   token. A new key replaces the open session. An ended key opens nothing.
 - Every token needs the phone that made the recording, a live reservation and a funded Work Order.
+- A token does not depend on the end of the task: a recording registered in the grace period can still be uploaded.
 - `complete` compares hash and size with the declaration and with what storage reports. Parallel repeats create one file version.
 - The worker then reads the whole file. The video needs a matching SHA-256, a clean malware scan, a readable MP4, the registered audio
   state, and only expected tracks, tags and boxes. The sidecar needs a matching hash and every line must fit the closed schema.
 - Only when both files are verified does the recording become `SERVER_REGISTERED` and the reservation `SUBMITTED`.
 - `CHECKSUM_MISMATCH` lets the phone send the file again. `REJECTED` and `POLICY_BLOCKED` end the recording and free the slot.
 - A fault on our side leaves the recording as it was. Staff see the dead job and can requeue it with a reason, which is audited.
+  The monitor also returns the queue depth per status.
 - The same video bytes in another recording are flagged as `duplicate_content`. Blocking a second acceptance belongs to C10.
 - Marketplace upload routes cannot reach the files of a Capture recording; row policies enforce it in the database too.
 
@@ -37,7 +39,7 @@ A Capture Profile with `detection.max_result_gap_ms` or `detection.hands` cannot
 |---|---|
 | Migration on PostgreSQL 16 after C2 to C4, run twice | Passed |
 | pgTAP, 45 files on PostgreSQL 16 | Passed (24 checks for C5, after correcting three faults in the new test file) |
-| Backend pytest, Python 3.13 and Python 3.12 as a non-root user | 609 passed on each (20 for C5) |
+| Backend pytest, Python 3.13 and Python 3.12 as a non-root user | 609 passed on each (20 for C5); 611 on Python 3.13 after the grace period and the queue depth were added |
 | ruff, static migration validation | Passed |
 | GitHub EgvoX CI | **Not run for C5.** GitHub refuses to start any job because of the billing state of the account. Last green run: 52220550592 on `4b60ad0` |
 
@@ -58,7 +60,7 @@ The tests use synthetic videos made by ffmpeg, storage in memory and a stand-in 
 | C5 migration on PostgreSQL 17 with the real Supabase schema | UNVERIFIED until CI can run |
 | Free plan: 50 MB per file | Owner action: storage refuses larger videos although the API accepts them |
 | Malware scan above 100 MB (F1) | Open; such a video ends as a dead job, not as accepted |
-| Grace period (FR-C-17), how long an active slot without upload stays reserved | Owner decisions; they will be a separate additive migration |
+| How long an active slot without upload stays reserved | Owner decision; a separate additive migration |
 | A registered recording whose local file is broken keeps its slot | Needs a discard command in the contract |
 | Tags written by real Android and iOS encoders | UNVERIFIED: the allowlist may need additions after the first phone recording |
 
