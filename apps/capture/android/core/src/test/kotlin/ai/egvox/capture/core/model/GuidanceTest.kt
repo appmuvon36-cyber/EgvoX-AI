@@ -1,5 +1,6 @@
 package ai.egvox.capture.core.model
 
+import ai.egvox.capture.core.prompt.PromptTrigger
 import ai.egvox.capture.core.record.EventContent
 import ai.egvox.capture.core.task.ObjectRule
 import org.junit.Assert.assertEquals
@@ -60,6 +61,27 @@ class GuidanceTest {
         val cut = Box(0f, 0.2f, 0.4f, 0.4f)
         hands(100, cut)
         assertEquals(listOf(EventContent.HandsMissing(HandRequirement.FRAMED, "h", true)), hands(600, cut))
+    }
+
+    @Test
+    fun `only one of the two hand needs is active, and none during an outage`() {
+        val cut = Box(0f, 0.2f, 0.4f, 0.4f)
+        fun hands(ms: Long, vararg boxes: Box) {
+            guidance.next(DetectorReport.Hands(ZERO + ms * 1_000, boxes.map { DetectedHand(0.9f, it) }), ZERO)
+        }
+        fun needs() = guidance.needs().associate { it.trigger to it.active }
+        hands(0, box)
+        assertEquals(emptyMap<PromptTrigger, Boolean>(), needs())
+        hands(100, cut)
+        hands(600, cut)
+        assertEquals(mapOf(PromptTrigger.FRAMING_OFF to true), needs())
+        hands(700)
+        hands(1_200)
+        assertEquals(mapOf(PromptTrigger.FRAMING_OFF to false, PromptTrigger.HANDS_NOT_VISIBLE to true), needs())
+        outage(1_300)
+        assertEquals(mapOf(PromptTrigger.FRAMING_OFF to false, PromptTrigger.HANDS_NOT_VISIBLE to false), needs())
+        for (ms in listOf(1_400L, 1_600L, 1_800L)) hands(ms, box)
+        assertEquals(emptyMap<PromptTrigger, Boolean>(), needs())
     }
 
     private companion object {

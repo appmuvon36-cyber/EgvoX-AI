@@ -18,7 +18,9 @@ import ai.egvox.capture.device.PhoneMonitor
 import ai.egvox.capture.record.PhoneCamera
 import ai.egvox.capture.record.PhoneClock
 import ai.egvox.capture.record.PhoneFinalizer
+import ai.egvox.capture.record.PhonePrompter
 import ai.egvox.capture.record.Recorder
+import ai.egvox.capture.record.VoiceSettings
 import ai.egvox.capture.security.KeystoreKey
 import ai.egvox.capture.upload.UploadWorker
 import android.app.Application
@@ -81,7 +83,7 @@ private class AndroidPlatform(private val context: Context) : Platform {
     override fun openRecorder(userId: String, scope: CoroutineScope, io: CoroutineDispatcher): Recorder {
         val store = RecordingStore(File(context.noBackupFilesDir, "recordings"), userId, recordingKey::getOrCreate)
         return Recorder(
-            store, PhoneCamera(context), PhoneFinalizer(store), PhoneClock(context), ::readPhone,
+            store, PhoneCamera(context), PhoneFinalizer(store), PhoneClock(context), ::readPhone, PhonePrompter(context, voice),
             testFile = File(context.noBackupFilesDir, "test-recording"), scope, io,
         )
     }
@@ -93,6 +95,15 @@ private class AndroidPlatform(private val context: Context) : Platform {
     override var uploadOverMobile: Boolean
         get() = preferences.getBoolean(UPLOAD_OVER_MOBILE, false)
         set(value) = preferences.edit { putBoolean(UPLOAD_OVER_MOBILE, value) }
+
+    override val voice = object : VoiceSettings {
+        override var voiceOn: Boolean
+            get() = preferences.getBoolean(VOICE_ON, true)
+            set(value) = preferences.edit { putBoolean(VOICE_ON, value) }
+        override var voiceVolume: Float
+            get() = preferences.getFloat(VOICE_VOLUME, 1f)
+            set(value) = preferences.edit { putFloat(VOICE_VOLUME, value) }
+    }
 
     override val modelStore by lazy { ModelStore(File(context.noBackupFilesDir, "models")) }
 
@@ -107,5 +118,7 @@ private class AndroidPlatform(private val context: Context) : Platform {
     private companion object {
         const val TUTORIAL_SEEN = "mounting_tutorial_seen"
         const val UPLOAD_OVER_MOBILE = "upload_over_mobile"
+        const val VOICE_ON = "voice_guidance"
+        const val VOICE_VOLUME = "voice_guidance_volume"
     }
 }

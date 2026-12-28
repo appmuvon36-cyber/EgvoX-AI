@@ -1,6 +1,7 @@
 package ai.egvox.capture.core.task
 
 import ai.egvox.capture.core.model.ModelBundle
+import ai.egvox.capture.core.prompt.PromptCatalog
 import ai.egvox.capture.core.signing.ArtifactType
 import ai.egvox.capture.core.signing.SignedArtifactException
 import ai.egvox.capture.core.signing.SignedArtifactVerifier
@@ -26,6 +27,8 @@ class TaskBundle internal constructor(
     val profile: CaptureProfile,
     /** Null when there is none, or it did not pass its checks. Detection is then off and recording is not affected. */
     val models: ModelBundle?,
+    /** Null when the profile names none. */
+    val prompts: PromptCatalog? = null,
 )
 
 /**
@@ -52,17 +55,19 @@ class TaskBundleVerifier(private val artifacts: SignedArtifactVerifier) {
         demand(profile.versionId == manifest.captureProfile.versionId, "profile version")
 
         demand((bundle.promptCatalog == null) == (manifest.promptCatalog == null), "prompt catalog missing")
-        if (bundle.promptCatalog != null) {
-            demand(bundle.promptCatalog.sha256() == manifest.promptCatalog?.sha256, "prompt catalog hash")
-            artifacts.open(bundle.promptCatalog, ArtifactType.PROMPT_CATALOG)
+        demand(profile.guidance.promptCatalogVersionId == manifest.promptCatalog?.versionId, "prompt catalog version")
+        val prompts = bundle.promptCatalog?.let { envelope ->
+            demand(envelope.sha256() == manifest.promptCatalog?.sha256, "prompt catalog hash")
+            PromptCatalog.parse(artifacts.open(envelope, ArtifactType.PROMPT_CATALOG))
         }
+        demand(prompts?.versionId == manifest.promptCatalog?.versionId, "prompt catalog version")
         verify(bundle.specification, manifest.specification)
         demand((bundle.sop == null) == (manifest.sop == null), "procedure missing")
         if (bundle.sop != null && manifest.sop != null) verify(bundle.sop, manifest.sop)
 
         TaskBundle(
             manifest.taskId, manifest.reservationId, manifest.expiresAt, manifest.specification.versionId, profile,
-            models(bundle.models, manifest.models, profile),
+            models(bundle.models, manifest.models, profile), prompts,
         )
     } catch (e: SignedArtifactException) {
         throw BundleRefusedException(e.error.wire)

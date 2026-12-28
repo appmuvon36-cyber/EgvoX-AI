@@ -28,6 +28,7 @@ import ai.egvox.capture.data.CaptureDatabase
 import ai.egvox.capture.data.TaskRepository
 import ai.egvox.capture.detect.Detection
 import ai.egvox.capture.record.Recorder
+import ai.egvox.capture.record.VoiceSettings
 import ai.egvox.capture.ui.shell.HomeModel
 import ai.egvox.capture.ui.tasks.TaskModel
 import ai.egvox.capture.ui.tasks.TasksModel
@@ -101,6 +102,9 @@ interface Platform {
     /** Lets the system start the app again to go on with uploads, once a network of the allowed kind is there. */
     fun scheduleUploads(overMobile: Boolean)
     fun cancelUploads()
+
+    /** The voice of the prompts, a setting of the phone. */
+    val voice: VoiceSettings
 
     /** Where model files are kept, apart from any account. */
     val modelStore: ModelStore

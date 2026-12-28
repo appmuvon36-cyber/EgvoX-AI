@@ -8,11 +8,21 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- A prompt can be felt when the phone is worn on the head. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- WorkManager asks for it, but uploads never run as a foreground service. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
 
     <uses-feature android:name="android.hardware.camera" android:required="true" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <queries>
+        <!-- The voice of the prompts is that of the phone. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:name=".CaptureApplication"

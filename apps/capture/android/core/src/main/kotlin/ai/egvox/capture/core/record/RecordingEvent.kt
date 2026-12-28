@@ -3,6 +3,8 @@ package ai.egvox.capture.core.record
 import ai.egvox.capture.core.model.Accelerator
 import ai.egvox.capture.core.model.HandRequirement
 import ai.egvox.capture.core.model.Outage
+import ai.egvox.capture.core.prompt.PromptChannel
+import ai.egvox.capture.core.prompt.PromptResolver
 import ai.egvox.capture.core.task.ThermalState
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -10,8 +12,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /** Why a recording stopped by itself. The names are those of the contract. */
 enum class Interruption {
@@ -41,7 +45,10 @@ data class RecordingEventBatch(
     @EncodeDefault val source: String = "device_advisory",
 )
 
-/** What the phone reports. Prompt events belong to C7. */
+/** Where sound comes out. The names are those of the contract. */
+enum class AudioRoute { BUILT_IN, WIRED, BLUETOOTH, NONE }
+
+/** What the phone reports. */
 sealed class EventContent(val type: String, content: JsonObjectBuilder.() -> Unit = {}) {
     val data: JsonObject = buildJsonObject(content)
 
@@ -67,9 +74,27 @@ sealed class EventContent(val type: String, content: JsonObjectBuilder.() -> Uni
     data class HandsRecovered(val requirement: HandRequirement, val modelVersionId: String, val missingMs: Long) :
         EventContent("hands_recovered", { put("requirement", requirement.name.lowercase()); recovered(modelVersionId, missingMs) })
     data class GuidanceDegraded(val cause: Outage) : EventContent("guidance_degraded", { put("cause", cause.wire) })
+    data object VoiceUnavailable : EventContent("guidance_degraded", { put("cause", "voice_unavailable") })
     data class GuidanceRestored(val degradedMs: Long) : EventContent("guidance_restored", { put("degraded_ms", degradedMs) })
 
+    data class PromptShown(val key: String, val catalogVersionId: String, val channels: List<PromptChannel>) :
+        EventContent("prompt_shown", {
+            prompt(key, catalogVersionId)
+            putJsonArray("channels") { channels.forEach { add(it.wire) } }
+        })
+    data class PromptSuppressed(val key: String, val catalogVersionId: String, val cause: PromptResolver.Cause) :
+        EventContent("prompt_suppressed", {
+            prompt(key, catalogVersionId)
+            put("cause", cause.wire)
+        })
+    data class AudioRouteChanged(val route: AudioRoute) : EventContent("audio_route_changed", { put("route", route.name.lowercase()) })
+
     private companion object {
+        fun JsonObjectBuilder.prompt(key: String, catalogVersionId: String) {
+            put("prompt_key", key)
+            put("catalog_version_id", catalogVersionId)
+        }
+
         fun JsonObjectBuilder.missing(modelVersionId: String, seenBefore: Boolean) {
             put("model_version_id", modelVersionId)
             put("cause", if (seenBefore) "lost" else "never_seen")

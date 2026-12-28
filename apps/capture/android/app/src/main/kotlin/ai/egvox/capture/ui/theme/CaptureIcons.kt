@@ -31,6 +31,8 @@ object CaptureIcons {
     val Temperature = line("temperature", "M14 14.5V5a2 2 0 1 0-4 0v9.500a4 4 0 1 0 4 0z")
     val Storage = line("storage", "M12 3c4.400 0 8 1.300 8 3s-3.600 3-8 3-8-1.300-8-3 3.600-3 8-3zM4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3")
     val Play = line("play", "M7 5l12 7-12 7z")
+    val Voice = line("voice", "M4 10v4h4l5 4V6L8 10H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11")
+    val VoiceOff = line("voiceOff", "M4 10v4h4l5 4V6L8 10H4zM17 10l4 4M21 10l-4 4")
     val Pause = line("pause", "M8 5v14M16 5v14")
 
     private fun line(name: String, path: String, mirrored: Boolean = false): ImageVector =

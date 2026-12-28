@@ -125,7 +125,7 @@ data class CaptureProfile(
         fun rule() = ObjectRule(key, minConfidencePermille, CoverageThresholds(graceMs, missingMs, recoveryMs))
     }
 
-    /** Values stay raw until C7, because they may be undecided while the feature is off. */
+    /** Cooldowns stay raw, because they may be undecided while the phone does not speak. */
     @Serializable
     data class Guidance(
         @SerialName("voice_enabled") val voiceEnabled: Boolean,
@@ -134,7 +134,17 @@ data class CaptureProfile(
         @SerialName("prompts_in_audio_track") val promptsInAudioTrack: Boolean,
         @SerialName("global_cooldown_ms") val globalCooldownMs: JsonElement,
         @SerialName("cooldowns_ms") val cooldownsMs: JsonObject,
-    )
+    ) {
+        /** Null while it is undecided. */
+        fun globalCooldown(): Long? = globalCooldownMs.positive()
+
+        /** Only the decided ones. */
+        fun cooldowns(): Map<String, Long> = buildMap { for ((key, value) in cooldownsMs) value.positive()?.let { put(key, it) } }
+
+        internal val usable: Boolean
+            get() = !voiceEnabled || promptCatalogVersionId != null && evaluationReportId != null && globalCooldown() != null &&
+                cooldownsMs.isNotEmpty() && cooldowns().size == cooldownsMs.size
+    }
 
     @Serializable
     data class Upload(val network: Network, @SerialName("chunk_bytes") val chunkBytes: Long)
@@ -149,9 +159,11 @@ data class CaptureProfile(
         private val strict = Json { ignoreUnknownKeys = false }
 
         /** An undecided value is an object that names the open decision. */
+        private fun JsonElement?.positive(): Long? =
+            (this as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it in 1..Int.MAX_VALUE }
+
         private fun decided(value: JsonElement?): Long =
-            (value as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.takeIf { it in 1..Int.MAX_VALUE }
-                ?: throw SerializationException("a detection value is undecided")
+            value.positive() ?: throw SerializationException("a detection value is undecided")
 
         /** @throws SerializationException when the document is not a usable published profile. */
         fun parse(document: JsonObject): CaptureProfile {
@@ -164,7 +176,7 @@ data class CaptureProfile(
                 video.minDurationMs > 0 && video.maxDurationMs >= video.minDurationMs &&
                 preflight.minFreeStorageBytes.let { it == null || it > 0 } &&
                 preflight.minBatteryPercent.let { it == null || it in 1..100 } &&
-                profile.upload.chunkBytes > 0
+                profile.upload.chunkBytes > 0 && profile.guidance.usable
             if (!usable) throw SerializationException("the capture profile is not usable")
             profile.detection.rules()
             return profile

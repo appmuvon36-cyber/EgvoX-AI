@@ -3,6 +3,11 @@ package ai.egvox.capture.record
 import ai.egvox.capture.core.crypto.StagedFile
 import ai.egvox.capture.core.model.DetectorReport
 import ai.egvox.capture.core.model.Guidance
+import ai.egvox.capture.core.prompt.Need
+import ai.egvox.capture.core.prompt.PromptResolver
+import ai.egvox.capture.core.prompt.PromptTerms
+import ai.egvox.capture.core.prompt.PromptTrigger
+import ai.egvox.capture.core.record.AudioRoute
 import ai.egvox.capture.core.record.CaptureSettings
 import ai.egvox.capture.core.record.Clock
 import ai.egvox.capture.core.record.EventContent
@@ -46,6 +51,7 @@ class Recorder(
     private val finalizer: RecordingFinalizer,
     private val clock: Clock,
     private val readPhone: () -> PhoneReadings,
+    private val prompter: Prompter,
     private val testFile: File,
     scope: CoroutineScope,
     io: CoroutineDispatcher,
@@ -74,6 +80,10 @@ class Recorder(
         val test: Test = Test.NONE,
         /** Null when the running recording has no detection. */
         val guidance: Guidance.View? = null,
+        /** What the person is asked to do now. The warnings of [alert] have a banner of their own. */
+        val prompt: PromptResolver.Outcome.Shown? = null,
+        /** Whether the phone may speak during the running recording. Null when the task does not provide for it. */
+        val voice: Boolean? = null,
     ) {
         val running: RecordingLog? get() = recordings.firstOrNull { it.state == RecordingState.RECORDING }
 
@@ -87,12 +97,53 @@ class Recorder(
         var guidance: Guidance? = null
     }
 
+    /** The prompts of one recording. They outlive a pause, because their cooldowns do. */
+    private inner class Prompts(val id: String, val terms: PromptTerms) {
+        /** The end of an utterance that was cut off must not end the next one. */
+        private var utterance = 0
+        private var voiceMissing = false
+        var route: AudioRoute? = null
+
+        val resolver = PromptResolver(terms) { prompt ->
+            if (!terms.speaks(prompt, prompter.voiceOn)) return@PromptResolver false
+            val number = ++utterance
+            val speech = prompter.speak(prompt.text) { enqueue { if (number == utterance) consider(speechFinished = true) } }
+            if (speech == Prompter.Speech.NO_VOICE) voiceMissing = true
+            speech == Prompter.Speech.STARTED
+        }
+
+        /** What belongs in the event log. */
+        fun update(needs: List<Need>, atMs: Long, speechFinished: Boolean): List<EventContent> {
+            val outcomes = resolver.update(needs, atMs, speechFinished)
+            val events = outcomes.map { outcome ->
+                val prompt = outcome.prompt
+                when (outcome) {
+                    is PromptResolver.Outcome.Shown -> {
+                        if (prompt.channels.haptic) prompter.vibrate()
+                        EventContent.PromptShown(prompt.key, terms.catalogVersionId, prompt.used(outcome.spoken))
+                    }
+                    is PromptResolver.Outcome.Suppressed ->
+                        EventContent.PromptSuppressed(prompt.key, terms.catalogVersionId, outcome.cause)
+                }
+            }
+            return if (voiceMissing && !missingLogged) {
+                missingLogged = true
+                listOf(EventContent.VoiceUnavailable) + events
+            } else {
+                events
+            }
+        }
+
+        private var missingLogged = find(id)?.events.orEmpty().any { it.data == EventContent.VoiceUnavailable.data }
+    }
+
     private val mutableState = MutableStateFlow(State())
     val state: StateFlow<State> = mutableState.asStateFlow()
     val viewfinder: StateFlow<SurfaceRequest?> get() = source.viewfinder
 
     private val commands = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private var segment: Segment? = null
+    private var prompts: Prompts? = null
     private var cameraFor: CaptureSettings? = null
     private var testKey: SecretKey? = null
     private var testRun: SegmentSource.Running? = null
@@ -229,7 +280,7 @@ class Recorder(
             segment = null
             source.close()
             store.deleteAll()
-            mutableState.update { it.copy(recordings = emptyList(), starting = false, alert = null, guidance = null) }
+            mutableState.update { it.copy(recordings = emptyList(), starting = false, alert = null, guidance = null, prompt = null, voice = null) }
             done.complete(Unit)
         }
         done.await()
@@ -256,6 +307,7 @@ class Recorder(
         testRun?.stop()
         segment?.running?.stop()
         source.close()
+        prompter.close()
         testFile.delete()
     }
 
@@ -289,7 +341,14 @@ class Recorder(
                 val begun = find(log.id)!!.let { if (it.zeroUs == null) it.begin(firstFrameUs, clock) else it.resume(firstFrameUs, clock) }
                 put(begun)
                 current.guidance = begun.terms.guidance?.let { Guidance(it, begun.segments.last().startOffsetMs) }
-                mutableState.update { it.copy(starting = false, guidance = current.guidance?.view) }
+                val rules = begun.terms.prompts
+                if (prompts?.id != log.id) prompts = rules?.let { Prompts(log.id, it) }
+                if (rules?.voice == true) prompter.open()
+                mutableState.update {
+                    it.copy(starting = false, guidance = current.guidance?.view, voice = prompter.voiceOn.takeIf { rules?.voice == true })
+                }
+                // What the last segment ended with is over.
+                consider()
             }
 
             override fun detected(report: DetectorReport) = enqueue {
@@ -341,7 +400,7 @@ class Recorder(
         val ending = segment ?: return null
         val measured = ending.running.stop()
         segment = null
-        mutableState.update { it.copy(starting = false, alert = null, guidance = null) }
+        mutableState.update { it.copy(starting = false, alert = null, guidance = null, prompt = null, voice = null) }
         val log = find(ending.id) ?: return null
         if (log.state != RecordingState.RECORDING) {
             if (log.zeroUs == null) remove(log)
@@ -355,6 +414,9 @@ class Recorder(
         source.close()
         cameraFor = null
         put(log.interrupt(reason, ms, now))
+        // Leaving the app is the person's own doing, and during a call nothing should speak.
+        val failure = reason != Interruption.APP_BACKGROUNDED && reason != Interruption.INCOMING_CALL
+        endPrompts(log.id, if (failure) listOf(Need(PromptTrigger.RECORDING_STOPPED)) else emptyList())
     }
 
     private suspend fun encoderFailed() {
@@ -364,6 +426,7 @@ class Recorder(
             return
         }
         put(log.fail(ms))
+        endPrompts(log.id, listOf(Need(PromptTrigger.RECORDING_STOPPED)))
         source.close()
         cameraFor = null
     }
@@ -372,6 +435,9 @@ class Recorder(
         val stopped = stopSegment()
         source.close()
         cameraFor = null
+        // A prompt that still waits gets its event before the last one.
+        endPrompts(id, emptyList())
+        prompts = null
         val log = find(id) ?: return
         val finalizing = when (log.state) {
             RecordingState.RECORDING -> log.finish(stopped!!.second, now)
@@ -400,6 +466,37 @@ class Recorder(
         val events = guidance.next(report, log.zeroUs ?: return)
         if (events.isNotEmpty()) put(events.fold(log) { updated, event -> updated.record(event, clock) })
         mutableState.update { it.copy(guidance = guidance.view) }
+        consider()
+    }
+
+    /** Lets the prompts of the running recording follow what is known now. */
+    private fun consider(speechFinished: Boolean = false) {
+        val current = prompts ?: return
+        val log = find(current.id) ?: return
+        val running = segment?.takeIf { it.id == current.id && log.state == RecordingState.RECORDING }
+        val alert = when (state.value.alert) {
+            Alert.Temperature -> PromptTrigger.THERMAL_WARNING
+            is Alert.Storage -> PromptTrigger.STORAGE_LOW
+            Alert.Battery, null -> null
+        }
+        val needs = if (running == null) ended else running.guidance?.needs().orEmpty() + listOfNotNull(alert?.let { Need(it) })
+        if (running != null) ended = emptyList()
+        tell(current, log, needs, speechFinished)
+        val shown = current.resolver.current?.takeIf { it.prompt.trigger !in WITH_OWN_BANNER && running != null }
+        mutableState.update { it.copy(prompt = shown) }
+    }
+
+    /** What is still open while the recording does not run. */
+    private var ended = emptyList<Need>()
+
+    private fun endPrompts(id: String, needs: List<Need>) {
+        ended = needs
+        if (prompts?.id == id) consider()
+    }
+
+    private fun tell(prompts: Prompts, log: RecordingLog, needs: List<Need>, speechFinished: Boolean) {
+        val events = prompts.update(needs, log.offset(clock), speechFinished)
+        if (events.isNotEmpty()) put(events.fold(log) { updated, event -> updated.record(event, clock) })
     }
 
     private suspend fun watchPhone() {
@@ -414,6 +511,11 @@ class Recorder(
         if (storage != null && updated.events.none { it.type == EventContent.StorageLow(0).type }) {
             updated = updated.record(EventContent.StorageLow(phone.freeStorageBytes), clock)
         }
+        prompts?.takeIf { it.terms.voice }?.let { prompts ->
+            val route = prompter.route
+            if (prompts.route != null && prompts.route != route) updated = updated.record(EventContent.AudioRouteChanged(route), clock)
+            prompts.route = route
+        }
         if (updated !== log) put(updated)
         mutableState.update {
             it.copy(
@@ -426,6 +528,7 @@ class Recorder(
                 },
             )
         }
+        consider()
         if (thermal == ThermalState.CRITICAL) interrupt(Interruption.THERMAL_CRITICAL, moment())
     }
 
@@ -517,6 +620,7 @@ class Recorder(
     companion object {
         const val TEST_MS = 5_000L
         private const val WATCH_INTERVAL_MS = 1_000L
+        private val WITH_OWN_BANNER = setOf(PromptTrigger.THERMAL_WARNING, PromptTrigger.STORAGE_LOW, PromptTrigger.RECORDING_STOPPED)
 
         /** Before that the size of the file says little about the rate. */
         private const val RATE_AFTER_MS = 5_000L

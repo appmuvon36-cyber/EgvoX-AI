@@ -21,6 +21,7 @@ android.permission.CAMERA
 android.permission.INTERNET
 android.permission.RECEIVE_BOOT_COMPLETED
 android.permission.RECORD_AUDIO
+android.permission.VIBRATE
 android.permission.WAKE_LOCK"
 permissions=$("$aapt" dump permissions "$apk" | sed -n "s/^uses-permission: name='\(.*\)'$/\1/p" |
   grep -v 'DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION$' | LC_ALL=C sort)

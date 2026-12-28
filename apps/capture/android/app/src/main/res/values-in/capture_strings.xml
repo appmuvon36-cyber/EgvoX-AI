@@ -364,4 +364,9 @@
     <string name="review_too_bright">Terlalu terang</string>
     <string name="review_exposure">Eksposur</string>
     <string name="review_object_coverage">Objek wajib terlihat</string>
+    <string name="settings_voice">Panduan suara</string>
+    <string name="settings_voice_volume">Volume suara</string>
+    <string name="record_voice_on">Suara aktif</string>
+    <string name="record_voice_off">Suara nonaktif</string>
+    <string name="review_marker_prompt">Prompt suara</string>
 </resources>

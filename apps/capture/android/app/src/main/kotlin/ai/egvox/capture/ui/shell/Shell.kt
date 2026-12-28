@@ -165,6 +165,7 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
                     recordings = recorder.recordings,
                     uploads = account.uploads,
                     usedBytes = account.recorder::usedBytes,
+                    voice = container.platform.voice,
                     onUploads = { navigation.openTab(Tab.PRODUCTION) },
                     onSignOut = { delete -> scope.launch { container.signOut(delete) } },
                     modifier = inset,

@@ -162,7 +162,8 @@ private fun Review(log: RecordingLog, recorder: Recorder, uploads: Uploads, onBa
         // Moments in the video, which has no gaps: an interruption lies where one part ends and the next begins.
         val marks = remember(log) { log.segments.dropLast(1).runningFold(0L) { sum, part -> sum + (part.durationMs ?: 0) }.drop(1) }
         val moments = remember(log) { log.objectMoments() }
-        ClipPlayer(log.id, { recorder.open(log) }, result.width.toFloat() / result.height, result.durationMs, marks + moments.map { it.videoMs })
+        val spoken = remember(log) { log.spokenPrompts() }
+        ClipPlayer(log.id, { recorder.open(log) }, result.width.toFloat() / result.height, result.durationMs, marks + moments.map { it.videoMs } + spoken.map { it.videoMs })
         CaptureCard {
             // Only files that were read back completely and hashed get this far.
             StatusBadge(stringResource(R.string.review_integrity_ok), CaptureTheme.colors.success, CaptureIcons.Check)
@@ -171,7 +172,7 @@ private fun Review(log: RecordingLog, recorder: Recorder, uploads: Uploads, onBa
             LabelledRow(stringResource(R.string.review_interruptions)) { Text("${reasons.size}") }
             for (reason in reasons) SecondaryText(stringResource(reason.label()))
         }
-        if (moments.isNotEmpty()) {
+        if (moments.isNotEmpty() || spoken.isNotEmpty()) {
             // Apart from the facts about the file: what the phone saw does not decide whether it is accepted (FR-C-44).
             CaptureCard {
                 SecondaryText(stringResource(R.string.advisory_note))
@@ -181,6 +182,12 @@ private fun Review(log: RecordingLog, recorder: Recorder, uploads: Uploads, onBa
                         stringResource(if (moment.missing) R.string.review_marker_missing else R.string.review_marker_recovered),
                         detail = { SecondaryText(name) },
                     ) { Text(formatLength(moment.videoMs)) }
+                }
+                for (prompt in spoken) {
+                    val text = log.terms.prompts?.prompts?.firstOrNull { it.key == prompt.key }?.text?.shown() ?: prompt.key
+                    LabelledRow(stringResource(R.string.review_marker_prompt), detail = { SecondaryText(text) }) {
+                        Text(formatLength(prompt.videoMs))
+                    }
                 }
             }
         }

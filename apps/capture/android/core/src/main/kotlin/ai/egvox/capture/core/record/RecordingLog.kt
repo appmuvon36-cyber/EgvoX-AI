@@ -1,6 +1,8 @@
 package ai.egvox.capture.core.record
 
 import ai.egvox.capture.core.model.GuidanceTerms
+import ai.egvox.capture.core.prompt.PromptTerms
+import ai.egvox.capture.core.prompt.PromptChannel
 import ai.egvox.capture.core.task.CaptureProfile
 import ai.egvox.capture.core.task.TaskBundle
 import java.time.Instant
@@ -13,6 +15,7 @@ import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 
 private object InstantText : KSerializer<Instant> {
@@ -46,6 +49,8 @@ data class RecordingTerms(
     val maxDurationMs: Long,
     /** Null when there is no detection, which is a normal recording. */
     val guidance: GuidanceTerms? = null,
+    /** Null when the task has no prompts. */
+    val prompts: PromptTerms? = null,
 ) {
     companion object {
         fun of(bundle: TaskBundle, guidance: GuidanceTerms? = null): RecordingTerms = with(bundle.profile) {
@@ -55,6 +60,7 @@ data class RecordingTerms(
                 minDurationMs = video.minDurationMs,
                 maxDurationMs = video.maxDurationMs,
                 guidance = guidance,
+                prompts = PromptTerms.of(bundle.profile, bundle.prompts),
             )
         }
     }
@@ -75,6 +81,9 @@ data class StagedResult(
     val sidecarSha256: String,
     val sidecarBytes: Long,
 )
+
+/** A prompt that was spoken. */
+data class PromptMoment(val key: String, val videoMs: Long)
 
 data class ObjectMoment(val key: String, val missing: Boolean, val videoMs: Long)
 
@@ -148,6 +157,13 @@ data class RecordingLog(
         if (!missing && event.type != "object_recovered") return@mapNotNull null
         val key = (event.data["object_key"] as? JsonPrimitive)?.content ?: return@mapNotNull null
         ObjectMoment(key, missing, videoMs(event.offsetMs))
+    }
+
+    /** Where the phone spoke, in video time. */
+    fun spokenPrompts(): List<PromptMoment> = events.filter { it.type == "prompt_shown" }.mapNotNull { event ->
+        val spoken = (event.data["channels"] as? JsonArray)?.contains(JsonPrimitive(PromptChannel.VOICE.wire)) == true
+        val key = (event.data["prompt_key"] as? JsonPrimitive)?.content
+        if (spoken && key != null) PromptMoment(key, videoMs(event.offsetMs)) else null
     }
 
     fun to(next: RecordingState): RecordingLog {

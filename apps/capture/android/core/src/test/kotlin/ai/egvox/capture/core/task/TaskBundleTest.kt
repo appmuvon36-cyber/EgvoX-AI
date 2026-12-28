@@ -1,5 +1,6 @@
 package ai.egvox.capture.core.task
 
+import ai.egvox.capture.core.prompt.PromptTerms
 import ai.egvox.capture.core.signing.SignedArtifactVerifier
 import ai.egvox.capture.core.task.BundleFixture.plus
 import java.io.File
@@ -14,6 +15,7 @@ import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TaskBundleTest {
@@ -138,7 +140,53 @@ class TaskBundleTest {
         assertNull(open(fixture.bundle(profile = profileWith(detection))).models)
     }
 
+    /** Synthetic cooldowns, not recommendations (OD-C1). */
+    private fun withPrompts(guidance: String, change: (JsonObject) -> JsonObject = { it }, pin: String = CATALOG): String {
+        val catalog = fixture.sign("prompt_catalog", change(fixture.example("prompt-catalog")))
+        val reference = buildJsonObject {
+            put("version_id", pin)
+            put("sha256", catalog.getValue("sha256"))
+        }
+        return fixture.bundle(
+            profile = fixture.profile + ("guidance" to Json.parseToJsonElement(guidance)),
+            changeManifest = { it + ("prompt_catalog" to reference) },
+            changeBundle = { it + ("prompt_catalog" to catalog) },
+        )
+    }
+
+    private val guidance = """{"voice_enabled":true,"prompt_catalog_version_id":"$CATALOG","evaluation_report_id":"$BUNDLE",
+        "prompts_in_audio_track":false,"global_cooldown_ms":1000,
+        "cooldowns_ms":{"object_missing":5000,"hands_not_visible":4000,"too_dark":5000}}"""
+
+    @Test
+    fun `the signed catalog and the cooldowns of the profile make the prompts`() {
+        val bundle = open(withPrompts(guidance))
+        val terms = PromptTerms.of(bundle.profile, bundle.prompts)!!
+        assertEquals(CATALOG, terms.catalogVersionId)
+        assertEquals(4_000, terms.cooldownMs(terms.prompts.first { it.key == "show_both_hands" }))
+        assertTrue(terms.voice)
+        assertNull(PromptTerms.of(open(fixture.bundle()).profile, null))
+
+        // Without the voice an undecided value switches the prompts off, not the recording. With the voice the profile is broken.
+        val unset = """{"owner_decision":"OD-C1","status":"unset"}"""
+        val silent = guidance.replace("\"voice_enabled\":true", "\"voice_enabled\":false")
+        assertEquals(false, open(withPrompts(silent)).let { PromptTerms.of(it.profile, it.prompts) }?.voice)
+        for (undecided in listOf(silent.replace(":1000", ":$unset"), silent.replace(":4000", ":$unset"))) {
+            assertNull(open(withPrompts(undecided)).let { PromptTerms.of(it.profile, it.prompts) })
+        }
+        assertEquals("bundle format", refusal(withPrompts(guidance.replace(":1000", ":$unset"))))
+    }
+
+    @Test
+    fun `a catalog that is not the one of the profile is refused`() {
+        assertEquals("prompt catalog version", refusal(withPrompts(guidance.replace(CATALOG, BUNDLE))))
+        assertEquals("prompt catalog version", refusal(withPrompts(guidance.replace(CATALOG, BUNDLE), pin = BUNDLE)))
+        assertEquals("bundle format", refusal(withPrompts(guidance, { it + ("prompts" to JsonArray(emptyList())) })))
+        assertEquals("prompt catalog missing", refusal(fixture.bundle(changeManifest = { it + ("prompt_catalog" to it.getValue("specification")) })))
+    }
+
     private companion object {
+        const val CATALOG = "00000000-0000-4000-8000-000000000002"
         const val BUNDLE = "00000000-0000-4000-8000-000000000020"
     }
 }

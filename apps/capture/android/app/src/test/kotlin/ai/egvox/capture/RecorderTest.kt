@@ -9,6 +9,7 @@ import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.RecordingTerms
 import ai.egvox.capture.core.task.ThermalState
+import ai.egvox.capture.record.Prompter
 import ai.egvox.capture.record.Recorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -178,6 +179,59 @@ class RecorderTest {
         recorder.state.first { it.recordings.isEmpty() && !it.starting }
         die()
         assertTrue(recorder.state.first { it.loaded }.recordings.isEmpty())
+    }
+
+    private fun RecordingLog.prompts() = events.filter { "prompt" in it.type || it.type == "guidance_degraded" }
+        .map { event -> event.data.filterKeys { it != "catalog_version_id" }.values.joinToString(" ") { it.toString().replace("\"", "") } }
+
+    @Test
+    fun `prompts are spoken, felt and logged, and a failure is announced`() = test {
+        val prompter = platform.prompter
+        recorder.openCamera(settings)
+        recorder.start(terms.copy(guidance = GuidanceFixture.terms, prompts = GuidanceFixture.prompts), settings)
+        until { camera.segment != null && recorder.state.value.starting }
+        val listener = camera.segment!!.listener
+        val zero = clock.elapsedUs()
+        listener.started(zero)
+        assertEquals(true, recorder.state.first { it.guidance != null }.voice)
+        listener.detected(GuidanceFixture.objects(zero, "panel"))
+        clock.ms += 1_000
+        listener.detected(GuidanceFixture.objects(zero + 1_000_000, "panel"))
+        val shown = recorder.state.first { it.prompt != null }.prompt!!
+        assertTrue(shown.spoken)
+        assertEquals(listOf("Target object is not visible."), prompter.said)
+        assertEquals(1, prompter.vibrations)
+
+        // The failure cuts it off, and the late end of the first one does not end the second.
+        camera.segment!!.film(20_000)
+        clock.ms += 6_000
+        val first = prompter.end
+        listener.failed(Interruption.STORAGE_FULL)
+        val paused = recorder.state.first { state -> state.of("res")!!.prompts().size == 2 }
+        first()
+        assertNull(paused.prompt)
+        assertEquals(listOf("target_object_not_visible [voice,visual,haptic]", "stopped [voice,visual,haptic]"), paused.of("res")!!.prompts())
+        recorder.finish(paused.of("res")!!.id)
+        val done = reach(RecordingState.STAGED_ENCRYPTED)
+        assertEquals(listOf("target_object_not_visible", "stopped"), done.spokenPrompts().map { it.key })
+    }
+
+    @Test
+    fun `without a voice the prompt is still shown and felt, and leaving the app says nothing`() = test {
+        platform.prompter.speech = Prompter.Speech.NO_VOICE
+        recorder.openCamera(settings)
+        recorder.start(terms.copy(guidance = GuidanceFixture.terms, prompts = GuidanceFixture.prompts), settings)
+        until { camera.segment != null && recorder.state.value.starting }
+        val listener = camera.segment!!.listener
+        val zero = clock.elapsedUs()
+        listener.started(zero)
+        listener.detected(GuidanceFixture.objects(zero, "panel"))
+        clock.ms += 1_000
+        listener.detected(GuidanceFixture.objects(zero + 1_000_000, "panel"))
+        assertFalse(recorder.state.first { it.prompt != null }.prompt!!.spoken)
+        recorder.leave()
+        assertEquals(listOf("voice_unavailable", "target_object_not_visible [visual,haptic]"), reach(RecordingState.PAUSED_INTERRUPTED).prompts())
+        assertEquals(1, platform.prompter.vibrations)
     }
 
     @Test

@@ -2,6 +2,7 @@ package ai.egvox.capture.ui.record
 
 import ai.egvox.capture.R
 import ai.egvox.capture.core.model.Guidance
+import ai.egvox.capture.core.prompt.PromptResolver
 import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.task.PhoneReadings
 import ai.egvox.capture.record.Recorder
@@ -9,6 +10,7 @@ import ai.egvox.capture.ui.appLocale
 import ai.egvox.capture.ui.components.largeText
 import ai.egvox.capture.ui.formatLength
 import ai.egvox.capture.ui.prepare.label
+import ai.egvox.capture.ui.shown
 import ai.egvox.capture.ui.theme.CaptureIcons
 import ai.egvox.capture.ui.theme.EgvoxTokens
 import android.animation.ValueAnimator
@@ -88,8 +90,9 @@ fun RecordScreen(log: RecordingLog, state: Recorder.State, recorder: Recorder, m
             Column {
                 TopBar(log, state.runningMs)
                 state.alert?.let { AlertBanner(it) }
+                state.prompt?.let { PromptBanner(it) }
             }
-            BottomBar(state.phone, state.guidance, onStop = stop, onAsk = { asking = true })
+            BottomBar(state.phone, state.guidance, state.voice, onStop = stop, onAsk = { asking = true })
         }
     }
     if (asking) StopQuestion(log, state.runningMs, onStop = stop, onDismiss = { asking = false })
@@ -166,22 +169,36 @@ private fun AlertBanner(alert: Recorder.Alert) {
             R.string.record_alert_storage to stringResource(R.string.record_alert_storage_body, formatLength(alert.remainingMs))
         Recorder.Alert.Battery -> R.string.record_alert_battery to null
     }
-    Row(
-        Modifier.fillMaxWidth().background(EgvoxTokens.Camera.AlertSurface)
-            .padding(horizontal = EgvoxTokens.Space.Lg, vertical = EgvoxTokens.Space.Sm)
-            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
-        horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
-    ) {
-        Icon(CaptureIcons.Alert, contentDescription = null, tint = EgvoxTokens.Camera.OnAlertSurface)
-        Column {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium, color = EgvoxTokens.Camera.OnAlertSurface)
-            if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = EgvoxTokens.Camera.OnAlertSurface)
-        }
+    Banner(stringResource(title), body, Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
+}
+
+/** The sentence of the signed catalog. A screen reader reads it out only when the phone has not just said it. */
+@Composable
+private fun PromptBanner(shown: PromptResolver.Outcome.Shown) =
+    Banner(shown.prompt.text.shown(), null, if (shown.spoken) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+
+@Composable
+private fun Banner(title: String, body: String?, modifier: Modifier) = Row(
+    modifier.fillMaxWidth().background(EgvoxTokens.Camera.AlertSurface)
+        .padding(horizontal = EgvoxTokens.Space.Lg, vertical = EgvoxTokens.Space.Sm)
+        .semantics(mergeDescendants = true) {},
+    horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Md),
+) {
+    Icon(CaptureIcons.Alert, contentDescription = null, tint = EgvoxTokens.Camera.OnAlertSurface)
+    Column {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = EgvoxTokens.Camera.OnAlertSurface)
+        if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = EgvoxTokens.Camera.OnAlertSurface)
     }
 }
 
 @Composable
-private fun BottomBar(phone: PhoneReadings?, guidance: Guidance.View?, onStop: () -> Unit, onAsk: () -> Unit) = Bar {
+private fun BottomBar(
+    phone: PhoneReadings?,
+    guidance: Guidance.View?,
+    voice: Boolean?,
+    onStop: () -> Unit,
+    onAsk: () -> Unit,
+) = Bar {
     // Without a model, or while it gives no results, the app says so instead of showing what was true before.
     val advice = guidance?.takeIf { it.outage == null }
     val stacked = largeText()
@@ -202,6 +219,10 @@ private fun BottomBar(phone: PhoneReadings?, guidance: Guidance.View?, onStop: (
                 phone?.let {
                     val free = Formatter.formatShortFileSize(LocalContext.current, it.freeStorageBytes)
                     Reading(CaptureIcons.Storage, stringResource(R.string.preflight_storage), free)
+                }
+                voice?.let { on ->
+                    val text = stringResource(if (on) R.string.record_voice_on else R.string.record_voice_off)
+                    Reading(if (on) CaptureIcons.Voice else CaptureIcons.VoiceOff, stringResource(R.string.settings_voice), text)
                 }
             }
             if (advice != null) {

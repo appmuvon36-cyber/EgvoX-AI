@@ -1,5 +1,7 @@
 package ai.egvox.capture.core.model
 
+import ai.egvox.capture.core.prompt.Need
+import ai.egvox.capture.core.prompt.PromptTrigger
 import ai.egvox.capture.core.record.EventContent
 import ai.egvox.capture.core.task.DetectionRules
 import ai.egvox.capture.core.task.LocalizedText
@@ -86,11 +88,29 @@ class Guidance(private val terms: GuidanceTerms, startMs: Long) {
 
     private val objects = terms.objects.map { it to Coverage(it.thresholds, terms.maxGapMs).apply { start(startMs) } }
     private val hands = terms.hands?.let { HandCoverage(it, terms.maxGapMs).apply { start(startMs) } }
+    private var openHandTriggers = emptySet<PromptTrigger>()
     private var lastObjectsMs = startMs
     private var outageSinceMs = 0L
 
     var view = View(terms.objects.map { ObjectStatus(it.key, terms.labels[it.key]) }, hands?.count)
         private set
+
+    /** What is missing now, for the prompts. During an outage nobody can tell, so nothing is active. */
+    fun needs(): List<Need> {
+        val certain = view.outage == null
+        return objects.filter { (_, machine) -> machine.state.open }.map { (rule, machine) ->
+            Need(PromptTrigger.OBJECT_MISSING, rule.key, certain && machine.state == Coverage.State.MISSING)
+        } + openHandTriggers.map { Need(it, active = certain && it == handTrigger()) }
+    }
+
+    /** Hands that cannot be seen are not framed either, so only one of the two is asked for (MODEL_BUNDLE.md §7). */
+    private fun handTrigger(): PromptTrigger? = when (Coverage.State.MISSING) {
+        hands?.visible -> PromptTrigger.HANDS_NOT_VISIBLE
+        hands?.framed -> PromptTrigger.FRAMING_OFF
+        else -> null
+    }
+
+    private val Coverage.State.open get() = this == Coverage.State.MISSING || this == Coverage.State.RECOVERING
 
     /** Returns what belongs in the event log. [zeroUs] is the zero of the recording clock. */
     fun next(report: DetectorReport, zeroUs: Long): List<EventContent> {
@@ -149,6 +169,9 @@ class Guidance(private val terms: GuidanceTerms, startMs: Long) {
                 is Coverage.Event.Recovered -> EventContent.HandsRecovered(requirement, model.versionId, event.missingMs)
             }
         }
+        openHandTriggers = openHandTriggers.filter {
+            (if (it == PromptTrigger.HANDS_NOT_VISIBLE) hands.visible else hands.framed).open
+        }.toSet() + setOfNotNull(handTrigger())
         view = view.copy(handCount = hands.count, handsNearEdge = hands.nearEdge)
         return events
     }

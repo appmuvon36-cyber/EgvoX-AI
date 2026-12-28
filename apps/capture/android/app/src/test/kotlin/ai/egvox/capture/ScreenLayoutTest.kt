@@ -4,6 +4,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.performScrollToNode
 import ai.egvox.capture.core.model.DetectorReport
 import ai.egvox.capture.core.model.GuidanceTerms
+import ai.egvox.capture.core.prompt.PromptTerms
 import ai.egvox.capture.core.model.Outage
 import ai.egvox.capture.core.upload.send
 import ai.egvox.capture.core.record.RecordingState
@@ -44,6 +45,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import org.junit.Assert.assertFalse
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -208,10 +210,10 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
     }
 
     /** Starts from a stored recording, as after the app was closed: the recording screens do not need the task. */
-    private fun openRecording(savedMs: Long = 42_000, guidance: GuidanceTerms? = null) {
+    private fun openRecording(savedMs: Long = 42_000, guidance: GuidanceTerms? = null, prompts: PromptTerms? = null) {
         tasks.reserve()
         tasks.accepted = true
-        platform.interrupted("user-a", FakeTasks.ID, savedMs, guidance)
+        platform.interrupted("user-a", FakeTasks.ID, savedMs, guidance, prompts)
         signIn()
         waitFor(R.string.record_interrupted_title)
     }
@@ -252,6 +254,33 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         compose.onNodeWithText(text(R.string.advisory_note)).assertExists()
         compose.onNodeWithText(name("gauge")).performScrollTo().assertIsDisplayed()
         draw("46-review-marks")
+    }
+
+    @Test
+    fun `a prompt while recording and its mark in the review`() {
+        openRecording(guidance = GuidanceFixture.terms, prompts = GuidanceFixture.prompts)
+        tap(R.string.record_resume)
+        compose.waitUntil(10_000) { platform.camera.segment != null }
+        val listener = platform.camera.segment!!.listener
+        val from = platform.clock.elapsedUs()
+        listener.started(from)
+        platform.camera.segment!!.film(20_000)
+        listener.detected(GuidanceFixture.objects(from, "wrench", "panel"))
+        listener.detected(GuidanceFixture.hands(from, 2))
+        listener.detected(GuidanceFixture.objects(from + 1_000_000, "wrench"))
+        listener.detected(GuidanceFixture.objects(from + 1_600_000, "wrench"))
+        val sentence = GuidanceFixture.prompts.prompts.first().text.let { if (qualifiers.startsWith("in")) it.id else it.en }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(sentence)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(sentence).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.record_hold_to_stop)).assertIsDisplayed()
+        draw("51-prompt")
+        platform.clock.ms += 20_000
+        compose.onNodeWithContentDescription(text(R.string.record_hold_to_stop)).performClick()
+        waitFor(R.string.record_stop_title)
+        compose.onNodeWithText(text(R.string.record_stop_now)).performClick()
+        waitFor(R.string.review_title)
+        compose.onNodeWithText(sentence).performScrollTo().assertIsDisplayed()
+        draw("52-review-prompt")
     }
 
     @Test
@@ -452,6 +481,11 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         waitFor(R.string.settings_storage)
         reach(R.string.settings_storage)
         draw("40-settings-storage")
+        reach(R.string.settings_voice_volume)
+        draw("53-settings-voice")
+        tap(R.string.settings_voice)
+        compose.onNodeWithText(text(R.string.settings_voice_volume)).assertDoesNotExist()
+        assertFalse(platform.voice.voiceOn)
         tap(R.string.signout_action)
         waitFor(R.string.signout_delete)
         for (id in listOf(R.string.signout_open_uploads, R.string.signout_delete)) {

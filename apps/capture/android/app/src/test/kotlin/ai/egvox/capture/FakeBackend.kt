@@ -10,6 +10,7 @@ import ai.egvox.capture.core.model.Accelerator
 import ai.egvox.capture.core.model.BoxesScoresV1
 import ai.egvox.capture.core.model.DetectionModel
 import ai.egvox.capture.core.model.GuidanceTerms
+import ai.egvox.capture.core.prompt.PromptTerms
 import ai.egvox.capture.core.model.ModelDevice
 import ai.egvox.capture.core.model.ModelStore
 import ai.egvox.capture.core.task.BundleFixture
@@ -37,6 +38,7 @@ import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.RecordingTerms
 import ai.egvox.capture.core.record.RecordingStore
 import ai.egvox.capture.record.Recorder
+import ai.egvox.capture.record.VoiceSettings
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -132,15 +134,20 @@ class FakePlatform : Platform {
     val camera = FakeCamera()
     val finalizer = FakeFinalizer()
     val clock = FakeClock()
+    override val voice = object : VoiceSettings {
+        @Volatile override var voiceOn = true
+        @Volatile override var voiceVolume = 1f
+    }
+    val prompter = FakePrompter { voice.voiceOn }
     override fun openRecorder(userId: String, scope: CoroutineScope, io: CoroutineDispatcher) = Recorder(
         RecordingStore(recordingRoot, userId) { SecretKeySpec(ByteArray(32), "AES") },
-        camera, finalizer, clock, ::readPhone, File(recordingRoot, "test-recording"), scope, io,
+        camera, finalizer, clock, ::readPhone, prompter, File(recordingRoot, "test-recording"), scope, io,
     )
 
     /** A recording that was interrupted by a call after [savedMs], stored by an earlier run of the app. */
-    fun interrupted(userId: String, taskId: String, savedMs: Long = 42_000, guidance: GuidanceTerms? = null) {
+    fun interrupted(userId: String, taskId: String, savedMs: Long = 42_000, guidance: GuidanceTerms? = null, prompts: PromptTerms? = null) {
         val terms = RecordingTerms(
-            taskId, "earlier", "profile", "spec", true, minDurationMs = 60_000, maxDurationMs = 720_000, guidance = guidance)
+            taskId, "earlier", "profile", "spec", true, minDurationMs = 60_000, maxDurationMs = 720_000, guidance = guidance, prompts = prompts)
         val log = RecordingLog(
             "00000000-0000-4000-8000-0000000000f1", terms,
             CaptureSettings(1920, 1080, 30, "h264", false, true, 1, true), RecordingState.PREFLIGHT_PASSED, timezoneOffsetMinutes = 420)

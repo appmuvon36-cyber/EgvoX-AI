@@ -12,7 +12,9 @@ import ai.egvox.capture.device.PhoneMonitor
 import ai.egvox.capture.record.PhoneCamera
 import ai.egvox.capture.record.PhoneClock
 import ai.egvox.capture.record.PhoneFinalizer
+import ai.egvox.capture.record.PhonePrompter
 import ai.egvox.capture.record.Recorder
+import ai.egvox.capture.record.VoiceSettings
 import ai.egvox.capture.security.KeystoreKey
 import android.Manifest
 import android.content.Context
@@ -83,8 +85,14 @@ class RecordingTest {
         }
     }
 
+    private val voice = object : VoiceSettings {
+        override var voiceOn = true
+        override var voiceVolume = 1f
+    }
+
     private fun recorder(store: RecordingStore) = Recorder(
         store, PhoneCamera(context).shown(), PhoneFinalizer(store), PhoneClock(context), PhoneMonitor(context)::read,
+        PhonePrompter(context, voice),
         File(root, "clip"), scope, Dispatchers.IO,
     ).also(recorders::add)
 
