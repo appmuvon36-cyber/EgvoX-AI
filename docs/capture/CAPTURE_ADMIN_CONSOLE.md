@@ -201,7 +201,7 @@ percobaan, dan galat terakhir. "Antrekan lagi" hanya ada pada pekerjaan gagal da
 | `owner_decision_unset` | Some values are not decided yet: {fields}. | Ada nilai yang belum diputuskan: {fields}. |
 | `profile_invalid` | Check these fields: {fields}. | Periksa kolom ini: {fields}. |
 | `feature_not_available` | Detection and voice guidance cannot be enabled yet. | Deteksi dan panduan suara belum dapat diaktifkan. |
-| `signing_unavailable` | Publishing is not available yet because the signing key is not set up. | Profil belum dapat diterbitkan karena kunci tanda tangan belum disiapkan. |
+| `signing_unavailable` | Publishing is not available yet because the signing key is not set up. | Belum dapat diterbitkan karena kunci tanda tangan belum disiapkan. |
 | MFA | Verify with your authenticator app, then try again. Your entries are kept. | Verifikasi dengan aplikasi autentikator, lalu coba lagi. Isian Anda tetap tersimpan. |
 
 `{fields}` memakai label kolom di layar, bukan `path` atau kunci mentah. Galat lain memakai pesan server.

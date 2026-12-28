@@ -1,12 +1,12 @@
 'use client';
 // Small parts shared by the Capture console screens (docs/capture/CAPTURE_ADMIN_CONSOLE.md), on top of recruitment-ui.
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MfaSettingsPanel, type MfaState } from '@/apps/web/shared/MfaSettingsPanel';
 import { captureErrorText, type Localized, type Tr } from '@/lib/capture-admin';
 import { EgvoxApiError, egvoxApi } from '@/lib/egvox-api';
 import { useAppState } from '@/lib/hooks/useAppState';
 import { Modal } from '@/packages/design-system';
-import { dangerBtn, input, Notice, primaryBtn, secondaryBtn } from './recruitment-ui';
+import { dangerBtn, input, LoadingBlock, Notice, primaryBtn, secondaryBtn } from './recruitment-ui';
 
 export const muted = 'text-xs text-[var(--egvox-text-muted)]';
 export function useT(): { t: Tr; locale: string } { const { locale } = useAppState(); const t = useMemo<Tr>(() => (en, id) => (locale === 'id' ? id : en), [locale]); return { t, locale }; }
@@ -45,6 +45,30 @@ export const ActionNotice: React.FC<{ action: CaptureAction; onVerified?: () => 
   const onChange = useCallback((s: MfaState) => { if (s.aal === 'aal2' && s.recent) { clear(); onVerified?.(); } }, [clear, onVerified]);
   return <div className="space-y-3"><Notice error={error} notice={notice} />{needsMfa ? <MfaSettingsPanel onChange={onChange} /> : null}</div>;
 };
+
+/** One cursor-paginated list: first page on mount, then page by page. Answers to an outdated request are dropped. */
+export function usePages<T>(path: string) {
+  const action = useCaptureAction(); const { fail, run } = action; const request = useRef(0);
+  const [items, setItems] = useState<T[] | null>(null); const [next, setNext] = useState<string | null>(null); const [failed, setFailed] = useState(false);
+  const get = useCallback((cursor: string) => egvoxApi<{ items: T[]; next_cursor: string | null }>(`${path}?${new URLSearchParams({ limit: '20', ...(cursor ? { cursor } : {}) })}`), [path]);
+  const load = useCallback(async () => { const current = ++request.current; setItems(null); setFailed(false);
+    try { const r = await get(''); if (current === request.current) { setItems(r.items); setNext(r.next_cursor); } }
+    catch (e) { if (current === request.current) { setFailed(true); await fail(e); } } }, [get, fail]);
+  useEffect(() => { const timer = window.setTimeout(() => void load(), 0); return () => { window.clearTimeout(timer); request.current += 1; }; }, [load]);
+  const more = () => { const current = request.current; return run(async () => { const r = await get(next || ''); if (current === request.current) { setItems((x) => [...(x || []), ...r.items]); setNext(r.next_cursor); } }); };
+  const replace = (fn: (item: T) => T) => setItems((x) => (x ? x.map(fn) : x));
+  return { action, items, next, failed, load, more, replace };
+}
+export function PagedList<T>({ pages, empty, render }: { pages: ReturnType<typeof usePages<T>>; empty: string; render: (item: T) => React.ReactNode }) {
+  const { t } = useT(); const { action, items, next, failed, load, more } = pages;
+  return <div className="space-y-3"><button type="button" className={secondaryBtn} disabled={action.busy || (!items && !failed)} onClick={() => { action.clear(); void load(); }}>{t('Refresh', 'Muat ulang')}</button>
+    <ActionNotice action={action} onVerified={failed ? load : undefined} />
+    {!items ? (failed ? null : <LoadingBlock />) : !items.length ? <p className="text-sm text-[var(--egvox-text-muted)]">{empty}</p> : <ul className="divide-y divide-[var(--egvox-border-default)] text-sm">{items.map(render)}</ul>}
+    {items && next ? <button type="button" className={secondaryBtn} disabled={action.busy} onClick={() => void more()}>{t('Load more', 'Muat lagi')}</button> : null}</div>;
+}
+
+export const ReasonField: React.FC<{ min: number; value: string; onChange: (next: string) => void }> = ({ min, value, onChange }) => { const { t } = useT();
+  return <Labelled label={t(`Reason (${min} to 500 characters)`, `Alasan (${min} sampai 500 karakter)`)} hint={t('Kept in the audit log.', 'Disimpan di log audit.')}><textarea rows={3} maxLength={500} className={input} value={value} onChange={(e) => onChange(e.target.value)} /></Labelled>; };
 
 export const ConfirmDialog: React.FC<{ open: boolean; title: string; confirmLabel: string; busy: boolean; disabled?: boolean; danger?: boolean; action?: CaptureAction; onClose: () => void; onConfirm: () => void; children: React.ReactNode }> =
   ({ open, title, confirmLabel, busy, disabled, danger, action, onClose, onConfirm, children }) => {

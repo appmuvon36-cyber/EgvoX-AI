@@ -21,4 +21,4 @@ No migration and no new endpoint.
 |---|---|
 | Use against the real API | UNVERIFIED: C5 is not active on the server |
 | Marketplace files in the list | Shown and marked "Not a Capture recording", because one queue serves both |
-| Device list and revocation (FR-C-95) | The API exists; no console screen yet |
+| Device list and revocation (FR-C-95) | Built after this phase: CAPTURE_PHASE_C6_CONSOLE.md |

@@ -142,6 +142,69 @@ const named = (labels: Record<string, [string, string]>, key: string, t: Tr) => 
 export const jobStatusLabel = (status: string, t: Tr) => named(JOB_STATUS_LABELS, status, t);
 export const jobTypeLabel = (type: string, t: Tr) => named(JOB_TYPE_LABELS, type, t);
 
+// ------------------------------------------------------------------------------------------------------------- devices
+export type AdminDevice = { id: string; platform: string; model: string; os_version: string; app_version: string; integrity: { status: string; checked_at: string | null };
+  registered_at: string; last_seen_at: string | null; revoked_at: string | null; user_id: string; review_required: boolean; revoke_reason: string | null };
+const INTEGRITY_LABELS: Record<string, [string, string]> = { not_checked: ['Not checked yet', 'Belum diperiksa'], passed: ['Passed', 'Lolos'], failed: ['Failed', 'Gagal'], unavailable: ['Could not be checked', 'Tidak dapat diperiksa'] };
+export const integrityLabel = (status: string, t: Tr) => named(INTEGRITY_LABELS, status, t);
+
+// ----------------------------------------------------------------------------------------- on-device models (MODEL_BUNDLE.md)
+export const MODEL_FORMATS = ['tflite', 'task', 'mlmodel', 'mlpackage_aar'] as const;
+export const MODEL_FILE_MAX_BYTES = 268_435_456;
+export type ModelFile = { sha256: string; size_bytes: number; format: string; status: 'pending' | 'verified'; verified_at: string | null; created_at: string };
+export type ManifestModel = { model_version_id: string; role: string; platform: string; runtime?: { name?: string }; files?: unknown[] };
+export type ModelManifest = Record<string, unknown> & { bundle_version_id: string; bundle_key: string; version: number; models: ManifestModel[] };
+export type Provenance = { source: string; license: string; rights_reference: string };
+export type ModelBundle = { id: string; status: 'draft' | 'published'; revoked_at: string | null; sha256: string | null; key_id: string | null; manifest: ModelManifest; provenance: (Provenance & { model_version_id: string })[]; published_at: string | null };
+export type ModelRevocation = { version_id: string; kind: 'bundle' | 'model'; reason: string; revoked_at: string };
+export const emptyProvenance = (): Provenance => ({ source: '', license: '', rights_reference: '' });
+
+/** The format that a file name suggests, or '' when staff must choose. */
+export function modelFormat(name: string): string {
+  const extension = name.toLowerCase().split('.').pop() || '';
+  return extension === 'aar' ? 'mlpackage_aar' : (MODEL_FORMATS as readonly string[]).includes(extension) ? extension : '';
+}
+export const modelLabel = (m: Pick<ManifestModel, 'role' | 'platform'>, t: Tr) => `${m.role === 'hands' ? t('Hands', 'Tangan') : m.role === 'objects' ? t('Objects', 'Objek') : m.role} · ${m.platform === 'ios' ? 'iOS' : m.platform === 'android' ? 'Android' : m.platform}`;
+
+/** Reads a pasted manifest far enough to list its models. The server checks the rest against the schema. */
+export function parseManifest(text: string): ModelManifest | null {
+  try {
+    const value = JSON.parse(text);
+    const models = value && typeof value === 'object' && !Array.isArray(value) ? value.models : null;
+    if (!Array.isArray(models) || !models.length || !models.every((m) => m && typeof m === 'object' && typeof m.model_version_id === 'string')) return null;
+    return new Set(models.map((m) => m.model_version_id)).size === models.length ? value : null;
+  } catch { return null; }
+}
+
+/** Provenance rows to send. An untouched row is left out: the draft can be saved, and publishing then names it. */
+export function buildProvenance(manifest: ModelManifest, rows: Record<string, Provenance>): { provenance: ModelBundle['provenance']; incomplete: boolean } {
+  let incomplete = false; const provenance: ModelBundle['provenance'] = [];
+  for (const { model_version_id } of manifest.models) {
+    const row = rows[model_version_id] || emptyProvenance();
+    const [source, license, rights_reference] = [row.source.trim(), row.license.trim(), row.rights_reference.trim()];
+    if (source && license && rights_reference) provenance.push({ model_version_id, source, license, rights_reference });
+    else if (source || license || rights_reference) incomplete = true;
+  }
+  return { provenance, incomplete };
+}
+/** A published bundle cannot change, so a correction starts as the next version under a new id. */
+export const nextBundleVersion = (manifest: ModelManifest, id: string): ModelManifest => ({ ...manifest, bundle_version_id: id, version: manifest.version + 1 });
+
+const MODEL_RULES: Record<string, [string, string]> = { version_revoked: ['this version is revoked', 'versi ini sudah dicabut'], provenance_missing: ['source, licence and rights reference are missing', 'sumber, lisensi, dan referensi hak belum diisi'],
+  model_version_changed: ['differs from the same model in a published bundle; use a new model version ID', 'berbeda dari model yang sama di bundel terbit; gunakan ID versi model baru'],
+  file_not_verified: ['the file is not uploaded and checked yet', 'file belum diunggah dan diperiksa'], file_mismatch: ['size or format differs from the uploaded file', 'ukuran atau format berbeda dari file yang diunggah'],
+  draft_changed: ['the draft changed in the meantime; refresh and try again', 'draf berubah di tengah proses; muat ulang lalu coba lagi'] };
+/** What stands in the way of a bundle. A schema rule without a text keeps its path and name, because staff wrote the document. */
+export function modelIssueText(issues: unknown, t: Tr): string {
+  if (!Array.isArray(issues)) return '';
+  return issues.map((i: { path?: unknown; rule?: unknown }) => {
+    const path = String(i?.path ?? ''); const rule = String(i?.rule ?? ''); const known = MODEL_RULES[rule]; if (!known) return `${path}: ${rule}`;
+    const at = path.match(/^\/models\/(\d+)(?:\/files\/(\d+))?/);
+    const place = at ? `Model ${Number(at[1]) + 1}${at[2] ? `, file ${Number(at[2]) + 1}` : ''}` : t('Bundle', 'Bundel');
+    return `${place}: ${t(...known)}`;
+  }).join('; ');
+}
+
 // ------------------------------------------------------------------------------------------------------------ refusals
 const PATH_LABELS: [string, string, string][] = [
   ['/profile_key', 'Profile key', 'Kunci profil'], ['/version', 'Version', 'Versi'], ['/video/min_width', 'Minimum width', 'Lebar minimum'], ['/video/min_height', 'Minimum height', 'Tinggi minimum'],
@@ -180,8 +243,13 @@ export function captureErrorText(error: unknown, t: Tr, fallback: string): strin
     }
     case 'owner_decision_unset': return fields ? t(`Some values are not decided yet: ${fields}.`, `Ada nilai yang belum diputuskan: ${fields}.`) : message;
     case 'feature_not_available': return t('Detection and voice guidance cannot be enabled yet.', 'Deteksi dan panduan suara belum dapat diaktifkan.');
-    case 'signing_unavailable': return t('Publishing is not available yet because the signing key is not set up.', 'Profil belum dapat diterbitkan karena kunci tanda tangan belum disiapkan.');
+    case 'signing_unavailable': return t('Publishing is not available yet because the signing key is not set up.', 'Belum dapat diterbitkan karena kunci tanda tangan belum disiapkan.');
     case 'job_not_requeueable': return t('This job is no longer failed. Refresh the list.', 'Pekerjaan ini tidak lagi berstatus gagal. Muat ulang daftar.');
+    case 'model_bundle_invalid': { const found = modelIssueText(details.issues, t); return found ? t(`Fix these points: ${found}.`, `Perbaiki hal ini: ${found}.`) : message; }
+    case 'model_bundle_immutable': return t('A published bundle cannot be changed. Create a new version.', 'Bundel yang sudah terbit tidak dapat diubah. Buat versi baru.');
+    case 'model_file_conflict': return t('This file is already registered with another format.', 'File ini sudah terdaftar dengan format lain.');
+    case 'upload_incomplete': return t('The file has not fully arrived, or it is being checked. Try again in a moment, or upload it again.', 'File belum terkirim utuh atau sedang diperiksa. Coba lagi sebentar lagi, atau unggah ulang.');
+    case 'checksum_mismatch': return t('The uploaded file was damaged and has been removed. Upload it again.', 'File yang terkirim rusak dan sudah dihapus. Unggah lagi.');
     case 'profile_invalid': case 'VALIDATION_ERROR': return fields ? t(`Check these fields: ${fields}.`, `Periksa kolom ini: ${fields}.`) : message;
     default: return message || fallback;
   }
