@@ -9,6 +9,9 @@ data class PhoneReadings(
     val thermalState: ThermalState?,
     /** Shown only as information. */
     val network: Network,
+    /** The system's own warning, not a limit of this app. */
+    val batteryLow: Boolean = false,
+    val inCall: Boolean = false,
 ) {
     enum class Network { WIFI, CELLULAR, OTHER, NONE }
 }

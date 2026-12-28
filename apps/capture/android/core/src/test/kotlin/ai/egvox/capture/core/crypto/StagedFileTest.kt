@@ -111,6 +111,29 @@ class StagedFileTest {
         assertTrue(Files.exists(file.toPath()))
     }
 
+    @Test
+    fun `nothing follows a chunk that did not fit`() {
+        val target = java.io.ByteArrayOutputStream()
+        var room = 2 * sealedChunk + 100
+        val full = object : java.io.OutputStream() {
+            override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                target.write(b, off, minOf(len, room))
+                room -= minOf(len, room)
+                if (room == 0) throw java.io.IOException("No space")
+            }
+        }
+        val writer = StagedFile.Writer(full, key)
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) { repeat(5) { writer.write(java.nio.ByteBuffer.allocate(CHUNK_BYTES)) } }
+        room = Int.MAX_VALUE
+        writer.close()
+        val file = folder.newFile().apply { writeBytes(target.toByteArray()) }
+        StagedFile.Reader(file, key).use {
+            assertFalse(it.complete)
+            assertEquals(2L * CHUNK_BYTES, it.size)
+        }
+    }
+
     private companion object {
         const val SALT = 32
     }

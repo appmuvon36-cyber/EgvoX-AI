@@ -1,5 +1,6 @@
 package ai.egvox.capture.core.record
 
+import java.io.InputStream
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -88,48 +89,71 @@ sealed interface SidecarLine {
 
         fun encode(line: SidecarLine): String = json.encodeToString(serializer(), line) + "\n"
 
-        /** Reads what a phone wrote before. A torn or unreadable last line is left out. */
-        fun decodeAll(text: String): List<SidecarLine> {
-            val whole = text.substring(0, text.lastIndexOf('\n') + 1)
-            return whole.lineSequence().filter { it.isNotEmpty() }.map {
-                try {
-                    json.decodeFromString(serializer(), it)
-                } catch (e: SerializationException) {
-                    throw IllegalArgumentException("Not a sidecar line", e)
+        /** The lines that were written completely. A crash can tear the last one, which then has no line break. */
+        fun wholeLines(input: InputStream): Sequence<String> = sequence {
+            val reader = input.bufferedReader()
+            val line = StringBuilder()
+            while (true) {
+                val next = reader.read()
+                if (next < 0) break
+                if (next == '\n'.code) {
+                    yield(line.toString())
+                    line.setLength(0)
+                } else {
+                    line.append(next.toChar())
                 }
-            }.toList()
+            }
+        }
+
+        /** Reads one line without its line break. */
+        fun decode(line: String): SidecarLine = try {
+            json.decodeFromString(serializer(), line)
+        } catch (e: SerializationException) {
+            throw IllegalArgumentException("Not a sidecar line", e)
         }
     }
 }
 
-/** A stretch of video as it is in its file: when it began on the recording clock and the time of each of its frames. */
-data class SegmentFrames(val startUs: Long, val ptsUs: List<Long>, val measurements: List<SidecarLine>)
-
 /**
- * Builds the final sidecar from the video itself, so the two always agree, also after a crash. What was measured while
- * recording adds exposure, losses and motion. Segments follow each other in the file without the gaps between them.
+ * Builds the final sidecar from the finished video, so the two always agree, also after a crash. What was measured while
+ * recording adds the exact time and exposure of each frame, losses and motion. Lines go straight to [write], because the
+ * motion samples of a long recording do not fit into memory.
  */
-class SidecarAssembler(private val header: SidecarLine.Header, private val frameUs: Long) {
+class SidecarAssembler(private val frameUs: Long, private val write: (String) -> Unit) {
     private var frames = 0
+    private var lastPtsUs = -frameUs
 
-    /** Where the next segment starts in the joined video. */
-    var nextPtsUs = 0L
-        private set
+    fun header(header: SidecarLine.Header) = write(SidecarLine.encode(header))
 
-    fun header(): String = SidecarLine.encode(header)
-
-    fun segment(segment: SegmentFrames): Sequence<String> {
-        val base = nextPtsUs
-        val first = frames
-        frames += segment.ptsUs.size
-        segment.ptsUs.lastOrNull()?.let { nextPtsUs = base + it + frameUs }
-        val exposures = segment.measurements.filterIsInstance<SidecarLine.Frame>().associate { it.ptsUs to it.exposureUs }
-        val lines = segment.ptsUs.asSequence().mapIndexed { index, pts ->
-            SidecarLine.Frame(first + index, segment.startUs + pts, base + pts, exposures[pts])
-        } + segment.measurements.asSequence().filter { it is SidecarLine.Drop || it is SidecarLine.Imu }
-        return lines.map(SidecarLine::encode)
+    /**
+     * [ptsUs] are the times of this segment's frames in the finished video. [measurements] are the whole lines written
+     * while recording, whose frames are counted from the start of the segment. A crash can leave fewer of them than the
+     * video has frames, or a few more. [startUs] is used only when there are none.
+     */
+    fun segment(startUs: Long, ptsUs: LongArray, measurements: Sequence<String>) {
+        var next = 0
+        var offset = if (ptsUs.isEmpty()) 0 else startUs - ptsUs[0]
+        fun frame(timeUs: Long, exposureUs: Long?) {
+            lastPtsUs = ptsUs[next++]
+            write(SidecarLine.encode(SidecarLine.Frame(frames++, timeUs, lastPtsUs, exposureUs)))
+        }
+        for (line in measurements) {
+            if (!line.startsWith(FRAME)) {
+                write(line + "\n")
+                continue
+            }
+            val measured = SidecarLine.decode(line) as SidecarLine.Frame
+            if (measured.n != next || next == ptsUs.size) continue
+            offset = measured.timeUs - ptsUs[next]
+            frame(measured.timeUs, measured.exposureUs)
+        }
+        while (next < ptsUs.size) frame(ptsUs[next] + offset, null)
     }
 
-    fun end(closed: SidecarLine.Closed): String =
-        SidecarLine.encode(SidecarLine.End(frames, nextPtsUs / 1_000, closed))
+    fun end(closed: SidecarLine.Closed) =
+        write(SidecarLine.encode(SidecarLine.End(frames, (lastPtsUs + frameUs) / 1_000, closed)))
+
+    private companion object {
+        const val FRAME = "{\"type\":\"frame\""
+    }
 }

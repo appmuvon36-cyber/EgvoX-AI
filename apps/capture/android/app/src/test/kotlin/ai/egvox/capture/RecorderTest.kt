@@ -1,0 +1,208 @@
+package ai.egvox.capture
+
+import ai.egvox.capture.core.record.CaptureSettings
+import ai.egvox.capture.core.record.Interruption
+import ai.egvox.capture.core.record.RecordingLog
+import ai.egvox.capture.core.record.RecordingState
+import ai.egvox.capture.core.record.RecordingTerms
+import ai.egvox.capture.core.task.ThermalState
+import ai.egvox.capture.record.Recorder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RecorderTest {
+    private val platform = FakePlatform()
+    private val camera = platform.camera
+    private val clock = platform.clock
+    private var scope = CoroutineScope(SupervisorJob())
+    private var recorder = openRecorder()
+
+    private val terms = RecordingTerms("task", "res", "profile", "spec", true, minDurationMs = 10_000, maxDurationMs = 60_000)
+    private val settings = CaptureSettings(1920, 1080, 30, "h264", false, true, 1, true)
+
+    private fun openRecorder() = platform.openRecorder("user", scope, Dispatchers.IO)
+
+    @After fun stop() = scope.cancel()
+
+    private fun test(block: suspend () -> Unit) = runBlocking { withTimeout(20_000) { block() } }
+
+    private suspend fun reach(state: RecordingState): RecordingLog =
+        recorder.state.first { it.of("res")?.state == state }.of("res")!!
+
+    private suspend fun until(condition: () -> Boolean) {
+        while (!condition()) delay(5)
+    }
+
+    private suspend fun record(ms: Long = 20_000) {
+        recorder.openCamera(settings)
+        recorder.start(terms, settings)
+        film(ms)
+    }
+
+    private suspend fun film(ms: Long) {
+        until { camera.segment != null && recorder.state.value.starting }
+        camera.segment!!.listener.started(clock.elapsedUs())
+        reach(RecordingState.RECORDING)
+        clock.ms += ms
+        camera.segment!!.film(ms)
+    }
+
+    /** The process ends without any warning. */
+    private fun die() {
+        scope.cancel()
+        camera.segment = null
+        scope = CoroutineScope(SupervisorJob())
+        recorder = openRecorder()
+    }
+
+    @Test
+    fun `a recording runs from the first frame to the encrypted file`() = test {
+        record(20_000)
+        assertEquals(20_000, recorder.state.value.runningMs)
+        recorder.finish(recorder.state.value.running!!.id)
+        val done = reach(RecordingState.STAGED_ENCRYPTED)
+        assertEquals(listOf("recording_started", "recording_finalized"), done.events.map { it.type }.filter { "thermal" !in it })
+        assertEquals(20_000, done.result!!.durationMs)
+        assertNull(camera.opened)
+        recorder.discard(done.id)
+        recorder.state.first { it.recordings.isEmpty() }
+        assertEquals(0, platform.recordingRoot.walk().count { it.isFile })
+    }
+
+    @Test
+    fun `leaving the app pauses with the right reason, and the gap stays on the clock`() = test {
+        record(20_000)
+        recorder.leave()
+        assertEquals(Interruption.APP_BACKGROUNDED, reach(RecordingState.PAUSED_INTERRUPTED).interruption)
+        clock.ms += 7_000
+        recorder.resume(recorder.state.value.of("res")!!.id)
+        film(5_000)
+        platform.phone = platform.phone.copy(inCall = true)
+        recorder.leave()
+        val paused = reach(RecordingState.PAUSED_INTERRUPTED)
+        assertEquals(Interruption.INCOMING_CALL, paused.interruption)
+        assertEquals(25_000, paused.savedMs)
+        assertEquals(27_000, paused.segments[1].startOffsetMs)
+        assertEquals("7000", paused.events.first { it.type == "interruption_ended" }.data["gap_ms"].toString())
+    }
+
+    @Test
+    fun `the longest duration ends the recording by itself`() = test {
+        record(60_000)
+        assertEquals(60_000, reach(RecordingState.STAGED_ENCRYPTED).savedMs)
+    }
+
+    @Test
+    fun `a closed app keeps what was filmed and can go on, but not after a restart of the phone`() = test {
+        record(20_000)
+        platform.finalizer.measured = 19_000
+        die()
+        val saved = reach(RecordingState.PAUSED_INTERRUPTED)
+        assertEquals(Interruption.PROCESS_KILLED, saved.interruption)
+        assertEquals(19_000, saved.savedMs)
+        assertTrue(saved.canResume(clock))
+        clock.boot = 2
+        assertFalse(saved.canResume(clock))
+        recorder.finish(saved.id)
+        reach(RecordingState.STAGED_ENCRYPTED)
+    }
+
+    @Test
+    fun `a full storage and a hot phone stop the recording, warnings come before`() = test {
+        platform.phone = platform.phone.copy(thermalState = ThermalState.SERIOUS, batteryLow = true)
+        record(20_000)
+        recorder.state.first { it.alert == Recorder.Alert.Temperature }
+        platform.phone = platform.phone.copy(thermalState = ThermalState.NOMINAL)
+        recorder.state.first { it.alert == Recorder.Alert.Battery }
+        platform.phone = platform.phone.copy(thermalState = ThermalState.CRITICAL)
+        val hot = reach(RecordingState.PAUSED_INTERRUPTED)
+        assertEquals(Interruption.THERMAL_CRITICAL, hot.interruption)
+        assertEquals(3, hot.events.count { it.type == "thermal_state_changed" })
+
+        platform.phone = platform.phone.copy(thermalState = ThermalState.NOMINAL)
+        recorder.resume(hot.id)
+        film(1_000)
+        camera.writable = false
+        platform.finalizer.measured = 900
+        camera.segment!!.listener.failed(Interruption.STORAGE_FULL)
+        val full = reach(RecordingState.PAUSED_INTERRUPTED)
+        assertEquals(Interruption.STORAGE_FULL, full.interruption)
+        assertEquals(20_900, full.savedMs)
+    }
+
+    @Test
+    fun `a camera that is taken away pauses, a broken encoder still leaves the saved part`() = test {
+        record(20_000)
+        camera.lose()
+        val paused = reach(RecordingState.PAUSED_INTERRUPTED)
+        assertEquals(Interruption.CAMERA_UNAVAILABLE, paused.interruption)
+        recorder.resume(paused.id)
+        film(2_000)
+        camera.segment!!.listener.failed(null)
+        assertEquals(22_000, reach(RecordingState.RECORDING_FAILED).savedMs)
+        platform.finalizer.broken = true
+        recorder.finish(paused.id)
+        reach(RecordingState.FINALIZE_FAILED)
+        platform.finalizer.broken = false
+        recorder.finish(paused.id)
+        reach(RecordingState.STAGED_ENCRYPTED)
+    }
+
+    @Test
+    fun `without a first frame there is no recording`() = test {
+        recorder.openCamera(settings)
+        camera.available = false
+        recorder.start(terms, settings)
+        recorder.state.first { it.cameraLost }
+        assertTrue(recorder.state.value.recordings.isEmpty())
+        camera.available = true
+        recorder.start(terms, settings)
+        until { camera.segment != null }
+        recorder.leave()
+        recorder.state.first { it.recordings.isEmpty() && !it.starting }
+        die()
+        assertTrue(recorder.state.first { it.loaded }.recordings.isEmpty())
+    }
+
+    @Test
+    fun `a second recording for the same reservation is refused`() = test {
+        record()
+        recorder.finish(recorder.state.value.running!!.id)
+        val first = reach(RecordingState.STAGED_ENCRYPTED)
+        recorder.start(terms, settings)
+        recorder.discardTest()
+        delay(100)
+        assertNull(camera.segment)
+        assertEquals(listOf(first.id), recorder.state.value.recordings.map { it.id })
+    }
+
+    @Test
+    fun `a test lasts five seconds and disappears with the screen`() = test {
+        recorder.openCamera(settings)
+        recorder.test()
+        until { camera.segment != null }
+        assertNull(camera.segment!!.files.measurements)
+        camera.segment!!.film(4_990)
+        assertEquals(Recorder.Test.RECORDING, recorder.state.value.test)
+        camera.segment!!.film(5_010)
+        recorder.state.first { it.test == Recorder.Test.READY }
+        assertNotNull(recorder.state.value)
+        assertTrue(recorder.state.value.recordings.isEmpty())
+        recorder.leave()
+        recorder.state.first { it.test == Recorder.Test.NONE }
+        assertEquals(0, platform.recordingRoot.walk().count { it.isFile })
+    }
+}

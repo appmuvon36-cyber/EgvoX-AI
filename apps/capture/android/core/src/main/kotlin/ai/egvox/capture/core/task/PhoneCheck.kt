@@ -10,6 +10,9 @@ interface CaptureHardware {
     /** Sizes the back camera can record at any frame rate, whatever the encoder. */
     fun cameraSizes(): List<Pair<Int, Int>>
     fun hasMotionSensors(): Boolean
+
+    /** Whether the back camera stamps its frames with the clock that also counts sleep. */
+    fun cameraClockAligned(): Boolean
 }
 
 /** FR-C-14: one result per requirement. A null [motionSensor] means that the profile does not ask for it. */

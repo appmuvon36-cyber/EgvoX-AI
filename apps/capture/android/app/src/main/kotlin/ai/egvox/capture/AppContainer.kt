@@ -21,6 +21,7 @@ import ai.egvox.capture.core.task.TaskBundleVerifier
 import ai.egvox.capture.data.AccountRepository
 import ai.egvox.capture.data.CaptureDatabase
 import ai.egvox.capture.data.TaskRepository
+import ai.egvox.capture.record.Recorder
 import ai.egvox.capture.ui.shell.HomeModel
 import ai.egvox.capture.ui.tasks.TaskModel
 import ai.egvox.capture.ui.tasks.TasksModel
@@ -48,6 +49,7 @@ class AccountScope(
     private val device: StateFlow<DeviceState>,
     private val work: CoroutineScope,
     private val database: CaptureDatabase,
+    val recorder: Recorder,
 ) {
     val home = HomeModel(accounts, work)
     val taskList = TasksModel(tasks, work)
@@ -58,6 +60,7 @@ class AccountScope(
     }
 
     internal suspend fun close() {
+        recorder.close()
         work.coroutineContext.job.cancelAndJoin()
         database.close()
     }
@@ -73,6 +76,9 @@ interface Platform {
     fun renewInstallId()
     val hardware: CaptureHardware
     fun readPhone(): PhoneReadings
+
+    /** The recordings of [userId] on this phone. They stay, encrypted, when the session ends (SEC-APP-9). */
+    fun openRecorder(userId: String, scope: CoroutineScope, io: CoroutineDispatcher): Recorder
 
     /** Whether this phone has shown the mounting tutorial; not personal, so it survives a sign-out. */
     var mountingTutorialSeen: Boolean
@@ -133,7 +139,7 @@ class AppContainer(
         val work = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
         mutableAccount.value = AccountScope(
             userId, accounts, TaskRepository(taskApi, database.cachedDocuments(), bundles),
-            platform, devices.state, work, database,
+            platform, devices.state, work, database, platform.openRecorder(userId, work, io),
         )
     }
 
