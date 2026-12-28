@@ -40,7 +40,7 @@ class RecordingModel(
         val action: Action? = null,
         val actionError: ApiException? = null,
         val message: Message? = null,
-        /** Set while the contributor chooses what to send. */
+        /** Set while the contributor looks at what will be sent. */
         val batch: Batch? = null,
         /** The slot is free for another recording; the preparation screen takes over. */
         val readyToRecord: Boolean = false,
@@ -85,8 +85,9 @@ class RecordingModel(
 
     fun closeBatch() = progress.update { it.copy(batch = null, actionError = null) }
 
-    fun submit(milestoneId: String, mediaFileIds: List<String>) = perform(Action.SUBMIT) { detail ->
-        once(listOf(detail.workOrderId, milestoneId) + mediaFileIds) { recordings.submit(detail, milestoneId, mediaFileIds, it) }
+    fun submit(milestoneId: String) = perform(Action.SUBMIT) { detail ->
+        val files = progress.value.batch?.recordings?.map { it.mediaFileId } ?: return@perform false
+        once(listOf(detail.workOrderId, milestoneId) + files) { recordings.submit(detail, milestoneId, files, it) }
         true
     }
 
