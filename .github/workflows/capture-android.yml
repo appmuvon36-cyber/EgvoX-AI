@@ -94,6 +94,8 @@ jobs:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
+          # The size of the display decides which camera outputs Android guarantees together.
+          profile: pixel_6
           emulator-boot-timeout: 300
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -camera-back emulated -no-boot-anim -no-metrics
           disable-animations: true
@@ -101,7 +103,7 @@ jobs:
           script: |
             adb logcat -c
             ./ci-gradle.sh :app:connectedDebugAndroidTest || (adb logcat -d > logcat.txt; ./print-failures.sh; exit 1)
-            adb logcat -d -s egvox.light
+            adb logcat -d -s egvox.light egvox.camera
       - name: Keep the phone log of a failed test
         if: failure()
         uses: actions/upload-artifact@v4

@@ -10,7 +10,9 @@ import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
+import android.hardware.display.DisplayManager
 import android.os.SystemClock
+import android.util.Log
 import android.util.Range
 import android.util.Size
 import android.view.Surface
@@ -21,7 +23,6 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
-import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -129,7 +130,7 @@ class PhoneCamera(private val context: Context, private val onCopy: (PictureCopy
         private val session: Session,
         private val recorder: SegmentRecorder,
         private val light: LightMeter?,
-        listener: SegmentListener,
+        private val listener: SegmentListener,
     ) : SegmentSource.Running {
         private val released = CompletableDeferred<Unit>()
         private var output: Preview? = null
@@ -147,12 +148,25 @@ class PhoneCamera(private val context: Context, private val onCopy: (PictureCopy
             }
         }
 
-        /** The rotation is known a moment after the request, and always before the first frame may be written. */
+        /**
+         * The rotation is known a moment after the request, and always before the first frame may be written.
+         *
+         * A phone that cannot deliver both outputs makes CameraX lead them through one stream and the GPU, in another size.
+         * That would change the recorded data, so such a video is not made.
+         */
         private fun provide(request: SurfaceRequest) {
             var provided = false
             request.setTransformationInfoListener(DIRECT) { info ->
                 if (!provided) {
                     provided = true
+                    val asked = Size(session.settings.width, session.settings.height)
+                    if (!info.hasCameraTransform() || request.resolution != asked) {
+                        Log.w(TAG, "No direct video output: ${request.resolution} for $asked")
+                        released.complete(Unit)
+                        request.willNotProvideSurface()
+                        listener.failed(Interruption.CAMERA_UNAVAILABLE)
+                        return@setTransformationInfoListener
+                    }
                     request.provideSurface(recorder.input(info.rotationDegrees), DIRECT) { released.complete(Unit) }
                 }
             }
@@ -175,16 +189,17 @@ class PhoneCamera(private val context: Context, private val onCopy: (PictureCopy
     }
 
     /**
-     * The same shape as the video, so that the copies show the same part of the scene. Without a size CameraX would look for one
-     * near that of the display, which can have another shape.
+     * The same shape as the video, so that the copies show the same part of the scene, and no larger than what Android
+     * guarantees beside a video: the display or 1080p. A larger one is accepted alone, but then keeps the encoder out.
      */
     private fun sameShape(settings: CaptureSettings): ResolutionSelector {
-        val wide = maxOf(settings.width, settings.height) * 3 > minOf(settings.width, settings.height) * 4
-        return ResolutionSelector.Builder().setAspectRatioStrategy(
-            if (wide) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY,
-        ).setResolutionStrategy(
-            ResolutionStrategy(Size(settings.width, settings.height), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER),
-        ).build()
+        val display = context.getSystemService(DisplayManager::class.java).displays.maxOf { it.mode.physicalWidth * it.mode.physicalHeight }
+        val limit = minOf(display, FULL_HD)
+        return ResolutionSelector.Builder().setResolutionFilter { sizes, _ ->
+            sizes.filter { it.width.toLong() * settings.height == it.height.toLong() * settings.width && it.width * it.height <= limit }
+                .sortedByDescending { it.width * it.height }
+                .ifEmpty { sizes }
+        }.build()
     }
 
     @OptIn(ExperimentalCamera2Interop::class)
@@ -216,7 +231,9 @@ class PhoneCamera(private val context: Context, private val onCopy: (PictureCopy
     }
 
     private companion object {
+        const val TAG = "egvox.camera"
         val DIRECT = Executor(Runnable::run)
+        const val FULL_HD = 1920 * 1080
         const val RELEASE_TIMEOUT_MS = 2_000L
     }
 }
