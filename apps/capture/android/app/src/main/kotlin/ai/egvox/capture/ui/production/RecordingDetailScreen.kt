@@ -13,7 +13,6 @@ import ai.egvox.capture.data.Batch
 import ai.egvox.capture.ui.WebLinks
 import ai.egvox.capture.ui.components.BackHeader
 import ai.egvox.capture.ui.components.CaptureCard
-import ai.egvox.capture.ui.components.CheckRow
 import ai.egvox.capture.ui.components.ChoiceRow
 import ai.egvox.capture.ui.components.ConfirmDialog
 import ai.egvox.capture.ui.components.ErrorNotice
@@ -300,10 +299,8 @@ private fun Dispute(qa: RecordingDetail.Qa, state: RecordingModel.State, onDispu
 
 @Composable
 private fun SubmitForm(batch: Batch, state: RecordingModel.State, model: RecordingModel, modifier: Modifier) {
-    var left by rememberSaveable { mutableStateOf(emptyList<String>()) }
     // Only a single milestone chooses itself.
     var milestone by rememberSaveable { mutableStateOf(batch.milestones.singleOrNull()?.id) }
-    val chosen = batch.recordings.map { it.mediaFileId }.filter { it !in left }
     val target = milestone
     BackHandler(onBack = model::closeBatch)
     ScreenWithActions(
@@ -312,18 +309,21 @@ private fun SubmitForm(batch: Batch, state: RecordingModel.State, model: Recordi
             SecondaryText(stringResource(R.string.production_submit_note))
             PrimaryButton(
                 stringResource(R.string.production_submit_action),
-                { if (target != null) model.submit(target, chosen) },
-                enabled = target != null && chosen.isNotEmpty() && state.action == null,
+                { if (target != null) model.submit(target) },
+                enabled = target != null && state.action == null,
             )
         },
     ) {
         BackHeader(stringResource(R.string.production_submit_action), model::closeBatch)
         state.actionError?.let { ErrorNotice(it, {}, actionLabel = null) }
         CaptureCard {
-            Heading(R.string.production_submit_select)
+            if (batch.together) {
+                Heading(R.string.production_submit_select)
+                SecondaryText(stringResource(R.string.production_submit_together))
+            }
             for (item in batch.recordings) {
                 val name = listOfNotNull(item.taskTitle, formatInstant(item.recordedAt), item.durationMs?.let(::formatLength)).joinToString(" · ")
-                CheckRow(name, item.mediaFileId !in left) { left = if (it) left - item.mediaFileId else left + item.mediaFileId }
+                Text(name)
             }
         }
         if (batch.milestones.size > 1) {

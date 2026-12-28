@@ -507,6 +507,7 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
     @Test
     fun `human QA from sending to the result`() {
         val qa = FakeQa(backend)
+        qa.unitBasis = "milestone"
         qa.milestones = listOf("k1" to "Synthetic milestone", "k2" to "Another synthetic milestone")
         signIn()
         waitFor(R.string.device_registered)

@@ -74,7 +74,7 @@ The table above describes the code as first inspected. This one gives the state 
 | ID | Status | What remains |
 |---|---|---|
 | F0 | Fixed | The API also refuses to start with a login that can bypass RLS (`5376da2`) |
-| F1 | **Open** | Scanning approach for large recordings is an owner decision. Tested locally on 2026-12-28 with ClamAV 1.5.5 and one test signature: with `StreamMaxLength`, `MaxFileSize` and `MaxScanSize` at 2000 MB, `MaxScanTime 0` and `AlertExceedsMax yes`, a signature at the end of a 1900 MB file was found, and a 2100 MB file was refused, not reported clean. A clean 1900 MB scan took 60 seconds. Not tested: the full signature database, which needs much more memory, and the production scanner |
+| F1 | **Open until deployed** | On 2026-12-28 the owner chose to raise the scanner limits to 1.9 GB. The server change is on main (`8c16f3f`): uploads above 1.9 GB are refused, and a scanner limit alert counts as an unfinished scan, not a verdict. The production settings (`StreamMaxLength` and `MaxFileSize` 2000M, `MaxScanSize` 4000M, `MaxScanTime` 20 minutes, `AlertExceedsMax`, 3 GB of memory) are staged on Railway but not deployed. Local test with ClamAV 1.5.5 and the image's full signature database: a test signature at the end of a 1900 MB file was found (104 s), a clean 1900 MB file passed (231 s), and a 2100 MB file was refused. The database alone uses about 1.0 GB, so the current 1 GB limit is already full; the scans peaked at 1.4 GB |
 | F2 | Fixed | The tool gets an empty environment and limits. It runs as the same user as the API, so the API process is also non-dumpable (`26b12c6`): a test shows that reading its secrets from `/proc` works without this and fails with it. Capture analysis is a separate process without storage credentials, and its Railway service needs owner approval |
 | F3 | Fixed | The retry resumes from `technical_validation` (`8edd051`) |
 | F4 | Fixed | Bounded attempts, lease check on every result, claim by known type (`8edd051`) |
@@ -191,7 +191,7 @@ Two corrections to `CAPTURE_ENGINEERING_SPEC.md`:
 
 | Point | Who | Recommendation |
 |---|---|---|
-| How to scan large recordings (F1) | Owner, because it affects cost | Raise all scanner limits together to about 1.9 GB (SEC-WK-7) and refuse larger files before upload. Record in segments only if tasks need longer videos. The scanner has 1 GB of memory, so check memory with the full signature database first |
+| Scanner signatures are never refreshed | Owner | `CLAMAV_NO_FRESHCLAMD` keeps the signatures of the deployed image. With 3 GB of memory the refresh could be turned on; not tested |
 | Physical-device checks of key storage, encryption and background upload | OD-C1 | Emulator and simulator only until then; hardware behaviour is UNVERIFIED |
 | Play Integrity and App Attest enrolment | OD-C2 | Build the server checks with test vectors first |
 | Hosted Auth settings: token lifetime, refresh rotation, password policy | Release gate, AGENTS §14 | UNVERIFIED. None of the 148 existing sessions has a fixed end date |

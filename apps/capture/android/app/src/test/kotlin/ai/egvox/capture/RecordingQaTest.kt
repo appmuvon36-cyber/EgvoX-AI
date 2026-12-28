@@ -8,9 +8,9 @@ import ai.egvox.capture.ui.formatTime
 import ai.egvox.capture.ui.theme.CaptureTheme
 import android.app.Application
 import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -101,13 +101,25 @@ class RecordingQaTest {
     private fun lastBody(route: String) = Json.parseToJsonElement(backend.bodies.getValue(route))
 
     @Test
-    fun `recordings of the same Work Order are sent together, once, and can be withdrawn`() {
+    fun `a recording is sent on its own`() {
+        open()
+        tap(R.string.production_submit_action)
+        waitFor(R.string.production_submit_note)
+        absent(R.string.production_submit_select, R.string.production_submit_together, R.string.production_submit_milestone)
+        compose.onNodeWithText(qa.title(qa.uploads.recordings[1]), substring = true).assertDoesNotExist()
+        tap(R.string.production_submit_action)
+        waitFor(R.string.production_withdraw_action)
+        assertEquals(Json.parseToJsonElement("""{"milestone_id":"k1","media_file_ids":["media-0"]}"""), lastBody(FakeQa.SUBMIT))
+    }
+
+    @Test
+    fun `recordings of a milestone are sent together, once, and can be withdrawn`() {
+        qa.unitBasis = "milestone"
         open()
         tap(R.string.production_submit_action)
         waitFor(R.string.production_submit_select)
-        val boxes = compose.onAllNodes(isToggleable())
-        assertEquals("the Marketplace file is not offered", 2, boxes.fetchSemanticsNodes().size)
-        repeat(2) { boxes[it].assertIsOn() }
+        waitFor(R.string.production_submit_together)
+        compose.onAllNodes(isToggleable()).assertCountEquals(0)
         absent(R.string.production_submit_milestone)
         waitFor(R.string.production_submit_note)
         qa.answers += 503 to "{}"
@@ -136,7 +148,6 @@ class RecordingQaTest {
         waitFor(R.string.production_submit_milestone)
         button(R.string.production_submit_action).assertIsNotEnabled()
         compose.onNodeWithText("2. Second").performClick()
-        compose.onAllNodes(isToggleable())[1].performClick()
         tap(R.string.production_submit_action)
         waitFor(R.string.production_withdraw_action)
         assertEquals(Json.parseToJsonElement("""{"milestone_id":"k2","media_file_ids":["media-0"]}"""), lastBody(FakeQa.SUBMIT))
@@ -146,13 +157,13 @@ class RecordingQaTest {
     fun `a refused submission says whether the status changed`() {
         open()
         tap(R.string.production_submit_action)
-        waitFor(R.string.production_submit_select)
+        waitFor(R.string.production_submit_note)
         qa.answers += 409 to FakeQa.CONFLICT
         tap(R.string.production_submit_action)
         waitFor(R.string.production_submit_blocked)
 
         tap(R.string.production_submit_action)
-        waitFor(R.string.production_submit_select)
+        waitFor(R.string.production_submit_note)
         qa.answers += 409 to FakeQa.CONFLICT
         qa.submitted("in_review")
         tap(R.string.production_submit_action)

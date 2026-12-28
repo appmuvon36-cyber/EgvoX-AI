@@ -11,8 +11,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
 
-/** What can be sent to QA together: recordings of this app from one Work Order, and where they may go. */
-data class Batch(val milestones: List<Milestone>, val recordings: List<Item>) {
+/** What one submission to QA holds, and where it may go. All recordings of a Work Order go [together] when it pays milestones. */
+data class Batch(val milestones: List<Milestone>, val recordings: List<Item>, val together: Boolean) {
     data class Item(val mediaFileId: String, val taskTitle: String?, val recordedAt: Instant, val durationMs: Long?)
 }
 
@@ -48,14 +48,19 @@ class RecordingRepository(
         return detail
     }
 
-    /** The recording itself comes first. Files of the Marketplace are left out, because this app did not record them. */
+    /**
+     * One recording has one entry in the ledger, so it goes alone unless the Work Order pays milestones. It comes first. Files of
+     * the Marketplace are left out, because this app did not record them.
+     */
     suspend fun batch(detail: RecordingDetail): Batch {
         val work = qa.workOrder(detail.workOrderId)
         val recorded = refreshList().mapNotNull { recording -> recording.mediaFileId?.let { it to recording } }.toMap()
         val items = work.eligibleFiles.mapNotNull { file ->
             recorded[file.mediaFileId]?.let { Batch.Item(file.mediaFileId, it.taskTitle, Instant.parse(it.createdAt), file.durationMs) }
         }
-        return Batch(work.openMilestones, items.sortedByDescending { it.mediaFileId == detail.mediaFileId }.take(QaApi.MAX_FILES))
+        val (own, others) = items.partition { it.mediaFileId == detail.mediaFileId }
+        val recordings = if (work.paysMilestones) (own + others).take(QaApi.MAX_FILES) else own
+        return Batch(work.openMilestones, recordings, work.paysMilestones)
     }
 
     suspend fun submit(detail: RecordingDetail, milestoneId: String, mediaFileIds: List<String>, key: String) =

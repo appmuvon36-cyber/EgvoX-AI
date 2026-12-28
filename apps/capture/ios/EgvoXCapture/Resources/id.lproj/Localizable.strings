@@ -82,6 +82,16 @@
 "settings_device_revoke" = "Cabut akses";
 "settings_device_revoke_title" = "Cabut akses %1$@?";
 "settings_device_revoke_body" = "Ponsel itu tidak dapat lagi memakai EgvoX Capture atau mengunggah rekaman yang masih ada di sana.";
+"phone_recommended" = "Disarankan";
+"phone_source_published" = "Menurut spesifikasi yang dipublikasikan";
+"phone_source_tested" = "Diuji oleh tim EgvoX";
+"phone_not_listed" = "Ponsel ini belum ada di daftar. Ponsel ini tetap dapat merekam bila lulus pemeriksaan ponsel di task.";
+"phones_title" = "Ponsel yang disarankan";
+"phones_body" = "Daftar ini berisi saran. Ponsel lain juga dapat merekam bila lulus pemeriksaan ponsel di task.";
+"phones_android" = "Android";
+"phones_iphone" = "iPhone";
+"phones_empty" = "Belum ada ponsel di daftar ini.";
+"phones_action" = "Lihat ponsel yang disarankan";
 "settings_legal" = "Dokumen legal";
 "settings_help" = "Bantuan";
 "settings_version" = "Versi %1$@";
@@ -393,6 +403,7 @@
 "production_submit_title" = "Siap dikirim ke QA";
 "production_submit_body" = "Pemeriksaan berkas selesai. Kirim rekaman supaya peninjau QA dapat memutuskan.";
 "production_submit_select" = "Rekaman yang dikirim";
+"production_submit_together" = "Work Order ini dibayar per milestone, jadi semua rekamannya dikirim bersama. Kirim setelah semua rekaman siap.";
 "production_submit_milestone" = "Milestone Work Order";
 "production_submit_note" = "Anda dapat menariknya sampai review dimulai.";
 "production_submit_action" = "Kirim ke QA";
@@ -400,7 +411,7 @@
 "production_review_due" = "Target review: %1$@, %2$@";
 "production_withdraw_action" = "Tarik dari QA";
 "production_withdraw_title" = "Tarik dari QA?";
-"production_withdraw_body" = "Rekaman yang dikirim bersamaan ikut ditarik. Anda dapat mengirimnya lagi nanti.";
+"production_withdraw_body" = "Anda dapat mengirimnya lagi nanti. Rekaman yang dikirim bersamanya ikut ditarik.";
 "production_withdraw_keep" = "Biarkan di QA";
 "production_status_changed" = "Statusnya sudah berubah. Status terbaru ditampilkan.";
 "production_notes_title" = "Catatan peninjau";

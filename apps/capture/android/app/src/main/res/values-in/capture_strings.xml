@@ -84,6 +84,16 @@
     <string name="settings_device_revoke">Cabut akses</string>
     <string name="settings_device_revoke_title">Cabut akses %1$s?</string>
     <string name="settings_device_revoke_body">Ponsel itu tidak dapat lagi memakai EgvoX Capture atau mengunggah rekaman yang masih ada di sana.</string>
+    <string name="phone_recommended">Disarankan</string>
+    <string name="phone_source_published">Menurut spesifikasi yang dipublikasikan</string>
+    <string name="phone_source_tested">Diuji oleh tim EgvoX</string>
+    <string name="phone_not_listed">Ponsel ini belum ada di daftar. Ponsel ini tetap dapat merekam bila lulus pemeriksaan ponsel di task.</string>
+    <string name="phones_title">Ponsel yang disarankan</string>
+    <string name="phones_body">Daftar ini berisi saran. Ponsel lain juga dapat merekam bila lulus pemeriksaan ponsel di task.</string>
+    <string name="phones_android">Android</string>
+    <string name="phones_iphone">iPhone</string>
+    <string name="phones_empty">Belum ada ponsel di daftar ini.</string>
+    <string name="phones_action">Lihat ponsel yang disarankan</string>
     <string name="settings_legal">Dokumen legal</string>
     <string name="settings_help">Bantuan</string>
     <string name="settings_version">Versi %1$s</string>
@@ -395,6 +405,7 @@
     <string name="production_submit_title">Siap dikirim ke QA</string>
     <string name="production_submit_body">Pemeriksaan berkas selesai. Kirim rekaman supaya peninjau QA dapat memutuskan.</string>
     <string name="production_submit_select">Rekaman yang dikirim</string>
+    <string name="production_submit_together">Work Order ini dibayar per milestone, jadi semua rekamannya dikirim bersama. Kirim setelah semua rekaman siap.</string>
     <string name="production_submit_milestone">Milestone Work Order</string>
     <string name="production_submit_note">Anda dapat menariknya sampai review dimulai.</string>
     <string name="production_submit_action">Kirim ke QA</string>
@@ -402,7 +413,7 @@
     <string name="production_review_due">Target review: %1$s, %2$s</string>
     <string name="production_withdraw_action">Tarik dari QA</string>
     <string name="production_withdraw_title">Tarik dari QA?</string>
-    <string name="production_withdraw_body">Rekaman yang dikirim bersamaan ikut ditarik. Anda dapat mengirimnya lagi nanti.</string>
+    <string name="production_withdraw_body">Anda dapat mengirimnya lagi nanti. Rekaman yang dikirim bersamanya ikut ditarik.</string>
     <string name="production_withdraw_keep">Biarkan di QA</string>
     <string name="production_status_changed">Statusnya sudah berubah. Status terbaru ditampilkan.</string>
     <string name="production_notes_title">Catatan peninjau</string>

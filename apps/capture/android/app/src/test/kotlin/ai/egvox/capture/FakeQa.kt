@@ -20,6 +20,7 @@ class FakeQa(private val backend: FakeBackend) {
     var reservation = BundleFixture.reservation.id
     var reasonCodes = emptyList<String>()
     var milestones = listOf("k1" to "Synthetic milestone")
+    var unitBasis = "duration"
 
     /** The next answers to commands instead of carrying them out. */
     val answers = ArrayDeque<Pair<Int, String>>()
@@ -47,7 +48,7 @@ class FakeQa(private val backend: FakeBackend) {
             "label_id":"Objek uji tidak terlihat"}]}"""
         backend.dynamic["GET /api/v1/work-orders/$WORK/qa"] = {
             val files = uploads.recordings.filter { canSubmit || it !== first }.map(::media) + "marketplace-file"
-            200 to """{"milestones":[${milestones.withIndex().joinToString(",") { (i, m) ->
+            200 to """{"terms":{"unit_basis":"$unitBasis"},"milestones":[${milestones.withIndex().joinToString(",") { (i, m) ->
                 """{"id":"${m.first}","sequence":${i + 1},"title":"${m.second}","status":"pending"}""" }}],
                 "eligible_files":[${files.joinToString(",") { """{"media_file_id":"$it","title":"f","duration_ms":128000}""" }}]}"""
         }

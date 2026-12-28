@@ -22,7 +22,14 @@ data class ReasonCode(
 data class WorkOrderQa(
     val milestones: List<Milestone> = emptyList(),
     @SerialName("eligible_files") val eligibleFiles: List<EligibleFile> = emptyList(),
+    val terms: Terms = Terms(),
 ) {
+    @Serializable
+    data class Terms(@SerialName("unit_basis") val unitBasis: String? = null)
+
+    /** A milestone is paid when all files of one batch are accepted. Otherwise each recording has its own entry in the ledger. */
+    val paysMilestones: Boolean get() = terms.unitBasis == "milestone"
+
     val openMilestones: List<Milestone> get() = milestones.filter { it.status == "pending" }.sortedBy { it.sequence }
 }
 
