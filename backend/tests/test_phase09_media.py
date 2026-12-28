@@ -83,7 +83,7 @@ def test_tus_contract_uses_direct_storage_host_and_signed_token(monkeypatch):
     monkeypatch.setattr(storage.settings, "supabase_url", "https://abcdefgh.supabase.co")
     monkeypatch.setattr(storage.settings, "supabase_anon_key", None)
     c = storage.public_upload_contract("tok", "wo/a/b/c.mp4", "video/mp4")
-    assert c["endpoint"] == "https://abcdefgh.storage.supabase.co/storage/v1/upload/resumable"
+    assert c["endpoint"] == "https://abcdefgh.storage.supabase.co/storage/v1/upload/resumable/sign"
     assert c["headers"] == {"x-signature": "tok"} and c["chunk_size"] == 6 * 1024 * 1024
     assert c["metadata"]["bucketName"] == "media-raw-private"
 

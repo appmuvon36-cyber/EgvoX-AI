@@ -40,13 +40,13 @@ def scanner_configured() -> bool:
 
 
 def tus_endpoint() -> str:
-    """Direct storage hostname is recommended for large resumable uploads."""
+    """Direct storage hostname, recommended for large files. Only the /sign route accepts x-signature tokens; the plain one needs a user JWT."""
     base = str(settings.supabase_url).rstrip("/")
     host = urlparse(base).hostname or ""
     if host.endswith(".supabase.co") and ".storage." not in host:
         ref = host.split(".")[0]
-        return f"https://{ref}.storage.supabase.co/storage/v1/upload/resumable"
-    return f"{base}/storage/v1/upload/resumable"
+        return f"https://{ref}.storage.supabase.co/storage/v1/upload/resumable/sign"
+    return f"{base}/storage/v1/upload/resumable/sign"
 
 
 @dataclass

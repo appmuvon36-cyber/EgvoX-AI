@@ -56,3 +56,10 @@ Contract changes: `POST /capture/recordings` can also return 409 `slot_already_r
 ## 6. Next
 
 C5 backend: first the worker faults F1 to F8, then upload sessions for video and sidecar, completion and the processing monitor.
+
+## 7. Fault found in the existing media upload
+
+The API gave clients the plain resumable upload address. Supabase Storage accepts an `x-signature` token only at
+`/upload/resumable/sign`; the plain address needs a user JWT. Supabase's own example and storage tests use `/sign`, so `tus_endpoint()`
+now returns it. This also affects the Marketplace web and mobile uploads. The fix works after the next deploy. An upload to the
+real project has not been tested (UNVERIFIED).
