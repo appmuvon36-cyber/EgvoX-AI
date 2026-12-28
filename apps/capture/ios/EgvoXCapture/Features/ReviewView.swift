@@ -96,15 +96,15 @@ extension StagedRecording {
         positions.compactMap { position, kind in if case .interruptionBegan(let reason) = kind { (position, reason) } else { nil } }
     }
 
-    var advisoryMoments: [(position: Int, object: String?, label: CaptureStringKey)] {
+    var advisoryMoments: [(position: Int, object: String?, prompt: String?, label: CaptureStringKey)] {
         positions.compactMap { position, kind in
             switch kind {
-            case .objectMissing(let key, _, _): (position, key, .reviewMarkerMissing)
-            case .objectRecovered(let key, _, _): (position, key, .reviewMarkerRecovered)
-            case .qualityWarning(.tooDark): (position, nil, .reviewTooDark)
-            case .qualityWarning(.tooBright): (position, nil, .reviewTooBright)
-            case .qualityWarning(.unstable): (position, nil, .reviewUnstable)
-            case .promptShown(_, _, let channels) where channels.contains(.voice): (position, nil, .reviewMarkerPrompt)
+            case .objectMissing(let key, _, _): (position, key, nil, .reviewMarkerMissing)
+            case .objectRecovered(let key, _, _): (position, key, nil, .reviewMarkerRecovered)
+            case .qualityWarning(.tooDark): (position, nil, nil, .reviewTooDark)
+            case .qualityWarning(.tooBright): (position, nil, nil, .reviewTooBright)
+            case .qualityWarning(.unstable): (position, nil, nil, .reviewUnstable)
+            case .promptShown(let key, _, let channels) where channels.contains(.voice): (position, nil, key, .reviewMarkerPrompt)
             default: nil
             }
         }

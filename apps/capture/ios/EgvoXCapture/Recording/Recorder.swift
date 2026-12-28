@@ -205,7 +205,7 @@ final class Recorder {
         // Nothing is downloaded while the camera records.
         modelPreparation?.cancel()
         var record = RecordingRecord(task: task, reservation: reservation, profile: profile, specificationVersionID: bundle.specificationVersionID,
-                                     mediaKey: RecordingCrypto.newKey(), guidance: terms)
+                                     mediaKey: RecordingCrypto.newKey(), guidance: terms, prompts: prompts)
         do {
             try record.become(.preflightPassed)
             try await library.save(record)

@@ -64,6 +64,7 @@ private struct VoiceCard: View {
     @Environment(LanguageSettings.self) private var text
     @Environment(\.palette) private var palette
 
+    /// The switch is there for silence, so the lowest volume can still be heard.
     var body: some View {
         Card {
             Toggle(isOn: $isOn) { Text(text(.settingsVoice)).textStyle(.bodyStrong).foregroundStyle(palette.textPrimary) }
@@ -72,7 +73,7 @@ private struct VoiceCard: View {
             Text(text(.settingsVoiceNote)).textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
             if isOn {
                 Text(text(.settingsVoiceVolume)).textStyle(.label).foregroundStyle(palette.textPrimary).accessibilityHidden(true)
-                Slider(value: $volume, in: 0...1, step: 0.1)
+                Slider(value: $volume, in: 0.1...1, step: 0.1)
                     .tint(palette.actionPrimary)
                     .frame(minHeight: CaptureTokens.Size.touchTarget)
                     .accessibilityLabel(text(.settingsVoiceVolume))

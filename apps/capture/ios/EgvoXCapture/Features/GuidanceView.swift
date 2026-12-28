@@ -102,7 +102,8 @@ struct AdvisoryCard: View {
                 Text(text(.advisoryNote)).textStyle(.label).foregroundStyle(palette.textPrimary)
                 ForEach(Array(moments.enumerated()), id: \.offset) { _, moment in
                     let object = moment.object.map { recording.guidance?.labels[$0]?.text(text.code) ?? $0 }
-                    Text(verbatim: [text.clock(moment.position), object, text(moment.label)].compactMap(\.self).joined(separator: " · ")).textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
+                    let sentence = moment.prompt.flatMap { recording.sentences?[$0]?.text(text.code) }
+                    Text(verbatim: [text.clock(moment.position), object, text(moment.label), sentence].compactMap(\.self).joined(separator: " · ")).textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
                 }
             }
         }

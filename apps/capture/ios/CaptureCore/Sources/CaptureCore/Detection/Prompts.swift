@@ -84,6 +84,8 @@ public struct PromptTerms: Equatable, Sendable {
     /// Whether the task lets the phone speak. The contributor can still switch it off.
     public let voice: Bool
 
+    var sentences: [String: LocalizedText] { Dictionary(uniqueKeysWithValues: prompts.map { ($0.key, $0.text) }) }
+
     /// Nil when the task has no catalog, or one of its cooldowns is undecided.
     public init?(_ profile: CaptureProfile, _ catalog: PromptCatalog?) {
         self.init(profile.prompts, catalog, recordsAudio: profile.recordsAudio)

@@ -175,11 +175,11 @@ struct RecordingView: View {
         let layout = heightClass == .compact ? AnyLayout(HStackLayout(spacing: Space.lg)) : AnyLayout(VStackLayout(spacing: Space.md))
         return layout {
             VStack(spacing: Space.xs) {
-                if let guidance { GuidanceChips(view: guidance, limit: isLarge || heightClass == .compact ? 2 : 4) } else if !isLarge {
+                if let guidance { GuidanceChips(view: guidance, limit: isLarge || heightClass == .compact ? 2 : 4) } else if !isLarge || recorder.guidance != nil {
                     Text(text(.recordGuidanceOff))
                 }
                 // Both together would cover the middle of the picture at a large text size. Problems of the phone still show at the top.
-                if guidance == nil || !isLarge { Text(phone.joined(separator: " · ")).multilineTextAlignment(.center) }
+                if recorder.guidance == nil || !isLarge { Text(phone.joined(separator: " · ")).multilineTextAlignment(.center) }
                 if let isOn = recorder.isVoiceOn { voice(isOn) }
             }
             .textStyle(.bodySmall)

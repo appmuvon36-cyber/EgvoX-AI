@@ -88,8 +88,10 @@ public struct RecordingRecord: Codable, Equatable, Identifiable, Sendable {
     public let needsWiFi: Bool?
     /// Set at the start when the phone gives advice. Nil in recordings made before C6.
     public let guidance: GuidanceTerms?
+    /// The sentences of the catalog by key, for the review. Nil without prompts.
+    public let sentences: [String: LocalizedText]?
 
-    public init(id: UUID = UUID(), task: CaptureTask, reservation: Reservation, profile: CaptureProfile, specificationVersionID: UUID, mediaKey: Data, guidance: GuidanceTerms? = nil,
+    public init(id: UUID = UUID(), task: CaptureTask, reservation: Reservation, profile: CaptureProfile, specificationVersionID: UUID, mediaKey: Data, guidance: GuidanceTerms? = nil, prompts: PromptTerms? = nil,
                 timeZone: TimeZone = .current, now: Date = Date()) {
         self.id = id
         taskID = task.id
@@ -108,6 +110,7 @@ public struct RecordingRecord: Codable, Equatable, Identifiable, Sendable {
         self.mediaKey = mediaKey
         needsWiFi = profile.uploadNetwork == .wifiOnly
         self.guidance = guidance
+        sentences = prompts?.sentences
     }
 
     public mutating func become(_ next: RecordingState) throws(InvalidTransition) {
