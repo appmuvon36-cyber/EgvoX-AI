@@ -152,6 +152,8 @@ async def bench(desk, tmp_path, monkeypatch):  # noqa: F811
     await d.upload("video")
     await d.upload("sidecar")
     assert sorted(await drain(d)) == ["capture_sidecar", "validate"] and (await d.recording())["state"] == "SERVER_REGISTERED"
+    # The owner of a Supabase database is no superuser: it created the role, but may become it only after this grant.
+    await desk.lab.raw("grant egvox_analysis to current_user")
     pool = await asyncpg.create_pool(URL, min_size=1, max_size=2, init=lambda c: c.execute("set role egvox_analysis"))
     yield Bench(d, pool)
     await pool.close()
@@ -299,20 +301,23 @@ def test_the_worker_refuses_secrets_that_it_must_not_have():
 async def test_the_worker_needs_its_own_narrow_login(lab):  # noqa: F811
     async with lab.pool.acquire() as c:
         with pytest.raises(RuntimeError):
-            await ca.refuse_other_roles(c)  # a superuser can become every role
-        await c.execute("set session authorization egvox_analysis_app")
-        try:
-            await ca.refuse_other_roles(c)
-            await c.execute("set role egvox_analysis")
-            for sql in ("select 1 from public.media_processing_jobs", "select 1 from public.capture_analysis_links", "select public.capture_links_to_sign()",
-                        "select public.capture_analysis_lease(gen_random_uuid(),gen_random_uuid())"):
-                with pytest.raises(asyncpg.InsufficientPrivilegeError):
-                    await c.execute(sql)
-            for role in ("egvox_api", "egvox_worker"):
-                with pytest.raises(asyncpg.InsufficientPrivilegeError):
-                    await c.execute(f"set role {role}")
-        finally:
-            await c.execute("reset session authorization")
+            await ca.refuse_other_roles(c)  # the owner can become other roles
+    password = uuid4().hex
+    await lab.raw(f"alter role egvox_analysis_app password '{password}'")
+    c = await asyncpg.connect(URL, user="egvox_analysis_app", password=password)
+    try:
+        await ca.refuse_other_roles(c)
+        await c.execute("set role egvox_analysis")
+        for sql in ("select 1 from public.media_processing_jobs", "select 1 from public.capture_analysis_links", "select public.capture_links_to_sign()",
+                    "select public.capture_analysis_lease(gen_random_uuid(),gen_random_uuid())"):
+            with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                await c.execute(sql)
+        for role in ("egvox_api", "egvox_worker"):
+            with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                await c.execute(f"set role {role}")
+    finally:
+        await c.close()
+        await lab.raw("alter role egvox_analysis_app password null")
 
 
 def test_the_media_worker_builds_an_upload_link_for_one_object(monkeypatch):
