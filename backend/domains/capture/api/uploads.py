@@ -131,6 +131,23 @@ async def complete_upload(id: UUID, payload: CompleteInput, idempotency_key: str
     return await _recording(db, id)
 
 
+class DiscardInput(Strict):
+    reason: Literal["local_file_damaged", "not_wanted"]
+
+
+@router.post("/capture/recordings/{id}/discard")
+async def discard_recording(id: UUID, payload: DiscardInput, _rate=Depends(rate_limit("capture.recording.discard", 120, 3600)),
+                            actor: Actor = Depends(require_actor), device: UUID = Depends(require_capture_device), db=Depends(db_connection)):
+    await require_permission(db, actor, WORK)
+    outcome = await db.fetchval("select public.discard_capture_recording($1::uuid,$2::uuid,$3,$4)", id, device, payload.reason,
+                                settings.media_rejected_retention_days)
+    if outcome == "not_found":
+        raise HTTPException(404, "Capture recording or upload session not found")
+    if outcome != "ok":
+        raise CaptureError(409, "recording_not_discardable", "The server already has this recording, so it can no longer be discarded")
+    return await _recording(db, id)
+
+
 # ------------------------------------------------------------------------------------------------------- processing monitor
 def _job(row) -> dict[str, Any]:
     return {"id": str(row["id"]), **{k: row[k] for k in ("job_type", "status", "attempt_count", "max_attempts", "last_error")},

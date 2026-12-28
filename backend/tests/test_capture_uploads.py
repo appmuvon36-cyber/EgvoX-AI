@@ -347,6 +347,48 @@ async def test_marketplace_uploads_cannot_join_a_capture_recording(desk):
 
 
 @needs_db
+@needs_ffmpeg
+async def test_an_incomplete_recording_can_be_discarded(desk, tmp_path, monkeypatch):
+    d = await desk.start(make_video(tmp_path / "v.mp4"))
+
+    async def discard(reason="local_file_damaged", person=None):
+        return await (person or d.person).call("POST", f"/capture/recordings/{d.id}/discard", {"reason": reason})
+    for bad in ("other", None):
+        assert (await discard(bad)).status_code == 422
+    assert (await discard(person=await d.lab.contributor())).status_code == 404
+    _, side = await d.upload("sidecar")
+    waiting = (await d.open("video")).json()["id"]
+    results = await asyncio.gather(*(discard() for _ in range(4)))
+    assert {(r.status_code, r.json()["state"]) for r in results} == {(200, "DISCARDED_BY_USER")}
+    assert conforms("Recording", results[0].json())["pending_uploads"] == []
+    status = await d.lab.pool.fetch("select id::text,status from public.media_upload_sessions where capture_recording_id=$1::uuid", d.id)
+    assert {r["id"]: r["status"] for r in status} == {side: "failed", waiting: "canceled"}
+    audit = await d.lab.pool.fetch("select metadata->>'reason' r from public.audit_events where action='capture.recording_discarded' and target_id=$1::uuid", d.id)
+    assert [a["r"] for a in audit] == ["local_file_damaged"]
+    assert await d.work() == ["capture_sidecar"] and (await d.recording())["state"] == "DISCARDED_BY_USER"
+    assert code(await d.open("video")) == (409, "recording_already_registered")
+    # The slot takes a new recording. This one is discarded while the worker scans its video, and the late result changes nothing.
+    d.body = {**d.body, "client_recording_id": str(uuid4())}
+    await d.register(make_video(tmp_path / "w.mp4"))
+    await d.upload("video")
+
+    async def scan(chunks):
+        assert (await discard("not_wanted")).status_code == 200
+        return ScanResult(True, None)
+    monkeypatch.setattr(mp, "clamd_scan", scan)
+    assert await d.work() == ["validate"]
+    version = await d.version()
+    assert (version["status"], version["status_reason"], (await d.recording())["state"]) == ("rejected", "discarded", "DISCARDED_BY_USER")
+    assert version["retention_until"] is not None
+    # A complete recording stays.
+    d.body = {**d.body, "client_recording_id": str(uuid4())}
+    await d.register(b"video")
+    await d.upload("video")
+    await d.upload("sidecar")
+    assert code(await discard()) == (409, "recording_not_discardable")
+
+
+@needs_db
 async def test_the_sidecar_is_deleted_with_the_video(desk):
     d = await desk.start(b"not a video")
     _, side = await d.upload("sidecar")

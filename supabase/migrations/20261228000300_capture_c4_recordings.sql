@@ -58,7 +58,7 @@ create table if not exists public.capture_recordings (
  sidecar_size_bytes bigint not null check(sidecar_size_bytes>=1),
  request_hash text not null check(request_hash ~ '^[0-9a-f]{64}$'),
  state text not null default 'CREATED' check(state in ('CREATED','UPLOADING','UPLOADED','SERVER_REGISTERED','SERVER_PROCESSING','QA_PENDING',
-  'ACCEPTED','REVISION_REQUIRED','REJECTED','REVIEW_REQUIRED','POLICY_BLOCKED','CHECKSUM_MISMATCH','PROCESSING_FAILED')),
+  'ACCEPTED','REVISION_REQUIRED','REJECTED','REVIEW_REQUIRED','POLICY_BLOCKED','CHECKSUM_MISMATCH','PROCESSING_FAILED','DISCARDED_BY_USER')),
  media_file_id uuid unique references public.media_files(id) on delete restrict,
  last_event_seq bigint not null default 0 check(last_event_seq>=0),
  last_event_offset_ms bigint not null default 0 check(last_event_offset_ms>=0),
@@ -69,7 +69,7 @@ create table if not exists public.capture_recordings (
 );
 -- One recording per slot. Only a recording that ended without a usable result makes room for another one.
 create unique index if not exists capture_recordings_slot_idx on public.capture_recordings(reservation_id)
- where state not in ('REVISION_REQUIRED','REJECTED','POLICY_BLOCKED','PROCESSING_FAILED');
+ where state not in ('REVISION_REQUIRED','REJECTED','POLICY_BLOCKED','PROCESSING_FAILED','DISCARDED_BY_USER');
 create index if not exists capture_recordings_contributor_idx on public.capture_recordings(contributor_user_id,created_at desc,id desc);
 create index if not exists capture_recordings_session_idx on public.capture_recordings(capture_session_id);
 create index if not exists capture_recordings_task_idx on public.capture_recordings(task_id,created_at desc);
@@ -162,7 +162,7 @@ begin
      outcome := case when t.window_end<=now() then 'expired' else 'reservation_expired' end; return;
    end if;
    if exists(select 1 from public.capture_recordings x where x.reservation_id=r.id
-       and x.state not in ('REVISION_REQUIRED','REJECTED','POLICY_BLOCKED','PROCESSING_FAILED')) then outcome := 'slot_recorded'; return; end if;
+       and x.state not in ('REVISION_REQUIRED','REJECTED','POLICY_BLOCKED','PROCESSING_FAILED','DISCARDED_BY_USER')) then outcome := 'slot_recorded'; return; end if;
    if v_late and r.state<>'ACTIVE' then
      select * into v_slots from public.capture_task_slots(t.id);
      if v_slots.held>=t.slots_total or v_slots.mine>=t.slots_per_contributor or exists(select 1 from public.capture_task_reservations x

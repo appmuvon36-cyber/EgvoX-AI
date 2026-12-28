@@ -156,6 +156,11 @@ async def _result(conn, version_id, check: str, outcome: str, details: dict[str,
                        version_id, check, outcome, json.dumps(details or {}))
 
 
+async def still_validating(conn, version_id) -> bool:
+    """False when the version was rejected meanwhile: its sidecar was refused or the contributor discarded the recording."""
+    return await conn.fetchval("select status from public.media_file_versions where id=$1::uuid for no key update", version_id) == "technical_validation"
+
+
 async def validate_version(pool, job, storage: MediaStorage) -> None:
     async with pool.acquire() as conn:
         v = await conn.fetchrow("""select id,object_key,size_bytes,declared_sha256,status,original_filename,upload_session_id,
@@ -205,6 +210,8 @@ async def validate_version(pool, job, storage: MediaStorage) -> None:
                         await check_capture_file(path, probe, context)
                         await _result(conn, v["id"], "metadata", "pass")
                 except Reject as rej:
+                    if not await still_validating(conn, v["id"]):
+                        return
                     await _result(conn, v["id"], rej.check, "fail", {"reason": rej.reason, **rej.details})
                     await conn.execute("""update public.media_file_versions set status='rejected',status_reason=$2,
                       retention_until=now()+(public.retention_days_for('rejected_media',$3::int)*interval '1 day') where id=$1::uuid""", v["id"], rej.reason,
@@ -236,6 +243,8 @@ async def validate_version(pool, job, storage: MediaStorage) -> None:
     async with pool.acquire() as conn:
         async with conn.transaction():
             await require_lease(conn, job)
+            if not await still_validating(conn, v["id"]):
+                return
             if not scan.clean:
                 await _result(conn, v["id"], "malware_scan", "fail", {"signature": scan.signature})
                 await conn.execute("""update public.media_file_versions set status='rejected',scan_result='infected',status_reason='malware_detected',

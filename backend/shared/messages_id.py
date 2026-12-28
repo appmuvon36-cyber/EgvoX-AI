@@ -973,6 +973,7 @@ MESSAGES_ID: dict[str, str] = {
     "Processing job not found": "Pekerjaan pemrosesan tidak ditemukan",
     "Only a job that used all its attempts can be queued again": "Hanya pekerjaan yang sudah menghabiskan semua percobaan yang dapat diantrekan lagi",
     "The EgvoX Capture app manages this session": "Sesi ini dikelola oleh aplikasi EgvoX Capture",
+    "The server already has this recording, so it can no longer be discarded": "Server sudah menerima rekaman ini, jadi tidak dapat dibuang lagi",
     "Capture task not found": "Tugas Capture tidak ditemukan",
     "Capture reservation not found": "Reservasi Capture tidak ditemukan",
     "Capture Profile not found": "Profil Capture tidak ditemukan",

@@ -73,10 +73,10 @@ begin
  end if;
  -- Later phases add their own transitions together with the code that decides them.
  if new.state<>old.state and not (case old.state
-     when 'CREATED' then new.state='UPLOADING'
-     when 'UPLOADING' then new.state in ('UPLOADED','CHECKSUM_MISMATCH','REJECTED','POLICY_BLOCKED')
+     when 'CREATED' then new.state in ('UPLOADING','DISCARDED_BY_USER')
+     when 'UPLOADING' then new.state in ('UPLOADED','CHECKSUM_MISMATCH','REJECTED','POLICY_BLOCKED','DISCARDED_BY_USER')
      when 'UPLOADED' then new.state in ('SERVER_REGISTERED','CHECKSUM_MISMATCH','REJECTED','POLICY_BLOCKED')
-     when 'CHECKSUM_MISMATCH' then new.state in ('UPLOADING','REJECTED','POLICY_BLOCKED','PROCESSING_FAILED')
+     when 'CHECKSUM_MISMATCH' then new.state in ('UPLOADING','REJECTED','POLICY_BLOCKED','PROCESSING_FAILED','DISCARDED_BY_USER')
      else false end) then
    raise exception 'invalid capture recording transition % -> %',old.state,new.state using errcode='55000';
  end if;
@@ -187,6 +187,34 @@ begin
  end if;
  insert into public.command_idempotency(actor_user_id,command,resource_id,key_hash,request_hash,response)
    values(v_uid,'capture.upload.complete',r.id,p_key_hash,p_request_hash,jsonb_build_object('upload_session_id',s.id));
+ return 'ok';
+end $$;
+
+-- Give up a recording whose files never fully arrived, for example a damaged file on the phone. Outcome: ok (also when repeated),
+-- not_found or not_discardable. It works after the task has ended, needs no reservation and frees the slot.
+create or replace function public.discard_capture_recording(p_recording_id uuid,p_device_id uuid,p_reason text,p_retention_days integer) returns text
+language plpgsql security definer set search_path=pg_catalog,public as $$
+declare v_uid uuid := auth.uid(); r public.capture_recordings;
+begin
+ if not public.has_permission('freelancer.capture.manage',null) or public.check_capture_device(p_device_id)<>'ok' then
+   raise exception 'Insufficient permission' using errcode='42501';
+ end if;
+ if p_reason is null or p_reason not in ('local_file_damaged','not_wanted') then raise exception 'unknown reason' using errcode='22023'; end if;
+ -- The versions first, in the same order as the worker.
+ perform 1 from public.media_file_versions v join public.capture_recordings x on x.media_file_id=v.media_file_id
+  where x.id=p_recording_id and x.contributor_user_id=v_uid order by v.version for no key update of v;
+ select * into r from public.capture_recordings x where x.id=p_recording_id and x.contributor_user_id=v_uid and x.device_id=p_device_id for update;
+ if r.id is null then return 'not_found'; end if;
+ if r.state='DISCARDED_BY_USER' then return 'ok'; end if;
+ if r.state not in ('CREATED','UPLOADING','CHECKSUM_MISMATCH') then return 'not_discardable'; end if;
+ update public.capture_recordings set state='DISCARDED_BY_USER' where id=r.id;
+ -- A sidecar that arrived has no version of its own, so its session ends and the queue deletes the object.
+ update public.media_upload_sessions set status=case status when 'registered' then 'failed' else 'canceled' end,failure_reason='discarded',updated_at=now()
+  where capture_recording_id=r.id and (status in ('created','uploading','uploaded') or (status='registered' and capture_kind='sidecar'));
+ update public.media_file_versions set status='rejected',status_reason='discarded',
+   retention_until=now()+(public.retention_days_for('rejected_media',p_retention_days)*interval '1 day')
+  where media_file_id=r.media_file_id and status in ('quarantined','technical_validation','human_review');
+ perform public.capture_audit('capture.recording_discarded','capture_recording',r.id,jsonb_build_object('reason',p_reason,'from_state',r.state));
  return 'ok';
 end $$;
 
@@ -314,12 +342,12 @@ create policy capture_session_media_no_direct_link on public.capture_session_med
 
 revoke all on function public.capture_recording_guard(),public.capture_upload_allowed(uuid),public.capture_file_received(uuid,text),
  public.open_capture_upload(uuid,uuid,text,text,text,bigint,text),
- public.complete_capture_upload(uuid,uuid,text,text,uuid,text,bigint,bigint),public.capture_upload_context(uuid),
+ public.complete_capture_upload(uuid,uuid,text,text,uuid,text,bigint,bigint),public.discard_capture_recording(uuid,uuid,text,integer),public.capture_upload_context(uuid),
  public.record_capture_upload_result(uuid,text,text,integer),public.expire_capture_sidecar(uuid),
  public.list_capture_jobs(text,timestamptz,uuid,integer,uuid),public.requeue_capture_job(uuid,text),public.count_capture_jobs()
  from public,anon,authenticated,egvox_api,egvox_worker;
 grant execute on function public.open_capture_upload(uuid,uuid,text,text,text,bigint,text),
- public.complete_capture_upload(uuid,uuid,text,text,uuid,text,bigint,bigint),
+ public.complete_capture_upload(uuid,uuid,text,text,uuid,text,bigint,bigint),public.discard_capture_recording(uuid,uuid,text,integer),
  public.list_capture_jobs(text,timestamptz,uuid,integer,uuid),public.requeue_capture_job(uuid,text),public.count_capture_jobs() to egvox_api;
 grant execute on function public.capture_upload_context(uuid),public.record_capture_upload_result(uuid,text,text,integer),
  public.expire_capture_sidecar(uuid) to egvox_worker;

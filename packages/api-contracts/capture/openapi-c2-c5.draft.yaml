@@ -1900,7 +1900,6 @@ paths:
       x-phase: C5
       x-requirements:
       - FR-C-33
-      x-not-implemented: true
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - $ref: '#/components/parameters/Id'

@@ -25,7 +25,8 @@ from shared.security import Actor, db_connection, rate_limit, require_actor, req
 router = APIRouter(tags=["capture recordings"])
 WORK = "freelancer.capture.manage"
 State = Literal["CREATED", "UPLOADING", "UPLOADED", "SERVER_REGISTERED", "SERVER_PROCESSING", "QA_PENDING", "ACCEPTED", "REVISION_REQUIRED",
-                "REJECTED", "REVIEW_REQUIRED", "POLICY_BLOCKED", "CHECKSUM_MISMATCH", "PROCESSING_FAILED"]
+                "REJECTED", "REVIEW_REQUIRED", "POLICY_BLOCKED", "CHECKSUM_MISMATCH", "PROCESSING_FAILED", "DISCARDED_BY_USER"]
+ENDED = ("REJECTED", "POLICY_BLOCKED", "PROCESSING_FAILED", "DISCARDED_BY_USER")
 Count = Annotated[int, Field(ge=1, le=2_147_483_647, strict=True)]
 
 
@@ -66,7 +67,7 @@ COLUMNS = """id,client_recording_id,task_id,reservation_id,capture_session_id,st
 def _shape(r) -> dict[str, Any]:
     pending = [kind for kind in ("video", "sidecar") if r[f"{kind}_verified_at"] is None]
     return {**{k: str(r[k]) for k in ("id", "client_recording_id", "task_id", "reservation_id", "capture_session_id")}, "state": r["state"],
-            "sha256_verified": not pending, "pending_uploads": pending,
+            "sha256_verified": not pending, "pending_uploads": [] if r["state"] in ENDED else pending,
             "media_file_id": str(r["media_file_id"]) if r["media_file_id"] else None, "last_event_seq": r["last_event_seq"],
             "reason_codes": r["reason_codes"], "created_at": _utc(r["created_at"]), "updated_at": _utc(r["updated_at"])}
 
