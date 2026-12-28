@@ -92,7 +92,8 @@ finished video that has the same time:
 | API 29, `virtualscene` | No recording test could run. The camera took about a minute to open and then delivered no video |
 
 So CI now uses `virtualscene` on API 36 and `emulated` on API 29. **The pictures are compared only on API 36.** On API 29 the test still
-checks the warning, the recording and that copy and frame have the same time. Its run with this setup: pending.
+checks the warning, the recording and that copy and frame have the same time. With this setup run
+52333967898 (0d61f9f) passed completely; the likeness on API 36 was 0.990.
 
 ## 9. Next
 
