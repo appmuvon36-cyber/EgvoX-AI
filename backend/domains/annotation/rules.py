@@ -2,7 +2,8 @@
 
 Schema definition (immutable per version):
   {"labels": [{"key", "name_en", "name_id"}], "attributes": [{"key", "type": enum|text|number|boolean, "options", "required"}],
-   "geometry": segment|bbox|classification|caption, "allow_tracks": bool, "min_items": int}
+   "geometry": segment|bbox|classification|caption, "allow_tracks": bool, "min_items": int,
+   "coverage": range|per_hand}   # only when the segments must account for every moment of the task (Capture C9)
 Annotation data (one task):
   {"segments": [{"id", "label", "start_ms", "end_ms", "attributes"}],
    "boxes": [{"id", "label", "frame_ms", "x", "y", "w", "h", "track_id", "attributes"}],   # normalized 0..1
@@ -21,6 +22,9 @@ from domains.capture.catalog import canonical_sha256
 GEOMETRY_KEY = {"segment": "segments", "bbox": "boxes", "classification": "classifications", "caption": "captions"}
 KEY_RE = re.compile(r"^[a-z0-9_]{1,60}$")
 MAX_ITEMS = 5000
+MAX_COVERAGE_ERRORS = 20
+# What an annotator calls a moment without an action of the task, so that full coverage never forces a wrong label.
+COVERAGE_LABELS = ("no_task_movement", "not_observable", "other_movement")
 
 
 class SchemaError(ValueError):
@@ -63,8 +67,24 @@ def normalize_definition(definition: dict[str, Any], geometry: str) -> dict[str,
     min_items = int(definition.get("min_items", 1))
     if not 1 <= min_items <= MAX_ITEMS:
         raise SchemaError("min_items must be between 1 and 5000")
-    return {"geometry": geometry, "labels": out_labels, "attributes": attrs, "allow_tracks": bool(definition.get("allow_tracks")) and geometry == "bbox",
-            "min_items": min_items}
+    out = {"geometry": geometry, "labels": out_labels, "attributes": attrs, "allow_tracks": bool(definition.get("allow_tracks")) and geometry == "bbox",
+           "min_items": min_items}
+    # The key is left out when unused, so the hash of every other definition stays the same.
+    if definition.get("coverage") is not None:
+        out["coverage"] = _coverage(definition["coverage"], geometry, seen, attrs)
+    return out
+
+
+def _coverage(mode: Any, geometry: str, labels: set[str], attrs: list[dict[str, Any]]) -> str:
+    if mode not in ("range", "per_hand") or geometry != "segment":
+        raise SchemaError("coverage must be range or per_hand and needs a segment service type")
+    if missing := [k for k in COVERAGE_LABELS if k not in labels]:
+        raise SchemaError(f"full coverage needs the labels {', '.join(missing)}")
+    if mode == "per_hand":
+        hand = next((a for a in attrs if a["key"] == "hand"), None)
+        if not hand or hand["type"] != "enum" or not hand["required"] or not {"left", "right"} <= set(hand["options"]) <= {"left", "right", "both"}:
+            raise SchemaError("coverage per hand needs a required enum attribute hand with the options left, right and optionally both")
+    return mode
 
 
 def definition_sha256(definition: dict[str, Any]) -> str:
@@ -140,9 +160,37 @@ def validate_data(defn: dict[str, Any], data: dict[str, Any], start_ms: int, end
                 errors.append(f"{where}: track_id is required for tracking")
         if key != "captions":
             _check_attrs(defn, it.get("attributes"), where, errors)
+    if strict or items:
+        gaps = open_intervals(defn, items, start_ms, end_ms)
+        for hand, s, e in gaps[:MAX_COVERAGE_ERRORS]:
+            errors.append(f"coverage: {hand + ' hand, ' if hand else ''}{s} to {e} ms has no segment")
+        if len(gaps) > MAX_COVERAGE_ERRORS:
+            errors.append(f"coverage: {len(gaps) - MAX_COVERAGE_ERRORS} more intervals have no segment")
     if strict and len(items) < defn["min_items"]:
         errors.append(f"at least {defn['min_items']} annotation(s) required")
     return errors, len(items)
+
+
+def open_intervals(defn: dict[str, Any], segments: list[Any], start_ms: int, end_ms: int) -> list[tuple[str | None, int, int]]:
+    """Times that no segment accounts for, as (hand or None, start, end). Empty when the schema asks for no coverage."""
+    mode = defn.get("coverage")
+    if not mode:
+        return []
+    usable = [s for s in segments if isinstance(s, dict) and type(s.get("start_ms")) is int and type(s.get("end_ms")) is int]
+    out: list[tuple[str | None, int, int]] = []
+    for hand in ("left", "right") if mode == "per_hand" else (None,):
+        at = start_ms
+        for s in sorted(usable, key=lambda s: s["start_ms"]):
+            if hand and (s.get("attributes") if isinstance(s.get("attributes"), dict) else {}).get("hand") not in (hand, "both"):
+                continue
+            if s["start_ms"] > at:
+                out.append((hand, at, min(s["start_ms"], end_ms)))
+            at = max(at, s["end_ms"])
+            if at >= end_ms:
+                break
+        if at < end_ms:
+            out.append((hand, at, end_ms))
+    return out
 
 
 def segment_ranges(duration_ms: int, segment_seconds: int | None) -> list[tuple[int, int]]:

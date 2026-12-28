@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from domains.annotation.rules import SchemaError, definition_sha256, normalize_definition, render_export, segment_ranges, validate_data
+from domains.annotation.rules import SchemaError, definition_sha256, normalize_definition, open_intervals, render_export, segment_ranges, validate_data
 
 ROOT = Path(__file__).resolve().parents[1]
 SEG = {"labels": [{"key": "pick", "name_en": "Pick item", "name_id": "Ambil barang"}, {"key": "place"}],
@@ -41,6 +41,53 @@ def test_segment_validation():
         assert needle in joined
     assert validate_data(d, {"segments": []}, 0, 10000, strict=False)[0] == []
     assert "at least 1" in validate_data(d, {"segments": []}, 0, 10000, strict=True)[0][0]
+
+
+COVER = {"labels": [{"key": k} for k in ("pick", "no_task_movement", "not_observable", "other_movement")], "coverage": "range"}
+HANDS = {**COVER, "coverage": "per_hand", "attributes": [{"key": "hand", "type": "enum", "options": ["left", "right", "both"], "required": True}]}
+
+
+def _seg(start, end, hand=None):
+    return {"id": f"{start}-{end}-{hand}", "label": "pick", "start_ms": start, "end_ms": end, "attributes": {"hand": hand} if hand else {}}
+
+
+def test_a_definition_without_coverage_keeps_its_hash():
+    assert "coverage" not in normalize_definition(SEG, "segment")
+    assert definition_sha256(normalize_definition({**SEG, "coverage": None}, "segment")) == definition_sha256(normalize_definition(SEG, "segment"))
+
+
+@pytest.mark.parametrize("bad,geometry", [
+    ({**COVER, "coverage": "most"}, "segment"), (COVER, "bbox"), ({**COVER, "labels": COVER["labels"][:3]}, "segment"), ({**COVER, "coverage": "per_hand"}, "segment"),
+    ({**HANDS, "attributes": [{**HANDS["attributes"][0], "required": False}]}, "segment"),
+    ({**HANDS, "attributes": [{**HANDS["attributes"][0], "options": ["left", "right", "foot"]}]}, "segment")])
+def test_coverage_needs_segments_and_the_labels_for_a_moment_without_action(bad, geometry):
+    with pytest.raises(SchemaError):
+        normalize_definition(bad, geometry)
+
+
+def test_coverage_refuses_a_submission_with_an_unexplained_moment():
+    d = normalize_definition(COVER, "segment")
+    data = {"segments": [_seg(6000, 9000), _seg(1000, 4000), _seg(2000, 5000)]}
+    errors, _ = validate_data(d, data, 1000, 10000, strict=True)
+    assert errors == ["coverage: 5000 to 6000 ms has no segment", "coverage: 9000 to 10000 ms has no segment"]
+    assert validate_data(d, data, 1000, 10000, strict=False)[0] == errors  # the autosave already tells the annotator
+    data["segments"] += [_seg(5000, 6000), _seg(9000, 10000)]
+    assert validate_data(d, data, 1000, 10000, strict=True) == ([], 5)
+    assert "0 to 1000 ms" in validate_data(d, {"segments": []}, 0, 1000, strict=True)[0][0]
+
+
+def test_coverage_per_hand_checks_each_hand_alone():
+    d = normalize_definition(HANDS, "segment")
+    assert open_intervals(d, [_seg(0, 1000, "left"), _seg(400, 600, "both")], 0, 1000) == [("right", 0, 400), ("right", 600, 1000)]
+    assert open_intervals(d, [_seg(0, 1000, "both")], 0, 1000) == []
+
+
+def test_coverage_survives_broken_items_and_limits_its_messages():
+    d = normalize_definition(HANDS, "segment")
+    errors, _ = validate_data(d, {"segments": ["x", {"start_ms": "0", "end_ms": 5}, {"start_ms": 0, "end_ms": 5, "attributes": "x"}]}, 0, 1000, strict=True)
+    assert any(e.startswith("coverage: left hand, 0 to 1000") for e in errors)
+    many = {"segments": [_seg(n * 10, n * 10 + 5, "both") for n in range(100)]}
+    assert sum(e.startswith("coverage") for e in validate_data(d, many, 0, 1000, strict=True)[0]) == 21
 
 
 def test_tracking_boxes_need_track_ids_and_normalized_geometry():

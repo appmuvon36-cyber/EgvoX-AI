@@ -13,7 +13,7 @@ type ServiceType = { code: string; label_en: string; label_id: string; geometry:
 type ReasonCode = { code: string; label_en: string; label_id: string; decisions: string[] };
 type Label = { key: string; name_en: string; name_id: string };
 type Attr = { key: string; type: 'enum' | 'text' | 'number' | 'boolean'; options: string[]; required: boolean };
-type SchemaDef = { geometry: 'segment' | 'bbox' | 'classification' | 'caption'; labels: Label[]; attributes: Attr[]; allow_tracks: boolean; min_items: number };
+type SchemaDef = { geometry: 'segment' | 'bbox' | 'classification' | 'caption'; labels: Label[]; attributes: Attr[]; allow_tracks: boolean; min_items: number; coverage?: 'range' | 'per_hand' };
 type Segment = { id: string; label: string; start_ms: number; end_ms: number; attributes?: Record<string, unknown> };
 type Box = { id: string; label: string; frame_ms: number; x: number; y: number; w: number; h: number; track_id?: string; attributes?: Record<string, unknown> };
 type Classification = { label: string; attributes?: Record<string, unknown> };
@@ -32,6 +32,28 @@ const post = <T,>(path: string, body: unknown, idem = false) => egvoxApi<T>(path
 const clock = (ms: number) => { const s = Math.max(0, ms) / 1000; const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`; };
 const uid = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10));
 const COLORS = ['#027F86', '#FC840E', '#7C3AED', '#0EA5E9', '#DC2626', '#16A34A', '#CA8A04', '#DB2777', '#4B5563'];
+
+const COVERAGE_LABELS: Label[] = [
+  { key: 'no_task_movement', name_en: 'No task movement', name_id: 'Tidak ada gerakan tugas' },
+  { key: 'not_observable', name_en: 'Not observable', name_id: 'Tidak bisa diamati' },
+  { key: 'other_movement', name_en: 'Other movement', name_id: 'Gerakan lain' }];
+type Gap = { hand?: 'left' | 'right'; start: number; end: number };
+// Same rule as open_intervals() in backend/domains/annotation/rules.py, which decides on submission.
+function openIntervals(coverage: SchemaDef['coverage'], segments: Segment[], start: number, end: number): Gap[] {
+  if (!coverage) return [];
+  const sorted = [...segments].sort((a, b) => a.start_ms - b.start_ms); const out: Gap[] = [];
+  for (const hand of coverage === 'per_hand' ? (['left', 'right'] as const) : [undefined]) {
+    let at = start;
+    for (const s of sorted) {
+      if (hand && s.attributes?.hand !== hand && s.attributes?.hand !== 'both') continue;
+      if (at >= end) break;
+      if (s.start_ms > at) out.push({ hand, start: at, end: Math.min(s.start_ms, end) });
+      at = Math.max(at, s.end_ms);
+    }
+    if (at < end) out.push({ hand, start: at, end });
+  }
+  return out;
+}
 
 function useServiceTypes() {
   const [data, setData] = useState<{ items: ServiceType[]; reason_codes: ReasonCode[] }>({ items: [], reason_codes: [] });
@@ -55,6 +77,7 @@ export const AnnotationWorkspace: React.FC<{ taskId: string }> = ({ taskId }) =>
   const [t, setT] = useState<TaskDetail | null>(null); const [data, setData] = useState<AnnData>({}); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const [src, setSrc] = useState(''); const [now, setNow] = useState(0); const [playing, setPlaying] = useState(false);
   const [label, setLabel] = useState(''); const [mark, setMark] = useState<{ in: number | null; out: number | null }>({ in: null, out: null });
+  const [hand, setHand] = useState<Gap['hand']>(undefined);
   const [selected, setSelected] = useState<string | null>(null); const [track, setTrack] = useState(''); const [caption, setCaption] = useState('');
   const [dirty, setDirty] = useState(false); const [savedAt, setSavedAt] = useState(''); const [hints, setHints] = useState<string[]>([]); const [tab, setTab] = useState<'items' | 'history' | 'preview'>('items');
   const [review, setReview] = useState({ decision: 'accepted', codes: [] as string[], notes: '' });
@@ -72,6 +95,7 @@ export const AnnotationWorkspace: React.FC<{ taskId: string }> = ({ taskId }) =>
   const geometry = t?.schema.geometry;
   type AnyItem = Partial<Segment & Box & Caption>;
   const items = useMemo<AnyItem[]>(() => (geometry === 'segment' ? data.segments || [] : geometry === 'bbox' ? data.boxes || [] : geometry === 'classification' ? data.classifications || [] : data.captions || []), [data, geometry]);
+  const gaps = useMemo(() => (t ? openIntervals(t.schema.coverage, data.segments || [], t.start_ms, t.end_ms) : []), [t, data.segments]);
   const labelName = (k: string) => { const l = t?.schema.labels.find((x) => x.key === k); return l ? (id ? l.name_id : l.name_en) : k; };
   const color = (k: string) => COLORS[Math.max(0, t?.schema.labels.findIndex((x) => x.key === k) ?? 0) % COLORS.length];
   const update = (next: AnnData) => { setData(next); setDirty(true); };
@@ -90,10 +114,11 @@ export const AnnotationWorkspace: React.FC<{ taskId: string }> = ({ taskId }) =>
     if (!t?.can_edit || !label) return;
     const start = Math.round(mark.in ?? now); const end = Math.round(mark.out ?? Math.min(range.end, now + 1000));
     if (end <= start) { setError(id ? 'Titik akhir harus setelah titik awal.' : 'Out point must be after the in point.'); return; }
-    if (geometry === 'segment') { const sid = uid(); update({ ...data, segments: [...(data.segments || []), { id: sid, label, start_ms: Math.max(range.start, start), end_ms: Math.min(range.end, end), attributes: {} }] }); setSelected(sid); }
+    if (geometry === 'segment') { const sid = uid(); update({ ...data, segments: [...(data.segments || []), { id: sid, label, start_ms: Math.max(range.start, start), end_ms: Math.min(range.end, end), attributes: hand ? { hand } : {} }] }); setSelected(sid); }
     if (geometry === 'caption') { if (!caption.trim()) { setError(id ? 'Isi teks caption.' : 'Enter the caption text.'); return; } update({ ...data, captions: [...(data.captions || []), { start_ms: Math.max(range.start, start), end_ms: Math.min(range.end, end), text: caption.trim() }] }); setCaption(''); }
-    setMark({ in: null, out: null }); setError('');
-  }, [t, label, mark, now, range.start, range.end, geometry, data, caption, id]);
+    setMark({ in: null, out: null }); setHand(undefined); setError('');
+  }, [t, label, mark, now, range.start, range.end, geometry, data, caption, id, hand]);
+  const nextGap = () => { const g = gaps.find((x) => x.start > now) || gaps[0]; if (!g) return; video.current?.pause(); seek(g.start); setMark({ in: g.start, out: g.end }); setHand(g.hand); };
 
   const remove = useCallback((key: string) => {
     if (!t?.can_edit) return;
@@ -174,12 +199,17 @@ export const AnnotationWorkspace: React.FC<{ taskId: string }> = ({ taskId }) =>
             <button type="button" className={primaryBtn} onClick={addSegment}>{geometry === 'caption' ? (id ? 'Tambah caption' : 'Add caption') : (id ? 'Tambah segmen' : 'Add segment')} (Enter)</button></>}
           {geometry === 'bbox' && t.schema.allow_tracks && t.can_edit && <label className="flex items-center gap-1">Track ID<input value={track} maxLength={40} onChange={(e) => setTrack(e.target.value)} className={input + ' mt-0 w-24'} /></label>}
         </div>
+        {t.schema.coverage && <div className="flex flex-wrap items-center gap-2 text-xs" role="status">
+          <span>{gaps.length ? (id ? `${gaps.length} bagian belum dijelaskan` : `${gaps.length} intervals not explained yet`) : (id ? 'Seluruh waktu sudah dijelaskan.' : 'Every moment is explained.')}</span>
+          {gaps.length > 0 && t.can_edit && <button type="button" className={secondaryBtn} onClick={nextGap}>{id ? 'Buka bagian berikutnya' : 'Open next interval'}</button>}
+          {hand && <span>{hand === 'left' ? (id ? 'Tangan kiri' : 'Left hand') : (id ? 'Tangan kanan' : 'Right hand')}</span>}</div>}
         <div className="relative h-10 cursor-pointer rounded-lg bg-[var(--egvox-bg-subtle)]" role="slider" aria-label={id ? 'Linimasa' : 'Timeline'} aria-valuemin={range.start} aria-valuemax={range.end} aria-valuenow={Math.round(now)} tabIndex={0}
           onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); seek(range.start + ((e.clientX - r.left) / r.width) * span); }}>
           {(geometry === 'segment' ? data.segments || [] : geometry === 'caption' ? (data.captions || []).map((c, i) => ({ ...c, id: String(i), label: '' })) : []).map((s) => <div key={s.id} title={labelName(s.label)}
             onClick={(e) => { e.stopPropagation(); setSelected(s.id); seek(s.start_ms); }} className="absolute top-1 h-8 rounded opacity-80"
             style={{ left: pct(s.start_ms), width: `calc(${pct(s.end_ms)} - ${pct(s.start_ms)})`, background: s.label ? color(s.label) : '#027F86', outline: selected === s.id ? '2px solid currentColor' : undefined }} />)}
           {(data.boxes || []).map((b) => <div key={b.id} className="absolute top-0 h-2 w-0.5" style={{ left: pct(b.frame_ms), background: color(b.label) }} />)}
+          {gaps.map((g) => <div key={(g.hand || '') + g.start} className={'pointer-events-none absolute h-1 bg-amber-500 ' + (g.hand === 'left' ? 'top-0' : 'bottom-0')} style={{ left: pct(g.start), width: `calc(${pct(g.end)} - ${pct(g.start)})` }} />)}
           {mark.in !== null && <div className="absolute top-0 h-full w-0.5 bg-emerald-600" style={{ left: pct(mark.in) }} />}
           {mark.out !== null && <div className="absolute top-0 h-full w-0.5 bg-red-600" style={{ left: pct(mark.out) }} />}
           <div className="absolute top-0 h-full w-0.5 bg-[var(--egvox-text-primary)]" style={{ left: pct(now) }} />
@@ -255,18 +285,25 @@ type ProjDetail = { id: string; title: string; status: string; service_type: str
 const SchemaBuilder: React.FC<{ projectId: string; types: ServiceType[]; onDone: () => void }> = ({ projectId, types, onDone }) => {
   const { locale } = useAppState(); const id = locale === 'id';
   const active = types.filter((t) => t.active);
-  const [form, setForm] = useState({ name: '', service_type: '', allow_tracks: false, min_items: 1 });
+  const [form, setForm] = useState({ name: '', service_type: '', allow_tracks: false, min_items: 1, coverage: '' as '' | 'range' | 'per_hand' });
   const [labels, setLabels] = useState<Label[]>([{ key: '', name_en: '', name_id: '' }]); const [attrs, setAttrs] = useState<{ key: string; type: Attr['type']; options: string; required: boolean }[]>([]);
   const [error, setError] = useState('');
   const geometry = types.find((t) => t.code === form.service_type)?.geometry;
+  const coverage = geometry === 'segment' ? form.coverage : '';
   return <form className="grid gap-2 rounded-xl border border-[var(--egvox-border-default)] p-3" onSubmit={async (e) => { e.preventDefault(); setError('');
-    try { await post('/vendor/projects/' + projectId + '/annotation-schemas', { name: form.name, service_type: form.service_type, definition: { labels: labels.filter((l) => l.key),
-      attributes: attrs.filter((a) => a.key).map((a) => ({ key: a.key, type: a.type, options: a.type === 'enum' ? a.options.split(',').map((x) => x.trim()).filter(Boolean) : [], required: a.required })),
+    const own = labels.filter((l) => l.key); const ownAttrs = attrs.filter((a) => a.key && !(coverage === 'per_hand' && a.key === 'hand'));
+    try { await post('/vendor/projects/' + projectId + '/annotation-schemas', { name: form.name, service_type: form.service_type, definition: {
+      ...(coverage ? { coverage } : {}), labels: coverage ? [...own, ...COVERAGE_LABELS.filter((c) => !own.some((l) => l.key === c.key))] : own,
+      attributes: [...(coverage === 'per_hand' ? [{ key: 'hand', type: 'enum' as const, options: 'left,right,both', required: true }] : []), ...ownAttrs].map((a) => ({ key: a.key, type: a.type, options: a.type === 'enum' ? a.options.split(',').map((x) => x.trim()).filter(Boolean) : [], required: a.required })),
       allow_tracks: form.allow_tracks, min_items: form.min_items } }); onDone(); } catch (err) { setError(errorText(err, (id?'Tidak dapat menerbitkan skema':'Unable to publish schema'))); } }}>
     <h3 className="text-sm font-semibold">{id ? 'Pembuat skema anotasi' : 'Annotation schema builder'}</h3><Notice error={error} />
     <div className="grid gap-2 md:grid-cols-3"><input required minLength={3} placeholder={id ? 'Nama skema' : 'Schema name'} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={input} />
       <select required value={form.service_type} onChange={(e) => setForm({ ...form, service_type: e.target.value })} className={input}><option value="">{id ? 'Jenis layanan' : 'Service type'}</option>{active.map((t) => <option key={t.code} value={t.code}>{id ? t.label_id : t.label_en}</option>)}</select>
       <label className="flex items-center gap-2 text-xs">{id ? 'Minimal item' : 'Minimum items'}<input type="number" min={1} max={5000} value={form.min_items} onChange={(e) => setForm({ ...form, min_items: Number(e.target.value) || 1 })} className={input + ' mt-0 w-20'} /></label></div>
+    {geometry === 'segment' && <label className="grid gap-1 text-xs">{id ? 'Cakupan waktu' : 'Time coverage'}<select value={form.coverage} onChange={(e) => setForm({ ...form, coverage: e.target.value as typeof form.coverage })} className={input}>
+      <option value="">{id ? 'Hanya aksi yang ditandai' : 'Only the marked actions'}</option><option value="range">{id ? 'Setiap saat harus dijelaskan' : 'Every moment must be explained'}</option>
+      <option value="per_hand">{id ? 'Setiap saat harus dijelaskan, per tangan' : 'Every moment must be explained, per hand'}</option></select>
+      {coverage && <span className="text-[var(--egvox-text-muted)]">{id ? 'Label untuk tanpa gerakan, tidak bisa diamati, dan gerakan lain ditambahkan otomatis.' : 'Labels for no movement, not observable and other movement are added automatically.'}</span>}</label>}
     {geometry === 'bbox' && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={form.allow_tracks} onChange={(e) => setForm({ ...form, allow_tracks: e.target.checked })} />{id ? 'Identitas track objek (pelacakan)' : 'Object track identities (tracking)'}</label>}
     {geometry !== 'caption' && <fieldset className="text-xs"><legend className="font-semibold">{id ? 'Label' : 'Labels'}</legend>{labels.map((l, i) => <div key={i} className="mt-1 grid gap-1 md:grid-cols-3">
       <input placeholder={id?'kunci (snake_case)':'key (snake_case)'} pattern="[a-z0-9_]{1,60}" value={l.key} onChange={(e) => setLabels(labels.map((x, j) => j === i ? { ...x, key: e.target.value } : x))} className={input + ' mt-0'} />

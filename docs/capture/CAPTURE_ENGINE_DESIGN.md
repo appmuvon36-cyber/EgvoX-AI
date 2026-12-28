@@ -653,6 +653,7 @@ The status is the first match:
   `no_task_movement`, `not_observable` and `other_movement`. This needs no new table and no new geometry.
 - When a task requires movement coverage, the server refuses a submission whose segments leave an open interval. It is an extra check in
   `backend/domains/annotation`, with the interval in the error.
+  Implemented on 2026-12-28 as the schema key `coverage` (`range` or `per_hand`). Without the ledger the whole task range must be explained.
 - `other_movement` is reported to staff per project. Frequent use means that the label list is incomplete.
 - The independent reviewer sees the ledger too, and can use the existing reason codes `missing_annotations` and
   `boundary_inaccurate`.
