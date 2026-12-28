@@ -322,7 +322,9 @@ memakai waktu rekaman dan tidak ada tanda siap kirim.
 
 | Galat | Tampilan |
 |---|---|
-| 409 saat mengirim, menarik, atau membuka sengketa | `production_status_changed`, lalu muat ulang |
+| 409 saat mengirim, menarik, atau membuka sengketa | Muat ulang lebih dulu. Bila statusnya memang berubah: `production_status_changed` |
+| 409 saat mengirim, dan `can_submit` tetap true setelah dimuat ulang | `production_submit_blocked`, misalnya karena spesifikasi perlu disetujui ulang atau Work Order belum didanai |
+| "Rekam ulang" ditekan saat slot lain belum selesai | `production_other_slot_first`, sebelum layar persiapan dibuka. Belum ada video, jadi bukan `error_other_slot_open` |
 | 409 `other_slot_open` saat mencatat rekaman | Lencana `upload_state_unsent`, `error_other_slot_open`, `upload_retry`, dan `review_discard_action`. Bukan `upload_state_retry` |
 | Offline | Data terakhir dengan `error_network_title`. Mengirim ke QA, menarik, dan sengketa tidak diantrekan |
 

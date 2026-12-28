@@ -411,6 +411,8 @@
     "production_reason_dispute": {"phase": "C10", "en": "Changed by a dispute decision", "id": "Diubah oleh keputusan sengketa"},
     "production_reason_unknown": {"phase": "C10", "en": "Another reason. Open Help to ask about it.", "id": "Alasan lain. Buka Bantuan untuk menanyakannya."},
     "production_record_again_until": {"phase": "C10", "en": "Record again before {date}, {time}. The same reservation is used.", "id": "Rekam ulang sebelum {date}, {time}. Reservasi yang sama dipakai."},
+    "production_other_slot_first": {"phase": "C10", "en": "Another recording of the same Work Order is not finished. Finish it first, then record this one again.", "id": "Rekaman lain dari Work Order yang sama belum selesai. Selesaikan dulu, lalu rekam ulang yang ini."},
+    "production_submit_blocked": {"phase": "C10", "en": "This recording cannot be sent to QA yet. Check its Work Order on the EgvoX website.", "id": "Rekaman ini belum dapat dikirim ke QA. Periksa Work Order-nya di situs web EgvoX."},
     "production_no_replacement": {"phase": "C10", "en": "A replacement recording is not possible for this reservation.", "id": "Rekaman pengganti tidak dapat dikirim untuk reservasi ini."},
     "production_rejected_final": {"phase": "C10", "en": "This recording cannot be replaced. You can dispute the result.", "id": "Rekaman ini tidak dapat diganti. Anda dapat mengajukan sengketa atas hasilnya."},
     "production_dispute_claim": {"phase": "C10", "en": "Why should this result change?", "id": "Mengapa hasil ini perlu diubah?"},
