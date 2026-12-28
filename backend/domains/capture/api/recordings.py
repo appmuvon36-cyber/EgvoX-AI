@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -16,6 +16,7 @@ from pydantic import Field, StringConstraints
 
 from domains.capture.api.admin_tasks import Timestamp
 from domains.capture.api.devices import Strict, _utc, page_cursor, parse_cursor, require_capture_device
+from domains.capture.api.tasks import RECORD_UNTIL, _json
 from domains.capture.contracts import canonical_bytes
 from domains.capture.errors import CaptureError
 from domains.capture.schemas import document_issues
@@ -83,6 +84,8 @@ def _refuse_recording(outcome: str, reasons: list[str] | None) -> None:
         raise CaptureError(409, "reservation_expired", "This reservation has ended; reserve the task again to send the recording")
     if outcome == "slot_recorded":
         raise CaptureError(409, "slot_already_recorded", "This slot already has a recording")
+    if outcome == "other_slot_open":
+        raise CaptureError(409, "other_slot_open", "Finish or release your other open slot of this task first")
     if outcome == "consent_required":
         raise CaptureError(409, "capture_acknowledgement_required", "Accept the current rules for this task first")
     if outcome == "expired":
@@ -122,6 +125,45 @@ async def list_recordings(state: State | None = Query(None), cursor: str | None 
       actor.user_id, state, at, last_id, limit + 1)
     return {"items": [_shape(r) for r in rows[:limit]],
             "next_cursor": page_cursor(rows[limit - 1]["created_at"], rows[limit - 1]["id"]) if len(rows) > limit else None}
+
+
+@router.get("/capture/recordings/{id}")
+async def recording_detail(id: UUID, _rate=Depends(rate_limit("capture.recording.list", 120, 60)), actor: Actor = Depends(require_actor),
+                           device: UUID = Depends(require_capture_device), db=Depends(db_connection)):
+    """The recording with its place in human QA (FR-C-65). Who reviews it stays private. Submitting uses the QA routes of the Work Order."""
+    await require_permission(db, actor, WORK)
+    row = await db.fetchrow(f"""select {",".join("c." + x.strip() for x in COLUMNS.split(","))},t.title,r.work_order_id,v.id version_id,v.status version_status,
+      wt.terms,q.id review_id,q.status review_status,q.submitted_at,q.review_due_at,q.revision_limit,i.status item_status,x.resolved_at,d.decision,d.reason_codes decision_reasons,d.notes,d.evidence,
+      d.created_at decided_at,public.qa_reworks_used(c.media_file_id) revisions_used,
+      case when c.state='REVISION_REQUIRED' and public.capture_revision_requested(r.id) and not exists(select 1 from public.capture_recordings n
+        where n.reservation_id=r.id and n.created_at>c.created_at) then {RECORD_UNTIL} end again_until
+      from public.capture_recordings c join public.capture_tasks t on t.id=c.task_id join public.capture_task_reservations r on r.id=c.reservation_id
+      join public.work_orders w on w.id=r.work_order_id
+      join public.work_order_term_versions wt on wt.work_order_id=w.id and wt.version_number=w.current_terms_version
+      left join public.media_files f on f.id=c.media_file_id left join public.media_file_versions v on v.media_file_id=f.id and v.version=f.current_version
+      left join lateral (select x.* from public.qa_review_items x where x.media_file_id=c.media_file_id and x.active order by x.created_at desc limit 1) i on true
+      left join public.qa_reviews q on q.id=i.review_id left join public.qa_decisions d on d.item_id=i.id
+      left join lateral (select s.resolved_at from public.disputes s where s.review_id=q.id and s.status='resolved' and i.id=any(s.decision_item_ids)
+        order by s.resolved_at desc limit 1) x on true
+      where c.id=$1::uuid and c.contributor_user_id=$2::uuid""", id, actor.user_id)
+    if not row:
+        raise HTTPException(404, "Capture recording not found")
+    limit = row["revision_limit"] if row["review_id"] else _json(row["terms"]).get("revision_limit")
+    if not row["decision"]:
+        decision = None
+    elif row["decision"] == row["item_status"]:
+        decision = {"decision": row["decision"], "reason_codes": row["decision_reasons"], "notes": row["notes"] or None,
+                    "evidence": [{"at_ms": e.get("at_ms"), "note": e["note"]} for e in _json(row["evidence"])], "decided_at": _utc(row["decided_at"])}
+    else:  # a dispute changed it; the rationale is in the dispute itself
+        decision = {"decision": row["item_status"], "reason_codes": row["reason_codes"], "notes": None, "evidence": [], "decided_at": _utc(row["resolved_at"])}
+    again = row["again_until"] if row["again_until"] and row["again_until"] > datetime.now(timezone.utc) else None
+    return {**_shape(row), "work_order_id": str(row["work_order_id"]), "task_title": row["title"],
+            "media_version_id": str(row["version_id"]) if row["version_id"] else None,
+            "qa": {"can_submit": row["state"] == "SERVER_REGISTERED" and row["version_status"] == "human_review",
+                   "review": {"id": str(row["review_id"]), "status": row["review_status"], "submitted_at": _utc(row["submitted_at"]),
+                              "due_at": _utc(row["review_due_at"])} if row["review_id"] else None,
+                   "decision": decision,
+                   "revisions_used": row["revisions_used"], "revision_limit": limit, "record_again_until": _utc(again)}}
 
 
 @router.post("/capture/recordings/{id}/events")

@@ -367,8 +367,9 @@ async def _check_refs_belong(db, refs: list[dict], work_order_id: str) -> None:
 # ------------------------------------------------------------------------------------------------- reason codes
 @router.get("/qa/reason-codes")
 async def list_reason_codes(include_inactive: bool = False, actor: Actor = Depends(require_actor), db=Depends(db_connection)):
-    rows = await db.fetch(f"""select code,layer,label_en,label_id,decisions,status,sort_order from public.qa_reason_codes
-      {'' if include_inactive else "where status='active'"} order by sort_order,code""")
+    rows = await db.fetch(f"""select code,layer,label_en,label_id,
+      case when code='dispute_decision' then '{{}}'::text[] else decisions end decisions,status,sort_order from public.qa_reason_codes
+      {'' if include_inactive else "where status='active' or code='dispute_decision'"} order by sort_order,code""")
     return {"items": [dict(r) for r in rows]}
 
 
@@ -433,9 +434,10 @@ async def work_order_qa(work_order_id: UUID, actor: Actor = Depends(require_acto
     eligible: list[dict] = []
     if party == "contributor":
         eligible = [_row(r) for r in await db.fetch("""select f.id media_file_id,f.title,v.id version_id,v.version,v.duration_ms,v.width,v.height,v.frame_rate,
-          (select count(*) from public.qa_decisions d join public.qa_review_items x on x.id=d.item_id where x.media_file_id=f.id and d.decision='rework')::int reworks_used
+          public.qa_reworks_used(f.id) reworks_used
           from public.media_files f join public.media_file_versions v on v.media_file_id=f.id and v.version=f.current_version
           where f.work_order_id=$1::uuid and v.status='human_review'
+            and not exists(select 1 from public.capture_recordings c where c.media_file_id=f.id and c.state<>'SERVER_REGISTERED')
             and not exists(select 1 from public.qa_review_items i where i.version_id=v.id and i.active) order by v.uploaded_at""", work_order_id)]
     totals = await _released_totals(db, wo["id"])
     snapshot = wo["fee_snapshot"]
@@ -478,7 +480,8 @@ async def submit_review(work_order_id: UUID, payload: ReviewInput, idempotency_k
         raise HTTPException(422, "Choose a milestone of the current Work Order terms")
     ids = list(dict.fromkeys(str(i) for i in payload.media_file_ids))
     files = await db.fetch("""select f.id::text media_file_id,v.id::text version_id,v.status,v.mime_type,v.video_codec,v.audio_codec,v.duration_ms,v.width,v.height,
-      v.frame_rate::float frame_rate,exists(select 1 from public.qa_review_items i where i.version_id=v.id and i.active) in_review
+      v.frame_rate::float frame_rate,exists(select 1 from public.qa_review_items i where i.version_id=v.id and i.active)
+        or exists(select 1 from public.capture_recordings c where c.media_file_id=f.id and c.state<>'SERVER_REGISTERED') in_review
       from public.media_files f join public.media_file_versions v on v.media_file_id=f.id and v.version=f.current_version
       where f.work_order_id=$1::uuid and f.freelancer_user_id=$2::uuid and f.id=any($3::uuid[])""", work_order_id, actor.user_id, ids)
     if len(files) != len(ids):
@@ -646,7 +649,7 @@ async def get_review(review_id: UUID, actor: Actor = Depends(require_actor), db=
     spec = await _review_spec(db, review)
     items = [_row(i) for i in await db.fetch("""select i.id,i.media_file_id,i.version_id,i.status,i.active,i.technical_outcome,i.technical_results,i.duration_ms,i.decided_at,
       f.title,v.version,v.width,v.height,v.frame_rate::float frame_rate,v.video_codec,v.mime_type,
-      (select count(*) from public.qa_decisions d join public.qa_review_items x on x.id=d.item_id where x.media_file_id=i.media_file_id and d.decision='rework')::int reworks_used
+      public.qa_reworks_used(i.media_file_id) reworks_used
       from public.qa_review_items i join public.media_files f on f.id=i.media_file_id join public.media_file_versions v on v.id=i.version_id
       where i.review_id=$1::uuid order by i.created_at""", review_id)]
     decisions = [_row(d) for d in await db.fetch("""select id,item_id,reviewer_user_id,decision,reason_codes,notes,criteria_results,evidence,tolerance_note,
@@ -820,7 +823,10 @@ async def _apply_resolution(db, actor: Actor, d: dict) -> dict | None:
     """Apply an overturning outcome to item decisions and post the compensating ledger adjustment."""
     if d["decision_outcome"] not in ("overturned", "partially_overturned"):
         return None
-    changed = await db.fetchval("select public.qa_apply_dispute_outcome($1::uuid)", d["id"])
+    try:
+        changed = await db.fetchval("select public.qa_apply_dispute_outcome($1::uuid)", d["id"])
+    except asyncpg.CheckViolationError as exc:  # a Capture video whose bytes were already accepted (SEC-ST-6)
+        raise HTTPException(409, str(exc).split("\n")[0][:300]) from exc
     if not changed:
         return None
     review = await _review(db, d["review_id"])

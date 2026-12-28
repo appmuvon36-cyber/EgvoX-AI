@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 MESSAGES_ID: dict[str, str] = {
+    "Finish or release your other open slot of this task first": "Selesaikan atau lepaskan slot lain Anda yang masih terbuka di task ini terlebih dahulu",
+    "the same video was already accepted": "Video yang sama sudah pernah diterima",
+    "this slot already has an accepted recording": "Slot ini sudah memiliki rekaman yang diterima",
     "A candidate no longer meets mandatory eligibility": "Seorang kandidat tidak lagi memenuhi kelayakan wajib",
     "A complete rights declaration and approved evidence document are required": "Deklarasi hak yang lengkap dan dokumen bukti yang disetujui wajib ada",
     "A complete rights declaration and evidence document are required": "Deklarasi hak yang lengkap dan dokumen bukti wajib ada",

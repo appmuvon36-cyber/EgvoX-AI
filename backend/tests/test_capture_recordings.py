@@ -237,6 +237,7 @@ async def test_only_the_owner_on_the_recording_phone_can_write(lab):  # noqa: F8
 
 def test_routes_match_the_contract():
     routes = {(m, r.path) for router in (recordings.router, uploads.router) for r in router.routes for m in r.methods}
-    assert routes == {(m.upper(), p) for p, item in SPEC["paths"].items() for m, op in item.items() if op["x-phase"] in ("C4", "C5")}
+    assert routes == {(m.upper(), p) for p, item in SPEC["paths"].items() for m, op in item.items() if op["x-phase"] in ("C4", "C5")
+                      or p == "/capture/recordings/{id}"}
     assert {"slot_already_recorded", "reservation_expired"} <= set(SPEC["paths"]["/capture/recordings"]["post"]["responses"]["409"]["x-error-codes"])
     assert set(recordings.RecordingInput.model_fields) == set(SPEC["components"]["schemas"]["RecordingInput"]["properties"])
