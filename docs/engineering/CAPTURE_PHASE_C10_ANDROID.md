@@ -63,7 +63,7 @@ state see `CAPTURE_PHASE_C7_ANDROID.md` §8.
 
 | Point | State |
 |---|---|
-| The production API | UNVERIFIED. The C10 server is on `main` and not deployed. That needs its migration and Farhan's approval |
+| The production API | The C10 server is live since 2026-12-28 17:01 UTC (report of the backend work). Without a session the routes for a recording and for the reason codes answer 401, as they should. Everything behind the sign-in is UNVERIFIED |
 | A whole round: send, revision, record again, accept | Tested only against stand-ins with the shapes of the contract |
 | Answering a dispute | Not in the app, by design. The app points to the website |
 | News while the screen is open | The status is read when the screen opens or returns. There is no push message |
@@ -71,7 +71,7 @@ state see `CAPTURE_PHASE_C7_ANDROID.md` §8.
 
 ## 7. Owner decisions
 
-None is needed for this part. Deploying the C10 server needs approval. OD-C2 and OD-C3 stay open for the store and for C11.
+None is needed for this part. OD-C2 and OD-C3 stay open for the store and for C11.
 
 ## 8. Next
 
