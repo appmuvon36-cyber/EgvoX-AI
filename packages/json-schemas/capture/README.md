@@ -10,6 +10,7 @@
 | `recording-sidecar.schema.json` | One line of the frame, loss and motion file ([rules](RECORDING_SIDECAR.md)) | app → server |
 | `task-bundle-manifest.schema.json` | Exact versions allowed for one reservation | signed |
 | `model-bundle-manifest.schema.json` | On-device models of one detection release ([rules](MODEL_BUNDLE.md)) | signed |
+| `annotation-proposal.schema.json` | Model output for one video range ([rules](ANNOTATION_PROPOSAL.md)) | never |
 | `signed-artifact.schema.json` | Ed25519 envelope | yes |
 | `common.schema.json` | Shared definitions | – |
 

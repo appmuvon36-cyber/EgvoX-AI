@@ -1,0 +1,358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.egvox.com/capture/1.0/annotation-proposal.schema.json",
+  "title": "Annotation proposal",
+  "description": "Output of one model version for one range of one media version. Evidence and a draft for a person, never a decision (see ANNOTATION_PROPOSAL.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "artifact_type",
+    "inference_job_id",
+    "media_version_id",
+    "media_sha256",
+    "model_version_id",
+    "runtime",
+    "annotation_schema_version_id",
+    "range",
+    "sampling",
+    "failed_ranges",
+    "geometry",
+    "items"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schemaVersion"
+    },
+    "artifact_type": {
+      "const": "annotation_proposal"
+    },
+    "inference_job_id": {
+      "$ref": "common.schema.json#/$defs/uuid"
+    },
+    "media_version_id": {
+      "$ref": "common.schema.json#/$defs/uuid"
+    },
+    "media_sha256": {
+      "$ref": "common.schema.json#/$defs/sha256",
+      "description": "The video file of the media version."
+    },
+    "model_version_id": {
+      "$ref": "common.schema.json#/$defs/uuid"
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "common.schema.json#/$defs/key"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9A-Za-z][0-9A-Za-z.+_-]{0,39}$"
+        }
+      }
+    },
+    "annotation_schema_version_id": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/uuid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The Phase 12 schema version that the labels come from. Null: evidence only, never a draft."
+    },
+    "range": {
+      "$ref": "#/$defs/range",
+      "description": "The part of the video that the job covers."
+    },
+    "sampling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base_fps_milli",
+        "dense_ranges"
+      ],
+      "properties": {
+        "base_fps_milli": {
+          "$ref": "common.schema.json#/$defs/positiveInt",
+          "description": "Frames per 1,000 seconds."
+        },
+        "dense_ranges": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "$ref": "#/$defs/range"
+          },
+          "description": "Where every frame was analysed (engine design section 11.4)."
+        }
+      }
+    },
+    "failed_ranges": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "$ref": "#/$defs/range"
+      },
+      "description": "Where the model gave no result. The movement ledger marks them not_evaluated."
+    },
+    "geometry": {
+      "enum": [
+        "segment",
+        "bbox",
+        "classification"
+      ],
+      "description": "The Phase 12 names. One document has one geometry."
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 5000
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "geometry": {
+            "const": "segment"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 5000,
+            "items": {
+              "$ref": "#/$defs/segment"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "geometry": {
+            "const": "bbox"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 5000,
+            "items": {
+              "$ref": "#/$defs/box"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "geometry": {
+            "const": "classification"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 5000,
+            "items": {
+              "$ref": "#/$defs/classification"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "itemId": {
+      "type": "string",
+      "pattern": "^p[0-9]{1,5}$"
+    },
+    "label": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]{1,60}$",
+      "description": "The label key format of Phase 12."
+    },
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start_ms",
+        "end_ms"
+      ],
+      "properties": {
+        "start_ms": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt"
+        },
+        "end_ms": {
+          "$ref": "common.schema.json#/$defs/positiveInt"
+        }
+      }
+    },
+    "hands": {
+      "type": "array",
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "left",
+          "right"
+        ]
+      },
+      "description": "The contributor's own hands. Empty: not known, so the item explains no movement."
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/nonNegativeInt"
+      }
+    },
+    "segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "confidence_permille",
+        "start_ms",
+        "end_ms",
+        "hands",
+        "evidence_frames_ms"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/itemId"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "confidence_permille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "start_ms": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt"
+        },
+        "end_ms": {
+          "$ref": "common.schema.json#/$defs/positiveInt"
+        },
+        "hands": {
+          "$ref": "#/$defs/hands"
+        },
+        "evidence_frames_ms": {
+          "$ref": "#/$defs/evidence"
+        }
+      }
+    },
+    "box": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "confidence_permille",
+        "frame_ms",
+        "x_ppm",
+        "y_ppm",
+        "w_ppm",
+        "h_ppm",
+        "track_id",
+        "hands"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/itemId"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "confidence_permille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "frame_ms": {
+          "$ref": "common.schema.json#/$defs/nonNegativeInt"
+        },
+        "x_ppm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "y_ppm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "w_ppm": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "h_ppm": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "track_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^t[0-9]{1,5}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hands": {
+          "$ref": "#/$defs/hands"
+        }
+      }
+    },
+    "classification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "confidence_permille",
+        "evidence_frames_ms"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/itemId"
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "confidence_permille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "evidence_frames_ms": {
+          "$ref": "#/$defs/evidence"
+        }
+      }
+    }
+  }
+}

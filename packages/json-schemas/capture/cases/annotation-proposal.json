@@ -1,0 +1,392 @@
+[
+  {
+    "name": "no items",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/items",
+        "value": []
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "evidence only, without an annotation schema",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/annotation_schema_version_id",
+        "value": null
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "segment without a known hand",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/items/0/hands",
+        "value": []
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "boxes up to the edge",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/geometry",
+        "value": "bbox"
+      },
+      {
+        "op": "replace",
+        "path": "/items",
+        "value": [
+          {
+            "id": "p1",
+            "label": "hand",
+            "confidence_permille": 0,
+            "frame_ms": 10000,
+            "x_ppm": 600000,
+            "y_ppm": 0,
+            "w_ppm": 400000,
+            "h_ppm": 1000000,
+            "track_id": "t1",
+            "hands": [
+              "right"
+            ]
+          }
+        ]
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "box without a track",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/geometry",
+        "value": "bbox"
+      },
+      {
+        "op": "replace",
+        "path": "/items",
+        "value": [
+          {
+            "id": "p1",
+            "label": "hand",
+            "confidence_permille": 0,
+            "frame_ms": 10000,
+            "x_ppm": 600000,
+            "y_ppm": 0,
+            "w_ppm": 400000,
+            "h_ppm": 1000000,
+            "track_id": null,
+            "hands": [
+              "right"
+            ]
+          }
+        ]
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "classification",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/geometry",
+        "value": "classification"
+      },
+      {
+        "op": "replace",
+        "path": "/items",
+        "value": [
+          {
+            "id": "p1",
+            "label": "kitchen",
+            "confidence_permille": 1000,
+            "evidence_frames_ms": [
+              0
+            ]
+          }
+        ]
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "failed range",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/failed_ranges/-",
+        "value": {
+          "start_ms": 5000,
+          "end_ms": 10000
+        }
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "captions are not supported",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/geometry",
+        "value": "caption"
+      }
+    ],
+    "expect": {
+      "keyword": "enum",
+      "path": "/geometry"
+    }
+  },
+  {
+    "name": "box in a segment document",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/items/0",
+        "value": {
+          "id": "p1",
+          "label": "hand",
+          "confidence_permille": 0,
+          "frame_ms": 10000,
+          "x_ppm": 600000,
+          "y_ppm": 0,
+          "w_ppm": 400000,
+          "h_ppm": 1000000,
+          "track_id": "t1",
+          "hands": [
+            "right"
+          ]
+        }
+      }
+    ],
+    "expect": {
+      "keyword": "additionalProperties",
+      "path": "/items/0"
+    }
+  },
+  {
+    "name": "fractional confidence",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/items/0/confidence_permille",
+        "value": 0.9
+      }
+    ],
+    "expect": {
+      "keyword": "type",
+      "path": "/items/0/confidence_permille"
+    }
+  },
+  {
+    "name": "fractional coordinate",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/geometry",
+        "value": "bbox"
+      },
+      {
+        "op": "replace",
+        "path": "/items",
+        "value": [
+          {
+            "id": "p1",
+            "label": "hand",
+            "confidence_permille": 0,
+            "frame_ms": 10000,
+            "x_ppm": 0.6,
+            "y_ppm": 0,
+            "w_ppm": 400000,
+            "h_ppm": 1000000,
+            "track_id": "t1",
+            "hands": [
+              "right"
+            ]
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "keyword": "type",
+      "path": "/items/0/x_ppm"
+    }
+  },
+  {
+    "name": "unknown hand value",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/items/0/hands",
+        "value": [
+          "both"
+        ]
+      }
+    ],
+    "expect": {
+      "keyword": "enum",
+      "path": "/items/0/hands/0"
+    }
+  },
+  {
+    "name": "segment without evidence",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/items/0/evidence_frames_ms",
+        "value": []
+      }
+    ],
+    "expect": {
+      "keyword": "minItems",
+      "path": "/items/0/evidence_frames_ms"
+    }
+  },
+  {
+    "name": "status field",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/status",
+        "value": "accepted"
+      }
+    ],
+    "expect": {
+      "keyword": "additionalProperties",
+      "path": ""
+    }
+  },
+  {
+    "name": "duplicate item id",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/items/1/id",
+        "value": "p1"
+      }
+    ],
+    "expect": {
+      "semantic": "duplicate_item_id"
+    }
+  },
+  {
+    "name": "empty range",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/items/0/start_ms",
+        "value": 2000
+      },
+      {
+        "op": "replace",
+        "path": "/items/0/evidence_frames_ms",
+        "value": [
+          2000
+        ]
+      }
+    ],
+    "expect": {
+      "semantic": "range_order"
+    }
+  },
+  {
+    "name": "segment outside the job range",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/items/1/end_ms",
+        "value": 10001
+      }
+    ],
+    "expect": {
+      "semantic": "outside_range"
+    }
+  },
+  {
+    "name": "failed range outside the job range",
+    "patch": [
+      {
+        "op": "add",
+        "path": "/failed_ranges/-",
+        "value": {
+          "start_ms": 9000,
+          "end_ms": 10001
+        }
+      }
+    ],
+    "expect": {
+      "semantic": "outside_range"
+    }
+  },
+  {
+    "name": "evidence outside its segment",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/items/0/evidence_frames_ms",
+        "value": [
+          2001
+        ]
+      }
+    ],
+    "expect": {
+      "semantic": "evidence_outside_item"
+    }
+  },
+  {
+    "name": "box outside the frame",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/geometry",
+        "value": "bbox"
+      },
+      {
+        "op": "replace",
+        "path": "/items",
+        "value": [
+          {
+            "id": "p1",
+            "label": "hand",
+            "confidence_permille": 0,
+            "frame_ms": 10000,
+            "x_ppm": 600001,
+            "y_ppm": 0,
+            "w_ppm": 400000,
+            "h_ppm": 1000000,
+            "track_id": "t1",
+            "hands": [
+              "right"
+            ]
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "semantic": "box_outside_frame"
+    }
+  },
+  {
+    "name": "label that only a person may use",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/items/0/label",
+        "value": "no_task_movement"
+      }
+    ],
+    "expect": {
+      "semantic": "reserved_label"
+    }
+  }
+]

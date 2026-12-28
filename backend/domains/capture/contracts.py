@@ -142,10 +142,32 @@ def open_envelope(envelope: Mapping[str, Any], trusted_keys: Mapping[str, bytes]
 
 
 # ------------------------------------------------------------------- rules JSON Schema cannot express (run it first)
+# These close an interval of the movement ledger, so only a person may use them (engine design section 11.6).
+HUMAN_LABELS = frozenset(("no_task_movement", "not_observable", "other_movement"))
+
+
 def _unique(values: Iterable[str], code: str, issues: list[str]) -> None:
     items = list(values)
     if len(items) != len(set(items)):
         issues.append(code)
+
+
+def _proposal_issues(document: Mapping[str, Any], issues: list[str]) -> None:
+    whole, items, geometry = document["range"], document["items"], document["geometry"]
+    ranges = [whole, *document["sampling"]["dense_ranges"], *document["failed_ranges"], *(items if geometry == "segment" else [])]
+    frames = [i["frame_ms"] for i in items] if geometry == "bbox" else [f for i in items for f in i["evidence_frames_ms"]]
+    _unique((i["id"] for i in items), "duplicate_item_id", issues)
+    if any(r["start_ms"] >= r["end_ms"] for r in ranges):
+        issues.append("range_order")
+    elif geometry == "segment" and any(not i["start_ms"] <= f <= i["end_ms"] for i in items for f in i["evidence_frames_ms"]):
+        issues.append("evidence_outside_item")
+    elif any(r["start_ms"] < whole["start_ms"] or r["end_ms"] > whole["end_ms"] for r in ranges) or any(
+            not whole["start_ms"] <= f <= whole["end_ms"] for f in frames):
+        issues.append("outside_range")
+    if geometry == "bbox" and any(i["x_ppm"] + i["w_ppm"] > 1_000_000 or i["y_ppm"] + i["h_ppm"] > 1_000_000 for i in items):
+        issues.append("box_outside_frame")
+    if any(i["label"] in HUMAN_LABELS for i in items):
+        issues.append("reserved_label")
 
 
 def semantic_issues(document: Mapping[str, Any]) -> list[str]:
@@ -200,6 +222,8 @@ def semantic_issues(document: Mapping[str, Any]) -> list[str]:
             _unique((f["name"] for f in m["files"]), "duplicate_model_file", issues)
             _unique((c["key"] for c in m["classes"]), "duplicate_model_class", issues)
             _unique((str(c["index"]) for c in m["classes"]), "duplicate_model_class", issues)
+    elif kind == "annotation_proposal":
+        _proposal_issues(document, issues)
     return issues
 
 

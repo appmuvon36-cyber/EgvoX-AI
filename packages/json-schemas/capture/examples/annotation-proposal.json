@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "artifact_type": "annotation_proposal",
+  "inference_job_id": "00000000-0000-4000-8000-000000000021",
+  "media_version_id": "00000000-0000-4000-8000-000000000022",
+  "media_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "model_version_id": "00000000-0000-4000-8000-000000000023",
+  "runtime": {
+    "name": "synthetic_runtime",
+    "version": "1.0.0"
+  },
+  "annotation_schema_version_id": "00000000-0000-4000-8000-000000000024",
+  "range": {
+    "start_ms": 0,
+    "end_ms": 10000
+  },
+  "sampling": {
+    "base_fps_milli": 5000,
+    "dense_ranges": [
+      {
+        "start_ms": 900,
+        "end_ms": 2100
+      }
+    ]
+  },
+  "failed_ranges": [],
+  "geometry": "segment",
+  "items": [
+    {
+      "id": "p1",
+      "label": "pick_up",
+      "confidence_permille": 900,
+      "start_ms": 1000,
+      "end_ms": 2000,
+      "hands": [
+        "left"
+      ],
+      "evidence_frames_ms": [
+        1200,
+        1800
+      ]
+    },
+    {
+      "id": "p2",
+      "label": "put_down",
+      "confidence_permille": 900,
+      "start_ms": 2000,
+      "end_ms": 3000,
+      "hands": [
+        "left",
+        "right"
+      ],
+      "evidence_frames_ms": [
+        2500
+      ]
+    }
+  ]
+}

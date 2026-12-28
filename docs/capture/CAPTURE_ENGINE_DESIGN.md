@@ -374,10 +374,12 @@ it at the grant level.
 
 ### 6.2 Proposal contract
 
-- The payload uses the Phase 12 item structure and, after conversion, must pass `validate_data()` against the task's schema version. The
+- The payload uses the Phase 12 item structure and, after conversion, must pass `validate_data()` against the task's schema version, except for
+  required attributes and the minimum item count, which the annotator completes. The
   schema's labels are the only labels allowed.
 - The proposal envelope uses integers only: confidence in permille, as in C1, and box coordinates in parts per million. They
-  are converted to the 0..1 values of Phase 12 when a draft is created. C9 adds the schema.
+  are converted to the 0..1 values of Phase 12 when a draft is created. The schema and the conversion are in
+  [ANNOTATION_PROPOSAL.md](../../packages/json-schemas/capture/ANNOTATION_PROPOSAL.md).
 - Side data that Phase 12 does not have goes next to the payload: confidence per item, evidence frame times, model version,
   runtime, input hash, frame sampling parameters.
 - Proposals are checked against the movement ledger (§11.5), so movement without a proposal reaches a human.

@@ -18,7 +18,7 @@ from domains.capture.schemas import DIRECTORY, document_issues, sidecar_issues
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMAS = ROOT / "packages/json-schemas/capture"
-NAMES = ("capture-profile", "model-bundle-manifest", "prompt-catalog", "qa-policy", "recording-event-log", "task-bundle-manifest")
+NAMES = ("annotation-proposal", "capture-profile", "model-bundle-manifest", "prompt-catalog", "qa-policy", "recording-event-log", "task-bundle-manifest")
 VECTORS = json.loads((SCHEMAS / "test-vectors/signing.json").read_text())
 FILES = {p.name: json.loads(p.read_text()) for p in SCHEMAS.glob("*.schema.json")}
 REGISTRY = Registry().with_resources((s["$id"], Resource.from_contents(s)) for s in FILES.values())
