@@ -251,6 +251,8 @@ public struct Prompting: Sendable {
     ///   - show: called for each prompt that is shown, for example to vibrate.
     public mutating func update(_ needs: [Need], at time: Int, speechFinished: Bool = false, speak: (Prompt) -> Speech, show: (Prompt) -> Void) -> [RecordingEvent.Kind] {
         var isVoiceMissing = false
+        // The closure must not read self while the resolver changes.
+        let terms = terms
         let outcomes = resolver.update(needs, at: time, speechFinished: speechFinished) { prompt in
             show(prompt)
             guard terms.voice, prompt.hasVoice else { return false }
