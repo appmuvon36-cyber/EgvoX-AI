@@ -6,6 +6,8 @@ object WebLinks {
     const val FORGOT_PASSWORD = "$ORIGIN/forgot-password"
     const val REGISTER = "$ORIGIN/register"
     const val VERIFICATION = "$ORIGIN/account/verification"
+    const val PAYOUTS = "$ORIGIN/earnings"
+    const val REFERRAL = "$ORIGIN/workspace?tab=referral"
     const val HELP = "$ORIGIN/resources"
     const val LEGAL = "$ORIGIN/legal"
 }

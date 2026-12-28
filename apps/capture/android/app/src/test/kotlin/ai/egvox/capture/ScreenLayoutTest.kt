@@ -225,6 +225,7 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         platform.camera.bytesPerSecond = 20_000_000
         compose.onNodeWithContentDescription(text(R.string.action_back)).performScrollTo().performClick()
         tap(R.string.task_prepare)
+        waitFor(R.string.compat_ok)
         tap(R.string.action_continue)
         waitFor(R.string.preflight_blocked_length)
         reach(R.string.preflight_mounting_confirm).performClick()
@@ -695,6 +696,117 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         draw("8-revoke-dialog", compose.onNode(isDialog()))
     }
 
+    private fun phone(id: String, platform: String, brand: String, name: String, tested: Boolean) =
+        """{"id":"$id","platform":"$platform","brand":"$brand","name":"$name","recommendation":"recommended",
+            "camera_note":{"en":"Synthetic camera note","id":"Catatan kamera sintetis"},"verification":"${if (tested) "team_tested" else "published_specs"}"}"""
+
+    private fun openDevices() {
+        waitFor(R.string.device_registered)
+        compose.onNodeWithContentDescription(text(R.string.nav_account)).performClick()
+        compose.onNodeWithText(text(R.string.settings_devices)).performScrollTo().performClick()
+        waitFor(R.string.settings_device_this)
+    }
+
+    @Test
+    fun `recommended phones, and what this phone is`() {
+        val known = phone("m1", "android", "Brand A", "Phone One", tested = true)
+        backend.replies["POST /api/v1/capture/devices"] = 200 to backend.device("d1", known)
+        backend.replies["GET /api/v1/capture/devices"] =
+            200 to """{"items":[${backend.device("d1", known)},${backend.device("d2", "null")}],"next_cursor":null}"""
+        backend.replies["GET /api/v1/capture/phone-models"] = 200 to
+            """{"items":[$known,${phone("m2", "android", "Brand A", "Phone Two", tested = false)},${phone("m3", "android", "Brand B", "Phone Three", tested = false)}]}"""
+        signIn()
+        waitFor("Brand A Phone One")
+        openDevices()
+        draw("70-devices-known")
+        reach(R.string.phone_recommended)
+        tap(R.string.phones_action)
+        waitFor(R.string.phones_title)
+        waitFor("Phone One")
+        draw("71-phones")
+        compose.onNodeWithText(text(R.string.phones_iphone)).performClick()
+        waitFor(R.string.phones_empty)
+    }
+
+    @Test
+    fun `a phone outside the list is told that it can still record`() {
+        backend.replies["POST /api/v1/capture/devices"] = 200 to backend.device(BundleFixture.DEVICE, "null")
+        backend.replies["GET /api/v1/capture/devices"] = 200 to """{"items":[${backend.device(BundleFixture.DEVICE, "null")}],"next_cursor":null}"""
+        backend.replies["GET /api/v1/capture/phone-models"] = 200 to """{"items":[]}"""
+        tasks.reserve()
+        tasks.accepted = true
+        platform.modes = emptyList()
+        openPreparation()
+        waitFor(R.string.compat_blocked)
+        tap(R.string.phones_action)
+        waitFor(R.string.phones_empty)
+    }
+
+    @Test
+    fun `a phone outside the list in the account`() {
+        backend.replies["POST /api/v1/capture/devices"] = 200 to backend.device("d1", "null")
+        backend.replies["GET /api/v1/capture/devices"] = 200 to """{"items":[${backend.device("d1", "null")}],"next_cursor":null}"""
+        signIn()
+        openDevices()
+        waitFor(R.string.phone_not_listed)
+        draw("72-device-not-listed")
+    }
+
+    private fun openEarnings(): FakeEarnings {
+        val earnings = FakeEarnings(backend)
+        signIn()
+        waitFor(R.string.home_balance_available)
+        draw("80-home-balance")
+        openTab(R.string.nav_earnings)
+        waitFor(R.string.earnings_account)
+        return earnings
+    }
+
+    @Test
+    fun `balances, history and one earning`() {
+        openEarnings()
+        draw("81-earnings")
+        scrollTo(R.string.earnings_history)
+        draw("82-history")
+        scrollTo(R.string.earnings_referral)
+        draw("83-history-end")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text(R.string.earnings_status_waiting)))
+        compose.onNodeWithText(text(R.string.earnings_status_waiting)).performClick()
+        waitFor(R.string.earnings_shared_amount)
+        draw("84-earning")
+        reach(R.string.earnings_reason_release_waiting)
+        draw("85-earning-reason")
+    }
+
+    @Test
+    fun `withdrawing, its question and what stands in the way`() {
+        val earnings = openEarnings()
+        val withdraw = hasText(text(R.string.earnings_withdraw)) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(withdraw)
+        compose.waitUntil(10_000) { runCatching { compose.onNode(withdraw).assertIsEnabled() }.isSuccess }
+        compose.onNode(withdraw).performClick()
+        waitFor(R.string.withdraw_history)
+        compose.onNodeWithText(text(R.string.withdraw_amount, "IDR"), substring = true).performScrollTo().performTextInput("1")
+        compose.waitUntil(10_000) { runCatching { compose.onNode(withdraw).assertIsEnabled() }.isSuccess }
+        if (runCatching { compose.onNode(withdraw).assertIsDisplayed() }.isFailure) compose.onNode(withdraw).performScrollTo()
+        compose.onNode(withdraw).performClick()
+        draw("90-withdraw")
+        compose.onNodeWithText(text(R.string.withdraw_amount, "IDR"), substring = true).performScrollTo().performTextInput("00000")
+        if (runCatching { compose.onNode(withdraw).assertIsDisplayed() }.isFailure) compose.onNode(withdraw).performScrollTo()
+        compose.onNode(withdraw).performClick()
+        waitFor(R.string.action_cancel)
+        draw("91-withdraw-dialog", compose.onNode(isDialog()))
+        compose.onNodeWithText(text(R.string.action_cancel)).performClick()
+        earnings.eligible = false
+        earnings.reasonCode = "payout_account_missing"
+        earnings.payoutStatus = "queued"
+        container.account.value!!.withdrawals("indonesia").refresh()
+        waitFor(R.string.withdraw_block_account)
+        draw("92-withdraw-blocked")
+        reach(R.string.withdraw_cancel)
+        draw("93-withdraw-history")
+    }
+
     @Test
     fun `every action stays reachable`() {
         signIn(drawing = true)
@@ -704,6 +816,7 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         compose.onNodeWithText(text(R.string.verification_action_web)).performScrollTo().assertIsDisplayed()
 
         openTab(R.string.nav_earnings)
+        waitFor(R.string.feature_unavailable_title)
         compose.onNodeWithText(text(R.string.feature_unavailable_title)).assertIsDisplayed()
         draw("3-unavailable")
         openTab(R.string.nav_home)

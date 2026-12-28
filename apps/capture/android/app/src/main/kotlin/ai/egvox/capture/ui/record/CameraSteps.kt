@@ -73,6 +73,7 @@ fun CameraSteps(
     detection: Detection,
     onBack: () -> Unit,
     onChooseTask: () -> Unit,
+    onPhones: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val profile = bundle.profile
@@ -112,7 +113,10 @@ fun CameraSteps(
             val reason = if (tooShort) stringResource(R.string.preflight_blocked_length) else blockedReason(profile, phone, preflight)
             reason?.let { SecondaryText(it) }
             GradientButton(stringResource(R.string.preflight_start), { counting = true }, enabled = ready)
-            if (tooShort) SecondaryButton(stringResource(R.string.record_no_task_action), onChooseTask, Modifier.fillMaxWidth())
+            if (tooShort) {
+                SecondaryButton(stringResource(R.string.record_no_task_action), onChooseTask, Modifier.fillMaxWidth())
+                if (onPhones != null) SecondaryButton(stringResource(R.string.phones_action), onPhones, Modifier.fillMaxWidth())
+            }
         },
     ) {
         BackHeader(stringResource(R.string.preflight_title), onBack)

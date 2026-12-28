@@ -94,4 +94,24 @@ class DeviceRegistrarTest {
         assertEquals("n1", fixture.server.takeRequest().url.queryParameter("cursor"))
         assertEquals("DELETE /api/v1/capture/devices/d3", fixture.server.takeRequest().let { "${it.method} ${it.target}" })
     }
+
+    @Test
+    fun `a phone is recognised, not listed, or the server says nothing about it`() = runTest {
+        fixture.sessions.restore()
+        fun phone(value: String) = device("d1").trim().dropLast(1) + ""","phone_model":$value}"""
+        val model = """{"id":"m1","platform":"android","brand":"Samsung","name":"Galaxy S25","recommendation":"recommended",
+            "camera_note":{"en":"Note","id":"Catatan"},"verification":"team_tested"}"""
+        for (body in listOf(device("d1"), phone("null"), phone(model))) fixture.server.enqueue(json(200, body))
+        fixture.server.enqueue(json(200, """{"items":[$model,${model.replace("Galaxy S25", "Samsung A1").replace("team_tested", "x")}]}"""))
+        val api = DeviceApi(fixture.api)
+
+        assertEquals(PhoneMatch.NotSent, api.register(input).phone)
+        val unlisted = api.register(input)
+        assertEquals(PhoneMatch.NotListed, unlisted.phone)
+        assertEquals("Test Model", unlisted.name)
+        assertEquals("Samsung Galaxy S25", api.register(input).name)
+        val (tested, other) = api.recommendedPhones()
+        assertTrue(tested.recommended && tested.teamTested && !other.teamTested)
+        assertEquals("Samsung A1", other.fullName)
+    }
 }

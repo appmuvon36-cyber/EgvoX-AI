@@ -36,6 +36,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -139,7 +142,7 @@ fun SecondaryButton(
     ) { Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center) }
 }
 
-/** Asks before something that cannot be undone. */
+/** Asks before something that cannot be undone, or moves money. */
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -148,6 +151,7 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     body: String? = null,
     dismiss: String = stringResource(R.string.action_cancel),
+    destructive: Boolean = true,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -157,7 +161,7 @@ fun ConfirmDialog(
         confirmButton = {
             TextButton(
                 onClick = onConfirm,
-                colors = ButtonDefaults.textButtonColors(contentColor = CaptureTheme.colors.danger.text),
+                colors = if (destructive) ButtonDefaults.textButtonColors(contentColor = CaptureTheme.colors.danger.text) else ButtonDefaults.textButtonColors(),
             ) { Text(action) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(dismiss) } },
@@ -416,5 +420,24 @@ fun BackHeader(title: String, onBack: () -> Unit) {
             Icon(CaptureIcons.Back, contentDescription = stringResource(R.string.action_back))
         }
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+    }
+}
+
+/** A choice between a few views of one screen. */
+@Composable
+fun Segments(names: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        names.forEachIndexed { index, name ->
+            SegmentedButton(
+                selected = index == selected,
+                onClick = { onSelect(index) },
+                shape = SegmentedButtonDefaults.itemShape(index, names.size, MaterialTheme.shapes.small),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    activeContentColor = MaterialTheme.colorScheme.primary,
+                ),
+                modifier = Modifier.heightIn(min = EgvoxTokens.Size.TouchTarget),
+            ) { Text(name) }
+        }
     }
 }

@@ -41,8 +41,13 @@ fun mountingText(mounting: List<String>): String =
 
 /** The agreed basis and volume as they stand in the Work Order. No price per unit is worked out here. */
 @Composable
-fun rewardBasis(reward: Reward): String {
-    val basis = when (reward.priceBasis) {
+fun rewardBasis(reward: Reward): String =
+    stringResource(R.string.task_reward_basis, priceBasisText(reward.priceBasis) ?: reward.priceBasis, formatVolume(reward.volumeMilli))
+
+/** The name of a price basis, or null when this app does not know it. */
+@Composable
+fun priceBasisText(priceBasis: String): String? {
+    val basis = when (priceBasis) {
         "fixed" -> R.string.reward_basis_fixed
         "hourly" -> R.string.reward_basis_hourly
         "accepted_video_hour" -> R.string.reward_basis_accepted_video_hour
@@ -56,8 +61,7 @@ fun rewardBasis(reward: Reward): String {
         "milestone" -> R.string.reward_basis_milestone
         else -> null
     }
-    val name = basis?.let { stringResource(it) } ?: reward.priceBasis
-    return stringResource(R.string.task_reward_basis, name, formatVolume(reward.volumeMilli))
+    return basis?.let { stringResource(it) }
 }
 
 /** The phone's clock, once per second while the screen is visible. */

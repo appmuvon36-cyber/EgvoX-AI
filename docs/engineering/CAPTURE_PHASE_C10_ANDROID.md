@@ -15,7 +15,7 @@
 |---|---|---|
 | Status list | Task title, state in words, recordings that are ready for QA first. Still there without a network | `app/.../ui/production/ProductionScreen.kt`, `data/RecordingRepository.kt` |
 | Detail | Four steps, with a time only where the server gives one | `core/.../qa/RecordingDetail.kt`, `app/.../ui/production/RecordingDetailScreen.kt` |
-| Send to QA | All eligible recordings of this app from the same Work Order, ticked. One open milestone is used, several have to be chosen from | `RecordingDetailScreen.kt`, `RecordingModel.kt` |
+| Send to QA | One recording per batch, because one batch becomes one entry in the ledger (changed in 718108e). Only for a price per milestone all eligible recordings of the Work Order are offered together. One open milestone is used, several have to be chosen from | `RecordingDetailScreen.kt`, `RecordingModel.kt` |
 | Withdraw | Until the review starts, after a question | same |
 | Reasons | The server's labels, also of inactive codes. Notes and evidence are plain text. An unknown code is never shown raw | same |
 | Record again | Only when the server names a deadline. The app first compares the open reservation with the one of the recording | same |

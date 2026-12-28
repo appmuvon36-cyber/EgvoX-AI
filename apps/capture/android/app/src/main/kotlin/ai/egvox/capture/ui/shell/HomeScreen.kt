@@ -3,6 +3,7 @@ package ai.egvox.capture.ui.shell
 import ai.egvox.capture.R
 import ai.egvox.capture.core.account.VerificationStatus
 import ai.egvox.capture.core.device.DeviceState
+import ai.egvox.capture.core.device.PhoneMatch
 import ai.egvox.capture.core.net.ApiException
 import ai.egvox.capture.ui.WebLinks
 import ai.egvox.capture.ui.components.CaptureCard
@@ -12,7 +13,10 @@ import ai.egvox.capture.ui.components.Notice
 import ai.egvox.capture.ui.components.ProgressRow
 import ai.egvox.capture.ui.components.SecondaryButton
 import ai.egvox.capture.ui.components.StatusBadge
+import ai.egvox.capture.ui.components.LabelledRow
+import ai.egvox.capture.ui.earnings.EarningsModel
 import ai.egvox.capture.ui.formatInstant
+import ai.egvox.capture.ui.formatMoney
 import ai.egvox.capture.ui.production.ArrivedCard
 import ai.egvox.capture.ui.tasks.ActiveTask
 import ai.egvox.capture.ui.tasks.EmptyTasks
@@ -26,6 +30,7 @@ import ai.egvox.capture.ui.theme.EgvoxTokens
 import ai.egvox.capture.ui.theme.Tone
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,12 +80,15 @@ fun HomeScreen(
     justSignedIn: Boolean,
     onUploads: () -> Unit,
     onRecording: (String) -> Unit,
+    earnings: EarningsModel,
+    onEarnings: () -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val taskState by tasks.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         tasks.refresh()
         uploads.refresh()
+        earnings.refresh()
     }
     val now by rememberNow()
     val snapshot = state.snapshot
@@ -114,6 +123,7 @@ fun HomeScreen(
         }
         UploadsCard(recordings, uploads, justSignedIn && device is DeviceState.Registered, onUploads)
         LatestDecisions(uploads, onRecording)
+        BalanceCard(earnings, onEarnings)
         DeviceCard(device, onRegisterDevice)
         if (snapshot != null) VerificationCard(statusOf(snapshot.verification))
     }
@@ -173,6 +183,18 @@ private fun LatestDecisions(uploads: Uploads, onOpen: (String) -> Unit) {
     for (recording in decided) ArrivedCard(recording) { onOpen(recording.id) }
 }
 
+/** Only money that is really there. Estimates stay in the earnings section. */
+@Composable
+private fun BalanceCard(earnings: EarningsModel, onOpen: () -> Unit) {
+    val state by earnings.state.collectAsStateWithLifecycle()
+    val balance = state.balances.firstOrNull()?.takeIf { it.availableMinor != 0L } ?: return
+    CaptureCard(Modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onOpen)) {
+        LabelledRow(stringResource(R.string.home_balance_available)) {
+            Text(formatMoney(balance.availableMinor, balance.currency), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
 private val DECIDED = setOf("ACCEPTED", "REVISION_REQUIRED", "REJECTED")
 private const val LATEST = 3
 
@@ -226,7 +248,10 @@ private fun DeviceCard(device: DeviceState, onRetry: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(CaptureIcons.Check, contentDescription = null, tint = CaptureTheme.colors.success.text)
-                Text(stringResource(R.string.device_registered), style = MaterialTheme.typography.titleMedium)
+                Column {
+                    Text(stringResource(R.string.device_registered), style = MaterialTheme.typography.titleMedium)
+                    (device.phone as? PhoneMatch.Listed)?.let { SecondaryText(it.model.fullName) }
+                }
             }
         }
         is DeviceState.Failed -> Notice(

@@ -10,7 +10,7 @@ import kotlinx.coroutines.sync.withLock
 sealed interface DeviceState {
     data object Unregistered : DeviceState
     data object Registering : DeviceState
-    data class Registered(val deviceId: String) : DeviceState
+    data class Registered(val deviceId: String, val phone: PhoneMatch = PhoneMatch.NotSent) : DeviceState
     data class Failed(val error: ApiException) : DeviceState
 }
 
@@ -27,7 +27,7 @@ class DeviceRegistrar(private val api: DeviceApi, private val describe: suspend 
         if (mutableState.value is DeviceState.Registered) return@withLock
         mutableState.value = DeviceState.Registering
         mutableState.value = try {
-            DeviceState.Registered(api.register(describe()).id)
+            api.register(describe()).registered()
         } catch (e: ApiException) {
             DeviceState.Failed(e)
         }
@@ -42,12 +42,14 @@ class DeviceRegistrar(private val api: DeviceApi, private val describe: suspend 
     /** Registers again for the current session. The known id stays in use meanwhile, so other calls keep their header. */
     suspend fun renew(): String = lock.withLock {
         try {
-            api.register(describe()).id.also { mutableState.value = DeviceState.Registered(it) }
+            api.register(describe()).registered().also { mutableState.value = it }.deviceId
         } catch (e: ApiException) {
             mutableState.value = DeviceState.Failed(e)
             throw e
         }
     }
+
+    private fun Device.registered() = DeviceState.Registered(id, phone)
 
     private fun idOrThrow(): String = when (val state = mutableState.value) {
         is DeviceState.Registered -> state.deviceId

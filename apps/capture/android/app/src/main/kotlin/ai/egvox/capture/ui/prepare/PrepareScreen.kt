@@ -19,6 +19,7 @@ import ai.egvox.capture.ui.components.Notice
 import ai.egvox.capture.ui.components.PrimaryButton
 import ai.egvox.capture.ui.components.ProgressRow
 import ai.egvox.capture.ui.components.ScreenWithActions
+import ai.egvox.capture.ui.components.SecondaryButton
 import ai.egvox.capture.ui.components.StatusBadge
 import ai.egvox.capture.ui.record.CameraSteps
 import ai.egvox.capture.ui.record.OnLeave
@@ -32,6 +33,7 @@ import ai.egvox.capture.ui.theme.CaptureIcons
 import ai.egvox.capture.ui.theme.CaptureTheme
 import ai.egvox.capture.upload.Uploads
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +62,7 @@ fun PrepareScreen(
     onBack: () -> Unit,
     onSent: () -> Unit,
     onChooseTask: () -> Unit,
+    onPhones: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
@@ -105,9 +108,9 @@ fun PrepareScreen(
         else -> when (val instructions = state.instructions) {
             is TaskModel.Instructions.Ready ->
                 if (instructions.check.passed && state.phoneCheckSeen) {
-                    ReadySteps(instructions.bundle, platform, recorder, detection, onBack, onChooseTask, modifier)
+                    ReadySteps(instructions.bundle, platform, recorder, detection, onBack, onChooseTask, onPhones, modifier)
                 } else {
-                    PhoneCheckStep(task, state, instructions.check, model, onBack, onChooseTask, modifier)
+                    PhoneCheckStep(task, state, instructions.check, model, onBack, onChooseTask, onPhones, modifier)
                 }
             else -> InstructionsStep(instructions, model, onBack, modifier)
         }
@@ -152,6 +155,7 @@ private fun PhoneCheckStep(
     model: TaskModel,
     onBack: () -> Unit,
     onChooseTask: () -> Unit,
+    onPhones: (() -> Unit)?,
     modifier: Modifier,
 ) = ScreenWithActions(
     modifier,
@@ -170,6 +174,7 @@ private fun PhoneCheckStep(
         tone = if (check.passed) CaptureTheme.colors.success else CaptureTheme.colors.danger,
         icon = if (check.passed) CaptureIcons.Check else CaptureIcons.Alert,
     )
+    if (!check.passed && onPhones != null) SecondaryButton(stringResource(R.string.phones_action), onPhones, Modifier.fillMaxWidth())
     CaptureCard {
         CheckResult(R.string.compat_camera, check.resolution)
         CheckResult(R.string.compat_fps, check.frameRate)
@@ -196,6 +201,7 @@ private fun ReadySteps(
     detection: Detection,
     onBack: () -> Unit,
     onChooseTask: () -> Unit,
+    onPhones: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val profile = bundle.profile
@@ -218,7 +224,7 @@ private fun ReadySteps(
             onBack = onBack,
             modifier = modifier,
         )
-        else -> CameraSteps(bundle, phone, platform.hardware, recorder, detection, onBack, onChooseTask, modifier)
+        else -> CameraSteps(bundle, phone, platform.hardware, recorder, detection, onBack, onChooseTask, onPhones, modifier)
     }
 }
 

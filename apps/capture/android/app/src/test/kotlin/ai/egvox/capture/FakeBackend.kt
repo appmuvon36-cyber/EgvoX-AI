@@ -79,8 +79,9 @@ class FakeBackend : Interceptor {
         """{"access_token":"access-$userId","refresh_token":"refresh-$userId","expires_in":3600,
            "user":{"id":"$userId","email":"$userId@example.com","factors":$factors}}"""
 
-    fun device(id: String) =
-        """{"id":"$id","install_id":"i","model":"Test Model","last_seen_at":"2026-12-27T00:00:00.000Z","revoked_at":null}"""
+    /** [phone] is null for a server that does not know kinds of phones. */
+    fun device(id: String, phone: String? = null) =
+        """{"id":"$id","install_id":"i","model":"Test Model","last_seen_at":"2026-12-27T00:00:00.000Z","revoked_at":null${phone?.let { ""","phone_model":$it""" }.orEmpty()}}"""
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()

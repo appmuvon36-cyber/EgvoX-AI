@@ -10,6 +10,7 @@ import ai.egvox.capture.ui.components.ErrorNotice
 import ai.egvox.capture.ui.components.LabelledRow
 import ai.egvox.capture.ui.components.LoadingCard
 import ai.egvox.capture.ui.components.SecondaryButton
+import ai.egvox.capture.ui.components.Segments
 import ai.egvox.capture.ui.components.StatusBadge
 import ai.egvox.capture.ui.formatDate
 import ai.egvox.capture.ui.formatInstant
@@ -25,14 +26,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,22 +66,7 @@ fun ProductionScreen(uploads: Uploads, recorder: Recorder, onReview: (taskId: St
                 modifier = Modifier.semantics { heading() },
             )
         }
-        item {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                names.forEachIndexed { index, name ->
-                    SegmentedButton(
-                        selected = index == segment,
-                        onClick = { segment = index },
-                        shape = SegmentedButtonDefaults.itemShape(index, names.size, MaterialTheme.shapes.small),
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            activeContentColor = MaterialTheme.colorScheme.primary,
-                        ),
-                        modifier = Modifier.heightIn(min = EgvoxTokens.Size.TouchTarget),
-                    ) { Text(name) }
-                }
-            }
-        }
+        item { Segments(names, segment) { segment = it } }
         if (segment == STATUS) history(state, uploads::refresh, onOpen) else queue(recordings, uploads, recorder, onReview)
     }
 }

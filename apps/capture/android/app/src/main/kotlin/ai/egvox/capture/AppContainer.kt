@@ -26,7 +26,12 @@ import ai.egvox.capture.core.upload.RecordingApi
 import ai.egvox.capture.core.upload.TusClient
 import ai.egvox.capture.data.AccountRepository
 import ai.egvox.capture.data.CaptureDatabase
+import ai.egvox.capture.data.EarningsRepository
 import ai.egvox.capture.data.RecordingRepository
+import ai.egvox.capture.core.earnings.EarningsApi
+import ai.egvox.capture.core.earnings.PayoutApi
+import ai.egvox.capture.ui.earnings.EarningsModel
+import ai.egvox.capture.ui.earnings.WithdrawModel
 import ai.egvox.capture.data.TaskRepository
 import ai.egvox.capture.detect.Detection
 import ai.egvox.capture.record.Recorder
@@ -61,6 +66,8 @@ class AccountScope(
     accounts: AccountRepository,
     private val tasks: TaskRepository,
     private val recordings: RecordingRepository,
+    earnings: EarningsRepository,
+    private val payouts: PayoutApi,
     private val platform: Platform,
     private val device: StateFlow<DeviceState>,
     private val work: CoroutineScope,
@@ -73,6 +80,7 @@ class AccountScope(
 ) {
     val home = HomeModel(accounts, work)
     val taskList = TasksModel(tasks, work)
+    val earnings = EarningsModel(earnings, work)
     private val openTasks = ConcurrentHashMap<String, TaskModel>()
 
     fun task(id: String): TaskModel = openTasks.getOrPut(id) {
@@ -83,6 +91,12 @@ class AccountScope(
 
     fun recording(id: String): RecordingModel = openRecordings.getOrPut(id) {
         RecordingModel(id, recordings, tasks, work, uploads::refresh)
+    }
+
+    private val openWithdrawals = ConcurrentHashMap<String, WithdrawModel>()
+
+    fun withdrawals(region: String): WithdrawModel = openWithdrawals.getOrPut(region) {
+        WithdrawModel(region, payouts, work, earnings::refresh)
     }
 
     internal suspend fun close() {
@@ -146,6 +160,8 @@ class AppContainer(
     private val taskApi = TaskApi(api, deviceSession) { AppLanguage.current().tag }
     private val recordingApi = RecordingApi(api, deviceSession)
     private val qaApi = QaApi(api, deviceSession)
+    private val earningsApi = EarningsApi(api, deviceSession)
+    private val payoutApi = PayoutApi(api)
     private val storage = TusClient(http, config.supabaseUrl, io)
     private val bundles = TaskBundleVerifier(SignedArtifactVerifier(signingKeys))
 
@@ -210,7 +226,7 @@ class AppContainer(
         val models = withContext(io) { Models(api, deviceSession, http, config.supabaseUrl, platform.modelStore, platform.modelDevice, io) }
         val detection = Detection(models, recorder, platform, work)
         mutableAccount.value = AccountScope(
-            userId, accounts, tasks, recordings,
+            userId, accounts, tasks, recordings, EarningsRepository(earningsApi, database.cachedDocuments()), payoutApi,
             platform, devices.state, work, database, recorder, uploads, detection, signedOutBefore,
         )
         detection.sync()

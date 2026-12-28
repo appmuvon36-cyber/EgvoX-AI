@@ -3,6 +3,7 @@ package ai.egvox.capture.ui.account
 import ai.egvox.capture.R
 import ai.egvox.capture.core.device.Device
 import ai.egvox.capture.core.device.DeviceState
+import ai.egvox.capture.core.device.PhoneMatch
 import ai.egvox.capture.ui.components.BackHeader
 import ai.egvox.capture.ui.components.CaptureCard
 import ai.egvox.capture.ui.components.ConfirmDialog
@@ -10,11 +11,13 @@ import ai.egvox.capture.ui.components.ErrorNotice
 import ai.egvox.capture.ui.components.LoadingCard
 import ai.egvox.capture.ui.components.SecondaryButton
 import ai.egvox.capture.ui.formatInstant
+import ai.egvox.capture.ui.tasks.SecondaryText
 import ai.egvox.capture.ui.theme.CaptureTheme
 import ai.egvox.capture.ui.theme.EgvoxTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,7 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
 
 @Composable
-fun DevicesScreen(viewModel: DevicesViewModel, thisDevice: DeviceState, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun DevicesScreen(viewModel: DevicesViewModel, thisDevice: DeviceState, onBack: () -> Unit, onPhones: () -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val thisDeviceId = (thisDevice as? DeviceState.Registered)?.deviceId
     var revoking by remember { mutableStateOf<Device?>(null) }
@@ -45,10 +48,13 @@ fun DevicesScreen(viewModel: DevicesViewModel, thisDevice: DeviceState, onBack: 
         for (device in state.devices.orEmpty()) {
             DeviceRow(device, isThisDevice = device.id == thisDeviceId, onRevoke = { revoking = device })
         }
+        if (thisDevice.hasPhoneList) {
+            SecondaryButton(stringResource(R.string.phones_action), onPhones, Modifier.fillMaxWidth())
+        }
     }
     revoking?.let { device ->
         ConfirmDialog(
-            title = stringResource(R.string.settings_device_revoke_title, device.model),
+            title = stringResource(R.string.settings_device_revoke_title, device.name),
             body = stringResource(R.string.settings_device_revoke_body),
             action = stringResource(R.string.settings_device_revoke),
             onConfirm = {
@@ -63,7 +69,7 @@ fun DevicesScreen(viewModel: DevicesViewModel, thisDevice: DeviceState, onBack: 
 @Composable
 private fun DeviceRow(device: Device, isThisDevice: Boolean, onRevoke: () -> Unit) {
     CaptureCard {
-        Text(device.model, style = MaterialTheme.typography.titleMedium)
+        Text(device.name, style = MaterialTheme.typography.titleMedium)
         Text(
             if (isThisDevice) {
                 stringResource(R.string.settings_device_this)
@@ -73,6 +79,13 @@ private fun DeviceRow(device: Device, isThisDevice: Boolean, onRevoke: () -> Uni
             style = MaterialTheme.typography.bodyMedium,
             color = CaptureTheme.colors.textSecondary,
         )
+        if (isThisDevice) {
+            when (val phone = device.phone) {
+                PhoneMatch.NotSent -> Unit
+                PhoneMatch.NotListed -> SecondaryText(stringResource(R.string.phone_not_listed))
+                is PhoneMatch.Listed -> if (phone.model.recommended) Recommendation(phone.model)
+            }
+        }
         if (!isThisDevice) SecondaryButton(stringResource(R.string.settings_device_revoke), onRevoke, destructive = true)
     }
 }

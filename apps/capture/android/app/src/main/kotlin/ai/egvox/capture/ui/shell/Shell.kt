@@ -8,11 +8,16 @@ import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.ui.account.AccountScreen
 import ai.egvox.capture.ui.account.DevicesScreen
 import ai.egvox.capture.ui.account.DevicesViewModel
+import ai.egvox.capture.ui.account.PhonesScreen
+import ai.egvox.capture.ui.account.PhonesViewModel
+import ai.egvox.capture.ui.account.hasPhoneList
 import ai.egvox.capture.ui.components.CaptureCard
 import ai.egvox.capture.ui.components.LoadingCard
-import ai.egvox.capture.ui.components.MessageScreen
 import ai.egvox.capture.ui.components.PrimaryButton
 import ai.egvox.capture.ui.components.ScreenWithActions
+import ai.egvox.capture.ui.earnings.EarningScreen
+import ai.egvox.capture.ui.earnings.EarningsScreen
+import ai.egvox.capture.ui.earnings.WithdrawScreen
 import ai.egvox.capture.ui.prepare.MountingTutorial
 import ai.egvox.capture.ui.prepare.PrepareScreen
 import ai.egvox.capture.ui.production.ProductionScreen
@@ -30,7 +35,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,12 +80,15 @@ private enum class Tab(val route: String, @param:StringRes val label: Int, val i
 
 private const val ACCOUNT = "account"
 private const val DEVICES = "devices"
+private const val PHONES = "phones"
 private const val TUTORIAL = "mounting-tutorial"
 
 /** In-app routes only; the app opens no link from outside (SEC-APP-10). */
 private const val TASK = "task/{id}"
 private const val PREPARE = "prepare/{id}"
 private const val RECORDING = "recording/{id}"
+private const val EARNING = "earning/{id}"
+private const val WITHDRAW = "withdraw/{region}"
 
 @Composable
 fun Shell(container: AppContainer, account: AccountScope, email: String) {
@@ -107,7 +114,8 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
                 HomeScreen(account.home, email, device, container::registerDevice, { navigation.navigate(ACCOUNT) }, inset,
                     account.taskList, { navigation.navigate("task/$it") }, { navigation.navigate("prepare/$it") },
                     recorder.recordings, account.uploads, account.justSignedIn, { navigation.openTab(Tab.PRODUCTION) },
-                    { navigation.navigate("recording/$it") })
+                    { navigation.navigate("recording/$it") },
+                    account.earnings, { navigation.openTab(Tab.EARNINGS) })
             }
             composable(Tab.TASKS.route) {
                 TasksScreen(account.taskList, { navigation.navigate("task/$it") }, inset)
@@ -136,6 +144,7 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
                     onBack = navigation::popBackStack,
                     onSent = { navigation.openTab(Tab.PRODUCTION) },
                     onChooseTask = { navigation.openTab(Tab.TASKS) },
+                    onPhones = if (device.hasPhoneList) ({ navigation.navigate(PHONES) }) else null,
                     modifier = inset,
                 )
             }
@@ -151,20 +160,20 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
             composable(Tab.PRODUCTION.route) {
                 ProductionScreen(account.uploads, account.recorder, { navigation.navigate("prepare/$it") }, { navigation.navigate("recording/$it") }, inset)
             }
-            // This section gets its API in C11. Until then the app cannot know whether data exists.
             composable(Tab.EARNINGS.route) {
-                Column(inset) {
-                    // Also the only visible name of the section when large text hides the tab labels.
-                    Text(
-                        stringResource(Tab.EARNINGS.label),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(EgvoxTokens.Space.Lg).semantics { heading() },
-                    )
-                    MessageScreen(
-                        stringResource(R.string.feature_unavailable_title),
-                        stringResource(R.string.feature_unavailable_body),
-                    )
-                }
+                EarningsScreen(account.earnings, { navigation.navigate("earning/$it") }, { navigation.navigate("withdraw/$it") }, inset)
+            }
+            composable(EARNING) { entry ->
+                EarningScreen(
+                    account.earnings,
+                    entry.arguments?.getString("id").orEmpty(),
+                    onBack = navigation::popBackStack,
+                    onRecording = { navigation.navigate("recording/$it") },
+                    modifier = inset,
+                )
+            }
+            composable(WITHDRAW) { entry ->
+                WithdrawScreen(account.withdrawals(entry.arguments?.getString("region").orEmpty()), navigation::popBackStack, inset)
             }
             composable(ACCOUNT) {
                 AccountScreen(
@@ -183,7 +192,12 @@ fun Shell(container: AppContainer, account: AccountScope, email: String) {
                 )
             }
             composable(DEVICES) {
-                DevicesScreen(viewModel { DevicesViewModel(container.deviceApi) }, device, navigation::popBackStack, inset)
+                DevicesScreen(
+                    viewModel { DevicesViewModel(container.deviceApi) }, device, navigation::popBackStack, { navigation.navigate(PHONES) }, inset,
+                )
+            }
+            composable(PHONES) {
+                PhonesScreen(viewModel { PhonesViewModel(container.deviceApi) }, device, navigation::popBackStack, inset)
             }
         }
     }
