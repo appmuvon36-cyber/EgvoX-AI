@@ -304,6 +304,9 @@
 "review_pause" = "Jeda video";
 "review_integrity_ok" = "Berkas video lengkap";
 "review_integrity_failed" = "Berkas video rusak. Rekam ulang.";
+"preflight_max_length" = "Di ponsel ini, rekaman task ini paling lama %1$@ karena batas ukuran video.";
+"preflight_blocked_length" = "Ponsel ini belum dapat merekam task ini. Video dengan durasi minimum akan melebihi batas ukuran.";
+"review_ended_size" = "Rekaman selesai karena video mencapai batas ukuran. %1$@ tersimpan di ponsel ini.";
 "review_duration" = "Durasi";
 "review_interruptions" = "Interupsi";
 "review_send" = "Kirim rekaman";

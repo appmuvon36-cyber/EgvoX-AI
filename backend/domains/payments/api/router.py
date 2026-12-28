@@ -342,20 +342,20 @@ def _region_routes(region: RegionName) -> APIRouter:
         open_payout = await db.fetchval("""select id::text from public.payouts where freelancer_user_id=$1::uuid and region=$2
           and status in ('requested','queued','approved','pending_provider') limit 1""", actor.user_id, region)
         hold = account["payout_hold_until"] if account else None
-        reason = None
+        reason = code = None
         if not payable:
-            reason = "Payout eligibility comes from QA-accepted units released to your payable balance. No accepted work is payable yet."
+            code, reason = "nothing_payable", "Payout eligibility comes from QA-accepted units released to your payable balance. No accepted work is payable yet."
         elif not account or account["status"] != "active":
-            reason = "Add and verify a payout account for this region first."
+            code, reason = "payout_account_missing", "Add and verify a payout account for this region first."
         elif hold and hold > datetime.now(timezone.utc):
-            reason = "Your payout destination changed recently. Payouts resume after the cooling-off period."
+            code, reason = "destination_cooling_off", "Your payout destination changed recently. Payouts resume after the cooling-off period."
         elif open_payout:
-            reason = "Another payout request is still open."
+            code, reason = "payout_open", "Another payout request is still open."
         elif policy and payable < policy["min_amount_minor"]:
-            reason = "Your payable balance is below the minimum payout amount for this region."
+            code, reason = "below_minimum", "Your payable balance is below the minimum payout amount for this region."
         return {"region": region, "currency": cfg.currency, "payable_minor": payable, "payout_pending_minor": b.get("payout_pending", 0),
                 "min_amount_minor": policy["min_amount_minor"] if policy else None, "payout_hold_until": hold, "open_payout_id": open_payout,
-                "eligible": reason is None, "reason": reason, "eligibility_note": reason,
+                "eligible": reason is None, "reason": reason, "reason_code": code, "eligibility_note": reason,
                 "workflow": ["queued", "approved", "pending_provider", "paid"],
                 "notice": "Every payout is reviewed by EgvoX finance before it is sent to the payment provider."}
 

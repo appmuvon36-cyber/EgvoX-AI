@@ -91,10 +91,10 @@ export const Checks: React.FC<{ label: string; options: [string, string][]; valu
     <label key={key} className="flex min-h-8 items-center gap-2"><input type="checkbox" checked={value.includes(key)} onChange={() => onChange(value.includes(key) ? value.filter((x) => x !== key) : [...value, key])} />{name}</label>)}</div></fieldset>;
 
 /** One text in both app languages, side by side; stacked on a phone. */
-export const Bilingual: React.FC<{ label: string; value: Localized; onChange: (next: Localized) => void; multiline?: boolean }> = ({ label, value, onChange, multiline }) => {
+export const Bilingual: React.FC<{ label: string; value: Localized; onChange: (next: Localized) => void; multiline?: boolean; optional?: boolean }> = ({ label, value, onChange, multiline, optional }) => {
   const { t } = useT();
   const field = (lang: 'en' | 'id', name: string) => <Labelled label={`${label} (${name})`}>{multiline
-    ? <textarea required maxLength={1000} rows={2} lang={lang} className={input} value={value[lang]} onChange={(e) => onChange({ ...value, [lang]: e.target.value })} />
-    : <input required maxLength={1000} lang={lang} className={input} value={value[lang]} onChange={(e) => onChange({ ...value, [lang]: e.target.value })} />}</Labelled>;
+    ? <textarea required={!optional} maxLength={1000} rows={2} lang={lang} className={input} value={value[lang]} onChange={(e) => onChange({ ...value, [lang]: e.target.value })} />
+    : <input required={!optional} maxLength={1000} lang={lang} className={input} value={value[lang]} onChange={(e) => onChange({ ...value, [lang]: e.target.value })} />}</Labelled>;
   return <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">{field('en', t('English', 'Inggris'))}{field('id', t('Indonesian', 'Indonesia'))}</div>;
 };

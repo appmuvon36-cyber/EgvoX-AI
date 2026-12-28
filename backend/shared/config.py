@@ -40,7 +40,9 @@ class Settings(BaseSettings):
     supabase_anon_key: str | None = None
     media_upload_session_ttl_seconds: int = 7200
     media_download_url_ttl_seconds: int = 300
-    media_max_upload_bytes: int = 5 * 1024 * 1024 * 1024
+    # The Supabase Free plan refuses files above 50 MB, and the apps end a recording at this size. Raise it with MEDIA_MAX_UPLOAD_BYTES after
+    # the plan and the global storage limit allow more; the scanner limit of 1.9 GB stays on top.
+    media_max_upload_bytes: int = 50_000_000
     media_max_duration_seconds: int = 4 * 3600
     media_rejected_retention_days: int = 30
     media_worker_enabled: bool = True

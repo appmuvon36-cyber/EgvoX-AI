@@ -21,6 +21,7 @@ from domains.capture.errors import CaptureError
 from domains.capture.signing import key_revoked, sign_document
 from domains.contracts.api.router import _require_key
 from domains.global_ops.rules import legal_document
+from domains.media.storage import max_upload_bytes
 from shared.security import Actor, db_connection, rate_limit, require_actor, require_permission
 
 router = APIRouter(tags=["capture tasks"])
@@ -243,7 +244,8 @@ async def bundle(id: UUID, _rate=Depends(rate_limit("capture.task.bundle", 60, 3
         "capture_profile": {"version_id": str(row["profile_version_id"]), "sha256": envelope["sha256"]},
         "prompt_catalog": {"version_id": str(catalog["catalog_id"]), "sha256": prompts["sha256"]} if catalog else None,
         "models": [{"version_id": str(r["bundle_id"]), "sha256": e["sha256"]} for r, e in zip(models, envelopes)]})
-    return {"manifest": manifest, "capture_profile": envelope, "prompt_catalog": prompts, "specification": specification, "sop": sop, "models": envelopes}
+    return {"manifest": manifest, "capture_profile": envelope, "prompt_catalog": prompts, "specification": specification, "sop": sop, "models": envelopes,
+            "max_video_bytes": max_upload_bytes()}
 
 
 def _hashed(version_id, sha256: str, content: bytes) -> dict[str, str]:

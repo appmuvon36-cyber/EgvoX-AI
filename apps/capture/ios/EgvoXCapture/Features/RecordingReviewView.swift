@@ -221,26 +221,24 @@ private struct NextRecordingCard: View {
     }
 }
 
-/// Everything that is ready is ticked. Only a single milestone chooses itself.
+/// The price decides what is sent together. Only a single milestone chooses itself.
 private struct SubmitView: View {
     let review: RecordingReview
     let batch: ReviewBatch
-    @State private var left: Set<UUID> = []
     @State private var milestone: UUID?
     @Environment(LanguageSettings.self) private var text
     @Environment(\.palette) private var palette
 
     var body: some View {
         let target = batch.milestones.count == 1 ? batch.milestones.first?.id : milestone
-        let chosen = batch.items.map(\.id).filter { !left.contains($0) }
         ActionScreen(title: .productionSubmitAction, onBack: { review.close() }) {
             if let error = review.workError { ErrorNotice(message: ErrorMessage(error)) }
             Card {
-                SectionTitle(.productionSubmitSelect)
-                ForEach(batch.items) { item in
-                    Toggle(isOn: Binding { !left.contains(item.id) } set: { if $0 { left.remove(item.id) } else { left.insert(item.id) } }) { Text(verbatim: name(item)) }
-                        .toggleStyle(Checkbox())
+                if batch.isSentTogether {
+                    SectionTitle(.productionSubmitSelect)
+                    Text(text(.productionSubmitTogether)).textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
                 }
+                ForEach(batch.items) { Paragraph(name($0)) }
             }
             if batch.milestones.count > 1 {
                 Card {
@@ -250,9 +248,9 @@ private struct SubmitView: View {
             }
         } actions: {
             Text(text(.productionSubmitNote)).textStyle(.bodySmall).foregroundStyle(palette.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
-            Button(text(.productionSubmitAction)) { if let target { Task { await review.submit(chosen, to: target) } } }
+            Button(text(.productionSubmitAction)) { if let target { Task { await review.submit(to: target) } } }
                 .buttonStyle(.primary)
-                .disabled(target == nil || chosen.isEmpty || !review.isReady)
+                .disabled(target == nil || !review.isReady)
         }
     }
 

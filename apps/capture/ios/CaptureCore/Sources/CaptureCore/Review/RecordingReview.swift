@@ -29,8 +29,6 @@ public final class RecordingReview: Identifiable {
     private var isLoading = false
     /// The server has answered since the screen was opened.
     private var isFresh = false
-    /// Files of the open batch that the server has taken. They are not sent twice when a later one fails.
-    @ObservationIgnored private var sent: Set<UUID> = []
     @ObservationIgnored private var attempt: (content: [String], key: String)?
     private let reviews: ReviewRepository
     private let tasks: TaskRepository
@@ -86,21 +84,17 @@ public final class RecordingReview: Identifiable {
         await perform(.choosing) { detail throws(APIError) in
             let batch = try await self.reviews.batch(for: detail)
             guard !batch.milestones.isEmpty, batch.items.contains(where: { $0.id == detail.mediaFileID }) else { return false }
-            self.sent = []
             self.step = .choosing(batch)
             return true
         }
     }
 
-    public func submit(_ files: [UUID], to milestone: UUID) async {
+    public func submit(to milestone: UUID) async {
         guard case .choosing(let batch) = step else { return }
-        let groups = batch.isSentTogether ? [files] : files.map { [$0] }
+        let files = batch.items.map(\.id)
         await perform(.submitting) { detail throws(APIError) in
-            for group in groups where !self.sent.isSuperset(of: group) {
-                try await self.once([detail.workOrderID.wire, milestone.wire] + group.map(\.wire)) { key throws(APIError) in
-                    try await self.reviews.submit(group, of: detail.workOrderID, to: milestone, key: key)
-                }
-                self.sent.formUnion(group)
+            try await self.once([detail.workOrderID.wire, milestone.wire] + files.map(\.wire)) { key throws(APIError) in
+                try await self.reviews.submit(files, of: detail.workOrderID, to: milestone, key: key)
             }
             return true
         }

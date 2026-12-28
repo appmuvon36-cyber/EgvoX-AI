@@ -205,6 +205,7 @@ async def test_a_contributor_goes_from_the_list_to_a_verified_bundle(lab):
     assert await lab.pool.fetchval("select count(*) from public.capture_consents where task_id=$1::uuid", task) == 1
 
     bundle = conforms("Bundle", (await person.call("GET", f"/capture/tasks/{task}/bundle")).json())
+    assert bundle["max_video_bytes"] == 50_000_000  # the Supabase Free plan; the app ends the recording before that
     manifest = open_envelope(bundle["manifest"], PUBLIC, "task_bundle_manifest")
     assert (manifest["task_id"], manifest["reservation_id"], manifest["device_id"], manifest["work_order_id"], manifest["expires_at"]) == (
         task, reservation["id"], person.device, wo, reservation["expires_at"])

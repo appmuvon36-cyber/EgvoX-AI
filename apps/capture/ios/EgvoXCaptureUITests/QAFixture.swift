@@ -19,12 +19,12 @@ enum QAFixture {
         TaskFixture.text(["items": [["code": "hands_out", "label_en": "The hands leave the picture", "label_id": "Tangan keluar dari gambar", "status": "inactive"]]])
     }
 
-    static var workOrder: String {
+    static func workOrder(basis: String = "duration") -> String {
         let files: [[String: Any]] = [["media_file_id": otherFile, "duration_ms": 61_000], ["media_file_id": "00000000-0000-4000-8000-0000000000c3"],
                                       ["media_file_id": file, "duration_ms": 90_000]]
         let milestones: [[String: Any]] = [["id": "00000000-0000-4000-8000-0000000000e1", "sequence": 1, "title": "First part", "status": "pending"],
                                            ["id": "00000000-0000-4000-8000-0000000000e2", "sequence": 2, "title": "Second part", "status": "pending"]]
-        return TaskFixture.text(["terms": ["unit_basis": "duration"], "milestones": milestones, "eligible_files": files])
+        return TaskFixture.text(["terms": ["unit_basis": basis], "milestones": milestones, "eligible_files": files])
     }
 
     static func list(state: String, canSubmit: Bool = false) -> String {

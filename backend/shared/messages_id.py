@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 MESSAGES_ID: dict[str, str] = {
+    "Phone not found": "Ponsel tidak ditemukan",
+    "The platform of a phone cannot be changed": "Platform ponsel tidak dapat diubah",
+    "Another active phone already has this model code": "Ponsel aktif lain sudah memakai kode model ini",
     "QA policy not found": "Kebijakan QA tidak ditemukan",
     "A published QA policy cannot be changed; create a new version": "Kebijakan QA yang sudah terbit tidak dapat diubah; buat versi baru",
     "The QA policy cannot be published": "Kebijakan QA ini tidak dapat diterbitkan",

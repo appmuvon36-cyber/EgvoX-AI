@@ -81,11 +81,11 @@ final class StubServer: @unchecked Sendable {
 
     static let deviceID = "0b1f0c5e-6d0f-4a53-9a43-0d2f6f3b2c11"
 
-    static func device(_ id: String, _ model: String) -> String {
+    static func device(_ id: String, _ model: String, phone: String = "") -> String {
         """
         {"id":"\(id)","install_id":"\(id)","platform":"ios","model":"\(model)","os_version":"26.0","app_version":"0.1.0",
         "integrity":{"status":"not_checked","checked_at":null},"registered_at":"2026-12-01T08:00:00.000Z",
-        "last_seen_at":"2026-12-02T08:00:00.000Z","revoked_at":null}
+        "last_seen_at":"2026-12-02T08:00:00.000Z","revoked_at":null\(phone)}
         """
     }
 

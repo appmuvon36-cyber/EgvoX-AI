@@ -6,13 +6,18 @@ struct AccountView: View {
     let onUploads: () -> Void
 
     @State private var confirmsSignOut = false
+    @State private var showsPhones = false
     @Environment(AppModel.self) private var model
     @Environment(LanguageSettings.self) private var text
     @Environment(\.palette) private var palette
 
     var body: some View {
+        if showsPhones { PhonesView { showsPhones = false } } else { account }
+    }
+
+    private var account: some View {
         @Bindable var language = text
-        VStack(spacing: 0) {
+        return VStack(spacing: 0) {
             ScreenHeader(title: .profileTitle) { HeaderButton(icon: .close, label: .actionClose, action: onClose) }
             ScrollView {
                 VStack(spacing: Space.md) {
@@ -29,7 +34,7 @@ struct AccountView: View {
                     VoiceCard()
                     UploadNetworkCard()
                     StorageCard()
-                    DevicesCard()
+                    DevicesCard { showsPhones = true }
                     Card {
                         WebLink(key: .settingsLegal, path: "legal")
                         WebLink(key: .settingsHelp, path: "resources")
@@ -139,6 +144,7 @@ struct SectionTitle: View {
 }
 
 private struct DevicesCard: View {
+    let onPhones: () -> Void
     @State private var devices: [CaptureDevice]?
     @State private var error: ErrorMessage?
     @State private var revoking: CaptureDevice?
@@ -156,12 +162,13 @@ private struct DevicesCard: View {
             }
             if let devices {
                 ForEach(devices) { row($0) }
+                if model.listing != .unavailable { Button(text(.phonesAction), action: onPhones).buttonStyle(.secondary) }
             } else if error == nil {
                 ProgressLabel(key: .statusLoading)
             }
         }
         .task { await load() }
-        .alert(text(.settingsDeviceRevokeTitle, revoking?.model ?? ""), isPresented: isConfirming, presenting: revoking) { device in
+        .alert(text(.settingsDeviceRevokeTitle, revoking?.name ?? ""), isPresented: isConfirming, presenting: revoking) { device in
             Button(text(.settingsDeviceRevoke), role: .destructive) { Task { await revoke(device) } }
             Button(text(.actionCancel), role: .cancel) {}
         } message: { _ in Text(text(.settingsDeviceRevokeBody)) }
@@ -177,11 +184,22 @@ private struct DevicesCard: View {
         let isCurrent = model.phase == .ready(deviceID: device.id)
         VStack(alignment: .leading, spacing: Space.sm) {
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text(device.model).textStyle(.bodyStrong).foregroundStyle(palette.textPrimary)
+                Text(verbatim: device.name).textStyle(.bodyStrong).foregroundStyle(palette.textPrimary)
                 Text(isCurrent ? text(.settingsDeviceThis) : text(.settingsDeviceLastActive, lastActive(device)))
                     .textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
             }
             .accessibilityElement(children: .combine)
+            if isCurrent {
+                switch device.listing {
+                case .unavailable: EmptyView()
+                case .notListed: Text(text(.phoneNotListed)).textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
+                case .listed(let phone):
+                    if phone.isRecommended {
+                        StateBadge(key: .phoneRecommended, kind: .good)
+                        PhoneAdvice(phone: phone)
+                    }
+                }
+            }
             if !isCurrent {
                 Button(text(.settingsDeviceRevoke)) { revoking = device }.buttonStyle(.danger).disabled(isBusy)
             }
@@ -193,7 +211,11 @@ private struct DevicesCard: View {
     }
 
     private func load() async {
-        await perform { api in devices = try await api.devices() }
+        await perform { api in
+            let devices = try await api.devices()
+            self.devices = devices
+            if let current = devices.first(where: { model.phase == .ready(deviceID: $0.id) }) { model.listing = current.listing }
+        }
     }
 
     private func revoke(_ device: CaptureDevice) async {

@@ -16,6 +16,11 @@ RESOLUTION_SHORT_SIDE = {"720p": 720, "1080p": 1080, "1440p": 1440, "2160p": 216
 MIME_CONTAINER = {"video/mp4": "mp4", "video/quicktime": "mov", "video/x-matroska": "mkv", "video/webm": "webm"}
 COUNT_BASES = {"clip", "session", "task", "frame", "annotation_unit", "qa_unit"}
 DURATION_BASES = {"accepted_video_hour"}
+# Why a batch released nothing. The earnings of the Capture app map these texts to codes.
+MILESTONE_INCOMPLETE = "Milestone-priced Work Orders release the milestone when every file of the batch is accepted."
+MILESTONE_RELEASED = "Milestone already fully released."
+NO_ACCEPTED_UNITS = "No accepted units in this batch."
+MILESTONE_CAP = "Milestone cap reached; accepted units are recorded but not payable beyond the milestone amount."
 FEE_COMPONENTS = ("platform_fee_minor", "processing_fee_minor", "withholding_minor", "admin_fee_minor", "transaction_fee_minor")
 
 
@@ -154,14 +159,14 @@ def batch_release(*, price_basis: str, volume: Any, gross_total: int, snapshot: 
     remaining = max(0, milestone_amount - milestone_released)
     if basis == "milestone":
         if accepted == 0 or rework or rejected:
-            return split(snapshot, wo_released, wo_released, reason="Milestone-priced Work Orders release the milestone when every file of the batch is accepted.")
-        return split(snapshot, wo_released, wo_released + remaining, reason=None if remaining else "Milestone already fully released.")
+            return split(snapshot, wo_released, wo_released, reason=MILESTONE_INCOMPLETE)
+        return split(snapshot, wo_released, wo_released + remaining, reason=None if remaining else MILESTONE_RELEASED)
     if batch_units == 0:
-        return split(snapshot, wo_released, wo_released, reason="No accepted units in this batch.")
+        return split(snapshot, wo_released, wo_released, reason=NO_ACCEPTED_UNITS)
     target = target_cumulative_gross(gross_total, volume_milli(volume), wo_units_before + batch_units)
     raw = max(0, target - wo_released)
     delta = min(raw, remaining)
-    reason = None if delta else "Milestone cap reached; accepted units are recorded but not payable beyond the milestone amount."
+    reason = None if delta else MILESTONE_CAP
     return split(snapshot, wo_released, wo_released + delta, capped=raw - delta, reason=reason)
 
 

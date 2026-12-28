@@ -25,6 +25,8 @@ final class AppModel {
     private(set) var phase: Phase = .launching
     private(set) var email = ""
     private(set) var services: AppServices?
+    /// This phone in the server's phone list, as last answered.
+    var listing = CaptureDevice.Listing.unavailable
     /// Tasks of the signed-in contributor on this phone. Set while the phase is `ready`.
     private(set) var tasks: TaskRepository?
     /// Recordings of this account on this phone. Set with `tasks`.
@@ -179,6 +181,7 @@ final class AppModel {
             let device = try await services.api.register(try DeviceProfile.registration(keychain: services.keychain))
             guard let id = UUID(uuidString: device.id) else { throw APIError.invalidResponse(requestID: nil) }
             guard userID == user else { return }
+            listing = device.listing
             try? await services.database.cache(Data(device.id.utf8), for: Self.deviceKey)
             if phase == .registering { open(id, services) }
             await recordThermalState()

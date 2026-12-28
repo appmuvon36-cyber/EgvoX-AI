@@ -144,7 +144,9 @@ export const jobTypeLabel = (type: string, t: Tr) => named(JOB_TYPE_LABELS, type
 
 // ------------------------------------------------------------------------------------------------------------- devices
 export type AdminDevice = { id: string; platform: string; model: string; os_version: string; app_version: string; integrity: { status: string; checked_at: string | null };
-  registered_at: string; last_seen_at: string | null; revoked_at: string | null; user_id: string; review_required: boolean; revoke_reason: string | null };
+  registered_at: string; last_seen_at: string | null; revoked_at: string | null; user_id: string; review_required: boolean; revoke_reason: string | null;
+  /** Null: not on the phone list. Left out by a server without the list. */
+  phone_model?: { brand: string; name: string } | null };
 const INTEGRITY_LABELS: Record<string, [string, string]> = { not_checked: ['Not checked yet', 'Belum diperiksa'], passed: ['Passed', 'Lolos'], failed: ['Failed', 'Gagal'], unavailable: ['Could not be checked', 'Tidak dapat diperiksa'] };
 export const integrityLabel = (status: string, t: Tr) => named(INTEGRITY_LABELS, status, t);
 
@@ -288,6 +290,28 @@ export type CaptureEvaluation = { id: string | null; full_review: boolean; hidde
   gates?: { key: string; metric: string; operator: string; threshold: number | null; value: boolean | number | null; result: string; on_fail: string; reason_codes: string[] }[] };
 export const strictFailure = (e?: CaptureEvaluation | null) => Boolean(e && !e.hidden && STRICT_CLASSES.includes(e.class || ''));
 
+// ------------------------------------------------------------------------------------------------------------ phone list (FR-C-07)
+export type PhoneModelInput = { platform: 'android' | 'ios'; brand: string; name: string; recommendation: 'recommended' | 'known'; camera_note: Localized | null; identifiers: string[]; source_url: string | null; test_report: string | null; status: 'draft' | 'active' | 'retired' };
+export type AdminPhoneModel = PhoneModelInput & { id: string; updated_at: string };
+export type PhoneForm = { platform: '' | 'android' | 'ios'; brand: string; name: string; recommendation: '' | 'recommended' | 'known'; camera_note: Localized; identifiers: string; source_url: string; test_report: string; status: PhoneModelInput['status'] };
+export const phoneToForm = (m?: Partial<PhoneModelInput>): PhoneForm => ({ platform: m?.platform || '', brand: m?.brand || '', name: m?.name || '', recommendation: m?.recommendation || '', camera_note: m?.camera_note || { en: '', id: '' },
+  identifiers: (m?.identifiers || []).join('\n'), source_url: m?.source_url || '', test_report: m?.test_report || '', status: m?.status || 'draft' });
+/** One code per line. The server compares codes without case, so a repeated one is dropped. */
+const phoneCodes = (text: string) => text.split('\n').map((x) => x.trim()).filter((x, n, all) => x && all.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === n);
+export function buildPhone(f: PhoneForm): PhoneModelInput {
+  const note = { en: f.camera_note.en.trim(), id: f.camera_note.id.trim() };
+  return { platform: f.platform as PhoneModelInput['platform'], brand: f.brand.trim(), name: f.name.trim(), recommendation: f.recommendation as PhoneModelInput['recommendation'], camera_note: note.en ? note : null,
+    identifiers: phoneCodes(f.identifiers), source_url: f.source_url.trim() || null, test_report: f.test_report.trim() || null, status: f.status };
+}
+export function phoneProblems(f: PhoneForm, t: Tr): string[] {
+  const codes = phoneCodes(f.identifiers); const problems: string[] = [];
+  if (!f.brand.trim() || !f.name.trim()) problems.push(t('Fill in the brand and the phone name.', 'Isi merek dan nama ponsel.'));
+  if (!codes.length || codes.length > 100) problems.push(t('Enter 1 to 100 model codes.', 'Isi 1 sampai 100 kode model.'));
+  if (codes.some((x) => x.length < 3 || x.length > 120)) problems.push(t('A model code has 3 to 120 characters.', 'Kode model terdiri dari 3 sampai 120 karakter.'));
+  if (!f.camera_note.en.trim() !== !f.camera_note.id.trim()) problems.push(t('Write the camera note in both languages, or leave both empty.', 'Tulis catatan kamera dalam dua bahasa, atau kosongkan keduanya.'));
+  return problems;
+}
+
 // ------------------------------------------------------------------------------------------------------------ refusals
 const PATH_LABELS: [string, string, string][] = [
   ['/profile_key', 'Profile key', 'Kunci profil'], ['/version', 'Version', 'Versi'], ['/video/min_width', 'Minimum width', 'Lebar minimum'], ['/video/min_height', 'Minimum height', 'Tinggi minimum'],
@@ -334,6 +358,8 @@ export function captureErrorText(error: unknown, t: Tr, fallback: string): strin
     case 'prompt_catalog_immutable': return t('Published texts cannot be changed. Create a new version.', 'Teks yang sudah terbit tidak dapat diubah. Buat versi baru.');
     case 'qa_policy_immutable': return t('Published rules cannot be changed. Create a new version.', 'Aturan yang sudah terbit tidak dapat diubah. Buat versi baru.');
     case 'qa_policy_invalid': case 'prompt_catalog_invalid': { const found = modelIssueText(details.issues, t); return found ? t(`Fix these points: ${found}.`, `Perbaiki hal ini: ${found}.`) : message; }
+    case 'phone_model_taken': { const codes = Array.isArray(details.identifiers) ? details.identifiers.join(', ') : '';
+      return codes ? t(`Another active phone already uses these model codes: ${codes}.`, `Ponsel aktif lain sudah memakai kode model ini: ${codes}.`) : message; }
     case 'model_file_conflict': return t('This file is already registered with another format.', 'File ini sudah terdaftar dengan format lain.');
     case 'upload_incomplete': return t('The file has not fully arrived, or it is being checked. Try again in a moment, or upload it again.', 'File belum terkirim utuh atau sedang diperiksa. Coba lagi sebentar lagi, atau unggah ulang.');
     case 'checksum_mismatch': return t('The uploaded file was damaged and has been removed. Upload it again.', 'File yang terkirim rusak dan sudah dihapus. Unggah lagi.');

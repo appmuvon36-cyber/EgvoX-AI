@@ -306,6 +306,9 @@
     <string name="review_pause">Pause video</string>
     <string name="review_integrity_ok">Video file is complete</string>
     <string name="review_integrity_failed">The video file is damaged. Record again.</string>
+    <string name="preflight_max_length">On this phone, a recording of this task can be up to %1$s because of the video size limit.</string>
+    <string name="preflight_blocked_length">This phone cannot record this task right now. A video of the minimum duration would be over the size limit.</string>
+    <string name="review_ended_size">Recording ended because the video reached the size limit. %1$s is saved on this phone.</string>
     <string name="review_duration">Duration</string>
     <string name="review_interruptions">Interruptions</string>
     <string name="review_send">Send recording</string>
