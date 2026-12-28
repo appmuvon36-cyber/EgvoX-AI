@@ -86,6 +86,17 @@ async def test_location_is_reported_and_playlists_are_refused(tmp_path):
         await mp.ffprobe(str(playlist))
 
 
+@needs_ffmpeg
+async def test_a_fragmented_android_recording_is_readable(tmp_path):
+    """Android writes an empty moov, then moof and mdat pairs, without a global index."""
+    path = tmp_path / "fragmented.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=64x64:r=10", "-t", "3", "-c:v", "libx264", "-g", "10", "-movflags",
+                    "empty_moov+default_base_moof+frag_keyframe+skip_trailer", str(path)], check=True)
+    meta = await mp.ffprobe(str(path))
+    assert mp.container_signature_ok(path.read_bytes()[:64], "video/mp4") and b"mfra" not in path.read_bytes()
+    assert abs(meta["duration_ms"] - 3000) <= 100 and meta["frame_rate"] == 10
+
+
 def test_location_tags_and_telemetry_tracks():
     for data in ({"format": {"tags": {"com.apple.quicktime.location.ISO6709": "x"}}}, {"streams": [{"tags": {"GPSLatitude": "1"}}]},
                  {"streams": [{"codec_tag_string": "gpmd"}]}):
