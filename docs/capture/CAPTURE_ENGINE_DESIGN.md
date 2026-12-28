@@ -266,7 +266,7 @@ without overwriting the old ones. An admin requeue resets a dead-letter job with
 
 Required before any new job type exists. **Implemented on 2026-12-27** in `backend/workers/media_pipeline.py`: rules 1, 3, 4,
 5 (heartbeat; one lease length for now) and 6. They are tested in `backend/tests/test_media_queue.py`. The alert of rule 3 is an
-error log, `media_job_dead_letter`. Rule 7 waits for the new job types of C8. It takes effect with the next deploy of `egvox-api`.
+error log, `media_job_dead_letter`. Rule 7 waits for the new job types of C8. Live since 2026-12-28.
 
 1. **Claim by type.** A worker claims only the job types that it has handlers for. An unknown type raises an error. It never
    falls through to `purge`.
@@ -311,6 +311,29 @@ Recommendation, following the owner's guidance on 2026-12-27 that a new backend 
 - The `auto_qa` rules stay in Python next to `backend/domains/qa/rules.py`, so technical checks have one implementation.
 
 This matches the Rust decision in `docs/engineering/CAPTURE_PHASE_C0.md` §2.
+
+### 5.8 Frame analysis (C8, implemented)
+
+`backend/domains/capture/analysis.py` reads one validated video from disk and writes files. It has no database, storage or network
+access. `frames`, `normalize` and `temporal` of §5.1 are one job, `analyse`, so the video is downloaded and decoded once. Per frame,
+`signals.jsonl` holds integers only:
+
+| Field | Meaning |
+|---|---|
+| `pts_us` | Time in the video, first frame 0 |
+| `luma` | 5th, 50th and 95th percentile of brightness, 0 to 255 |
+| `sharpness` | Variance of the Laplacian. Depends on the scene, so compare only within one recording |
+| `repeat` | Identical to the frame before |
+| `fast`, `slow` | Comparison with the frame before, and with the one 0.25 s earlier for slow movement: shift of the whole picture, strongest remaining change, its cell, median change |
+| `exposure_us`, `turn_mrad_s` | From the phone's sidecar, only when its frame count equals that of the video |
+
+- It also writes `proxy.mp4`: at most 960 pixels, no sound, no tags, same frame times. Still pictures are off until a C9 model needs them.
+- It sets no limits and gives no verdict. The ledger status (§11.5) needs limits measured with the OD-C1 recordings.
+- **Limits of the method.** Only a shift of the whole picture is removed. Turning, zooming and walking leave change everywhere, which
+  `motion_median` shows. A hand that does not move, or moves without changing the picture, is not seen.
+- **Evidence.** Generated videos only: a 100 ms movement in the middle and in two corners was found at the right frames and place.
+  Accuracy on real recordings is not measured. One minute of synthetic 1080p H.264 at 30 fps took 43 s on one CPU and 24 s on two, in a
+  cloud container, not on Railway.
 
 ---
 
@@ -442,7 +465,7 @@ results, with a canonical hash. The same inputs must give the same class. A test
 |---|---|---|
 | C1 | Delivered in `90d9fbb` and `a06bbcf`: integers only, confidence in permille, event types, policy gates. | — |
 | C4 | Recording sidecar, §11.3: it cannot be rebuilt after the recording | — |
-| C5 | Queue fixes §5.4 (E-3, E-4, E-5, E-11): done, not deployed | — |
+| C5 | Queue fixes §5.4 (E-3, E-4, E-5, E-11): done, live since 2026-12-28 with `egvox-api` at `1bad5bb` | — |
 | C6 | §3, hand requirement §11.3, model registry, shared test vectors | OD-C1 for thresholds and enablement |
 | C7 | §4 | OD-C1, OD-C6 |
 | C8 | §5, every-frame signals §11.4, derived bucket and purge | Backend decision on the service |
