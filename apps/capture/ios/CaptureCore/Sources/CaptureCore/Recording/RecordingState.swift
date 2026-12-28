@@ -39,7 +39,7 @@ public enum RecordingState: String, Codable, CaseIterable, Sendable {
         .uploading: [.uploadQueued, .uploadPaused, .uploadFailed, .uploaded, .checksumMismatch, .discardedByUser],
         .uploadPaused: [.uploadQueued, .discardedByUser],
         .uploadFailed: [.uploadQueued, .discardedByUser],
-        .uploaded: [.checksumMismatch],
+        .uploaded: [.checksumMismatch, .uploadFailed],
         .checksumMismatch: [.uploadQueued],
         .taskExpired: [], .discardedByUser: [],
     ]

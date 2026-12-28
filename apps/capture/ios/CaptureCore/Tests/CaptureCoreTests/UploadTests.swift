@@ -6,7 +6,7 @@ import FoundationNetworking
 @testable import CaptureCore
 
 /// The recording endpoints and the storage behind them, in memory. Hashes are checked as in the contract.
-private actor StubStorage: HTTPTransport, ChunkTransport {
+actor StubStorage: HTTPTransport, ChunkTransport {
     private struct Session { var kind = "", size = 0, sha = "", isExpired = false }
 
     private(set) var calls: [String] = []
@@ -24,7 +24,11 @@ private actor StubStorage: HTTPTransport, ChunkTransport {
     var failures: [String: [HTTPResult]] = [:]
     var chunksUntilOffline: Int?
     var partial = false
+    /// No part arrives until this ends or the sender gives up.
+    var holdsChunks = false
+    private(set) var cellular: Set<Bool> = []
     var verifiesAtOnce = true
+    var ended: String?
     var corrupts: String?
     var endpoint = "https://auth.example.invalid/storage/v1/upload/resumable"
 
@@ -85,6 +89,8 @@ private actor StubStorage: HTTPTransport, ChunkTransport {
 
     func send(_ request: URLRequest, body: Data, progress: @escaping @Sendable (Int) -> Void) async throws -> HTTPResult {
         calls.append("chunk")
+        cellular.insert(request.allowsCellularAccess)
+        while holdsChunks { try await Task.sleep(for: .milliseconds(2)) }
         if let left = chunksUntilOffline {
             if left == 0 {
                 chunksUntilOffline = nil
@@ -102,7 +108,7 @@ private actor StubStorage: HTTPTransport, ChunkTransport {
     }
 
     private func mirror() -> [String: Any] {
-        ["id": recording, "client_recording_id": registrations.keys.first!, "task_id": UUID().wire, "state": verified.count == 2 ? "SERVER_REGISTERED" : "UPLOADING",
+        ["id": recording, "client_recording_id": registrations.keys.first!, "task_id": UUID().wire, "state": ended ?? (verified.count == 2 ? "SERVER_REGISTERED" : "UPLOADING"),
          "sha256_verified": verified.count == 2, "pending_uploads": ["video", "sidecar"].filter { !verified.contains($0) }, "last_event_seq": events.last ?? 0,
          "created_at": "2027-01-15T08:00:00.000Z"]
     }
@@ -110,8 +116,33 @@ private actor StubStorage: HTTPTransport, ChunkTransport {
     func contents(_ kind: String) -> [Data] { sessions.filter { $0.value.kind == kind }.compactMap { uploads[$0.key] } }
 }
 
-private func refusal(_ status: Int, _ code: String, _ details: [String: Any] = [:]) throws -> HTTPResult {
+func refusal(_ status: Int, _ code: String, _ details: [String: Any] = [:]) throws -> HTTPResult {
     try json(status, ["error": ["code": code, "message": "No", "details": details, "request_id": "r"] as [String: Any]])
+}
+
+/// About 360 KB of video, so four parts.
+func stagedRecording(in folder: URL) throws -> (RecordingRecord, RecordingFiles) {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    var record = try testRecord()
+    let files = RecordingFiles(folder: folder, id: record.id, crypto: testRecordingCrypto)
+    let writer = try RecordingWriter(files: files, record: record, hasMotion: false, reserveBytes: 10) { (referenceDate, 0) }
+    for index in 0..<90 {
+        try writer.add(EncodedFrame(data: Data(repeating: UInt8(index), count: 4000), time: Int64(index) * 33_333_333, exposureUS: 8000, isKey: index % 30 == 0,
+                                    format: VideoFormat(codec: .h264, width: 1920, height: 1080, configuration: Data([1]))))
+    }
+    try writer.close()
+    let result = try RecordingFinisher(files: files).finish()
+    for state in [RecordingState.preflightPassed, .recording, .finalizing] { try record.become(state) }
+    try record.stage(result)
+    return (record, files)
+}
+
+func testUploader(_ server: StubStorage) async throws -> RecordingUploader {
+    let sessions = SessionManager(auth: AuthClient(configuration: try testConfiguration(), transport: server), store: MemoryStore(testSession()), now: { referenceDate })
+    try await sessions.restore()
+    let client = APIClient(configuration: try testConfiguration(), sessions: sessions, transport: server, language: { "en" })
+    let api = CaptureAPI(api: client, deviceID: UUID()) { throw APIError.offline }
+    return RecordingUploader(api: api, project: try testConfiguration().supabaseURL, transport: server, chunks: server)
 }
 
 final class UploadTests: XCTestCase {
@@ -147,34 +178,17 @@ final class UploadTests: XCTestCase {
 
     override func tearDownWithError() throws { try FileManager.default.removeItem(at: folder) }
 
-    /// About 360 KB of video, so four parts.
     private func staged() throws -> (Store, RecordingFiles) {
-        var record = try testRecord()
-        let files = RecordingFiles(folder: folder, id: record.id, crypto: testRecordingCrypto)
-        let writer = try RecordingWriter(files: files, record: record, hasMotion: false, reserveBytes: 10) { (referenceDate, 0) }
-        for index in 0..<90 {
-            try writer.add(EncodedFrame(data: Data(repeating: UInt8(index), count: 4000), time: Int64(index) * 33_333_333, exposureUS: 8000, isKey: index % 30 == 0,
-                                        format: VideoFormat(codec: .h264, width: 1920, height: 1080, configuration: Data([1]))))
-        }
-        try writer.close()
-        let result = try RecordingFinisher(files: files).finish()
-        for state in [RecordingState.preflightPassed, .recording, .finalizing] { try record.become(state) }
-        try record.stage(result)
+        var (record, files) = try stagedRecording(in: folder)
         try record.send()
         try record.become(.uploading)
         return (Store(record), files)
     }
 
-    private func uploader() async throws -> RecordingUploader {
-        let sessions = SessionManager(auth: AuthClient(configuration: try testConfiguration(), transport: server), store: MemoryStore(testSession()), now: { referenceDate })
-        try await sessions.restore()
-        let client = APIClient(configuration: try testConfiguration(), sessions: sessions, transport: server, language: { "en" })
-        let api = CaptureAPI(api: client, deviceID: UUID()) { throw APIError.offline }
-        return RecordingUploader(api: api, project: try testConfiguration().supabaseURL, transport: server, chunks: server)
-    }
+    private func uploader() async throws -> RecordingUploader { try await testUploader(server) }
 
     private func run(_ store: Store, _ files: RecordingFiles, _ sent: Sent = Sent()) async throws -> RecordingUploader.Outcome {
-        try await uploader().run(await store.record, files: files, save: { try await store.change($0) }) { sent.add($0) }
+        try await uploader().run(await store.record, files: files, overMobile: false, save: { try await store.change($0) }) { sent.add($0) }
     }
 
     func testSendsEverythingOnce() async throws {

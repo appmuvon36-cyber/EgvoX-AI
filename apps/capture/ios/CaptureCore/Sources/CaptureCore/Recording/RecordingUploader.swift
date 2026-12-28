@@ -15,14 +15,14 @@ public struct RecordingUploader: Sendable {
     }
 
     /// Changes and saves the progress, and returns the saved value. It throws when the recording is no longer being sent.
-    public typealias Save = @Sendable (@Sendable (inout Upload) -> Void) async throws -> Upload
+    public typealias Save = @Sendable (@escaping @Sendable (inout Upload) -> Void) async throws -> Upload
 
     private static let maxEvents = 500
     private static let maxBatchBytes = 200 * 1024
     private static let maxRenewals = 2
 
     private let api: CaptureAPI
-    private let tus: TusClient
+    private var tus: TusClient
 
     /// - Parameter project: the address of the Supabase project, the only place that files are sent to.
     public init(api: CaptureAPI, project: URL, transport: any HTTPTransport, chunks: any ChunkTransport) {
@@ -31,8 +31,12 @@ public struct RecordingUploader: Sendable {
     }
 
     /// Throws `APIError` when it should be tried again later. `progress` reports all bytes of the recording that have left the phone.
-    public func run(_ record: RecordingRecord, files: RecordingFiles, save: Save, progress: @escaping @Sendable (Int) -> Void) async throws -> Outcome {
-        do { return try await send(record, files, save, progress) } catch let error as APIError {
+    /// - Parameter overMobile: when false, iOS itself keeps the files off mobile data, also while the app is suspended.
+    public func run(_ record: RecordingRecord, files: RecordingFiles, overMobile: Bool, save: Save,
+                    progress: @escaping @Sendable (Int) -> Void) async throws -> Outcome {
+        var sender = self
+        sender.tus.overMobile = overMobile
+        do { return try await sender.send(record, files, save, progress) } catch let error as APIError {
             guard case .rejected(let status, let code, _, let requestID, let details) = error, !Self.passes(status) else { throw error }
             return .refused(.init(code: code, requestID: requestID, reasons: details.reasons))
         }
@@ -44,11 +48,15 @@ public struct RecordingUploader: Sendable {
         return recordings.first { $0.id == record.upload?.recordingID }.map(Self.judge) ?? .waiting
     }
 
+    func history() async throws(APIError) -> [ServerRecording] { try await api.recordings() }
+
     /// Whether a refusal ends by itself.
     private static func passes(_ status: Int) -> Bool { [401, 408, 425, 429].contains(status) || status >= 500 }
 
     private static func judge(_ server: ServerRecording) -> Outcome {
         if server.isVerified { return .confirmed }
+        // Ended without both files having been verified, so nothing more is taken for it.
+        if ["REJECTED", "POLICY_BLOCKED", "PROCESSING_FAILED"].contains(server.state) { return .refused(.init(.ended)) }
         guard server.state == "CHECKSUM_MISMATCH" else { return .waiting }
         let files = Set(server.pendingUploads.compactMap(UploadKind.init(rawValue:)))
         return .mismatch(files.isEmpty ? Set(UploadKind.allCases) : files)

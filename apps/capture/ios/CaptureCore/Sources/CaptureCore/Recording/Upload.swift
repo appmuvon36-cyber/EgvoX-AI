@@ -27,7 +27,11 @@ public struct Upload: Codable, Equatable, Sendable {
 
     /// Why the server refused, or why the files cannot be sent.
     public struct Problem: Codable, Equatable, Sendable {
-        public enum Local: String, Codable, Sendable { case damagedFile, storageRefused }
+        public enum Local: String, Codable, Sendable { 
+            case damagedFile, storageRefused
+            /// The server has closed the recording. Its files cannot be sent any more.
+            case ended
+        }
 
         public let code: String?
         public let requestID: String?
@@ -60,8 +64,8 @@ public struct Upload: Codable, Equatable, Sendable {
 }
 
 extension RecordingRecord {
-    /// Once the server has registered the recording its slot is used, and a replacement would be refused.
-    public var canDiscard: Bool { state.canBecome(.discardedByUser) && upload?.recordingID == nil }
+    /// Once the server has registered the recording its slot is used, and a replacement would be refused until the server ends it.
+    public var canDiscard: Bool { state.canBecome(.discardedByUser) && (upload?.recordingID == nil || upload?.problem?.local == .ended) }
 
     public var uploadBytes: Int { staged.map { $0.video.size + $0.sidecar.size } ?? 0 }
 

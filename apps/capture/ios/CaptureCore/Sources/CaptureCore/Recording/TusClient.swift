@@ -21,6 +21,7 @@ struct TusClient: Sendable {
     let project: URL
     let transport: any HTTPTransport
     let chunks: any ChunkTransport
+    var overMobile = false
 
     /// Returns the address that takes the contents.
     func create(_ target: UploadTarget, size: Int) async throws -> URL {
@@ -58,6 +59,7 @@ struct TusClient: Sendable {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.timeoutInterval = 60
+        request.allowsCellularAccess = overMobile
         for (name, value) in target.headers { request.setValue(value, forHTTPHeaderField: name) }
         request.setValue("1.0.0", forHTTPHeaderField: "Tus-Resumable")
         return request
