@@ -38,6 +38,9 @@ public struct Coverage: Sendable {
         lastMS = startMS
     }
 
+    /// Missing, or back but not for long enough yet.
+    var isOpen: Bool { state == .missing || state == .recovering }
+
     /// Absent for longer than the grace time. Changes only what the screen shows.
     var isSearching: Bool { state == .grace && counted >= thresholds.graceMS }
 
@@ -124,6 +127,8 @@ struct HandCoverage: Sendable {
     private var lastMS: Int
     /// A hand comes close to the edge. A cue on the screen, never logged.
     private(set) var isNearEdge = false
+    /// The framing became what the contributor should put right, and has not been right since.
+    private var isFramingOpen = false
     /// How many hands the last result had.
     private(set) var count = 0
 
@@ -136,6 +141,14 @@ struct HandCoverage: Sendable {
 
     var visible: Coverage.State { visibleMachine.state }
     var framed: Coverage.State { framedMachine.state }
+
+    /// What the contributor should put right first.
+    var trigger: Prompt.Trigger? { visible == .missing ? .handsNotVisible : framed == .missing ? .framingOff : nil }
+
+    func needs(isCurrent: Bool) -> [Need] {
+        (visibleMachine.isOpen ? [Need(.handsNotVisible, isActive: isCurrent && trigger == .handsNotVisible)] : [])
+            + (isFramingOpen ? [Need(.framingOff, isActive: isCurrent && trigger == .framingOff)] : [])
+    }
 
     mutating func unavailable() {
         visibleMachine.unavailable()
@@ -150,8 +163,10 @@ struct HandCoverage: Sendable {
         let clear = margins.filter { $0.isAtLeast(permille: rules.edgeMarginPermille) }
         count = margins.count
         isNearEdge = clear.contains { !$0.isAtLeast(permille: rules.nearEdgeMarginPermille) }
-        return [(.visible, visibleMachine.result(margins.count >= rules.minHands, at: time)),
-                (.framed, framedMachine.result(clear.count >= rules.minHands, at: time))].compactMap { requirement, event in event.map { (requirement, $0) } }
+        let events: [(HandRequirement, Coverage.Event?)] = [(.visible, visibleMachine.result(margins.count >= rules.minHands, at: time)),
+                                                            (.framed, framedMachine.result(clear.count >= rules.minHands, at: time))]
+        isFramingOpen = trigger == .framingOff || isFramingOpen && framedMachine.isOpen
+        return events.compactMap { requirement, event in event.map { (requirement, $0) } }
     }
 }
 

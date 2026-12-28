@@ -50,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Generated tokens and strings are current
-        run: node ../../../packages/design-system/capture/generate.mjs --phase C6 --platform ios --check
+        run: node ../../../packages/design-system/capture/generate.mjs --phase C7 --platform ios --check
       - name: CaptureCore tests with CryptoKit (signature vectors)
         run: swift test --package-path CaptureCore
       - name: App and UI tests

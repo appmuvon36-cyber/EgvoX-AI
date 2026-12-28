@@ -94,8 +94,9 @@ public struct CaptureProfile: Equatable, Sendable {
     public let maxThermalState: ThermalLimit?
     /// Nil while detection is off. It is advice and needs a usable model.
     public let detection: DetectionRules?
-    /// Voice and image quality checks belong to C7. This version records without them, whatever the profile says.
-    public let requestsVoice: Bool
+    public let prompts: PromptRules
+    /// Nil while the picture checks are off.
+    public let quality: QualityRules?
     public let uploadNetwork: UploadNetwork
     public let uploadChunkBytes: Int
 
@@ -137,9 +138,8 @@ public struct CaptureProfile: Equatable, Sendable {
         detection = try DetectionRules(DocumentReader(root.value("detection"), fields: [
             "enabled", "model_version_id", "evaluation_report_id", "sample_hz", "required_objects",
         ], optional: ["max_result_gap_ms", "hands"]))
-        requestsVoice = try DocumentReader(root.value("guidance"), fields: [
-            "voice_enabled", "prompt_catalog_version_id", "evaluation_report_id", "prompts_in_audio_track", "global_cooldown_ms", "cooldowns_ms",
-        ]).bool("voice_enabled")
+        prompts = try PromptRules(root.value("guidance"))
+        quality = try QualityRules(root.value("quality"))
 
         let upload = try DocumentReader(root.value("upload"), fields: ["network", "chunk_bytes"])
         uploadNetwork = try upload.choice("network")

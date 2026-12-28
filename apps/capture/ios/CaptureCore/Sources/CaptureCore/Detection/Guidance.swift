@@ -101,6 +101,8 @@ public struct DetectedObject: Equatable, Sendable {
 /// Why there are no results, as the event log names it.
 public enum GuidanceOutage: String, Codable, CaseIterable, Sendable {
     case thermal, lowPower = "low_power", modelUnavailable = "model_unavailable", inferenceFailed = "inference_failed", inferenceSlow = "inference_slow"
+    /// Only for prompts: there is no voice for the language. Detection goes on.
+    case voiceUnavailable = "voice_unavailable"
 }
 
 /// What the detector has to say. Times are nanoseconds on the continuous clock. A frame's time is when it was captured, not
@@ -165,6 +167,13 @@ public struct Guidance: Sendable {
         hands = terms.hands.map { HandCoverage($0, maxGapMS: terms.maxGapMS, startMS: startMS) }
         lastObjectsMS = startMS
         view = View(objects: terms.objects.map { ObjectStatus(key: $0.key, label: terms.labels[$0.key]) }, handCount: terms.hands.map { _ in 0 })
+    }
+
+    /// What is wrong now, for the prompts, objects in the order of the task.
+    public var needs: [Need] {
+        let isCurrent = view.outage == nil
+        let missing = zip(terms.objects, objects).filter { $0.1.isOpen }.map { Need(.objectMissing, subject: $0.key, isActive: isCurrent && $1.state == .missing) }
+        return missing + (hands?.needs(isCurrent: isCurrent) ?? [])
     }
 
     /// Returns what belongs in the event log. `zero` is the start of the recording clock.

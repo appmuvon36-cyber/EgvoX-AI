@@ -127,7 +127,7 @@ struct RecordingView: View {
             if let guidance { ObjectBoxes(objects: guidance.objects, aspect: recorder.aspect).ignoresSafeArea() }
             VStack(spacing: 0) {
                 top
-                if let alert = recorder.alert { banner(alert) }
+                if recorder.alert != nil || recorder.prompt != nil { banner(recorder.alert, recorder.prompt?.prompt.text.text(text.code)) }
                 Spacer(minLength: 0)
                 bottom
             }
@@ -180,6 +180,7 @@ struct RecordingView: View {
                 }
                 // Both together would cover the middle of the picture at a large text size. Problems of the phone still show at the top.
                 if guidance == nil || !isLarge { Text(phone.joined(separator: " · ")).multilineTextAlignment(.center) }
+                if let isOn = recorder.isVoiceOn { voice(isOn) }
             }
             .textStyle(.bodySmall)
             .foregroundStyle(Colors.barTextSecondary)
@@ -199,15 +200,30 @@ struct RecordingView: View {
                 "\(text(.preflightStorage)) \(text.bytes(conditions.freeStorageBytes))"].compactMap(\.self)
     }
 
-    private func banner(_ alert: Recorder.Alert) -> some View {
+    private func voice(_ isOn: Bool) -> some View {
+        HStack(spacing: Space.xs) {
+            Icon(isOn ? .voiceOn : .voiceOff)
+            if !isLarge { Text(text(isOn ? .recordVoiceOn : .recordVoiceOff)) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text(isOn ? .recordVoiceOn : .recordVoiceOff))
+        .accessibilityAddTraits(.isStaticText)
+    }
+
+    /// There is one banner only. A prompt takes the place of the explanation of a warning.
+    private func banner(_ alert: Recorder.Alert?, _ prompt: String?) -> some View {
         HStack(alignment: .top, spacing: Space.sm) {
             Icon(.alert)
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text(text(alert.title)).textStyle(.label)
-                switch alert {
-                case .temperature: Text(text(.recordAlertTemperatureBody)).textStyle(.bodySmall)
-                case .storage(let seconds?): Text(text(.recordAlertStorageBody, text.length(seconds * 1000))).textStyle(.bodySmall)
-                case .storage, .battery: EmptyView()
+                if let alert { Text(text(alert.title)).textStyle(.label) }
+                if let prompt {
+                    Text(prompt).textStyle(alert == nil ? .label : .bodySmall)
+                } else {
+                    switch alert {
+                    case .temperature?: Text(text(.recordAlertTemperatureBody)).textStyle(.bodySmall)
+                    case .storage(let seconds?)?: Text(text(.recordAlertStorageBody, text.length(seconds * 1000))).textStyle(.bodySmall)
+                    case .storage, .battery, nil: EmptyView()
+                    }
                 }
             }
             Spacer(minLength: 0)

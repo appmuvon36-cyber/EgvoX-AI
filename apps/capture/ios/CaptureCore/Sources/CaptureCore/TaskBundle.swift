@@ -36,6 +36,8 @@ public struct TaskBundle: Equatable, Sendable {
     public let profile: CaptureProfile
     /// Nil when detection is off, or when its bundle cannot be trusted. Recording works without it.
     public let models: ModelBundle?
+    /// Nil when the task has none.
+    public let catalog: PromptCatalog?
     public let specificationVersionID: UUID
     public let bindingVersion: Int
     public let expiresAt: Date
@@ -44,13 +46,14 @@ public struct TaskBundle: Equatable, Sendable {
                 now: Date) throws(Failure) {
         let manifest: DocumentReader
         let profile: CaptureProfile
+        let catalog: PromptCatalog?
         do {
             manifest = try DocumentReader(.object(try verifier.open(response.manifest, as: .taskBundleManifest)), fields: [
                 "schema_version", "artifact_type", "task_id", "reservation_id", "work_order_id", "binding_version", "device_id",
                 "issued_at", "expires_at", "specification", "sop", "capture_profile", "prompt_catalog", "models",
             ])
             profile = try CaptureProfile(try verifier.open(response.capture_profile, as: .captureProfile))
-            if let catalog = response.prompt_catalog { _ = try verifier.open(catalog, as: .promptCatalog) }
+            catalog = try response.prompt_catalog.map { try PromptCatalog(verifier.open($0, as: .promptCatalog)) }
         } catch let failure as SignedArtifactVerifier.Failure { throw .signature(failure) } catch { throw .invalidDocument }
 
         let subject: [UUID]
@@ -75,11 +78,12 @@ public struct TaskBundle: Equatable, Sendable {
             guard profileReference.versionID == profile.versionID, profileReference.sha256 == response.capture_profile["sha256"],
                   specification.matches(response.specification),
                   try Self.matches(manifest.value("sop"), response.sop.map { document in { $0.matches(document) } }),
-                  try Self.matches(manifest.value("prompt_catalog"), response.prompt_catalog.map { catalog in { $0.sha256 == catalog["sha256"] } })
+                  try Self.matches(manifest.value("prompt_catalog"), response.prompt_catalog.map { envelope in { $0.sha256 == envelope["sha256"] && $0.versionID == catalog?.versionID } })
             else { throw Failure.contentMismatch }
         } catch let failure as Failure { throw failure } catch { throw .invalidDocument }
 
         self.profile = profile
+        self.catalog = catalog
         models = profile.detection.flatMap { rules in
             guard let envelope = response.models.first, response.models.count == 1, modelReferences.count == 1,
                   modelReferences[0].versionID == rules.bundleVersionID, modelReferences[0].sha256 == envelope["sha256"],

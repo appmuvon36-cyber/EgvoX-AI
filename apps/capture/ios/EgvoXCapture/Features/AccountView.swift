@@ -26,6 +26,7 @@ struct AccountView: View {
                         }
                         .pickerStyle(.segmented)
                     }
+                    VoiceCard()
                     UploadNetworkCard()
                     StorageCard()
                     DevicesCard()
@@ -53,6 +54,29 @@ struct AccountView: View {
             Button(text(.actionCancel), role: .cancel) {}
         } message: {
             if !model.recordings.isEmpty { Text(text(.signoutPendingBody, text.number(Decimal(model.recordings.count)))) }
+        }
+    }
+}
+
+private struct VoiceCard: View {
+    @AppStorage(VoiceSettings.isOnKey) private var isOn = true
+    @AppStorage(VoiceSettings.volumeKey) private var volume = 1.0
+    @Environment(LanguageSettings.self) private var text
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Card {
+            Toggle(isOn: $isOn) { Text(text(.settingsVoice)).textStyle(.bodyStrong).foregroundStyle(palette.textPrimary) }
+                .tint(palette.actionPrimary)
+                .frame(minHeight: CaptureTokens.Size.touchTarget)
+            Text(text(.settingsVoiceNote)).textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
+            if isOn {
+                Text(text(.settingsVoiceVolume)).textStyle(.label).foregroundStyle(palette.textPrimary).accessibilityHidden(true)
+                Slider(value: $volume, in: 0...1, step: 0.1)
+                    .tint(palette.actionPrimary)
+                    .frame(minHeight: CaptureTokens.Size.touchTarget)
+                    .accessibilityLabel(text(.settingsVoiceVolume))
+            }
         }
     }
 }

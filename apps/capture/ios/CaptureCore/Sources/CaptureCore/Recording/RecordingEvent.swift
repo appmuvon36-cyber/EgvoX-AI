@@ -1,6 +1,6 @@
 import Foundation
 
-/// An entry of the recording event log (recording-event-log.schema.json). Prompts follow in C7.
+/// An entry of the recording event log (recording-event-log.schema.json).
 public struct RecordingEvent: Codable, Equatable, Sendable {
     public enum Interruption: String, Codable, CaseIterable, Sendable {
         case incomingCall = "incoming_call"
@@ -27,6 +27,11 @@ public struct RecordingEvent: Codable, Equatable, Sendable {
         case objectRecovered(String, model: UUID, missingMS: Int)
         case handsMissing(HandRequirement, model: UUID, seenBefore: Bool)
         case handsRecovered(HandRequirement, model: UUID, missingMS: Int)
+        case promptShown(String, catalog: UUID, [PromptChannel])
+        case promptSuppressed(String, catalog: UUID, PromptSuppression)
+        case qualityWarning(QualityCheck)
+        case qualityRecovered(QualityCheck, warningMS: Int)
+        case audioRouteChanged(AudioRoute)
     }
 
     public let seq: Int
@@ -45,11 +50,12 @@ public struct RecordingEvent: Codable, Equatable, Sendable {
     private enum Keys: String, CodingKey { case seq, type, offset_ms, at, data }
     private enum DataKeys: String, CodingKey {
         case duration_ms, reason, gap_ms, state, free_bytes, model_version_id, bundle_version_id, accelerator, cause, degraded_ms, object_key,
-        requirement, missing_ms
+        requirement, missing_ms, prompt_key, catalog_version_id, channels, kind, warning_ms, route
     }
     private enum TypeName: String, Codable {
         case recording_started, recording_finalized, interruption_began, interruption_ended, thermal_state_changed, storage_low
         case model_activated, guidance_degraded, guidance_restored, object_missing, object_recovered, hands_missing, hands_recovered
+        case prompt_shown, prompt_suppressed, quality_warning, quality_recovered, audio_route_changed
     }
 
     private enum Cause: String, Codable { case lost, never_seen }
@@ -86,6 +92,16 @@ public struct RecordingEvent: Codable, Equatable, Sendable {
         case .hands_recovered:
             kind = .handsRecovered(try data.decode(HandRequirement.self, forKey: .requirement), model: try model(),
                                    missingMS: try data.decode(Int.self, forKey: .missing_ms))
+        case .prompt_shown:
+            kind = .promptShown(try data.decode(String.self, forKey: .prompt_key), catalog: try data.decode(UUID.self, forKey: .catalog_version_id),
+                                try data.decode([PromptChannel].self, forKey: .channels))
+        case .prompt_suppressed:
+            kind = .promptSuppressed(try data.decode(String.self, forKey: .prompt_key), catalog: try data.decode(UUID.self, forKey: .catalog_version_id),
+                                     try data.decode(PromptSuppression.self, forKey: .cause))
+        case .quality_warning: kind = .qualityWarning(try data.decode(QualityCheck.self, forKey: .kind))
+        case .quality_recovered:
+            kind = .qualityRecovered(try data.decode(QualityCheck.self, forKey: .kind), warningMS: try data.decode(Int.self, forKey: .warning_ms))
+        case .audio_route_changed: kind = .audioRouteChanged(try data.decode(AudioRoute.self, forKey: .route))
         }
     }
 
@@ -148,6 +164,26 @@ public struct RecordingEvent: Codable, Equatable, Sendable {
             type = .hands_recovered
             try data.encode(requirement, forKey: .requirement)
             try encodeRecovered(model, missing)
+        case .promptShown(let key, let catalog, let channels):
+            type = .prompt_shown
+            try data.encode(key, forKey: .prompt_key)
+            try data.encode(catalog.wire, forKey: .catalog_version_id)
+            try data.encode(channels, forKey: .channels)
+        case .promptSuppressed(let key, let catalog, let cause):
+            type = .prompt_suppressed
+            try data.encode(key, forKey: .prompt_key)
+            try data.encode(catalog.wire, forKey: .catalog_version_id)
+            try data.encode(cause, forKey: .cause)
+        case .qualityWarning(let check):
+            type = .quality_warning
+            try data.encode(check, forKey: .kind)
+        case .qualityRecovered(let check, let warning):
+            type = .quality_recovered
+            try data.encode(check, forKey: .kind)
+            try data.encode(warning, forKey: .warning_ms)
+        case .audioRouteChanged(let route):
+            type = .audio_route_changed
+            try data.encode(route, forKey: .route)
         }
         try values.encode(type, forKey: .type)
     }

@@ -362,3 +362,9 @@
 "review_too_bright" = "Terlalu terang";
 "review_exposure" = "Eksposur";
 "review_object_coverage" = "Objek wajib terlihat";
+"settings_voice" = "Panduan suara";
+"settings_voice_volume" = "Volume suara";
+"settings_voice_note" = "Hanya dipakai pada task yang mengizinkan panduan suara.";
+"record_voice_on" = "Suara aktif";
+"record_voice_off" = "Suara nonaktif";
+"review_marker_prompt" = "Prompt suara";

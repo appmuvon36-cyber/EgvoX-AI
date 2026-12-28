@@ -61,6 +61,7 @@ struct Icon: View {
         case show = "eye", hide = "eye-off", account = "user-round", close = "x", alert = "triangle-alert"
         case phone = "smartphone", external = "external-link"
         case pending = "clock", upload, pause, success = "circle-check"
+        case voiceOn = "volume-2", voiceOff = "volume-x"
         case back = "chevron-left", expand = "chevron-down", check, unchecked = "square", checked = "square-check"
     }
 

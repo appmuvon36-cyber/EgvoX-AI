@@ -2,12 +2,22 @@ import AVFoundation
 import CaptureCore
 import CoreMotion
 
+/// The advice of the phone during one recording. All of it is optional and none of it decides anything about the recording.
+struct Advice {
+    var detector: (any Detector)?
+    var quality: QualityRules?
+    var prompts: PromptTerms?
+    var prompter: (any Prompter)?
+}
+
 /// Connects camera, encoder, motion sensors and files. All state lives on the queue of the frame source.
 final class RecordingEngine: @unchecked Sendable {
     enum Update: Sendable, Equatable {
         case progress(durationMS: Int, bytes: Int)
         /// Nil while no part of the recording runs. Aspect is width by height of the recorded picture.
         case guidance(Guidance.View?, aspect: Double)
+        /// Nil when nothing has to be put right.
+        case prompt(Prompting.Shown?)
         case paused(RecordingEvent.Interruption)
         case reachedMaximum
         case failed
@@ -22,23 +32,36 @@ final class RecordingEngine: @unchecked Sendable {
     private let files: RecordingFiles
     private let motion: CMMotionManager?
     private let detector: (any Detector)?
+    private let advice: Advice
+    private let lightMeter = LightMeter()
     private let report: AsyncStream<Update>.Continuation
 
     private var writer: RecordingWriter?
     private var encoder: VideoEncoder?
     private var guidance: Guidance?
+    private var quality: QualityWatch?
+    private var prompting: Prompting?
+    private var shownPrompt: Prompting.Shown?
+    /// The warning that the recorder shows now.
+    private var warning: Prompt.Trigger?
+    /// What is still open while the recording does not run.
+    private var needsWhenStopped: [Need] = []
+    /// Tells the end of the last sentence from that of one that was cut off.
+    private var sentence = 0
     private var aspect = 1.0
     private var isRunning = false
     private var lastTime = Int64.min
     private var hostOffset: Int64 = 0
 
     init(source: any FrameSource, codecs: [DeviceRegistration.VideoMode.Codec], needsMotion: Bool, record: RecordingRecord, files: RecordingFiles,
-         detector: (any Detector)? = nil) {
+         advice: Advice = Advice()) {
         self.source = source
         self.codecs = codecs
         self.record = record
         self.files = files
-        self.detector = record.guidance == nil ? nil : detector
+        self.advice = advice
+        detector = record.guidance == nil ? nil : advice.detector
+        prompting = advice.prompts.map(Prompting.init)
         let motion = CMMotionManager()
         self.motion = needsMotion && motion.isAccelerometerAvailable && motion.isGyroAvailable ? motion : nil
         (updates, report) = AsyncStream.makeStream()
@@ -56,7 +79,9 @@ final class RecordingEngine: @unchecked Sendable {
         try await onQueue { [self] in
             guard !isRunning, let writer else { return }
             try writer.resume()
+            needsWhenStopped = []
             run(isFirst: false)
+            advise()
         }
     }
 
@@ -65,12 +90,23 @@ final class RecordingEngine: @unchecked Sendable {
 
     func note(_ kind: RecordingEvent.Kind) { source.queue.async { try? self.writer?.note(kind) } }
 
+    /// The warning that the recorder shows, which may also be spoken. Called regularly, so that a prompt can be repeated.
+    func warn(_ trigger: Prompt.Trigger?) {
+        source.queue.async {
+            self.warning = trigger
+            self.advise()
+        }
+    }
+
     /// Saves everything and closes the files. The recording cannot be resumed afterwards.
     func finish() async throws {
         try await onQueue { [self] in halt() }
         // Frames that the encoder gave back while it stopped are waiting in the queue before this.
         defer { report.finish() }
         try await onQueue { [self] in
+            // A prompt that is waiting gets its event before the recording ends.
+            needsWhenStopped = []
+            advise()
             defer { writer = nil }
             try writer?.close()
         }
@@ -105,7 +141,9 @@ final class RecordingEngine: @unchecked Sendable {
         }
         motion.startGyroUpdates(to: target) { [weak self] sample, _ in
             guard let self, let sample else { return }
-            writer?.add(.rotation(time: time(sample), x: sample.rotationRate.x, y: sample.rotationRate.y, z: sample.rotationRate.z), from: .gyroscope)
+            let rotation = MotionSample.rotation(time: time(sample), x: sample.rotationRate.x, y: sample.rotationRate.y, z: sample.rotationRate.z)
+            writer?.add(rotation, from: .gyroscope)
+            quality?.add(rotation)
         }
     }
 
@@ -117,6 +155,7 @@ final class RecordingEngine: @unchecked Sendable {
         motion?.stopGyroUpdates()
         encoder?.finish()
         encoder = nil
+        quality = nil
         guard guidance != nil else { return }
         detector?.stop()
         guidance = nil
@@ -124,22 +163,55 @@ final class RecordingEngine: @unchecked Sendable {
     }
 
     /// Begins with the first saved frame, which is the zero of the recording clock or the end of a pause.
-    private func startGuidance(at time: Int64) {
-        guard isRunning, guidance == nil, let detector, let terms = record.guidance, let zero = writer?.zero else { return }
-        let guidance = Guidance(terms, startMS: Int((time - zero) / 1_000_000))
+    private func startAdvice(at time: Int64) {
+        guard isRunning, let zero = writer?.zero else { return }
+        let start = Int((time - zero) / 1_000_000)
+        if quality == nil, let rules = advice.quality { quality = QualityWatch(rules, startMS: start) }
+        guard guidance == nil, let detector, let terms = record.guidance else { return }
+        let guidance = Guidance(terms, startMS: start)
         self.guidance = guidance
         report.yield(.guidance(guidance.view, aspect: aspect))
         detector.start { [weak self] result in
             guard let self else { return }
-            source.queue.async { self.advise(result) }
+            source.queue.async { self.follow(result) }
         }
     }
 
     /// Advice never stops a recording, so an event that cannot be saved is only missing from the log.
-    private func advise(_ result: DetectorReport) {
+    private func follow(_ result: DetectorReport) {
         guard isRunning, let writer, let zero = writer.zero, let before = guidance?.view else { return }
         for event in guidance?.next(result, zero: zero) ?? [] { try? writer.note(event) }
         if let view = guidance?.view, view != before { report.yield(.guidance(view, aspect: aspect)) }
+        advise()
+    }
+
+    private func checkQuality(_ image: CVPixelBuffer, _ time: Int64) {
+        guard let writer, let zero = writer.zero, quality?.takes(time) == true else { return }
+        let luma = advice.quality?.needsPicture == true ? lightMeter.measure(image) : nil
+        for event in quality?.check(time, luma: luma, zero: zero) ?? [] { try? writer.note(event) }
+        advise()
+    }
+
+    /// Lets the prompts follow what is known now.
+    private func advise(speechFinished: Bool = false) {
+        guard prompting != nil, let writer, let zero = writer.zero else { return }
+        let now = Int((PhoneClock.now - zero) / 1_000_000)
+        let needs = isRunning ? (guidance?.needs ?? []) + (quality?.needs(at: now) ?? []) + (warning.map { [Need($0)] } ?? []) : needsWhenStopped
+        let prompter = advice.prompter
+        let events = prompting?.update(needs, at: now, speechFinished: speechFinished) { prompt in
+            guard let prompter else { return .silent }
+            self.sentence += 1
+            let sentence = self.sentence
+            return prompter.speak(prompt.text) { [weak self] in
+                guard let self else { return }
+                source.queue.async { if self.sentence == sentence { self.advise(speechFinished: true) } }
+            }
+        } show: { if $0.hasHaptic { prompter?.vibrate() } }
+        for event in events ?? [] { try? writer.note(event) }
+        let shown = isRunning ? prompting?.shown : nil
+        guard shown != shownPrompt else { return }
+        shownPrompt = shown
+        report.yield(.prompt(shown))
     }
 
     private func pause(_ reason: RecordingEvent.Interruption) {
@@ -151,6 +223,9 @@ final class RecordingEngine: @unchecked Sendable {
                 try writer.pause(reason)
                 report.yield(.progress(durationMS: writer.durationMS, bytes: writer.bytes))
                 report.yield(.paused(reason))
+                // Leaving the app or taking a call is no surprise.
+                needsWhenStopped = [.appBackgrounded, .incomingCall].contains(reason) ? [] : [Need(.recordingStopped)]
+                advise()
             } catch { report.yield(.failed) }
         }
     }
@@ -169,6 +244,7 @@ final class RecordingEngine: @unchecked Sendable {
                 aspect = Double(CVPixelBufferGetWidth(image)) / Double(max(1, CVPixelBufferGetHeight(image)))
             }
             try encoder?.encode(image, time: time, exposureUS: exposure)
+            checkQuality(image, time)
         } catch { pause(.cameraUnavailable) }
     }
 
@@ -192,13 +268,15 @@ final class RecordingEngine: @unchecked Sendable {
             do {
                 let before = writer.durationMS / 1000
                 try writer.add(frame)
-                startGuidance(at: time)
+                startAdvice(at: time)
                 if writer.durationMS / 1000 != before { report.yield(.progress(durationMS: writer.durationMS, bytes: writer.bytes)) }
             } catch RecordingWriter.Failure.storageFull {
                 // The writer keeps the frame and saves it with the pause.
                 pause(.storageFull)
             } catch {
                 halt()
+                needsWhenStopped = [Need(.recordingStopped)]
+                advise()
                 report.yield(.failed)
             }
         case .failure(let error):

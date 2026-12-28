@@ -362,3 +362,9 @@
 "review_too_bright" = "Too bright";
 "review_exposure" = "Exposure";
 "review_object_coverage" = "Required object in view";
+"settings_voice" = "Voice guidance";
+"settings_voice_volume" = "Voice volume";
+"settings_voice_note" = "Used only in tasks that allow voice guidance.";
+"record_voice_on" = "Voice on";
+"record_voice_off" = "Voice off";
+"review_marker_prompt" = "Voice prompt";

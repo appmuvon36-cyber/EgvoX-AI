@@ -127,7 +127,30 @@ enum TaskFixture {
         ])
     }
 
+    private static let catalogID = "00000000-0000-4000-8000-000000000024"
+
+    private static var catalog: [String: String] {
+        func prompt(_ trigger: String, _ priority: String, _ sentence: String) -> [String: Any] {
+            ["key": trigger, "trigger": trigger, "priority": priority, "cooldown_key": trigger, "channels": ["voice": true, "visual": true, "haptic": true],
+             "text": ["en": sentence, "id": sentence]]
+        }
+        return envelope(["schema_version": "1.0", "artifact_type": "prompt_catalog", "catalog_version_id": catalogID, "version": 1,
+                         "prompts": [prompt("object_missing", "high", "Show the test towel."), prompt("too_dark", "medium", "Add some test light.")]])
+    }
+
+    private static var guidance: [String: Any] {
+        ["voice_enabled": true, "prompt_catalog_version_id": catalogID, "evaluation_report_id": reportID, "prompts_in_audio_track": false,
+         "global_cooldown_ms": 1000, "cooldowns_ms": ["object_missing": 60_000, "too_dark": 60_000]]
+    }
+
+    /// The drawn picture is grey enough to count as dark.
+    private static var quality: [String: Any] {
+        ["enabled": true, "evaluation_report_id": reportID, "sample_hz": 5, "max_result_gap_ms": 3000, "too_bright": NSNull(), "camera_unstable": NSNull(),
+         "too_dark": ["luma_max": 120, "pixels_permille": 500, "onset_ms": 500, "clear_ms": 500]]
+    }
+
     static func bundle(tampered: Bool = false, guided: Bool = false) -> String {
+        let prompts: Any = guided ? catalog : NSNull()
         let models = guided ? [modelBundle] : []
         let profile = envelope([
             "schema_version": "1.0", "artifact_type": "capture_profile", "profile_version_id": profileID, "profile_key": "ui-test", "version": 1,
@@ -135,7 +158,8 @@ enum TaskFixture {
                       "min_duration_ms": 60_000, "max_duration_ms": 120_000, "audio": "off"] as [String: Any],
             "sensors": ["imu": false], "mounting": ["head"], "preflight": [String: Any](),
             "detection": guided ? detection : ["enabled": false, "model_version_id": NSNull(), "evaluation_report_id": NSNull(), "sample_hz": NSNull(), "required_objects": [Any]()] as [String: Any],
-            "guidance": ["voice_enabled": false, "prompt_catalog_version_id": NSNull(), "evaluation_report_id": NSNull(), "prompts_in_audio_track": false,
+            "quality": guided ? quality : NSNull() as Any,
+            "guidance": guided ? guidance : ["voice_enabled": false, "prompt_catalog_version_id": NSNull(), "evaluation_report_id": NSNull(), "prompts_in_audio_track": false,
                          "global_cooldown_ms": NSNull(), "cooldowns_ms": [String: Any]()] as [String: Any],
             "upload": ["network": "wifi_only", "chunk_bytes": 6_291_456] as [String: Any],
         ])
@@ -143,12 +167,13 @@ enum TaskFixture {
         var manifest = envelope([
             "schema_version": "1.0", "artifact_type": "task_bundle_manifest", "task_id": id, "reservation_id": reservationID, "work_order_id": workOrder,
             "binding_version": 1, "device_id": StubServer.deviceID, "issued_at": time(-60), "expires_at": time(7200),
-            "specification": ["version_id": specificationID, "sha256": hash], "sop": NSNull(), "prompt_catalog": NSNull(),
+            "specification": ["version_id": specificationID, "sha256": hash], "sop": NSNull(),
+            "prompt_catalog": guided ? ["version_id": catalogID, "sha256": catalog["sha256"]!] : NSNull() as Any,
             "models": models.map { ["version_id": modelBundleID, "sha256": $0["sha256"]!] },
             "capture_profile": ["version_id": profileID, "sha256": profile["sha256"]!],
         ])
         if tampered { manifest["signature"] = base64URL(Data(repeating: 1, count: 64)) }
-        return text(["manifest": manifest, "capture_profile": profile, "prompt_catalog": NSNull(), "sop": NSNull(), "models": models,
+        return text(["manifest": manifest, "capture_profile": profile, "prompt_catalog": prompts, "sop": NSNull(), "models": models,
                      "specification": ["version_id": specificationID, "sha256": hash, "content": base64URL(content)]])
     }
 }

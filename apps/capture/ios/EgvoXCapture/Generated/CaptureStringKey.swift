@@ -363,4 +363,10 @@ enum CaptureStringKey: String, CaseIterable {
     case reviewTooBright = "review_too_bright"
     case reviewExposure = "review_exposure"
     case reviewObjectCoverage = "review_object_coverage"
+    case settingsVoice = "settings_voice"
+    case settingsVoiceVolume = "settings_voice_volume"
+    case settingsVoiceNote = "settings_voice_note"
+    case recordVoiceOn = "record_voice_on"
+    case recordVoiceOff = "record_voice_off"
+    case reviewMarkerPrompt = "review_marker_prompt"
 }

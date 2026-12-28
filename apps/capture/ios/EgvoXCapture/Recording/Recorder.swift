@@ -38,6 +38,7 @@ final class Recorder {
     private(set) var isCameraMissing = false
     /// Nil while there is no guidance. An outage is part of the view.
     private(set) var guidance: Guidance.View?
+    private(set) var prompt: Prompting.Shown?
     /// Width by height of the recorded picture.
     private(set) var aspect = 1.0
     /// Confirmed by the contributor for the next recording; a cancelled countdown does not undo it.
@@ -46,11 +47,16 @@ final class Recorder {
     private(set) var isExpired = false
 
     var profile: CaptureProfile { bundle.profile }
+    /// Nil when this task does not let the phone speak.
+    var isVoiceOn: Bool? { prompts?.voice == true ? VoiceSettings.isOn : nil }
     var previewSession: AVCaptureSession? { source?.session }
 
     private let reservation: Reservation
     private let library: RecordingLibrary
     private let detection: Detection?
+    private let prompter: any Prompter = PhonePrompter()
+    private let prompts: PromptTerms?
+    private var route: AudioRoute?
     /// What the next recording may use. Nil until the models are ready, and always without them.
     private var terms: GuidanceTerms?
     private var modelPreparation: Task<Void, Never>?
@@ -69,6 +75,7 @@ final class Recorder {
         self.reservation = reservation
         self.library = library
         self.detection = detection
+        prompts = PromptTerms(bundle.profile, bundle.catalog)
     }
 
     /// The live picture is on screen, or about to return.
@@ -135,6 +142,7 @@ final class Recorder {
             if stage == .recording || isPaused { await stop() }
             source?.stop()
             source = nil
+            prompter.close()
             discardTest()
         }
     }
@@ -253,8 +261,9 @@ final class Recorder {
         bytes = 0
         loggedThermal = conditions.thermal
         do {
+            let advice = Advice(detector: Detection.detector(), quality: profile.quality, prompts: prompts, prompter: prompter)
             let engine = RecordingEngine(source: source, codecs: profile.codecs, needsMotion: profile.needsMotionSensor, record: record,
-                                         files: try await library.files(for: record), detector: Detection.detector())
+                                         files: try await library.files(for: record), advice: advice)
             current.set(engine)
             try record.become(.recording)
             try await library.save(record)
@@ -272,6 +281,10 @@ final class Recorder {
                 switch update {
                 case .progress(let duration, let size): (durationMS, bytes) = (duration, size)
                 case .guidance(let view, let aspect): (guidance, self.aspect) = (view, aspect)
+                case .prompt(let shown):
+                    // What was just spoken is not read out again.
+                    if let shown, shown != prompt, !shown.isSpoken { AccessibilityNotification.Announcement(shown.prompt.text.text(AppLanguage.saved.rawValue)).post() }
+                    prompt = shown
                 case .paused(let reason):
                     guard stage == .recording else { continue }
                     stage = .paused(reason)
@@ -359,6 +372,7 @@ final class Recorder {
 
     private func check() {
         conditions = PhoneState.conditions()
+        if prompts?.voice == true { prompter.refresh() }
         if stage == .preparing { openCamera() }
         guard stage == .recording else {
             alert = nil
@@ -367,6 +381,10 @@ final class Recorder {
         if conditions.thermal != loggedThermal {
             loggedThermal = conditions.thermal
             current.get()?.note(.thermalStateChanged(conditions.thermal))
+        }
+        if prompts?.voice == true, let now = prompter.route, now != route {
+            if route != nil { current.get()?.note(.audioRouteChanged(now)) }
+            route = now
         }
         if conditions.thermal == .critical {
             current.get()?.interrupt(.thermalCritical)
@@ -378,6 +396,7 @@ final class Recorder {
             loggedStorage = true
             current.get()?.note(.storageLow(freeBytes: Int(conditions.freeStorageBytes)))
         }
+        current.get()?.warn(alert?.trigger)
         if let alert, alert.kind != before?.kind { AccessibilityNotification.Announcement(announce(alert.title)).post() }
     }
 
@@ -400,6 +419,15 @@ extension Recorder.Alert {
         case .temperature: .recordAlertTemperature
         case .storage: .recordAlertStorage
         case .battery: .recordAlertBattery
+        }
+    }
+
+    /// Battery has no prompt.
+    fileprivate var trigger: Prompt.Trigger? {
+        switch self {
+        case .temperature: .thermalWarning
+        case .storage: .storageLow
+        case .battery: nil
         }
     }
 

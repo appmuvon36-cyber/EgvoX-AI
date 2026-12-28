@@ -7,7 +7,7 @@ import FoundationNetworking
 
 /// Thresholds here are synthetic and no recommendation (OD-C1). The vectors are shared with the Android app.
 final class DetectionTests: XCTestCase {
-    private static func vectors(_ name: String) throws -> [String: Any] {
+    static func vectors(_ name: String) throws -> [String: Any] {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<7 { root.deleteLastPathComponent() }
         let data = try Data(contentsOf: root.appending(path: "packages/json-schemas/capture/test-vectors/\(name).json"))
@@ -79,6 +79,7 @@ final class DetectionTests: XCTestCase {
                 }
                 XCTAssertEqual(coverage.visible.rawValue, step["visible"] as? String, "\(name) at \(time)")
                 XCTAssertEqual(coverage.framed.rawValue, step["framed"] as? String, "\(name) at \(time)")
+                XCTAssertEqual(coverage.trigger?.rawValue, step["trigger"] as? String, "\(name) at \(time)")
                 XCTAssertEqual(coverage.isNearEdge, step["near_edge"] as? Bool, "\(name) at \(time)")
                 XCTAssertEqual(events, (step["events"] as! [Any]).map { text($0)! }, "\(name) at \(time)")
             }
@@ -197,6 +198,17 @@ final class DetectionTests: XCTestCase {
         XCTAssertEqual(hand(600, left: 0), [.handsMissing(.framed, model: model, seenBefore: true)])
     }
 
+    func testNeedsAreHeldWhileNobodyCanTell() throws {
+        var guidance = Guidance(try terms(), startMS: 0)
+        func gone(_ milliseconds: Int) { _ = guidance.next(.objects([], frame: time(milliseconds)), zero: Self.zero) }
+        gone(0)
+        XCTAssertEqual(guidance.needs, [])
+        gone(500)
+        XCTAssertEqual(guidance.needs, [Need(.objectMissing, subject: "target_component")])
+        _ = guidance.next(.unavailable(.thermal, at: time(600)), zero: Self.zero)
+        XCTAssertEqual(guidance.needs, [Need(.objectMissing, subject: "target_component", isActive: false)])
+    }
+
     func testMissingObjectsAreListedFirst() throws {
         func status(_ key: String, _ state: Coverage.State) -> Guidance.ObjectStatus { .init(key: key, label: nil, state: state) }
         let view = Guidance.View(objects: [status("a", .visible), status("b", .unknown), status("c", .missing), status("d", .missing)])
@@ -214,6 +226,12 @@ final class DetectionTests: XCTestCase {
             (.objectMissing("a", model: model, seenBefore: false), "object_missing", ["object_key": "a", "model_version_id": id, "cause": "never_seen"]),
             (.objectRecovered("a", model: model, missingMS: 7), "object_recovered", ["object_key": "a", "model_version_id": id, "missing_ms": 7]),
             (.handsMissing(.framed, model: model, seenBefore: true), "hands_missing", ["requirement": "framed", "model_version_id": id, "cause": "lost"]),
+            (.promptShown("a", catalog: model, [.voice, .visual]), "prompt_shown", ["prompt_key": "a", "catalog_version_id": id, "channels": ["voice", "visual"]]),
+            (.promptSuppressed("a", catalog: model, .conditionCleared), "prompt_suppressed", ["prompt_key": "a", "catalog_version_id": id, "cause": "condition_cleared"]),
+            (.qualityWarning(.unstable), "quality_warning", ["kind": "unstable"]),
+            (.qualityRecovered(.tooDark, warningMS: 9), "quality_recovered", ["kind": "too_dark", "warning_ms": 9]),
+            (.audioRouteChanged(.builtIn), "audio_route_changed", ["route": "built_in"]),
+            (.guidanceDegraded(.voiceUnavailable), "guidance_degraded", ["cause": "voice_unavailable"]),
             (.handsRecovered(.visible, model: model, missingMS: 7), "hands_recovered", ["requirement": "visible", "model_version_id": id, "missing_ms": 7]),
         ]
         for (kind, type, data) in cases {
@@ -221,7 +239,8 @@ final class DetectionTests: XCTestCase {
             let encoded = try ContractCoder.encoder.encode(event)
             let object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
             XCTAssertEqual(object["type"] as? String, type)
-            XCTAssertEqual(text(object["data"]), text(data))
+            XCTAssertEqual(try JSONSerialization.data(withJSONObject: object["data"] as Any, options: .sortedKeys),
+                           try JSONSerialization.data(withJSONObject: data, options: .sortedKeys))
             XCTAssertEqual(try ContractCoder.decoder.decode(RecordingEvent.self, from: encoded), event)
         }
     }

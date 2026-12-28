@@ -88,7 +88,7 @@ struct GuidanceChips: View {
     }
 }
 
-/// What the phone noticed about the required objects, apart from the facts of the recording: it decides nothing (FR-C-44).
+/// What the phone noticed and asked for, in one list by time and apart from the facts of the recording: it decides nothing (FR-C-44).
 struct AdvisoryCard: View {
     let recording: RecordingRecord
     let staged: StagedRecording
@@ -96,14 +96,13 @@ struct AdvisoryCard: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let moments = staged.objectMoments
+        let moments = staged.advisoryMoments
         if !moments.isEmpty {
             Card {
                 Text(text(.advisoryNote)).textStyle(.label).foregroundStyle(palette.textPrimary)
                 ForEach(Array(moments.enumerated()), id: \.offset) { _, moment in
-                    let name = recording.guidance?.labels[moment.key].map { $0.text(text.code) } ?? moment.key
-                    let what = text(moment.isMissing ? .reviewMarkerMissing : .reviewMarkerRecovered)
-                    Text(verbatim: "\(text.clock(moment.position)) · \(name) · \(what)").textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
+                    let object = moment.object.map { recording.guidance?.labels[$0]?.text(text.code) ?? $0 }
+                    Text(verbatim: [text.clock(moment.position), object, text(moment.label)].compactMap(\.self).joined(separator: " · ")).textStyle(.bodySmall).foregroundStyle(palette.textSecondary)
                 }
             }
         }

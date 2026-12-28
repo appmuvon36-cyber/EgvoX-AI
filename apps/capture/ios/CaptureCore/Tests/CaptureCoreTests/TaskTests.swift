@@ -261,7 +261,7 @@ final class TaskTests: XCTestCase {
         let profile = try Fixture.profile()
         XCTAssertEqual(profile.fps, 30)
         XCTAssertEqual(profile.codecs, [.hevc, .h264])
-        XCTAssertFalse(profile.recordsAudio || profile.requestsVoice)
+        XCTAssertFalse(profile.recordsAudio || profile.prompts.voiceEnabled)
         XCTAssertNil(profile.minFreeStorageBytes)
     }
 
