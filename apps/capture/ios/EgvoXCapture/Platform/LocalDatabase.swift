@@ -171,7 +171,7 @@ extension LocalDatabase: CaptureCache {
     func keys(startingWith prefix: String) throws -> [String] {
         let (db, _) = try open()
         var keys: [String] = []
-        try run(db, "SELECT key FROM cache") { if let text = sqlite3_column_text($0, 0) { keys.append(String(cString: text)) } }
+        try run(db, "SELECT key FROM cache", row: { if let text = sqlite3_column_text($0, 0) { keys.append(String(cString: text)) } })
         return keys.filter { $0.hasPrefix(prefix) }
     }
 }

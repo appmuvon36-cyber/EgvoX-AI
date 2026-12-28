@@ -244,7 +244,7 @@ final class ContributorFlowTests: XCTestCase {
         see("This cannot be undone.")
         app.alerts.buttons["Discard recording"].tap()
         see("Record a 5-second test")
-        if !app.buttons["Start recording"].isEnabled { check("Both hands are in view") }
+        check("Both hands are in view")
         tap("Start recording")
         see("Recording starts in")
         tap("Start recording")

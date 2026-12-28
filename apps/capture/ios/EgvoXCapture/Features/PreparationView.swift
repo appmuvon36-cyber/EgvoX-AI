@@ -157,8 +157,7 @@ struct PermissionsView: View {
 /// The checklist before recording, with the live picture and an optional test.
 struct PreflightView: View {
     let flow: TaskFlow
-    let recorder: Recorder
-    @State private var seesHands = false
+    @Bindable var recorder: Recorder
     @State private var network: CaptureStringKey?
     @Environment(\.openURL) private var openURL
     @Environment(AppModel.self) private var model
@@ -196,7 +195,7 @@ struct PreflightView: View {
                 if isHeadMounted {
                     Card {
                         SectionTitle(.preflightMounting)
-                        Toggle(text(.preflightMountingConfirm), isOn: $seesHands).toggleStyle(Checkbox())
+                        Toggle(text(.preflightMountingConfirm), isOn: $recorder.seesHands).toggleStyle(Checkbox())
                     }
                 }
                 blockers(preflight)
@@ -213,7 +212,7 @@ struct PreflightView: View {
 
     /// The first thing in the way, in the order of the list, stated right above the button.
     private var reason: String? {
-        recordingBlock ?? (isHeadMounted && !seesHands ? text(.preflightBlockedMounting) : nil)
+        recordingBlock ?? (isHeadMounted && !recorder.seesHands ? text(.preflightBlockedMounting) : nil)
     }
 
     /// What also prevents a test.

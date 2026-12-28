@@ -36,6 +36,8 @@ final class Recorder {
     private(set) var conditions = PhoneState.conditions()
     private(set) var alert: Alert?
     private(set) var isCameraMissing = false
+    /// Confirmed by the contributor for the next recording; a cancelled countdown does not undo it.
+    var seesHands = false
     /// The task or its instructions ended before the recording could start.
     private(set) var isExpired = false
 
@@ -308,6 +310,7 @@ final class Recorder {
 
     /// Back to the checklist, for another recording.
     func prepareAgain() {
+        seesHands = false
         stage = .preparing
         durationMS = 0
     }
