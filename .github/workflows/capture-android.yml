@@ -63,7 +63,7 @@ jobs:
         run: ./check-release-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk
 
   emulator:
-    name: Keystore and encrypted database (API ${{ matrix.api }})
+    name: Camera, encoder, Keystore and database (API ${{ matrix.api }})
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -95,7 +95,16 @@ jobs:
           target: google_apis
           arch: x86_64
           emulator-boot-timeout: 300
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -camera-back emulated -no-boot-anim -no-metrics
           disable-animations: true
           working-directory: apps/capture/android
-          script: ./ci-gradle.sh :app:connectedDebugAndroidTest
+          script: |
+            adb logcat -c
+            ./ci-gradle.sh :app:connectedDebugAndroidTest || (adb logcat -d > logcat.txt; exit 1)
+      - name: Keep the phone log of a failed test
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logcat-api-${{ matrix.api }}
+          path: apps/capture/android/logcat.txt
+          retention-days: 7

@@ -5,7 +5,10 @@ import ai.egvox.capture.core.task.ThermalState
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
@@ -24,6 +27,9 @@ class PhoneMonitor(private val context: Context) {
             .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 },
         thermalState = thermalState(context.getSystemService(PowerManager::class.java).currentThermalStatus),
         network = network(),
+        batteryLow = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?.getBooleanExtra(BatteryManager.EXTRA_BATTERY_LOW, false) == true,
+        inCall = context.getSystemService(AudioManager::class.java).mode in CALL_MODES,
     )
 
     private fun allowed(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -40,6 +46,8 @@ class PhoneMonitor(private val context: Context) {
     }
 
     companion object {
+        private val CALL_MODES = setOf(AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION)
+
         /**
          * Android has seven levels and the contract four. Up to MODERATE Android promises that the experience is not
          * largely affected; from SEVERE it is, and from CRITICAL the system starts to switch things off.

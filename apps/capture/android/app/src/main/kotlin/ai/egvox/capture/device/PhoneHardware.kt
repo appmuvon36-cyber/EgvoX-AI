@@ -8,6 +8,7 @@ import android.hardware.SensorManager
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CameraMetadata
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.media.MediaFormat
@@ -44,14 +45,18 @@ class PhoneHardware(private val context: Context) : CaptureHardware {
         }
     }
 
+    override fun cameraClockAligned(): Boolean = backCamera()?.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) ==
+        CameraMetadata.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
+
     private fun sizes(): List<Size> =
         backCameraStreams()?.getOutputSizes(MediaRecorder::class.java)?.toList().orEmpty()
 
-    private fun backCameraStreams() = try {
+    private fun backCameraStreams() = backCamera()?.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+
+    private fun backCamera(): CameraCharacteristics? = try {
         val cameras = context.getSystemService(CameraManager::class.java)
         cameras.cameraIdList.map(cameras::getCameraCharacteristics)
             .firstOrNull { it[CameraCharacteristics.LENS_FACING] == CameraCharacteristics.LENS_FACING_BACK }
-            ?.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
     } catch (_: CameraAccessException) {
         null
     }

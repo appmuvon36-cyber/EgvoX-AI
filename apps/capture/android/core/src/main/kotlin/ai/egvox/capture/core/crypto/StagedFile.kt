@@ -78,7 +78,14 @@ object StagedFile {
 
         private fun seal(last: Boolean) {
             val sealed = cipher(Cipher.ENCRYPT_MODE, key, chunk++, last).doFinal(pending.array(), 0, pending.position())
-            out.write(sealed)
+            try {
+                out.write(sealed)
+            } catch (e: IOException) {
+                // Part of the chunk may be there. Nothing may follow it, or the chunks behind it would be unreadable.
+                open = false
+                out.close()
+                throw e
+            }
             pending.clear()
         }
 

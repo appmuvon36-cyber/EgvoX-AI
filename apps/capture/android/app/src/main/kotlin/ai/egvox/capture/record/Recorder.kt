@@ -1,0 +1,448 @@
+package ai.egvox.capture.record
+
+import ai.egvox.capture.core.record.CaptureSettings
+import ai.egvox.capture.core.record.Clock
+import ai.egvox.capture.core.record.EventContent
+import ai.egvox.capture.core.record.Interruption
+import ai.egvox.capture.core.record.RecordingLog
+import ai.egvox.capture.core.record.RecordingState
+import ai.egvox.capture.core.record.RecordingStore
+import ai.egvox.capture.core.record.RecordingTerms
+import ai.egvox.capture.core.task.PhoneReadings
+import ai.egvox.capture.core.task.ThermalState
+import androidx.camera.core.SurfaceRequest
+import java.io.File
+import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import java.util.UUID
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * All recordings of one account on this phone, and the camera while one is being made (FR-C-20 to FR-C-27). It lives
+ * with the account, not with a screen, so a turned or recreated screen changes nothing.
+ *
+ * Commands and camera reports run one after another. Each change of a recording is stored before the next step.
+ */
+class Recorder(
+    private val store: RecordingStore,
+    private val source: SegmentSource,
+    private val finalizer: RecordingFinalizer,
+    private val clock: Clock,
+    private val readPhone: () -> PhoneReadings,
+    private val testFile: File,
+    scope: CoroutineScope,
+    io: CoroutineDispatcher,
+) {
+    enum class Test { NONE, RECORDING, READY }
+
+    /** Only the most urgent one is shown: temperature, storage, battery. */
+    sealed interface Alert {
+        data object Temperature : Alert
+        data class Storage(val remainingMs: Long) : Alert
+        data object Battery : Alert
+    }
+
+    data class State(
+        /** False until the recordings from before were read. */
+        val loaded: Boolean = false,
+        val recordings: List<RecordingLog> = emptyList(),
+        /** Length of the running recording, all parts together, in whole seconds. */
+        val runningMs: Long = 0,
+        val alert: Alert? = null,
+        val phone: PhoneReadings? = null,
+        /** The camera cannot be used, or was taken away. */
+        val cameraLost: Boolean = false,
+        /** The camera has been told to record and has not delivered the first frame yet. */
+        val starting: Boolean = false,
+        val test: Test = Test.NONE,
+    ) {
+        val running: RecordingLog? get() = recordings.firstOrNull { it.state == RecordingState.RECORDING }
+
+        /** The recording of one reservation; there is never more than one. */
+        fun of(reservationId: String): RecordingLog? = recordings.lastOrNull { it.terms.reservationId == reservationId }
+    }
+
+    private class Segment(val id: String, val index: Int, val running: SegmentSource.Running, val before: Long, val file: File) {
+        val startedAtUs = CompletableDeferred<Long>()
+        @Volatile var ms = 0L
+    }
+
+    private val mutableState = MutableStateFlow(State())
+    val state: StateFlow<State> = mutableState.asStateFlow()
+    val viewfinder: StateFlow<SurfaceRequest?> get() = source.viewfinder
+
+    private val commands = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+    private var segment: Segment? = null
+    private var cameraFor: CaptureSettings? = null
+    private var testKey: SecretKey? = null
+    private var testRun: SegmentSource.Running? = null
+
+    init {
+        scope.launch(io) {
+            recover()
+            for (command in commands) command()
+        }
+        scope.launch(io) {
+            while (true) {
+                if (segment != null) enqueue(::watchPhone)
+                delay(WATCH_INTERVAL_MS)
+            }
+        }
+    }
+
+    private fun enqueue(command: suspend () -> Unit) {
+        commands.trySend(command)
+    }
+
+    // Commands from the screens
+
+    /** Shows the camera for a task that is being prepared. */
+    fun openCamera(settings: CaptureSettings) = enqueue {
+        if (segment == null && testRun == null) open(settings)
+    }
+
+    /** The screen went away, or the app did. A running recording is saved and paused. */
+    fun leave() {
+        val now = moment()
+        enqueue {
+            interrupt(if (readPhone().inCall) Interruption.INCOMING_CALL else Interruption.APP_BACKGROUNDED, now)
+            stopTest(keep = false)
+            source.close()
+            cameraFor = null
+            mutableState.update { it.copy(cameraLost = false) }
+        }
+    }
+
+    /** Five seconds that show what the camera sees. They are never registered and never uploaded. */
+    fun test() = enqueue {
+        val settings = cameraFor ?: return@enqueue
+        if (segment != null || testRun != null) return@enqueue
+        stopTest(keep = false)
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        testKey = key
+        testFile.parentFile?.mkdirs()
+        mutableState.update { it.copy(test = Test.RECORDING) }
+        val listener = object : SegmentListener {
+            @Volatile private var done = false
+            override fun started(firstFrameUs: Long) = Unit
+            override fun progress(durationMs: Long) = end(durationMs >= TEST_MS, keep = true)
+            override fun failed(reason: Interruption?) = end(true, keep = false)
+            private fun end(now: Boolean, keep: Boolean) {
+                if (now && !done) {
+                    done = true
+                    enqueue { stopTest(keep) }
+                }
+            }
+        }
+        testRun = startOrNull(SegmentFiles(testFile, null, key), null, settings.copy(imu = false), listener)
+        if (testRun == null) stopTest(keep = false)
+    }
+
+    /** The finished test, while it exists. */
+    fun openTest(): StagedMedia? = testKey?.takeIf { state.value.test == Test.READY }?.let { mediaOrNull(testFile, it) }
+
+    fun discardTest() = enqueue { stopTest(keep = false) }
+
+    fun start(terms: RecordingTerms, settings: CaptureSettings) = enqueue {
+        if (segment != null || state.value.of(terms.reservationId) != null) return@enqueue
+        stopTest(keep = false)
+        if (cameraFor != settings) open(settings)
+        val log = RecordingLog(
+            id = UUID.randomUUID().toString(),
+            terms = terms,
+            settings = settings,
+            state = RecordingState.PREFLIGHT_PASSED,
+            timezoneOffsetMinutes = ZoneId.systemDefault().rules.getOffset(clock.now()).totalSeconds / 60,
+        )
+        try {
+            store.create(log)
+        } catch (_: IOException) {
+            store.delete(log.id)
+            return@enqueue mutableState.update { it.copy(cameraLost = true) }
+        }
+        put(log)
+        begin(log)
+    }
+
+    fun resume(id: String) = enqueue {
+        val log = find(id) ?: return@enqueue
+        if (segment != null || !log.canResume(clock)) return@enqueue
+        open(log.settings)
+        begin(log)
+    }
+
+    /** Ends the recording, or completes one that is paused or could not be completed before. */
+    fun finish(id: String) {
+        val now = moment()
+        enqueue { complete(id, now) }
+    }
+
+    fun discard(id: String) = enqueue {
+        val log = find(id) ?: return@enqueue
+        if (RecordingState.DISCARDED_BY_USER in log.state.next) remove(log)
+    }
+
+    fun open(log: RecordingLog): StagedMedia? = store.key(log.id)?.let { mediaOrNull(store.video(log.id), it) }
+
+    /** Closes the camera and the files of a running recording. The next start finds it as one the app was closed in. */
+    suspend fun close() {
+        commands.close()
+        testRun?.stop()
+        segment?.running?.stop()
+        source.close()
+        testFile.delete()
+    }
+
+    // One command at a time from here on
+
+    private suspend fun open(settings: CaptureSettings) {
+        cameraFor = settings
+        mutableState.update { it.copy(cameraLost = false) }
+        source.open(settings) {
+            val now = moment()
+            enqueue {
+                interrupt(Interruption.CAMERA_UNAVAILABLE, now)
+                stopTest(keep = false)
+                mutableState.update { it.copy(cameraLost = true) }
+            }
+        }
+    }
+
+    private suspend fun begin(log: RecordingLog) {
+        mutableState.update { it.copy(starting = true, runningMs = log.savedMs, cameraLost = false) }
+        val index = log.segments.size
+        val files = SegmentFiles(store.segmentVideo(log.id, index), store.segmentMeasurements(log.id, index), store.key(log.id)!!)
+        val started = CompletableDeferred<Segment>()
+        val running = startOrNull(files, log.zeroUs, log.settings, object : SegmentListener {
+            @Volatile private var ended = false
+
+            override fun started(firstFrameUs: Long) = enqueue {
+                val current = started.await()
+                if (segment !== current) return@enqueue
+                current.startedAtUs.complete(firstFrameUs)
+                put(find(log.id)!!.let { if (it.zeroUs == null) it.begin(firstFrameUs, clock) else it.resume(firstFrameUs, clock) })
+                mutableState.update { it.copy(starting = false) }
+            }
+
+            override fun progress(durationMs: Long) {
+                if (!started.isCompleted) return
+                @Suppress("OPT_IN_USAGE") val current = started.getCompleted()
+                val shownBefore = (current.before + current.ms) / 1_000
+                current.ms = durationMs
+                val total = current.before + durationMs
+                if (total / 1_000 != shownBefore) mutableState.update { it.copy(runningMs = total) }
+                if (total >= log.terms.maxDurationMs && !ended) {
+                    ended = true
+                    finish(log.id)
+                }
+            }
+
+            override fun failed(reason: Interruption?) {
+                val now = moment()
+                enqueue { if (reason == null) encoderFailed() else interrupt(reason, now) }
+            }
+        })
+        if (running == null) {
+            notStarted(log.id)
+        } else {
+            segment = Segment(log.id, index, running, log.savedMs, files.video).also(started::complete)
+        }
+    }
+
+    private fun startOrNull(files: SegmentFiles, zeroUs: Long?, settings: CaptureSettings, listener: SegmentListener) = try {
+        source.start(files, zeroUs, settings, listener)
+    } catch (_: IOException) {
+        null
+    } catch (_: IllegalStateException) {
+        // Includes MediaCodec.CodecException: another app holds the encoder or the camera is closed.
+        null
+    }
+
+    /** The camera delivered nothing. A new recording leaves no trace; a paused one stays as it was. */
+    private fun notStarted(id: String) {
+        find(id)?.let { if (it.zeroUs == null) remove(it) }
+        mutableState.update { it.copy(starting = false, cameraLost = true) }
+    }
+
+    /** Stops the camera part. Returns the length of the segment, or null when no recording was running. */
+    private suspend fun stopSegment(): Pair<RecordingLog, Long>? {
+        val ending = segment ?: return null
+        val measured = ending.running.stop()
+        segment = null
+        mutableState.update { it.copy(starting = false, alert = null) }
+        val log = find(ending.id) ?: return null
+        if (log.state != RecordingState.RECORDING) {
+            if (log.zeroUs == null) remove(log)
+            return null
+        }
+        return log to (measured ?: finalizer.measure(log, ending.index))
+    }
+
+    private suspend fun interrupt(reason: Interruption, now: Clock) {
+        val (log, ms) = stopSegment() ?: return
+        source.close()
+        cameraFor = null
+        put(log.interrupt(reason, ms, now))
+    }
+
+    private suspend fun encoderFailed() {
+        val starting = state.value.starting
+        val (log, ms) = stopSegment() ?: run {
+            if (starting) mutableState.update { it.copy(cameraLost = true) }
+            return
+        }
+        put(log.fail(ms))
+        source.close()
+        cameraFor = null
+    }
+
+    private suspend fun complete(id: String, now: Clock) {
+        val stopped = stopSegment()
+        source.close()
+        cameraFor = null
+        val log = find(id) ?: return
+        val finalizing = when (log.state) {
+            RecordingState.RECORDING -> log.finish(stopped!!.second, now)
+            RecordingState.PAUSED_INTERRUPTED, RecordingState.RECORDING_FAILED -> log.finish(null, now)
+            RecordingState.FINALIZE_FAILED -> log.to(RecordingState.FINALIZING)
+            else -> return
+        }
+        put(finalizing)
+        assemble(finalizing)
+    }
+
+    private fun assemble(log: RecordingLog) {
+        val done = try {
+            log.to(RecordingState.STAGED_ENCRYPTED).copy(result = finalizer.finish(log))
+        } catch (_: IOException) {
+            log.to(RecordingState.FINALIZE_FAILED)
+        }
+        put(done)
+        if (done.result != null) finalizer.clean(done)
+    }
+
+    private suspend fun watchPhone() {
+        val phone = readPhone()
+        val current = segment ?: return
+        val log = find(current.id)?.takeIf { it.state == RecordingState.RECORDING } ?: return
+        val before = state.value.phone?.thermalState
+        val thermal = phone.thermalState
+        val storage = storageAlert(log, current, phone.freeStorageBytes)
+        var updated = log
+        if (thermal != null && thermal != before) updated = updated.record(EventContent.Thermal(thermal), clock)
+        if (storage != null && updated.events.none { it.type == EventContent.StorageLow(0).type }) {
+            updated = updated.record(EventContent.StorageLow(phone.freeStorageBytes), clock)
+        }
+        if (updated !== log) put(updated)
+        mutableState.update {
+            it.copy(
+                phone = phone,
+                alert = when {
+                    thermal == ThermalState.SERIOUS -> Alert.Temperature
+                    storage != null -> storage
+                    phone.batteryLow -> Alert.Battery
+                    else -> null
+                },
+            )
+        }
+        if (thermal == ThermalState.CRITICAL) interrupt(Interruption.THERMAL_CRITICAL, moment())
+    }
+
+    /**
+     * Warns when the space, at the rate this recording really uses it, does not last until the longest duration of the
+     * task. A recording in several parts needs its size once more while the parts are joined.
+     */
+    private fun storageAlert(log: RecordingLog, current: Segment, freeBytes: Long): Alert.Storage? {
+        val ms = current.ms
+        if (ms < RATE_AFTER_MS) return null
+        val bytesPerSecond = maxOf(current.file.length() * 1_000 / ms, 1)
+        val joining = if (current.index == 0) 0 else bytesPerSecond * (current.before + ms) / 1_000
+        val share = if (current.index == 0) 1 else 2
+        val lastsMs = maxOf(freeBytes - joining, 0) * 1_000 / bytesPerSecond / share
+        return if (lastsMs < log.terms.maxDurationMs - current.before - ms) Alert.Storage(lastsMs) else null
+    }
+
+    private suspend fun stopTest(keep: Boolean) {
+        val complete = testRun?.stop() != null
+        testRun = null
+        val ready = keep && complete
+        if (!ready) {
+            testKey = null
+            testFile.delete()
+        }
+        mutableState.update { it.copy(test = if (ready) Test.READY else Test.NONE) }
+    }
+
+    /** What the previous process left behind. Its test clip has lost its key, and a recording without a frame is nothing. */
+    private fun recover() {
+        testFile.delete()
+        val found = store.all()
+        for (log in found) {
+            when (log.state) {
+                RecordingState.RECORDING ->
+                    put(log.afterProcessDeath(finalizer.measure(log, log.segments.last().index), clock))
+                RecordingState.FINALIZING -> assemble(log)
+                RecordingState.STAGED_ENCRYPTED -> {
+                    finalizer.clean(log)
+                    put(log)
+                }
+                RecordingState.PAUSED_INTERRUPTED, RecordingState.RECORDING_FAILED, RecordingState.FINALIZE_FAILED -> put(log)
+                else -> store.delete(log.id)
+            }
+        }
+        mutableState.update { it.copy(loaded = true) }
+    }
+
+    private fun find(id: String) = state.value.recordings.firstOrNull { it.id == id }
+
+    private fun put(log: RecordingLog) {
+        try {
+            store.save(log)
+        } catch (_: IOException) {
+            // Not even a few hundred bytes are free. The recording goes on in memory and is stored with the next change.
+        }
+        mutableState.update { state -> state.copy(recordings = state.recordings.filter { it.id != log.id } + log) }
+    }
+
+    private fun remove(log: RecordingLog) {
+        store.delete(log.id)
+        mutableState.update { state -> state.copy(recordings = state.recordings.filter { it.id != log.id }) }
+    }
+
+    private fun mediaOrNull(file: File, key: SecretKey) = try {
+        StagedMedia(file, key)
+    } catch (_: IOException) {
+        null
+    }
+
+    /** The clocks at the moment something happened. Closing the files takes a while and must not move it. */
+    private fun moment(): Clock {
+        val elapsed = clock.elapsedUs()
+        val now = clock.now()
+        return object : Clock {
+            override fun elapsedUs() = elapsed
+            override fun bootCount() = clock.bootCount()
+            override fun now(): Instant = now
+        }
+    }
+
+    private companion object {
+        const val TEST_MS = 5_000L
+        const val WATCH_INTERVAL_MS = 1_000L
+
+        /** Before that the size of the file says little about the rate. */
+        const val RATE_AFTER_MS = 5_000L
+    }
+}

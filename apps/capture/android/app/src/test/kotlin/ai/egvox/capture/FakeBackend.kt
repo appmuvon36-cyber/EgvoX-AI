@@ -16,7 +16,13 @@ import androidx.test.core.app.ApplicationProvider
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.io.File
+import java.nio.file.Files
+import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import ai.egvox.capture.core.record.RecordingStore
+import ai.egvox.capture.record.Recorder
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -105,11 +111,21 @@ class FakePlatform : Platform {
     )
     var modes = listOf(VideoMode(1920, 1080, 30, "h264"))
     override fun readPhone() = phone
+
+    val recordingRoot: File = Files.createTempDirectory("recordings").toFile().apply { deleteOnExit() }
+    val camera = FakeCamera()
+    val finalizer = FakeFinalizer()
+    val clock = FakeClock()
+    override fun openRecorder(userId: String, scope: CoroutineScope, io: CoroutineDispatcher) = Recorder(
+        RecordingStore(recordingRoot, userId) { SecretKeySpec(ByteArray(32), "AES") },
+        camera, finalizer, clock, ::readPhone, File(recordingRoot, "test-recording"), scope, io,
+    )
     override var mountingTutorialSeen = false
     override val hardware = object : CaptureHardware {
         override fun modes(fps: Int) = modes.filter { it.fps == fps }
         override fun cameraSizes() = modes.map { it.width to it.height }
         override fun hasMotionSensors() = true
+        override fun cameraClockAligned() = true
     }
 }
 

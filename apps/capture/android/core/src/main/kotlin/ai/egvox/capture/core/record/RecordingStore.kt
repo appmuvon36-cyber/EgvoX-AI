@@ -3,6 +3,7 @@ package ai.egvox.capture.core.record
 import ai.egvox.capture.core.crypto.AesGcmSealer
 import ai.egvox.capture.core.crypto.SealedFile
 import java.io.File
+import java.io.IOException
 import java.security.SecureRandom
 import javax.crypto.SecretKey
 import javax.crypto.spec.SecretKeySpec
@@ -23,10 +24,20 @@ class RecordingStore(private val root: File, private val account: String, privat
         val folder = folder(log.id)
         check(folder.mkdirs()) { "The recording already exists or cannot be created" }
         keyFile(log.id).write(ByteArray(KEY_BYTES).also(SecureRandom()::nextBytes))
+        reserve(log.id).writeBytes(ByteArray(RESERVE_BYTES))
         save(log)
     }
 
-    fun save(log: RecordingLog) = logFile(log.id).write(json.encodeToString(RecordingLog.serializer(), log).toByteArray())
+    /** Also works on a full storage: the space kept for this moment is given back first. */
+    fun save(log: RecordingLog) {
+        val bytes = json.encodeToString(RecordingLog.serializer(), log).toByteArray()
+        try {
+            logFile(log.id).write(bytes)
+        } catch (_: IOException) {
+            reserve(log.id).delete()
+            logFile(log.id).write(bytes)
+        }
+    }
 
     /** Oldest first. A folder whose key or log cannot be read again holds nothing that anyone could open. */
     fun all(): List<RecordingLog> = home.listFiles().orEmpty().mapNotNull { load(it.name) }.sortedBy { it.startedAt }
@@ -63,11 +74,15 @@ class RecordingStore(private val root: File, private val account: String, privat
         return File(home, id)
     }
 
+    private fun reserve(id: String) = File(folder(id), "reserve")
     private fun keyFile(id: String) = SealedFile(File(folder(id), "key"), AesGcmSealer("recording-key:$account:$id", wrappingKey))
     private fun logFile(id: String) = SealedFile(File(folder(id), "log"), AesGcmSealer("recording-log:$account:$id", wrappingKey))
 
     private companion object {
         const val KEY_BYTES = 32
+
+        /** Several times the size of a log, which grows by about 150 bytes with each event. */
+        const val RESERVE_BYTES = 256 * 1024
         val ID = Regex("[0-9a-f-]{36}")
     }
 }

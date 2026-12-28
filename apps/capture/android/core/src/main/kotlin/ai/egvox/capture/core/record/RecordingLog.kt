@@ -1,5 +1,7 @@
 package ai.egvox.capture.core.record
 
+import ai.egvox.capture.core.task.CaptureProfile
+import ai.egvox.capture.core.task.TaskBundle
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -37,19 +39,31 @@ data class RecordingTerms(
     val reservationId: String,
     val profileVersionId: String,
     val specificationVersionId: String,
-    val fps: Int,
-    val audio: Boolean,
-    val imu: Boolean,
+    val landscape: Boolean,
     val minDurationMs: Long,
     val maxDurationMs: Long,
-)
+) {
+    companion object {
+        fun of(bundle: TaskBundle): RecordingTerms = with(bundle.profile) {
+            RecordingTerms(
+                bundle.taskId, bundle.reservationId, versionId, bundle.specificationVersionId,
+                landscape = video.orientation == CaptureProfile.Orientation.LANDSCAPE,
+                minDurationMs = video.minDurationMs,
+                maxDurationMs = video.maxDurationMs,
+            )
+        }
+    }
+}
 
 /** The finished files, measured before encryption. The server checks both hashes (FR-C-31). */
 @Serializable
 data class StagedResult(
     val durationMs: Long,
+    /** As shown, after rotation. */
     val width: Int,
     val height: Int,
+    /** Measured frame rate in thousandths. */
+    val fpsMilli: Int,
     val codec: String,
     val videoSha256: String,
     val videoBytes: Long,
@@ -62,6 +76,7 @@ data class StagedResult(
 data class RecordingLog(
     val id: String,
     val terms: RecordingTerms,
+    val settings: CaptureSettings,
     val state: RecordingState = RecordingState.CREATED,
     @Serializable(InstantText::class) val startedAt: Instant? = null,
     val timezoneOffsetMinutes: Int = 0,
@@ -131,6 +146,9 @@ data class RecordingLog(
     /** What is left after the process died while the camera was running. [segmentMs] is what the file still holds. */
     fun afterProcessDeath(segmentMs: Long, clock: Clock): RecordingLog =
         interrupt(Interruption.PROCESS_KILLED, segmentMs, clock)
+
+    /** The encoder gave up. What was written before can still be finished. */
+    fun fail(segmentMs: Long): RecordingLog = to(RecordingState.RECORDING_FAILED).measured(segmentMs)
 
     private fun measured(segmentMs: Long) =
         copy(segments = segments.dropLast(1) + segments.last().copy(durationMs = segmentMs))

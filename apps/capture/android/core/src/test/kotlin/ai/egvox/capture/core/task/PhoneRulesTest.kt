@@ -17,6 +17,7 @@ class PhoneRulesTest {
     ) : CaptureHardware {
         override fun modes(fps: Int) = modes.filter { it.fps == fps }
         override fun cameraSizes() = sizes
+        override fun cameraClockAligned() = true
         override fun hasMotionSensors() = motion
     }
 

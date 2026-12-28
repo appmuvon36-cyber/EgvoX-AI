@@ -18,7 +18,7 @@ class RecordingStoreTest {
 
     private fun store(account: String = "a") = RecordingStore(folder.root, account) { wrapping }
 
-    private val log = RecordingLog(id, TERMS, RecordingState.PREFLIGHT_PASSED).begin(
+    private val log = RecordingLog(id, TERMS, SETTINGS, RecordingState.PREFLIGHT_PASSED).begin(
         5_000_000,
         object : Clock {
             override fun elapsedUs() = 5_000_000L

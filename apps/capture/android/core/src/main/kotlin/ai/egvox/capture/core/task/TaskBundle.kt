@@ -21,6 +21,7 @@ class TaskBundle internal constructor(
     val taskId: String,
     val reservationId: String,
     val expiresAt: Instant,
+    val specificationVersionId: String,
     val profile: CaptureProfile,
 )
 
@@ -56,7 +57,9 @@ class TaskBundleVerifier(private val artifacts: SignedArtifactVerifier) {
         demand((bundle.sop == null) == (manifest.sop == null), "procedure missing")
         if (bundle.sop != null && manifest.sop != null) verify(bundle.sop, manifest.sop)
 
-        TaskBundle(manifest.taskId, manifest.reservationId, manifest.expiresAt, profile)
+        TaskBundle(
+            manifest.taskId, manifest.reservationId, manifest.expiresAt, manifest.specification.versionId, profile,
+        )
     } catch (e: SignedArtifactException) {
         throw BundleRefusedException(e.error.wire)
     } catch (_: IllegalArgumentException) {
