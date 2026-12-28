@@ -48,6 +48,9 @@ class Storage:
     objects: dict[str, bytes] = {}
     down = False
 
+    def __init__(self, bucket=None):
+        pass
+
     async def create_signed_upload(self, object_key):
         if Storage.down:
             raise httpx.ConnectError("offline")

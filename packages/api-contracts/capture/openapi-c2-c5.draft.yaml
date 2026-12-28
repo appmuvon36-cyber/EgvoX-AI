@@ -2589,7 +2589,7 @@ paths:
       summary: Validate, sign and freeze the manifest
       description: 'model_bundle_invalid carries details.issues (path and rule). Rules besides the schema and the semantic codes: file_not_verified,
         file_mismatch (size or format differs from the registered file), version_revoked, model_version_changed (a published model_version_id
-        must keep the same content) and provenance_missing. Publishing does not turn detection on: that needs a published profile with
+        must keep the same content), provenance_missing and draft_changed (edited during the request; publish again). Publishing does not turn detection on: that needs a published profile with
         an evaluation report (OD-C1).'
       tags:
       - operations

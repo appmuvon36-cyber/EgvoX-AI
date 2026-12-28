@@ -19,6 +19,7 @@ from domains.capture.api.tasks import _json
 from domains.capture.contracts import canonical_bytes
 from domains.capture.errors import CaptureError
 from domains.contracts.api.router import _require_key
+from domains.media.storage import BUCKET as MEDIA_BUCKET
 from domains.media.storage import MediaStorage, StorageError, StorageUnavailable, public_upload_contract
 from shared.config import settings
 from shared.security import Actor, db_connection, rate_limit, require_actor, require_permission
@@ -51,9 +52,9 @@ class CompleteInput(Strict):
     size_bytes: int = Field(ge=1, le=5_368_709_120, strict=True)
 
 
-def _storage() -> MediaStorage:
+def _storage(bucket: str = MEDIA_BUCKET) -> MediaStorage:
     try:
-        return MediaStorage()
+        return MediaStorage(bucket)
     except StorageUnavailable as exc:
         raise HTTPException(503, "File storage is not available now") from exc
 

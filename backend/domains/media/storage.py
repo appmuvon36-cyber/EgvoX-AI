@@ -56,9 +56,10 @@ class ObjectInfo:
 
 
 class MediaStorage:
-    def __init__(self) -> None:
+    def __init__(self, bucket: str = BUCKET) -> None:
         if not storage_configured():
             raise StorageUnavailable("Private media storage is not configured")
+        self.bucket = bucket
         self.base = str(settings.supabase_url).rstrip("/") + "/storage/v1"
         key = settings.supabase_service_role_key or ""
         self.headers = {"Authorization": f"Bearer {key}", "apikey": key}
@@ -69,7 +70,7 @@ class MediaStorage:
 
     async def create_signed_upload(self, object_key: str) -> str:
         async with self._client() as client:
-            r = await client.post(f"{self.base}/object/upload/sign/{BUCKET}/{object_key}", headers=self.headers)
+            r = await client.post(f"{self.base}/object/upload/sign/{self.bucket}/{object_key}", headers=self.headers)
         if r.status_code >= 400:
             raise StorageError(f"signed upload creation failed ({r.status_code})")
         url = str(r.json().get("url") or "")
@@ -80,7 +81,7 @@ class MediaStorage:
 
     async def info(self, object_key: str) -> ObjectInfo | None:
         async with self._client() as client:
-            r = await client.head(f"{self.base}/object/authenticated/{BUCKET}/{object_key}", headers=self.headers)
+            r = await client.head(f"{self.base}/object/authenticated/{self.bucket}/{object_key}", headers=self.headers)
         if r.status_code in (400, 404):
             return None
         if r.status_code >= 400:
@@ -89,7 +90,7 @@ class MediaStorage:
 
     async def signed_download_url(self, object_key: str, expires_in: int, filename: str) -> str:
         async with self._client() as client:
-            r = await client.post(f"{self.base}/object/sign/{BUCKET}/{object_key}", headers=self.headers,
+            r = await client.post(f"{self.base}/object/sign/{self.bucket}/{object_key}", headers=self.headers,
                                   json={"expiresIn": max(30, min(expires_in, 3600))})
         if r.status_code >= 400:
             raise StorageError(f"signed download creation failed ({r.status_code})")
@@ -101,7 +102,7 @@ class MediaStorage:
 
     async def stream(self, object_key: str) -> AsyncIterator[bytes]:
         async with self._client(timeout=None) as client:  # type: ignore[arg-type]
-            async with client.stream("GET", f"{self.base}/object/authenticated/{BUCKET}/{object_key}", headers=self.headers) as r:
+            async with client.stream("GET", f"{self.base}/object/authenticated/{self.bucket}/{object_key}", headers=self.headers) as r:
                 if r.status_code >= 400:
                     raise StorageError(f"object download failed ({r.status_code})")
                 async for chunk in r.aiter_bytes(1024 * 1024):
@@ -111,7 +112,7 @@ class MediaStorage:
         if not object_keys:
             return
         async with self._client() as client:
-            r = await client.request("DELETE", f"{self.base}/object/{BUCKET}", headers=self.headers, json={"prefixes": object_keys})
+            r = await client.request("DELETE", f"{self.base}/object/{self.bucket}", headers=self.headers, json={"prefixes": object_keys})
         if r.status_code >= 400 and r.status_code != 404:
             raise StorageError(f"object delete failed ({r.status_code})")
 
@@ -175,9 +176,9 @@ async def clamd_scan(chunks: AsyncIterator[bytes] | list[bytes], host: str | Non
             pass
 
 
-def public_upload_contract(token: str, object_key: str, mime: str) -> dict[str, Any]:
+def public_upload_contract(token: str, object_key: str, mime: str, bucket: str = BUCKET) -> dict[str, Any]:
     headers = {"x-signature": token}
     if settings.supabase_anon_key:
         headers["apikey"] = settings.supabase_anon_key
     return {"protocol": "tus", "endpoint": tus_endpoint(), "headers": headers, "chunk_size": TUS_CHUNK_SIZE,
-            "metadata": {"bucketName": BUCKET, "objectName": object_key, "contentType": mime}}
+            "metadata": {"bucketName": bucket, "objectName": object_key, "contentType": mime}}

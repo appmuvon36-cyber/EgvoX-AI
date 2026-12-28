@@ -39,6 +39,18 @@ def _load(key_id: str, seed: str) -> Ed25519PrivateKey:
     return key
 
 
+def announce_signing_key() -> None:
+    """At startup: log the public half that the apps pin, or that the configured key is unusable. Capture stays optional, so nothing stops."""
+    key_id, seed = settings.capture_signing_key_id, settings.capture_signing_private_key
+    if not key_id and not seed:
+        logger.info("capture_signing_key_absent")
+        return
+    try:
+        _load(key_id or "", seed or "")
+    except ContractError as exc:
+        logger.error("capture_signing_key_refused code=%s", exc.code)
+
+
 def sign_document(document: Mapping[str, Any]) -> dict[str, str]:
     """Signed envelope with the current key, or 503 signing_unavailable while no usable key is configured."""
     key_id, seed = settings.capture_signing_key_id, settings.capture_signing_private_key

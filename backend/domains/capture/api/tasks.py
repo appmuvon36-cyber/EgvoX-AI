@@ -221,13 +221,18 @@ async def bundle(id: UUID, _rate=Depends(rate_limit("capture.task.bundle", 60, 3
     fields = json.dumps(_json(row["fields"]), sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     specification = _hashed(row["spec_version_id"], row["fields_sha256"], fields)
     sop = _hashed(binding["sop_version_id"], binding["sop_sha256"], binding["sop_body"].encode()) if binding["sop_version_id"] else None
+    # Left out when revoked or signed with a revoked key; the app then records without detection.
+    models = [r for r in await db.fetch("select bundle_id,envelope,key_id from public.capture_task_model_bundle($1::uuid,$2::uuid)", id, device)
+              if not key_revoked(r["key_id"])]
+    envelopes = [_json(r["envelope"]) for r in models]
     manifest = sign_document({
         "schema_version": "1.0", "artifact_type": "task_bundle_manifest", "task_id": str(id), "reservation_id": reservation["id"],
         "work_order_id": str(row["work_order_id"]), "binding_version": binding["binding_version"], "device_id": str(device),
         "issued_at": _utc(datetime.now(timezone.utc)), "expires_at": reservation["expires_at"],
         "specification": _ref(specification), "sop": _ref(sop) if sop else None,
-        "capture_profile": {"version_id": str(row["profile_version_id"]), "sha256": envelope["sha256"]}, "prompt_catalog": None, "models": []})
-    return {"manifest": manifest, "capture_profile": envelope, "prompt_catalog": None, "specification": specification, "sop": sop, "models": []}
+        "capture_profile": {"version_id": str(row["profile_version_id"]), "sha256": envelope["sha256"]}, "prompt_catalog": None,
+        "models": [{"version_id": str(r["bundle_id"]), "sha256": e["sha256"]} for r, e in zip(models, envelopes)]})
+    return {"manifest": manifest, "capture_profile": envelope, "prompt_catalog": None, "specification": specification, "sop": sop, "models": envelopes}
 
 
 def _hashed(version_id, sha256: str, content: bytes) -> dict[str, str]:

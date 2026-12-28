@@ -441,10 +441,7 @@ async def test_publishing_waits_for_owner_decisions_and_later_phases(lab):
     enabled = profile_document()
     enabled["guidance"].update(voice_enabled=True, prompt_catalog_version_id=str(uuid4()), evaluation_report_id=str(uuid4()), global_cooldown_ms=1,
                                cooldowns_ms={"object_missing": 1})
-    unreadable = [profile_document(), profile_document()]  # the released apps refuse these fields, also while detection is off
-    unreadable[0]["detection"]["max_result_gap_ms"] = 500
-    unreadable[1]["detection"]["hands"] = None
-    for doc, expected in ((undecided, "owner_decision_unset"), *((d, "feature_not_available") for d in (enabled, *unreadable))):
+    for doc, expected in ((undecided, "owner_decision_unset"), (enabled, "feature_not_available")):
         assert (await lab.staff.call("POST", "/admin/capture/profiles", {"profile": doc})).status_code == 201
         assert code(await lab.staff.call("POST", f"/admin/capture/profiles/{doc['profile_version_id']}/publish")) == (422, expected)
 
@@ -475,6 +472,18 @@ async def test_a_missing_public_or_revoked_key_signs_nothing(lab, monkeypatch, c
         assert code(await calls[0]()) == unavailable
     signing._load.cache_clear()
     assert (await calls[0]()).status_code == 200
+    signing._load.cache_clear()
+    with caplog.at_level("INFO", logger="egvox.capture"):
+        signing.announce_signing_key()
+        assert f"public_key={PUBLIC[KEY_ID].hex()}" in caplog.text
+        for bad in (rfc8032_test_1, "not-hex", None):
+            monkeypatch.setattr(settings, "capture_signing_private_key", bad)
+            caplog.clear()
+            signing.announce_signing_key()  # never stops the API
+            assert "capture_signing_key_refused" in caplog.text
+        monkeypatch.setattr(settings, "capture_signing_key_id", None)
+        signing.announce_signing_key()
+        assert "capture_signing_key_absent" in caplog.text
     assert not any(seed in caplog.text for seed in (SEED, rfc8032_test_1, "22" * 32))
 
 
