@@ -505,6 +505,11 @@ def test_video_range_luma_vectors():
     assert [[y, full_range(y)] for y, _ in QUALITY["video_to_full_range"]] == QUALITY["video_to_full_range"]
 
 
+def test_rgb_luma_vectors():
+    for red, green, blue, luma in QUALITY["rgb_to_luma"]:
+        assert (54 * red + 183 * green + 19 * blue + 128) // 256 == luma
+
+
 @pytest.mark.parametrize("case", QUALITY["luma"], ids=lambda c: c["name"])
 def test_luma_vectors(case):
     assert luma_bad(case) == case["bad"]
