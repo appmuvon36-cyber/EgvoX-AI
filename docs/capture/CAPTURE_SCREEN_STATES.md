@@ -161,7 +161,7 @@ Dokumen diminta dengan `kind` `capture_consent` dan `capture_prohibited_scenes`,
 | Rekam | C4 | Lokal | Bawaan tanpa kotak objek dan suara, menampilkan `record_guidance_off` |
 | Rekam dengan panduan | C6/C7 | Profil + katalog prompt | Terkunci sampai OD-C1. Teks peringatan berasal dari katalog, bukan `strings.json` |
 | Terjeda | C4 | Lokal | Satu teks per `reason`: lihat §6. Selalu menyebut durasi yang tersimpan |
-| Tinjau | C4 | Lokal | Menyimpan, siap, berkas rusak, buang dengan konfirmasi. Rekaman yang sudah terkirim tidak dapat dibuang |
+| Tinjau | C4 | Lokal | Menyimpan, siap, berkas rusak, buang dengan konfirmasi. Setelah server menerima semua berkas, rekaman tidak dapat dibuang |
 
 Aturan layar C4:
 
@@ -195,23 +195,47 @@ Aturan layar C4:
 
 Aturan C5:
 
-- `review_send_note` tampil di atas `review_send`. Setelah server mencatat rekaman, `review_discard_action` dan `review_retake`
-  hilang; slotnya sudah terpakai. `upload_pause` tetap tersedia. Bila server menolak pencatatan, §4.3.1 berlaku dan rekaman masih
-  dapat dibuang.
+- `review_send_note` tampil di atas `review_send`. Setelah server mencatat rekaman, `review_retake` hilang. `review_discard_action`
+  tetap ada sampai server menerima semua berkas; lihat §4.4.1. Bila server menolak pencatatan, §4.3.1 berlaku.
 - Judul kartu upload: `upload_item_title` dengan `{date}` tanggal dan `{time}` **jam mulai rekam**. Durasi berada di baris sendiri
   dengan label `review_duration`, supaya tidak terbaca sebagai jam.
 - Rekaman yang selesai tetapi belum dikirim ikut tampil dengan `upload_state_unsent` dan tombol `review_title`.
 - `slot_already_recorded` dan `task_not_eligible` memakai lencana `upload_state_unsent`, bukan `upload_state_retry`. Aksinya
   `upload_retry` (manual) dan `review_discard_action`.
 - Berkas ponsel rusak **sebelum** server mencatat: `review_integrity_failed` dan `review_discard_action`. **Sesudah** server mencatat:
-  lencana `upload_state_unsendable`, `upload_damaged_registered` dengan ID rekaman server, dan tombol ke Bantuan. Tidak ada
-  "Rekam ulang", "Ulangi upload", atau "Buang", karena slotnya sudah terpakai.
+  lencana `upload_state_unsendable`, `upload_damaged_discard_body`, dan `review_discard_action` menurut §4.4.1. Tidak ada "Rekam
+  ulang" atau "Ulangi upload". Selama rute discard belum tersedia di server, `upload_damaged_registered` dan tombol Bantuan tetap dipakai.
 - Server mengakhiri rekaman tanpa memverifikasinya (`REJECTED`, `POLICY_BLOCKED`, atau `PROCESSING_FAILED` dengan
   `sha256_verified` = false): lencana `upload_state_unsendable`, `upload_ended_body`, dan `review_discard_action` dengan konfirmasi
-  biasa. Ini satu-satunya keadaan setelah pencatatan yang membolehkan "Buang". Alasannya tidak disebut sebelum C10, dan kartu tidak
+  biasa. "Buang" di sini hanya lokal, tanpa memanggil server. Alasannya tidak disebut sebelum C10, dan kartu tidak
   menjanjikan slot baru; layar task yang menunjukkan apakah task dapat diambil lagi.
 - Tab Produksi berisi `production_segment_upload` (antrean ponsel ini) dan `production_segment_status` (riwayat server).
 - Sampai C10, status server memakai `upload_state_uploaded` dan `upload_state_server_check` saja. Hasil QA tidak ditebak.
+
+#### 4.4.1 Membuang rekaman yang sudah tercatat
+
+Memakai `POST /capture/recordings/{id}/discard`, selama server belum menerima semua berkas.
+
+| Keadaan | Tampilan |
+|---|---|
+| Menunggu, dijeda, atau `CHECKSUM_MISMATCH` | `review_discard_action` sebagai tombol terakhir; `reason` = `not_wanted` |
+| Sedang mengunggah | Hanya `upload_pause`; jeda dulu, lalu "Buang" muncul |
+| Berkas ponsel rusak | `review_discard_action`; `reason` = `local_file_damaged` |
+| Konfirmasi | `review_discard_title`, `upload_discard_body`, `review_discard_action`, `review_keep`. Teks tidak menjanjikan bisa merekam ulang |
+| Offline atau galat jaringan | `error_network_*`. Video lokal **baru dihapus setelah server menjawab 200** |
+| 409 `recording_not_discardable` | `error_recording_not_discardable`, lalu muat ulang statusnya |
+| Berhasil (`DISCARDED_BY_USER`) | Kartu hilang dari Upload. Tidak tampil di Status sebelum C10 |
+
+#### 4.4.2 Masa tenggang 24 jam (FR-C-17, keputusan owner 2026-12-28)
+
+Yang harus terjadi sebelum tenggat adalah pencatatan (`POST /capture/recordings`). Upload berkasnya boleh selesai sesudahnya.
+
+| Keadaan | Tampilan |
+|---|---|
+| Belum tercatat, tenggat dari server diketahui | `upload_send_before` di Tinjau dan di kartu Upload |
+| Belum tercatat, tenggat tidak diketahui | Tanpa kalimat tenggat. Aplikasi tidak menulis angka 24 jam dan tidak menghitungnya sendiri |
+| Pencatatan dijawab 409 `reservation_expired` atau 410 `task_expired` | Lencana `upload_state_unsendable`, `upload_too_late_body`, `review_discard_action` (lokal). Bukan `error_reservation_expired` atau `error_task_expired`, karena keduanya tentang rekaman baru |
+| Tenggat lewat menurut jam ponsel | Tetap kirim. Hanya server yang memutuskan terlambat, dan video tidak pernah dihapus otomatis |
 
 ---
 
@@ -232,6 +256,7 @@ Aturan C5:
 | `REJECTED` | `production_result_rejected` | Ajukan sengketa |
 | `POLICY_BLOCKED` | `production_result_policy` | Ajukan sengketa |
 | `PROCESSING_FAILED` | `production_result_failed` | Tidak menyalahkan pengguna; EgvoX yang mengulang |
+| `DISCARDED_BY_USER` | `production_result_discarded` (C10) | Tidak ada |
 
 State yang tidak dikenal menampilkan `production_step_active`, bukan galat.
 
@@ -242,6 +267,8 @@ State yang tidak dikenal menampilkan `production_step_active`, bukan galat.
 | `device_revoked` | `device_revoked_*` satu layar penuh |
 | `task_not_eligible`, `reservation_expired`, `slots_exhausted`, `task_expired`, `rights_gate_incomplete`, `capture_acknowledgement_required`, `consent_outdated` | `error_<kode>` |
 | `slot_already_recorded` | `error_slot_already_recorded`, lihat §4.3.1 |
+| `recording_not_discardable` | `error_recording_not_discardable`, lihat §4.4.1 |
+| `reservation_expired`, `task_expired` saat mencatat rekaman | `upload_too_late_body`, lihat §4.4.2 |
 | `profile_signature_invalid` | `error_profile_signature_invalid`. Tidak ada pilihan "tetap lanjut" (SEC-APP-3) |
 | `checksum_mismatch`, `upload_incomplete` | `error_<kode>` |
 | `upload_session_expired`, `event_sequence_conflict`, `attestation_challenge_invalid` | Ditangani otomatis; bila tetap gagal, `error_server_*` |

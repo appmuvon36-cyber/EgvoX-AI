@@ -303,7 +303,12 @@
 "review_discard_body" = "Video %1$@ dihapus dari ponsel ini. Tindakan ini tidak dapat dibatalkan.";
 "review_discard_action" = "Buang rekaman";
 "review_keep" = "Simpan rekaman";
-"review_send_note" = "Setelah dikirim, rekaman ini tidak dapat dibuang lagi dari aplikasi.";
+"review_send_note" = "Rekaman ini masih dapat dibuang sampai EgvoX menerima seluruh berkasnya.";
+"upload_send_before" = "Kirim sebelum %1$@, %2$@. Setelah itu EgvoX tidak dapat lagi menerima rekaman ini.";
+"upload_too_late_body" = "EgvoX tidak dapat lagi menerima rekaman ini karena task atau reservasinya sudah berakhir. Rekaman ini tidak terkirim. Anda dapat membuangnya dari ponsel ini.";
+"upload_discard_body" = "Video %1$@ dihapus dari ponsel ini, dan bagian yang sudah terkirim tidak dipakai. Reservasi Anda tidak diperpanjang. Tindakan ini tidak dapat dibatalkan.";
+"upload_damaged_discard_body" = "Berkas video di ponsel ini rusak dan tidak dapat dikirim. Buang rekaman ini untuk menutupnya.";
+"error_recording_not_discardable" = "EgvoX sudah menerima seluruh berkasnya. Rekaman ini tidak dapat dibuang lagi.";
 "home_uploads" = "Antrean upload";
 "home_uploads_waiting_wifi" = "Menunggu Wi-Fi: %1$@";
 "production_segment_upload" = "Upload";

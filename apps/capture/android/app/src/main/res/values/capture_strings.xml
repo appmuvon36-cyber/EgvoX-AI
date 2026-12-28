@@ -305,7 +305,12 @@
     <string name="review_discard_body">The %1$s video is deleted from this phone. This cannot be undone.</string>
     <string name="review_discard_action">Discard recording</string>
     <string name="review_keep">Keep recording</string>
-    <string name="review_send_note">After you send it, this recording can no longer be discarded in the app.</string>
+    <string name="review_send_note">You can discard this recording until EgvoX has received the whole file.</string>
+    <string name="upload_send_before">Send before %1$s, %2$s. After that, EgvoX can no longer accept this recording.</string>
+    <string name="upload_too_late_body">EgvoX can no longer accept this recording because its task or reservation has ended. It was not sent. You can discard it from this phone.</string>
+    <string name="upload_discard_body">The %1$s video is deleted from this phone, and parts already sent are not used. Your reservation is not extended. This cannot be undone.</string>
+    <string name="upload_damaged_discard_body">The video file on this phone is damaged and cannot be sent. Discard this recording to close it.</string>
+    <string name="error_recording_not_discardable">EgvoX has received the whole file. This recording can no longer be discarded.</string>
     <string name="home_uploads">Uploads</string>
     <string name="home_uploads_waiting_wifi">Waiting for Wi-Fi: %1$s</string>
     <string name="production_segment_upload">Uploads</string>

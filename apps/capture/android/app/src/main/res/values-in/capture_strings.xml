@@ -305,7 +305,12 @@
     <string name="review_discard_body">Video %1$s dihapus dari ponsel ini. Tindakan ini tidak dapat dibatalkan.</string>
     <string name="review_discard_action">Buang rekaman</string>
     <string name="review_keep">Simpan rekaman</string>
-    <string name="review_send_note">Setelah dikirim, rekaman ini tidak dapat dibuang lagi dari aplikasi.</string>
+    <string name="review_send_note">Rekaman ini masih dapat dibuang sampai EgvoX menerima seluruh berkasnya.</string>
+    <string name="upload_send_before">Kirim sebelum %1$s, %2$s. Setelah itu EgvoX tidak dapat lagi menerima rekaman ini.</string>
+    <string name="upload_too_late_body">EgvoX tidak dapat lagi menerima rekaman ini karena task atau reservasinya sudah berakhir. Rekaman ini tidak terkirim. Anda dapat membuangnya dari ponsel ini.</string>
+    <string name="upload_discard_body">Video %1$s dihapus dari ponsel ini, dan bagian yang sudah terkirim tidak dipakai. Reservasi Anda tidak diperpanjang. Tindakan ini tidak dapat dibatalkan.</string>
+    <string name="upload_damaged_discard_body">Berkas video di ponsel ini rusak dan tidak dapat dikirim. Buang rekaman ini untuk menutupnya.</string>
+    <string name="error_recording_not_discardable">EgvoX sudah menerima seluruh berkasnya. Rekaman ini tidak dapat dibuang lagi.</string>
     <string name="home_uploads">Antrean upload</string>
     <string name="home_uploads_waiting_wifi">Menunggu Wi-Fi: %1$s</string>
     <string name="production_segment_upload">Upload</string>
