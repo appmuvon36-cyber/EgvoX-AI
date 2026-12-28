@@ -2,6 +2,7 @@
 import asyncio
 import copy
 import json
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 import asyncpg
@@ -101,6 +102,10 @@ async def end(lab, ago, reservation=None, task=None):  # noqa: F811
         await lab.raw("update public.capture_tasks set window_start=now()-interval '9 days',window_end=now()-$2::text::interval where id=$1::uuid", task, ago)
 
 
+def until(reservation):
+    return datetime.fromisoformat(reservation["recording_accept_until"])
+
+
 @needs_db
 async def test_a_recording_made_offline_is_accepted_for_a_day(lab):  # noqa: F811
     # Reservation over, task still open.
@@ -109,9 +114,12 @@ async def test_a_recording_made_offline_is_accepted_for_a_day(lab):  # noqa: F81
     await end(lab, "24 hours 1 minute", body["reservation_id"])
     assert code(await send(person, body)) == (409, "reservation_expired")
     await end(lab, "23 hours", body["reservation_id"])
+    mine = conforms("Reservation", (await person.call("GET", f"/capture/tasks/{task}")).json()["reservation"])
+    assert mine["state"] == "EXPIRED" and until(mine) == datetime.fromisoformat(mine["expires_at"]) + timedelta(hours=24)
     assert code(await send(person, {**body, "started_at": at(hours=-22)})) == (409, "reservation_expired")  # it claims to have started too late
     assert (await send(person, body)).status_code == 201
-    assert (await person.call("GET", f"/capture/tasks/{task}")).json()["reservation"]["state"] == "ACTIVE"
+    mine = (await person.call("GET", f"/capture/tasks/{task}")).json()
+    assert mine["reservation"]["state"] == "ACTIVE" and until(mine["reservation"]) == datetime.fromisoformat(mine["window_end"]) + timedelta(hours=24)
 
     # Task over too.
     person, _, task, body = await prepared(lab)
@@ -152,6 +160,7 @@ async def test_the_grace_period_never_takes_a_slot_or_a_revoked_task(lab):  # no
     await end(lab, "1 hour", body["reservation_id"])
     assert (await lab.staff.call("POST", f"/admin/capture/tasks/{task}/revoke", {"reason": "Test revocation"})).status_code == 200
     assert code(await send(person, {**body, "started_at": at(hours=-3)})) == (410, "task_expired")
+    assert (await person.call("GET", f"/capture/tasks/{task}")).json()["reservation"]["recording_accept_until"] is None
 
 
 @needs_db

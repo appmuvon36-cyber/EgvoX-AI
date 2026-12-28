@@ -122,11 +122,19 @@ begin
  return new;
 end $$;
 
+-- Late recordings (FR-C-17, owner decision of 2026-12-28): the phone may have been offline, so a recording that started before this end
+-- is accepted until the end plus the grace period. A held slot ends with its reservation, a used one with the task. Null: not accepted.
+create or replace function public.capture_recording_end(p_reservation_state text,p_expires_at timestamptz,p_task_state text,p_window_end timestamptz)
+returns timestamptz language sql immutable set search_path=pg_catalog,public as $$
+ select case when p_task_state<>'released' then null when p_reservation_state='ACTIVE' then p_window_end
+  when p_reservation_state in ('HELD','EXPIRED') then least(p_expires_at,p_window_end) end
+$$;
+create or replace function public.capture_recording_grace() returns interval language sql immutable set search_path=pg_catalog,public as $$ select interval '24 hours' $$;
+
 -- Commands -----------------------------------------------------------------------------------------------------------------
 -- Outcome: ok, key_conflict, reservation_expired, slot_recorded, expired, not_eligible, consent_required, version_mismatch or
--- audio_not_allowed. A recording that started in time is accepted until 24 hours after its reservation or task ended, because the
--- phone may have been offline (FR-C-17, owner decision of 2026-12-28). A revoked task or a slot that someone else took stays refused.
--- The start time comes from the phone, so it is a claim. A repeated request returns the first recording, also after the reservation has ended. The body is validated by
+-- audio_not_allowed. In the grace period a revoked task, or a slot that someone else took, stays refused. The start time comes
+-- from the phone, so it is a claim. A repeated request returns the first recording, also after the reservation has ended. The body is validated by
 -- FastAPI and p_request_hash covers all of it.
 create or replace function public.create_capture_recording(
  p_device_id uuid,p_key_hash text,p_request_hash text,p_input jsonb,out recording_id uuid,out outcome text,out reasons text[]
@@ -154,11 +162,10 @@ begin
      where x.id=(p_input->>'reservation_id')::uuid and x.contributor_user_id=v_uid) for update;
    select * into r from public.capture_task_reservations x where x.id=(p_input->>'reservation_id')::uuid and x.contributor_user_id=v_uid for update;
    if r.id is null or r.device_id<>p_device_id then outcome := 'reservation_expired'; return; end if;
-   -- A held slot ends with its reservation, a used one with the task.
-   v_end := case when r.state='ACTIVE' then t.window_end else least(r.expires_at,t.window_end) end;
+   v_end := public.capture_recording_end(r.state,r.expires_at,t.state,t.window_end);
    v_late := r.state='EXPIRED' or v_end<=now();
-   if t.state<>'released' or t.window_end+interval '24 hours'<=now() then outcome := 'expired'; return; end if;
-   if r.state not in ('HELD','ACTIVE','EXPIRED') or (v_late and (v_end+interval '24 hours'<=now() or (p_input->>'started_at')::timestamptz>=v_end)) then
+   if t.state<>'released' or t.window_end+public.capture_recording_grace()<=now() then outcome := 'expired'; return; end if;
+   if v_end is null or (v_late and (v_end+public.capture_recording_grace()<=now() or (p_input->>'started_at')::timestamptz>=v_end)) then
      outcome := case when t.window_end<=now() then 'expired' else 'reservation_expired' end; return;
    end if;
    if exists(select 1 from public.capture_recordings x where x.reservation_id=r.id
@@ -260,9 +267,10 @@ create policy capture_sessions_no_direct_link on public.capture_sessions as rest
 
 revoke all on public.capture_recordings,public.capture_recording_events from public,anon,authenticated,egvox_api,egvox_worker;
 grant select on public.capture_recordings,public.capture_recording_events to egvox_api;
-revoke all on function public.capture_session_guard(),public.capture_recording_guard(),
+revoke all on function public.capture_recording_end(text,timestamptz,text,timestamptz),public.capture_recording_grace(),public.capture_session_guard(),public.capture_recording_guard(),
  public.create_capture_recording(uuid,text,text,jsonb),public.append_capture_events(uuid,uuid,text,text,uuid,jsonb)
  from public,anon,authenticated,egvox_api;
-grant execute on function public.create_capture_recording(uuid,text,text,jsonb),public.append_capture_events(uuid,uuid,text,text,uuid,jsonb) to egvox_api;
+grant execute on function public.capture_recording_end(text,timestamptz,text,timestamptz),public.capture_recording_grace(),
+ public.create_capture_recording(uuid,text,text,jsonb),public.append_capture_events(uuid,uuid,text,text,uuid,jsonb) to egvox_api;
 
 commit;

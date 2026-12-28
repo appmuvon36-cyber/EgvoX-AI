@@ -90,7 +90,8 @@ GitHub Actions and production: see section 6.
   the next commit. The secret scan flagged two iOS test variables of a key type, false positives that the iOS
   thread renamed in `5cc6da0`.
 - Run 52190536299 on `c996edc`, which holds the final migration and code: all six jobs passed.
-- Production database: not applied yet. Railway: not deployed.
+- Production database: applied by the owner on 2026-12-28. Functions, columns, constraints, indexes, policies, triggers and grants match the
+  repository, and the history has the version. `capture_minimum_age` is 18 for Indonesia only (owner decision). Railway: not deployed.
 
 ## 7. Next
 

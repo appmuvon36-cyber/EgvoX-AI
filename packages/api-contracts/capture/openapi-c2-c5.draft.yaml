@@ -3564,6 +3564,7 @@ components:
       - device_id
       - state
       - expires_at
+      - recording_accept_until
       properties:
         id:
           $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
@@ -3591,8 +3592,7 @@ components:
           - type: 'null'
           description: 'Until when the server accepts a recording that started in time (FR-C-17). HELD or EXPIRED: the earlier of expires_at
             and the end of the task, plus the grace period. ACTIVE: the end of the task plus the grace period. Null in every other state
-            and for a revoked task. Display only: the server decides, and a slot that is taken again is refused earlier. Optional until
-            the backend sends it; the app shows no deadline when it is absent or null.'
+            and for a revoked task. Display only: the server decides, and a slot that is taken again is refused earlier. The app shows no deadline when it is null.'
     Bundle:
       type: object
       additionalProperties: false

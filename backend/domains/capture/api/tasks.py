@@ -38,10 +38,11 @@ TASKS = """from public.capture_tasks t
   left join public.capture_taxonomy_nodes n on n.id=sv.taxonomy_node_id
   cross join lateral public.capture_task_slots(t.id) s"""
 REMAINING = "greatest(least(t.slots_total-s.held,t.slots_per_contributor-s.mine),0)"
+ACCEPT_UNTIL = "public.capture_recording_end(r.state,r.expires_at,t.state,t.window_end)+public.capture_recording_grace() accept_until"
 COLUMNS = f"""t.id,t.title,t.content,t.allowed_countries,t.window_start,t.window_end,t.state,t.spec_version_id,t.sop_version_id,
   t.profile_version_id,w.id work_order_id,w.code work_order_code,v.version_number,v.terms,p.profile,p.envelope,p.key_id,sv.fields,sv.fields_sha256,
   n.slug,n.label_en,n.label_id,{REMAINING} slots_remaining,r.id reservation_id,r.work_order_id reservation_work_order_id,r.device_id,
-  r.state reservation_state,r.expires_at"""
+  r.state reservation_state,r.expires_at,{ACCEPT_UNTIL}"""
 
 
 class ConsentInput(Strict):
@@ -64,7 +65,8 @@ def _reservation(row) -> dict[str, Any] | None:
     if row["reservation_id"] is None:
         return None
     return {"id": str(row["reservation_id"]), "task_id": str(row["id"]), "work_order_id": str(row["reservation_work_order_id"]),
-            "device_id": str(row["device_id"]), "state": _state(row["reservation_state"], row["expires_at"]), "expires_at": _utc(row["expires_at"])}
+            "device_id": str(row["device_id"]), "state": _state(row["reservation_state"], row["expires_at"]), "expires_at": _utc(row["expires_at"]),
+            "recording_accept_until": _utc(row["accept_until"])}
 
 
 def _summary(row) -> dict[str, Any]:
@@ -133,8 +135,8 @@ def _refuse(outcome: str, reasons: list[str] | None = None) -> None:
 
 
 async def _reservation_by_id(db, reservation_id) -> dict[str, Any]:
-    row = await db.fetchrow("""select r.task_id id,r.id reservation_id,r.work_order_id reservation_work_order_id,r.device_id,r.state reservation_state,
-      r.expires_at from public.capture_task_reservations r where r.id=$1::uuid""", reservation_id)
+    row = await db.fetchrow(f"""select r.task_id id,r.id reservation_id,r.work_order_id reservation_work_order_id,r.device_id,r.state reservation_state,
+      r.expires_at,{ACCEPT_UNTIL} from public.capture_task_reservations r join public.capture_tasks t on t.id=r.task_id where r.id=$1::uuid""", reservation_id)
     return _reservation(row)
 
 
