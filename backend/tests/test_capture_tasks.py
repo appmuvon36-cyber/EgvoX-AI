@@ -21,6 +21,7 @@ from domains.capture import signing
 from domains.capture.api import admin_tasks, tasks
 from domains.capture.catalog import canonical_sha256
 from domains.capture.contracts import open_envelope
+from domains.capture.errors import CaptureError
 from shared.config import settings
 from test_capture_devices import PACKAGES, SPEC, code, conforms, needs_db, world  # noqa: F401
 
@@ -435,13 +436,20 @@ async def test_profiles_are_edited_as_drafts_and_frozen_when_signed(lab):
     assert [a["action"] for a in actions] == ["capture.profile_created", "capture.profile_updated", "capture.profile_published"]
 
 
+@pytest.mark.parametrize("quality", [None, {"enabled": False}, {"enabled": True}])
+def test_image_quality_checks_cannot_be_published_yet(quality):
+    with pytest.raises(CaptureError) as refused:
+        admin_tasks._check_publishable({**profile_document(), "quality": quality})
+    assert (refused.value.code, refused.value.details) == ("feature_not_available", {"fields": ["quality"]})
+
+
 @needs_db
 async def test_publishing_waits_for_owner_decisions_and_later_phases(lab):
     undecided = profile_document(audio={"owner_decision": "OD-C6", "status": "unset"})
     enabled = profile_document()
     enabled["guidance"].update(voice_enabled=True, prompt_catalog_version_id=str(uuid4()), evaluation_report_id=str(uuid4()), global_cooldown_ms=1,
                                cooldowns_ms={"object_missing": 1})
-    for doc, expected in ((undecided, "owner_decision_unset"), (enabled, "feature_not_available")):
+    for doc, expected in ((undecided, "owner_decision_unset"), (enabled, "feature_not_available"), ({**profile_document(), "quality": None}, "feature_not_available")):
         assert (await lab.staff.call("POST", "/admin/capture/profiles", {"profile": doc})).status_code == 201
         assert code(await lab.staff.call("POST", f"/admin/capture/profiles/{doc['profile_version_id']}/publish")) == (422, expected)
 

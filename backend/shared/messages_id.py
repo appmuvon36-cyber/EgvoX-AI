@@ -1009,7 +1009,7 @@ MESSAGES_ID: dict[str, str] = {
     "This profile id or version already exists": "ID atau versi profil ini sudah ada",
     "A published Capture Profile cannot be changed; create a new version": "Profil Capture yang sudah terbit tidak dapat diubah; buat versi baru",
     "This Capture Profile is already published": "Profil Capture ini sudah terbit",
-    "Detection and voice guidance cannot be enabled yet": "Deteksi dan panduan suara belum dapat diaktifkan",
+    "Detection, image quality checks and voice guidance cannot be enabled yet": "Deteksi, pemeriksaan kualitas gambar, dan panduan suara belum dapat diaktifkan",
     "An owner decision is still open": "Masih ada keputusan pemilik yang belum dibuat",
     "The Capture Profile cannot be published": "Profil Capture tidak dapat diterbitkan",
     "The Capture Profile changed meanwhile; review it and publish again": "Profil Capture baru saja berubah; tinjau lalu terbitkan lagi",

@@ -22,6 +22,8 @@ No earlier migration has a table for prompt texts.
 - A profile that names a catalog can be published only when the catalog is published and the profile has a cooldown for every
   `cooldown_key` (`prompt_catalog_not_published`, `cooldown_missing`).
 - A catalog signed with a revoked key is not sent: the task bundle answers 503 `signing_unavailable`, as for a profile.
+- A profile with a `quality` part is not published yet (`feature_not_available`), even when it is null. That guard goes away when both
+  phone apps read the part. `quality.enabled` stays refused until OD-C1 measurements exist.
 
 ## 3. Checks run
 
