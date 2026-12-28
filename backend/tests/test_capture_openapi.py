@@ -10,7 +10,7 @@ from domains.contracts.api.router import PriceBasis
 DRAFT = Path(__file__).resolve().parents[2] / "packages/api-contracts/capture/openapi-c2-c5.draft.yaml"
 SPEC = yaml.safe_load(DRAFT.read_text())
 OPERATIONS = {(method.upper(), path): op for path, item in SPEC["paths"].items() for method, op in item.items()}
-# CAPTURE_ENGINEERING_SPEC.md section 5, phases C2-C10.
+# CAPTURE_ENGINEERING_SPEC.md section 5, phases C2-C11.
 REQUIRED = {
     ("POST", "/capture/devices"): "C2", ("POST", "/capture/devices/{id}/attestation"): "C2", ("DELETE", "/capture/devices/{id}"): "C2",
     ("POST", "/capture/telemetry"): "C2", ("GET", "/admin/capture/devices"): "C2", ("POST", "/admin/capture/devices/{id}/revoke"): "C2",
@@ -24,7 +24,7 @@ REQUIRED = {
     ("POST", "/capture/recordings/{id}/discard"): "C5",
     ("GET", "/capture/recordings"): "C5", ("GET", "/admin/capture/processing"): "C5",
     ("POST", "/admin/capture/processing/jobs/{id}/requeue"): "C5",
-    ("GET", "/capture/recordings/{id}"): "C10",
+    ("GET", "/capture/recordings/{id}"): "C10", ("GET", "/capture/earnings/summary"): "C11",
     ("GET", "/capture/model-files/{sha256}"): "C6", ("GET", "/capture/model-revocations"): "C6",
     ("POST", "/admin/capture/prompt-catalogs"): "C7", ("POST", "/admin/capture/prompt-catalogs/{id}/publish"): "C7",
 }
@@ -125,3 +125,10 @@ def test_a_list_item_is_a_recording_with_what_a_list_needs():
     recording, item = schemas["Recording"], schemas["RecordingListItem"]
     assert recording["properties"].items() <= item["properties"].items() and set(item["required"]) == set(item["properties"])
     assert set(item["properties"]) - set(recording["properties"]) == {"task_title", "work_order_id", "can_submit"}
+
+
+def test_earnings_are_read_only_and_integers():
+    assert [m for m, path in OPERATIONS if path.startswith("/capture/earnings")] == ["GET", "GET"]
+    schemas = SPEC["components"]["schemas"]
+    entry, balance = schemas["CaptureEarning"]["properties"], schemas["CaptureEarningsSummary"]["properties"]["balances"]["items"]["properties"]
+    assert all(p["type"] == "integer" for props in (entry, balance) for name, p in props.items() if name.endswith("_minor"))

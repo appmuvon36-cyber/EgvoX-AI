@@ -3370,6 +3370,103 @@ paths:
       description: 'The policy stays on the server, so it is hashed but not signed. qa_policy_invalid carries details.issues: the schema,
         the semantic codes, reason_code_unknown (not an active code of the QA domain), metric_unknown and draft_changed. '
       x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+  /capture/earnings/summary:
+    get:
+      operationId: getCaptureEarningsSummary
+      summary: Pending, approved, available and paid balances
+      tags:
+      - contributor
+      x-phase: C11
+      x-requirements:
+      - FR-C-70
+      - FR-C-72
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptureEarningsSummary'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: device_revoked, HTTP_ERROR'
+          x-error-codes:
+          - device_revoked
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: Read only, computed by the server. Withdrawing uses the existing routes GET /payments/{region}/payouts/eligibility,
+        which also explains why it is not possible, POST and GET /payments/{region}/payouts, and /payments/{region}/payout-accounts.
+  /capture/earnings:
+    get:
+      operationId: listCaptureEarnings
+      summary: My Capture earnings, newest first
+      tags:
+      - contributor
+      x-phase: C11
+      x-requirements:
+      - FR-C-71
+      - FR-C-72
+      - FR-C-74
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/DeviceId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptureEarningPage'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: device_revoked, HTTP_ERROR'
+          x-error-codes:
+          - device_revoked
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: Only acceptance records of batches with at least one Capture recording.
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirements.
 components:
   securitySchemes:
     supabaseJwt:
@@ -4689,8 +4786,10 @@ components:
               description: 'Until when a new recording for the same reservation_id is accepted. Null: not possible. Another open slot
                 still blocks it with other_slot_open.'
       description: 'Recording plus its QA state. Submitting and withdrawing use the existing routes: GET /work-orders/{id}/qa, POST
-        /work-orders/{id}/qa/reviews with milestone_id and media_file_ids, POST /qa/reviews/{id}/withdraw. Submitting gives QA_PENDING
-        and withdrawing SERVER_REGISTERED. A decision gives ACCEPTED, REVISION_REQUIRED or REJECTED; a dispute can change it, with reason_codes
+        /work-orders/{id}/qa/reviews with milestone_id and media_file_ids, POST /qa/reviews/{id}/withdraw. One recording per batch,
+        so that each has its own ledger entry (FR-C-71). Only when terms.unit_basis of that Work Order is milestone do all recordings
+        go into one batch, because the milestone is released when every file of its batch is accepted. Submitting gives QA_PENDING and
+        withdrawing SERVER_REGISTERED. A decision gives ACCEPTED, REVISION_REQUIRED or REJECTED; a dispute can change it, with reason_codes
         ["dispute_decision"].'
     EventAck:
       type: object
@@ -5793,6 +5892,240 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdminQaPolicy'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+    CaptureEarningsSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - balances
+      properties:
+        balances:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - region
+            - currency
+            - pending
+            - approved
+            - available_minor
+            - payout_in_progress_minor
+            - paid_minor
+            properties:
+              region:
+                type: string
+                enum:
+                - indonesia
+                - international
+              currency:
+                type: string
+                pattern: ^[A-Z]{3}$
+              pending:
+                type: object
+                additionalProperties: false
+                required:
+                - recordings
+                - net_minor
+                - recordings_without_amount
+                properties:
+                  recordings:
+                    type: integer
+                    minimum: 0
+                  net_minor:
+                    type: integer
+                    minimum: 0
+                    description: Sum over the recordings that have an amount.
+                  recordings_without_amount:
+                    type: integer
+                    minimum: 0
+                    description: Recordings for which no amount can be computed, for example under a milestone price. The app then does
+                      not show net_minor as a total.
+                description: 'Capture only: recordings in a QA batch that have no decision yet. An estimate, never a promise.'
+              approved:
+                type: object
+                additionalProperties: false
+                required:
+                - recordings
+                - net_minor
+                - recordings_without_amount
+                properties:
+                  recordings:
+                    type: integer
+                    minimum: 0
+                  net_minor:
+                    type: integer
+                    minimum: 0
+                    description: Sum over the recordings that have an amount.
+                  recordings_without_amount:
+                    type: integer
+                    minimum: 0
+                    description: Recordings for which no amount can be computed, for example under a milestone price. The app then does
+                      not show net_minor as a total.
+                description: 'Capture only: accepted, but not credited yet, because the batch is still open or the release waits for
+                  the organization''s funds. Also an estimate until it is credited.'
+              available_minor:
+                type: integer
+                description: Whole account.
+              payout_in_progress_minor:
+                type: integer
+                minimum: 0
+                description: Whole account.
+              paid_minor:
+                type: integer
+                minimum: 0
+                description: Whole account.
+      description: Region and currency are never added together. The region of the account is always present and first; another one
+        only when it holds something. available, payout_in_progress and paid are the one wallet of the EgvoX account, so they include
+        Marketplace and referral income, and the app says so. Amounts are integers in the currency's minor unit, as in the rest of the
+        EgvoX API.
+    CaptureEarning:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - created_at
+      - work_order_id
+      - review_id
+      - dispute_id
+      - price_basis
+      - units_milli
+      - direction
+      - currency
+      - gross_minor
+      - deductions_minor
+      - net_minor
+      - status
+      - reason
+      - batch_files
+      - recordings
+      properties:
+        id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+          description: The acceptance record.
+        kind:
+          type: string
+          enum:
+          - acceptance
+          - adjustment
+          description: 'adjustment: the outcome of a dispute.'
+        created_at:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+        work_order_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        review_id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        dispute_id:
+          anyOf:
+          - $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+          - type: 'null'
+        price_basis:
+          type: string
+          description: The basis agreed in the Work Order (OD-C3), for example accepted_video_hour, clip or milestone.
+        units_milli:
+          type: integer
+          minimum: 0
+          description: Accepted units in thousandths. 0 when the price is for a milestone.
+        direction:
+          type: string
+          enum:
+          - release
+          - reversal
+          - none
+          description: Amounts are never negative; reversal means that they were taken back.
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        gross_minor:
+          type: integer
+          minimum: 0
+        deductions_minor:
+          type: integer
+          minimum: 0
+          description: 'gross_minor minus net_minor: fees and withholding that the contributor bears.'
+        net_minor:
+          type: integer
+          minimum: 0
+        status:
+          type: string
+          enum:
+          - released
+          - reversed
+          - not_payable
+          - release_waiting
+        reason:
+          anyOf:
+          - type: string
+            enum:
+            - release_waiting
+            - adjustment_by_finance
+            - batch_incomplete
+            - milestone_released
+            - nothing_accepted
+            - milestone_limit
+            - no_amount_change
+            - other
+          - type: 'null'
+          description: Why the amount is zero, reduced or waiting. Null when there is nothing to explain. An app shows a code that it
+            does not know as other. The text is in the app.
+        batch_files:
+          type: integer
+          minimum: 0
+          description: 'All files of the QA batch. More than the number of recordings: the amount also covers files that are not from
+            Capture.'
+        recordings:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - task_title
+            - state
+            properties:
+              id:
+                $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+              task_title:
+                type: string
+                minLength: 3
+                maxLength: 180
+              state:
+                type: string
+                enum:
+                - CREATED
+                - UPLOADING
+                - UPLOADED
+                - SERVER_REGISTERED
+                - SERVER_PROCESSING
+                - QA_PENDING
+                - ACCEPTED
+                - REVISION_REQUIRED
+                - REJECTED
+                - REVIEW_REQUIRED
+                - POLICY_BLOCKED
+                - CHECKSUM_MISMATCH
+                - PROCESSING_FAILED
+                - DISCARDED_BY_USER
+          description: The Capture recordings of the batch, also those that were not accepted.
+      description: One entry is one acceptance record, so one QA batch and at most one ledger transaction. The ledger has no amount
+        per recording, so an entry with several recordings shows one amount for all of them.
+    CaptureEarningPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaptureEarning'
         next_cursor:
           anyOf:
           - type: string
