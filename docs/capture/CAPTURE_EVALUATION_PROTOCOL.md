@@ -36,6 +36,7 @@ the condition it covers. Each condition below is recorded by more than one perso
 | Hands leaving the frame and touching the edge, on purpose | M-1 |
 | One hand hidden by the object or the other hand | M-2 |
 | Dim light, strong backlight, fast movement | M-3 |
+| Normal head and hand-held movement, then deliberate shaking and fast turns; marked too dark, too bright or shaking by a person | Device warnings (engine design §3.6) |
 | Very short actions, such as one press or one tap | M-4 |
 | Phone under load or warm, long recording | M-5 |
 | A pause, and an interruption by a call or by leaving the app | M-6 |
