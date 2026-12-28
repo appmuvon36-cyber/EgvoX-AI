@@ -228,7 +228,7 @@ private fun Reasons(detail: RecordingDetail, labels: Map<String, ReasonCode>?) {
     var help = policy
     CaptureCard {
         if (labels != null && codes.isNotEmpty()) {
-            Heading(R.string.production_reason_title)
+            Heading(if (decision?.decision == Decision.REWORK) R.string.production_reason_title else R.string.production_reason_heading)
             for (code in codes) {
                 val label = labels[code]
                 val text = when {
@@ -269,7 +269,7 @@ private fun NextRecording(detail: RecordingDetail) {
     val rejected = qa.decision?.decision == Decision.REJECTED && again == null
     if (again == null && !rework && !rejected) return
     CaptureCard {
-        if (rework) qa.revisionsLeft?.let { Text(stringResource(R.string.production_revisions_left, it.toString())) }
+        if (rework && again != null) qa.revisionsLeft?.let { Text(stringResource(R.string.production_revisions_left, it.toString())) }
         when {
             again != null -> Text(dated(R.string.production_record_again_until, again))
             rejected -> Text(stringResource(R.string.production_rejected_final))

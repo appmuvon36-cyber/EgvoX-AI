@@ -198,7 +198,6 @@ class RecordingQaTest {
     @Test
     fun `a revision that cannot be recorded again says so`() {
         qa.decide("rework")
-        qa.revisionLimit = "null"
         open()
         waitFor(R.string.production_no_replacement)
         absent(R.string.review_retake)
@@ -210,6 +209,8 @@ class RecordingQaTest {
         qa.decide("rejected", reasons = "\"dispute_decision\"")
         open()
         waitFor(R.string.production_reason_dispute)
+        waitFor(R.string.production_reason_heading)
+        absent(R.string.production_reason_title)
         waitFor(R.string.production_rejected_final)
         tap(R.string.production_dispute)
         val field = compose.onNode(hasSetTextAction())

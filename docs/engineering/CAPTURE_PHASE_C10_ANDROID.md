@@ -45,6 +45,7 @@ Local, 2026-12-28:
 | Check | Result |
 |---|---|
 | `:core:test`, `:app:testDebugUnitTest` | 280 of 280 passed. New: `QaApiTest`, `RecordingQaTest`, and two flows in `ScreenLayoutTest` in four layouts |
+| After the UI/UX review (heading of a rejection, revisions left, steps of a recording that ended early) | `QaApiTest` 9, `RecordingQaTest` 9 and the QA flow of `ScreenLayoutTest` in 4 layouts passed; lint passed; the other tests were not run again |
 | `:app:lintDebug`, build of the emulator tests | Passed |
 | `:app:assembleRelease`, `check-release-apk.sh` | Passed |
 | Generated files `--check` (C10) | Passed |

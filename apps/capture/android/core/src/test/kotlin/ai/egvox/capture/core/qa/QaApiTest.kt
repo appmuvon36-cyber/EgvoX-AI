@@ -132,7 +132,8 @@ class QaApiTest {
         assertEquals(listOf(done, done, ready, waiting), steps(read(qa = QUIET.replace("false", "true"))))
         assertEquals(listOf(done, done, active, waiting), steps(read("QA_PENDING")))
         assertEquals(listOf(done, failed, waiting, waiting), steps(read("PROCESSING_FAILED")))
-        assertEquals(listOf(waiting, waiting, waiting, done), steps(read("DISCARDED_BY_USER", verified = false)))
+        assertEquals(listOf(QaStep.RESULT), read("DISCARDED_BY_USER", verified = false).timeline().keys.toList())
+        assertEquals(listOf(QaStep.VALIDATION, QaStep.RESULT), read("POLICY_BLOCKED").timeline().keys.toList())
         val at = StepState.Done(Instant.parse("2026-12-29T01:00:00Z"))
         assertEquals(listOf(done, done, done, at), steps(read("ACCEPTED", qa = decided("accepted"))))
     }

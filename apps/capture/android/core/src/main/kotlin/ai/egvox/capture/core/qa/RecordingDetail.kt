@@ -104,6 +104,7 @@ sealed interface StepState {
     data object Failed : StepState
 }
 
+/** The steps to show. A recording that ended early has only the ones that were done, because the others will not come. */
 fun RecordingDetail.timeline(): Map<QaStep, StepState> {
     val done = StepState.Done()
     val checked = if (verified) done else StepState.Waiting
@@ -118,7 +119,8 @@ fun RecordingDetail.timeline(): Map<QaStep, StepState> {
         verified -> listOf(done, StepState.Active, waiting, waiting)
         else -> listOf(StepState.Active, waiting, waiting, waiting)
     }
-    return QaStep.entries.zip(steps).toMap()
+    val all = QaStep.entries.zip(steps).toMap()
+    return if (steps.last() is StepState.Done) all.filterValues { it is StepState.Done } else all
 }
 
 private val ENDED = setOf("ACCEPTED", "REVISION_REQUIRED", "REJECTED", "POLICY_BLOCKED", "DISCARDED_BY_USER")

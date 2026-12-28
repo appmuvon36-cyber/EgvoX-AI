@@ -550,6 +550,15 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         compose.onNodeWithText(text(R.string.production_dispute_reply)).performScrollTo()
         draw("64-rejected-end")
         qa.dispute = "null"
+        qa.review = "null"
+        qa.decision = "null"
+        qa.reasonCodes = listOf("object_missing")
+        qa.first.state = "POLICY_BLOCKED"
+        reopenDetail(qa)
+        waitFor(R.string.production_result_policy)
+        compose.onNodeWithText(text(R.string.production_step_waiting)).assertDoesNotExist()
+        draw("68-policy")
+        qa.reasonCodes = emptyList()
         qa.decide("accepted")
         reopenDetail(qa)
         waitFor(R.string.production_result_accepted)
