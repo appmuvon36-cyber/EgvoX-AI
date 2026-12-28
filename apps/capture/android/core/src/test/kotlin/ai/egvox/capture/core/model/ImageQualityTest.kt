@@ -30,6 +30,16 @@ class ImageQualityTest {
         for (pair in document.getValue("video_to_full_range").jsonArray.map { it.jsonArray }) {
             assertEquals(pair[1].jsonPrimitive.int, LumaCount.fullRange(pair[0].jsonPrimitive.int))
         }
+        for (case in document.getValue("rgb_to_luma").jsonArray.map { it.jsonArray }) {
+            val (red, green, blue, luma) = case.map { it.jsonPrimitive.int }
+            assertEquals(luma, LumaCount.luma(red, green, blue))
+            // Two rows of five: the pixels at x = 0 and x = 4 of the first row count, and only they have the colour.
+            val pixels = ByteBuffer.allocate(2 * 5 * 4)
+            for (x in listOf(0, 4)) listOf(red, green, blue).forEachIndexed { channel, value -> pixels.put(x * 4 + channel, value.toByte()) }
+            val count = LumaCount.ofRgba(pixels, width = 5, height = 2)
+            assertEquals(true, count.tooDark(LumaLimit(luma, 1_000, anyTimes)))
+            assertEquals(true, count.tooBright(LumaLimit(luma, 1_000, anyTimes)))
+        }
         for (case in cases("luma")) {
             val plane = case.getValue("plane").jsonArray.map { it.jsonPrimitive.int.toByte() }.toByteArray()
             fun size(name: String) = case.number(name).toInt()

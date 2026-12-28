@@ -83,8 +83,8 @@ fun CameraSteps(
     val ready = preflight.ready && settings != null && !state.cameraLost && state.test != Recorder.Test.RECORDING
 
     FollowOrientation(terms.landscape, locked = counting || state.starting)
-    LifecycleStartEffect(settings) {
-        settings?.let(recorder::openCamera)
+    LifecycleStartEffect(settings, terms.quality) {
+        settings?.let { recorder.openCamera(it, terms.quality) }
         onStopOrDispose { counting = false }
     }
     // A limit that fails during the countdown stops it; the checklist then says which one.
@@ -112,7 +112,7 @@ fun CameraSteps(
             Notice(
                 stringResource(R.string.record_interrupted_camera),
                 actionLabel = stringResource(R.string.action_retry),
-                onAction = { settings?.let(recorder::openCamera) },
+                onAction = { settings?.let { recorder.openCamera(it, terms.quality) } },
             )
         } else if (settings != null) {
             val aspect = settings.aspect(terms.landscape)

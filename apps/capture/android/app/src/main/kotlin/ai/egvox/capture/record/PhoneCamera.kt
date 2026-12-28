@@ -10,7 +10,7 @@ import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
-import android.util.Log
+import android.os.SystemClock
 import android.util.Range
 import android.util.Size
 import android.view.Surface
@@ -21,7 +21,7 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
-import androidx.camera.core.UseCase
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -44,11 +44,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * The back camera through CameraX. One output feeds the screen; a second one feeds the encoder directly and exists only
  * while a segment is recorded. CameraX has no recorder that writes to an encrypted file, hence the second output.
+ *
+ * There is never a third output, because Android guarantees none beside these two. What looks at the picture gets copies of the
+ * output for the screen. Tests see each of them through [onCopy].
  */
-class PhoneCamera(private val context: Context) : SegmentSource {
+class PhoneCamera(private val context: Context, private val onCopy: (PictureCopy) -> Unit = {}) : SegmentSource {
     private val main = CoroutineScope(Dispatchers.Main.immediate)
-    private val surfaces = MutableStateFlow<SurfaceRequest?>(null)
-    override val viewfinder: StateFlow<SurfaceRequest?> = surfaces.asStateFlow()
+    private val pictures = MutableStateFlow<ScreenPicture?>(null)
+    override val viewfinder: StateFlow<ScreenPicture?> = pictures.asStateFlow()
 
     @Volatile private var session: Session? = null
 
@@ -57,9 +60,11 @@ class PhoneCamera(private val context: Context) : SegmentSource {
         override val lifecycle: Lifecycle get() = registry
         val camera = CompletableDeferred<Pair<ProcessCameraProvider, Camera>?>()
         var opening: Job? = null
+        var feed: ScreenFeed? = null
+        var showing: Job? = null
     }
 
-    override suspend fun open(settings: CaptureSettings, onLost: () -> Unit) {
+    override suspend fun open(settings: CaptureSettings, quality: QualityRules?, onLost: () -> Unit) {
         withContext(Dispatchers.Main) {
             end()
             val next = Session(settings)
@@ -67,11 +72,19 @@ class PhoneCamera(private val context: Context) : SegmentSource {
             next.opening = main.launch {
                 try {
                     val provider = ProcessCameraProvider.awaitInstance(context)
+                    val feed = quality?.takeIf { it.needsPicture }?.let { ScreenFeed.create(settings, it.sampleHz) }
+                    next.feed = feed
                     val screen = Preview.Builder()
                         .setTargetRotation(settings.displayRotation)
                         .setTargetFrameRate(Range(settings.fps, settings.fps))
+                        .apply { if (feed != null) setResolutionSelector(sameShape(settings)) }
                         .build()
-                    screen.setSurfaceProvider { surfaces.value = it }
+                    if (feed == null) {
+                        screen.setSurfaceProvider { pictures.value = ScreenPicture.Direct(it) }
+                    } else {
+                        next.showing = main.launch { feed.picture.collect { pictures.value = it } }
+                        screen.setSurfaceProvider(DIRECT, feed::take)
+                    }
                     val camera = provider.bindToLifecycle(next, CameraSelector.DEFAULT_BACK_CAMERA, screen)
                     camera.cameraInfo.cameraState.observe(next) { if (it.error != null) onLost() }
                     next.registry.currentState = Lifecycle.State.RESUMED
@@ -90,12 +103,14 @@ class PhoneCamera(private val context: Context) : SegmentSource {
     private suspend fun end() {
         val ending = session ?: return
         session = null
-        surfaces.value = null
         ending.opening?.join()
+        ending.showing?.cancel()
+        pictures.value = null
         ending.camera.await()?.let { (provider, _) ->
             ending.registry.currentState = Lifecycle.State.DESTROYED
             provider.unbindAll()
         }
+        ending.feed?.close()
     }
 
     override fun start(
@@ -107,40 +122,28 @@ class PhoneCamera(private val context: Context) : SegmentSource {
     ): SegmentSource.Running {
         val used = checkNotNull(session) { "The camera is closed" }
         val recorder = SegmentRecorder(context, settings, files, zeroUs, quality, listener)
-        return Segment(used, recorder, quality, listener)
+        return Segment(used, recorder, quality?.let { LightMeter(it, listener) }, listener)
     }
 
     private inner class Segment(
         private val session: Session,
         private val recorder: SegmentRecorder,
-        quality: QualityRules?,
+        private val light: LightMeter?,
         listener: SegmentListener,
     ) : SegmentSource.Running {
         private val released = CompletableDeferred<Unit>()
-        private val light = quality?.takeIf { it.needsPicture }?.let { LightMeter(it, session.settings, listener) }
-        private var outputs = emptyList<UseCase>()
+        private var output: Preview? = null
 
         private val binding = main.launch {
             val (provider, _) = session.camera.await() ?: return@launch listener.failed(Interruption.CAMERA_UNAVAILABLE)
             try {
                 val preview = encoderOutput(session.settings, recorder)
                 preview.setSurfaceProvider(DIRECT) { provide(it) }
-                bind(provider, listOfNotNull(preview, light?.useCase))
+                provider.bindToLifecycle(session, CameraSelector.DEFAULT_BACK_CAMERA, preview)
+                output = preview
+                session.feed?.consumer = light?.let { { copy -> onCopy(copy); it.measure(copy) } }
             } catch (_: Exception) {
-                outputs = emptyList()
                 listener.failed(Interruption.CAMERA_UNAVAILABLE)
-            }
-        }
-
-        /** A phone that cannot deliver the extra pictures records without the light checks. */
-        private fun bind(provider: ProcessCameraProvider, wanted: List<UseCase>) {
-            outputs = wanted
-            try {
-                provider.bindToLifecycle(session, CameraSelector.DEFAULT_BACK_CAMERA, *wanted.toTypedArray())
-            } catch (e: IllegalArgumentException) {
-                if (wanted.size == 1) throw e
-                Log.w(LightMeter.TAG, "Recording without light checks: ${e.message}")
-                bind(provider, wanted.take(1))
             }
         }
 
@@ -159,15 +162,24 @@ class PhoneCamera(private val context: Context) : SegmentSource {
             withContext(Dispatchers.Main) {
                 binding.join()
                 val provider = session.camera.await()?.first
-                if (outputs.isNotEmpty() && provider != null) {
-                    provider.unbind(*outputs.toTypedArray())
+                session.feed?.consumer = null
+                val bound = output
+                if (bound != null && provider != null) {
+                    provider.unbind(bound)
                     // The encoder's surface may be closed only when the camera no longer draws on it.
                     withTimeoutOrNull(RELEASE_TIMEOUT_MS) { released.await() }
                 }
             }
-            light?.close()
             return recorder.stop()
         }
+    }
+
+    /** The same shape as the video, so that the copies show the same part of the scene. */
+    private fun sameShape(settings: CaptureSettings): ResolutionSelector {
+        val wide = maxOf(settings.width, settings.height) * 3 > minOf(settings.width, settings.height) * 4
+        return ResolutionSelector.Builder().setAspectRatioStrategy(
+            if (wide) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY,
+        ).build()
     }
 
     @OptIn(ExperimentalCamera2Interop::class)
@@ -203,3 +215,7 @@ class PhoneCamera(private val context: Context) : SegmentSource {
         const val RELEASE_TIMEOUT_MS = 2_000L
     }
 }
+
+/** The time of a frame on the clock that also counts sleep. The camera of some phones uses the one that does not. */
+fun CaptureSettings.elapsedUs(sensorUs: Long): Long =
+    if (clockAligned) sensorUs else sensorUs + (SystemClock.elapsedRealtimeNanos() - System.nanoTime()) / 1_000

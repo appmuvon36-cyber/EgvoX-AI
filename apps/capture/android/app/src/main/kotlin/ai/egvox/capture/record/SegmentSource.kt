@@ -5,6 +5,7 @@ import ai.egvox.capture.core.model.QualityResult
 import ai.egvox.capture.core.model.QualityRules
 import ai.egvox.capture.core.record.CaptureSettings
 import ai.egvox.capture.core.record.Interruption
+import android.view.Surface
 import androidx.camera.core.SurfaceRequest
 import java.io.File
 import javax.crypto.SecretKey
@@ -31,13 +32,33 @@ interface SegmentListener {
     fun failed(reason: Interruption?)
 }
 
+/** How the camera's picture gets to the screen. */
+sealed interface ScreenPicture {
+    /** The camera draws on the screen itself. */
+    class Direct(val request: SurfaceRequest) : ScreenPicture
+
+    /** The app draws, because it also looks at the picture. [aspect] is width by height, upright. */
+    interface Drawn : ScreenPicture {
+        val aspect: Float
+
+        /** Also called when the size of [surface] changes. */
+        fun show(surface: Surface, width: Int, height: Int)
+
+        /** After this returns, nothing draws on [surface]. */
+        fun hide(surface: Surface)
+    }
+}
+
 /** The camera with its encoder. Replaced in tests. */
 interface SegmentSource {
     /** The picture for the screen, while the camera is open. */
-    val viewfinder: StateFlow<SurfaceRequest?>
+    val viewfinder: StateFlow<ScreenPicture?>
 
-    /** Shows the camera. Reports a camera that cannot be opened, or is taken away, through [onLost]. */
-    suspend fun open(settings: CaptureSettings, onLost: () -> Unit)
+    /**
+     * Shows the camera. Reports a camera that cannot be opened, or is taken away, through [onLost]. Segments that check the
+     * picture need the same [quality] here, because the way to the screen never changes while something is recorded.
+     */
+    suspend fun open(settings: CaptureSettings, quality: QualityRules?, onLost: () -> Unit)
 
     suspend fun close()
 

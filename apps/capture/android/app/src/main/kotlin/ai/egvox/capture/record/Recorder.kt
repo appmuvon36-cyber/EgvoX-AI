@@ -22,7 +22,6 @@ import ai.egvox.capture.core.record.RecordingTerms
 import ai.egvox.capture.core.record.UploadKind
 import ai.egvox.capture.core.task.PhoneReadings
 import ai.egvox.capture.core.task.ThermalState
-import androidx.camera.core.SurfaceRequest
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -143,12 +142,13 @@ class Recorder(
 
     private val mutableState = MutableStateFlow(State())
     val state: StateFlow<State> = mutableState.asStateFlow()
-    val viewfinder: StateFlow<SurfaceRequest?> get() = source.viewfinder
+    val viewfinder: StateFlow<ScreenPicture?> get() = source.viewfinder
 
     private val commands = Channel<suspend () -> Unit>(Channel.UNLIMITED)
     private var segment: Segment? = null
     private var prompts: Prompts? = null
     private var cameraFor: CaptureSettings? = null
+    private var cameraChecks: QualityRules? = null
     private var testKey: SecretKey? = null
     private var testRun: SegmentSource.Running? = null
 
@@ -171,9 +171,9 @@ class Recorder(
 
     // Commands from the screens
 
-    /** Shows the camera for a task that is being prepared. */
-    fun openCamera(settings: CaptureSettings) = enqueue {
-        if (segment == null && testRun == null) open(settings)
+    /** Shows the camera for a task that is being prepared. [quality] is that of the terms it will be recorded with. */
+    fun openCamera(settings: CaptureSettings, quality: QualityRules? = null) = enqueue {
+        if (segment == null && testRun == null) open(settings, quality)
     }
 
     /** The screen went away, or the app did. A running recording is saved and paused. */
@@ -221,7 +221,7 @@ class Recorder(
     fun start(terms: RecordingTerms, settings: CaptureSettings) = enqueue {
         if (segment != null || state.value.of(terms.reservationId) != null) return@enqueue
         stopTest(keep = false)
-        if (cameraFor != settings) open(settings)
+        if (cameraFor != settings || cameraChecks != terms.quality) open(settings, terms.quality)
         val log = RecordingLog(
             id = UUID.randomUUID().toString(),
             terms = terms,
@@ -242,7 +242,7 @@ class Recorder(
     fun resume(id: String) = enqueue {
         val log = find(id) ?: return@enqueue
         if (segment != null || !log.canResume(clock)) return@enqueue
-        open(log.settings)
+        open(log.settings, log.terms.quality)
         begin(log)
     }
 
@@ -317,10 +317,11 @@ class Recorder(
 
     // One command at a time from here on
 
-    private suspend fun open(settings: CaptureSettings) {
+    private suspend fun open(settings: CaptureSettings, quality: QualityRules?) {
         cameraFor = settings
+        cameraChecks = quality
         mutableState.update { it.copy(cameraLost = false) }
-        source.open(settings) {
+        source.open(settings, quality) {
             val now = moment()
             enqueue {
                 interrupt(Interruption.CAMERA_UNAVAILABLE, now)

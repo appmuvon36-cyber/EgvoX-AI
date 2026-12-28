@@ -226,6 +226,8 @@ class RecorderTest {
         recorder.start(terms.copy(quality = GuidanceFixture.quality, prompts = GuidanceFixture.prompts), settings)
         until { camera.segment != null && recorder.state.value.starting }
         assertEquals(GuidanceFixture.quality, camera.segment!!.quality)
+        // The camera was open without the checks and had to be opened again.
+        assertEquals(GuidanceFixture.quality, camera.checks)
         val listener = camera.segment!!.listener
         val zero = clock.elapsedUs()
         fun dark(ms: Long, bad: Boolean?) {

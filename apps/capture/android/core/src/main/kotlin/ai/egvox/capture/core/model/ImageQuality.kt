@@ -79,14 +79,27 @@ class LumaCount private constructor(private val pixels: LongArray) {
     companion object {
         private const val STEP = 4
 
+        /** [pixels] are four bytes each, without gaps between the rows. */
+        fun ofRgba(pixels: ByteBuffer, width: Int, height: Int): LumaCount = counting(width, height) { x, y ->
+            val at = (y * width + x) * 4
+            fun byte(channel: Int) = pixels[at + channel].toInt() and 0xFF
+            luma(byte(0), byte(1), byte(2))
+        }
+
+        /** Already on the full range. */
+        fun luma(red: Int, green: Int, blue: Int): Int = (54 * red + 183 * green + 19 * blue + 128) / 256
+
         /** [plane] is an 8-bit luma plane whose rows begin [stride] bytes apart. */
-        fun of(plane: ByteBuffer, width: Int, height: Int, stride: Int, videoRange: Boolean): LumaCount {
+        fun of(plane: ByteBuffer, width: Int, height: Int, stride: Int, videoRange: Boolean): LumaCount =
+            counting(width, height) { x, y ->
+                val luma = plane[y * stride + x].toInt() and 0xFF
+                if (videoRange) fullRange(luma) else luma
+            }
+
+        private inline fun counting(width: Int, height: Int, lumaAt: (x: Int, y: Int) -> Int): LumaCount {
             val pixels = LongArray(256)
             for (y in 0 until height step STEP) {
-                for (x in 0 until width step STEP) {
-                    val luma = plane[y * stride + x].toInt() and 0xFF
-                    pixels[if (videoRange) fullRange(luma) else luma]++
-                }
+                for (x in 0 until width step STEP) pixels[lumaAt(x, y)]++
             }
             return LumaCount(pixels)
         }

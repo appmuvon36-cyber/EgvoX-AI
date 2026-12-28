@@ -1,10 +1,13 @@
 package ai.egvox.capture
 
 import ai.egvox.capture.core.crypto.StagedFile
+import ai.egvox.capture.core.model.LumaCount
 import ai.egvox.capture.core.model.LumaLimit
+import ai.egvox.capture.core.model.QualityCheck
 import ai.egvox.capture.core.model.QualityRules
 import ai.egvox.capture.core.model.WarningTimes
 import ai.egvox.capture.core.record.CaptureSettings
+import ai.egvox.capture.core.record.QualityMoment
 import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.record.RecordingState
 import ai.egvox.capture.core.record.RecordingStore
@@ -16,29 +19,37 @@ import ai.egvox.capture.record.PhoneCamera
 import ai.egvox.capture.record.PhoneClock
 import ai.egvox.capture.record.PhoneFinalizer
 import ai.egvox.capture.record.PhonePrompter
+import ai.egvox.capture.record.PictureCopy
 import ai.egvox.capture.record.Recorder
+import ai.egvox.capture.record.ScreenPicture
 import ai.egvox.capture.record.VoiceSettings
 import ai.egvox.capture.security.KeystoreKey
 import android.Manifest
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.ImageFormat
 import android.hardware.HardwareBuffer
 import android.media.ImageReader
 import android.media.MediaMetadataRetriever
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.abs
+import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -79,10 +90,12 @@ class RecordingTest {
     /**
      * Stands in for the viewfinder: CameraX starts no camera until every output has a surface. It is read by the GPU like the
      * real one. The camera of the API 29 emulator accepts any other kind only once and refuses it when an output is added.
+     * A picture that the app draws itself needs no screen.
      */
     private fun PhoneCamera.shown() = also {
         scope.launch {
-            viewfinder.filterNotNull().collect { request ->
+            viewfinder.filterIsInstance<ScreenPicture.Direct>().collect { shown ->
+                val request = shown.request
                 val size = request.resolution
                 val view = ImageReader.newInstance(size.width, size.height, ImageFormat.PRIVATE, 3, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE)
                 view.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, Handler(Looper.getMainLooper()))
@@ -97,8 +110,8 @@ class RecordingTest {
         override var voiceVolume = 1f
     }
 
-    private fun recorder(store: RecordingStore) = Recorder(
-        store, PhoneCamera(context).shown(), PhoneFinalizer(store), PhoneClock(context), PhoneMonitor(context)::read,
+    private fun recorder(store: RecordingStore, onCopy: (PictureCopy) -> Unit = {}) = Recorder(
+        store, PhoneCamera(context, onCopy).shown(), PhoneFinalizer(store), PhoneClock(context), PhoneMonitor(context)::read,
         PhonePrompter(context, voice),
         File(root, "clip"), scope, Dispatchers.IO,
     ).also(recorders::add)
@@ -206,23 +219,80 @@ class RecordingTest {
         Unit
     }
 
-    /**
-     * CameraX refuses a third output on the emulator's cameras. The recording must not suffer from that. This does not show
-     * that the light checks work: see CAPTURE_PHASE_C7_ANDROID.md §6.
-     */
+    /** One small picture, as brightness on a coarse grid that forgives different scaling and compression. */
+    private class Scene(val timeUs: Long, private val luma: DoubleArray, private val width: Int, private val height: Int) {
+        /** 1 when both show the same, whatever their brightness and contrast. [at] looks up another place in this picture. */
+        fun likeness(other: Scene, at: (x: Double, y: Double) -> Pair<Double, Double> = { x, y -> x to y }): Double {
+            val places = (0 until GRID * GRID).map { (it % GRID + 0.5) / GRID to (it / GRID + 0.5) / GRID }
+            val mine = places.map { (x, y) -> at(x, y).let { (a, b) -> mean(a, b) } }
+            val theirs = places.map { (x, y) -> other.mean(x, y) }
+            val (m, t) = mine.average() to theirs.average()
+            val both = mine.zip(theirs).sumOf { (a, b) -> (a - m) * (b - t) }
+            return both / sqrt(mine.sumOf { (it - m) * (it - m) } * theirs.sumOf { (it - t) * (it - t) })
+        }
+
+        private fun mean(x: Double, y: Double): Double {
+            fun around(at: Double, size: Int) = ((at - 0.5 / GRID) * size).toInt().coerceAtLeast(0)..((at + 0.5 / GRID) * size).toInt().coerceAtMost(size - 1)
+            return around(y, height).flatMap { row -> around(x, width).map { luma[row * width + it] } }.average()
+        }
+
+        companion object {
+            private const val GRID = 24
+
+            fun of(copy: PictureCopy) = Scene(
+                copy.timeUs,
+                DoubleArray(copy.width * copy.height) { at ->
+                    fun channel(n: Int) = copy.rgba[at * 4 + n].toInt() and 0xFF
+                    LumaCount.luma(channel(0), channel(1), channel(2)).toDouble()
+                },
+                copy.width, copy.height,
+            )
+
+            fun of(picture: Bitmap): Scene {
+                val pixels = IntArray(picture.width * picture.height)
+                picture.getPixels(pixels, 0, picture.width, 0, 0, picture.width, picture.height)
+                val luma = DoubleArray(pixels.size) { LumaCount.luma(Color.red(pixels[it]), Color.green(pixels[it]), Color.blue(pixels[it])).toDouble() }
+                return Scene(0, luma, picture.width, picture.height)
+            }
+        }
+    }
+
+    /** Every picture is brighter than nothing, so this limit must warn. The copies must show what the video shows. */
     @Test
-    fun recordsWhereTheLightChecksCannotRun() = runBlocking {
+    fun thePictureIsCheckedWhileRecording() = runBlocking {
         val store = store("a")
-        val recorder = recorder(store)
+        val copies = CopyOnWriteArrayList<Scene>()
+        val recorder = recorder(store) { copies += Scene.of(it) }
         val always = QualityRules(5, 5_000, null, LumaLimit(0, 1, WarningTimes(500, 500)), null)
-        recorder.openCamera(settings(audio = false))
+        recorder.openCamera(settings(audio = false), always)
         recorder.start(terms.copy(quality = always), settings(audio = false))
-        recorder.finish(recorder.wait("2 s of video") { it.runningMs >= 2_000 }.log().id)
+        val warned = recorder.wait("the warning") { state -> state.running?.moments()?.isNotEmpty() == true }.log()
+        assertEquals(QualityCheck.TOO_BRIGHT, (warned.moments().single() as QualityMoment).check)
+        recorder.wait("2 s of video") { it.runningMs >= 2_000 }
+        recorder.finish(warned.id)
         val done = recorder.wait("the end") {
             it.recordings.single().state in setOf(RecordingState.STAGED_ENCRYPTED, RecordingState.FINALIZE_FAILED)
         }.log()
-        check(store, done, SidecarLine.Closed.NORMAL)
-        Unit
+        val frames = check(store, done, SidecarLine.Closed.NORMAL).filterIsInstance<SidecarLine.Frame>()
+
+        val copy = copies[copies.size / 2]
+        val frame = frames.minBy { abs(it.timeUs + done.zeroUs!! - copy.timeUs) }
+        val apartUs = abs(frame.timeUs + done.zeroUs!! - copy.timeUs)
+        val video = MediaMetadataRetriever().use { player ->
+            player.setDataSource(ai.egvox.capture.record.StagedMedia(store.video(done.id), store.key(done.id)!!))
+            Scene.of(player.getFrameAtTime(frame.ptsUs, MediaMetadataRetriever.OPTION_CLOSEST)!!)
+        }
+        val same = video.likeness(copy)
+        val others = mapOf(
+            "upside down" to video.likeness(copy) { x, y -> 1 - x to 1 - y },
+            "mirrored" to video.likeness(copy) { x, y -> 1 - x to y },
+            "a quarter turned" to video.likeness(copy) { x, y -> y to 1 - x },
+            "a third narrower" to video.likeness(copy) { x, y -> 0.5 + (x - 0.5) * 0.75 to y },
+            "a third shorter" to video.likeness(copy) { x, y -> x to 0.5 + (y - 0.5) * 0.75 },
+        )
+        val found = "${copies.size} copies, $apartUs us apart, likeness $same, $others"
+        Log.i("egvox.light", found)
+        assertTrue(found, apartUs <= 40_000 && same > 0.9 && others.values.all { it < same })
     }
 
     @Test

@@ -6,18 +6,19 @@ import ai.egvox.capture.core.record.Clock
 import ai.egvox.capture.core.record.RecordingLog
 import ai.egvox.capture.core.record.StagedResult
 import ai.egvox.capture.record.RecordingFinalizer
+import ai.egvox.capture.record.ScreenPicture
 import ai.egvox.capture.record.SegmentFiles
 import ai.egvox.capture.record.SegmentListener
 import ai.egvox.capture.record.SegmentSource
-import androidx.camera.core.SurfaceRequest
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** A camera that films only when a test says so. */
 class FakeCamera : SegmentSource {
-    override val viewfinder = MutableStateFlow<SurfaceRequest?>(null)
+    override val viewfinder = MutableStateFlow<ScreenPicture?>(null)
     @Volatile var opened: CaptureSettings? = null
+    @Volatile var checks: QualityRules? = null
     @Volatile var segment: Segment? = null
     @Volatile var lose: () -> Unit = {}
     @Volatile var available = true
@@ -38,7 +39,8 @@ class FakeCamera : SegmentSource {
         }
     }
 
-    override suspend fun open(settings: CaptureSettings, onLost: () -> Unit) {
+    override suspend fun open(settings: CaptureSettings, quality: QualityRules?, onLost: () -> Unit) {
+        checks = quality
         opened = settings
         lose = onLost
     }
