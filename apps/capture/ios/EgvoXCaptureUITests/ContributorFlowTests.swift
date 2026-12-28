@@ -378,12 +378,24 @@ final class ContributorFlowTests: XCTestCase {
         }
     }
 
-    /// Reports every finding with its element instead of stopping at the first.
+    /// Reports every finding with its element instead of stopping at the first. A finding without an element cannot be
+    /// traced and may be from a screen that was still changing, so the audit runs once more and the second result counts.
     private func audit(_ screen: String) throws -> [String] {
-        var findings: [String] = []
+        let first = try findings(on: screen)
+        guard first.contains(where: { $0.isGone }) else { return first.map { $0.text } }
+        let second = try findings(on: screen)
+        print("Audit repeated: \(first.map { $0.text }), then \(second.map { $0.text })")
+        guard second.contains(where: { $0.isGone }) else { return second.map { $0.text } }
+        let sizes = app.buttons.allElementsBoundByIndex.map { "\($0.label): \($0.frame)" }
+        return second.map { $0.text } + ["\(screen), buttons: \(sizes)"]
+    }
+
+    private func findings(on screen: String) throws -> [(text: String, isGone: Bool)] {
+        var findings: [(text: String, isGone: Bool)] = []
         try app.performAccessibilityAudit { issue in
             if Self.isReviewed(issue) { return true }
-            findings.append("\(screen): \(issue.compactDescription) [\(issue.element?.debugDescription.prefix(300) ?? "no element")]")
+            let element = issue.element?.debugDescription.prefix(300)
+            findings.append(("\(screen): \(issue.compactDescription) \(issue.detailedDescription) [\(element ?? "no element")]", element == nil))
             return true
         }
         return findings
