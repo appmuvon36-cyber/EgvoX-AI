@@ -90,6 +90,17 @@
         "$ref": "#/$defs/positiveInt"
       }
     },
+    "nonNegativeIntOrUnset": {
+      "if": {
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/$defs/ownerDecision"
+      },
+      "else": {
+        "$ref": "#/$defs/nonNegativeInt"
+      }
+    },
     "permilleOrUnset": {
       "if": {
         "type": "object"

@@ -116,7 +116,8 @@
                     ]
                   },
                   "threshold": {
-                    "$ref": "common.schema.json#/$defs/positiveIntOrUnset"
+                    "$ref": "common.schema.json#/$defs/nonNegativeIntOrUnset",
+                    "description": "Zero is only for lte: gte 0 would always pass."
                   }
                 }
               }
@@ -187,7 +188,31 @@
                 "condition": {
                   "properties": {
                     "threshold": {
-                      "$ref": "common.schema.json#/$defs/positiveInt"
+                      "$ref": "common.schema.json#/$defs/nonNegativeInt"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "condition": {
+                  "properties": {
+                    "operator": {
+                      "const": "gte"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "condition": {
+                  "properties": {
+                    "threshold": {
+                      "minimum": 1
                     }
                   }
                 }

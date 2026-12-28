@@ -211,5 +211,71 @@
       "keyword": "maximum",
       "path": "/routing/full_review_permille"
     }
+  },
+  {
+    "name": "at most zero",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/gates/2/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/gates/2/condition",
+        "value": {
+          "metric": "dropped_frames",
+          "operator": "lte",
+          "threshold": 0
+        }
+      }
+    ],
+    "expect": null
+  },
+  {
+    "name": "at least zero would always pass",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/gates/2/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/gates/2/condition",
+        "value": {
+          "metric": "dropped_frames",
+          "operator": "gte",
+          "threshold": 0
+        }
+      }
+    ],
+    "expect": {
+      "keyword": "minimum",
+      "path": "/gates/2/condition/threshold"
+    }
+  },
+  {
+    "name": "negative threshold",
+    "patch": [
+      {
+        "op": "replace",
+        "path": "/gates/2/enabled",
+        "value": true
+      },
+      {
+        "op": "replace",
+        "path": "/gates/2/condition",
+        "value": {
+          "metric": "dropped_frames",
+          "operator": "lte",
+          "threshold": -1
+        }
+      }
+    ],
+    "expect": {
+      "keyword": "minimum",
+      "path": "/gates/2/condition/threshold"
+    }
   }
 ]

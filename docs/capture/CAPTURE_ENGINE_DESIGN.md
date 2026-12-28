@@ -435,6 +435,11 @@ never lets a recording skip review.
 Evaluations stay in their own table and are never copied into `technical_results`. The reviewer gets the newest one of the media version as
 `capture_evaluation` of the item. A later evaluation adds a row and changes neither an earlier one nor the item.
 
+A recording whose task has a QA policy can also be submitted without any evaluation, once the deadline has passed. The reviewer then
+still gets a `capture_evaluation`, so that it does not look like a Marketplace file: `id` and `created_at` null, `full_review` true, `hidden`
+false, `class` `REVIEW_REQUIRED`, `reason_codes` `["evidence_unavailable"]`, `gates` empty, and the `policy_version_id` of the task.
+It is not stored. An evaluation that arrives later takes its place.
+
 The contributor is a party to the review, so the existing QA routes answer them too. The server never gives them an evaluation, also when the
 same account has a QA role, and `technical_outcome` never depends on it. It also leaves out who reviewed or
 decided: `reviewer_user_id`, and `assigned_to` and `decided_by` of a dispute. The specification checks of Phase 11 stay visible.
