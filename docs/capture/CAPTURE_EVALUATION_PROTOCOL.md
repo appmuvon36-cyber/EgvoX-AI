@@ -64,6 +64,8 @@ count and a confidence interval, so a set that is too small is visible.
 - Recordings are split by participant: one part to choose thresholds, one part to report results. The report part is not looked at
   while choosing. No participant is in both.
 - Results are reported per condition and per phone model, not only as an average.
+- Limits for light warnings are measured on the same small copy of the frame that the app checks
+  ([size rule](../../packages/json-schemas/capture/IMAGE_QUALITY.md)), not on the full video frame.
 - Measures: missed movements, false alarms, start and end error in milliseconds, wrong prompts, delay, dropped frames, temperature
   and battery use.
 - Each report names the model version, the app commit, the data set version and the date. A new model version needs a new report.

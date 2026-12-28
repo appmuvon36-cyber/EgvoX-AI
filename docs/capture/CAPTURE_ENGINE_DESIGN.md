@@ -167,7 +167,7 @@ There is no grace state to show.
 | `too_bright` | At least `pixels_permille` of the pixels have luma ≥ `luma_min` |
 | `camera_unstable` | The root mean square of the gyroscope speed over the last `window_ms` is at least `speed_mrad_s` |
 
-- Luma is the 8-bit SDR luma plane of the sampled frame, on the full range 0 to 255. Video-range input (16 to 235) is converted first.
+- Luma is the 8-bit SDR luma plane of a small copy of the sampled frame ([size rule](../../packages/json-schemas/capture/IMAGE_QUALITY.md)), on the full range 0 to 255. Video-range input (16 to 235) is converted first.
   Pixels with x and y divisible by 4 are counted. Other formats make the check unavailable.
 - A share of pixels is used instead of the mean, because automatic exposure pulls the mean to the middle and hides a lost area.
 - Stability uses the samples of the sidecar, so it needs `sensors.imu`. Without a gyroscope sample in both halves of the window the
