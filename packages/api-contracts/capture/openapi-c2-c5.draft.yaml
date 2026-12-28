@@ -1076,6 +1076,9 @@ paths:
     post:
       operationId: adminPublishCaptureProfile
       summary: Validate against the published schema, sign and freeze
+      description: 'From C7 a profile that names a prompt catalog must name a published one that has a cooldown for every cooldown_key:
+        rules prompt_catalog_not_published and cooldown_missing in details.issues. guidance.voice_enabled stays feature_not_available
+        until the prompt evaluation and OD-C6.'
       tags:
       - operations
       x-phase: C3
@@ -2589,8 +2592,8 @@ paths:
       summary: Validate, sign and freeze the manifest
       description: 'model_bundle_invalid carries details.issues (path and rule). Rules besides the schema and the semantic codes: file_not_verified,
         file_mismatch (size or format differs from the registered file), version_revoked, model_version_changed (a published model_version_id
-        must keep the same content), provenance_missing and draft_changed (edited during the request; publish again). Publishing does not turn detection on: that needs a published profile with
-        an evaluation report (OD-C1).'
+        must keep the same content), provenance_missing and draft_changed (edited during the request; publish again). Publishing does
+        not turn detection on: that needs a published profile with an evaluation report (OD-C1).'
       tags:
       - operations
       x-phase: C6
@@ -2785,6 +2788,270 @@ paths:
               $ref: '#/components/schemas/ModelRevocationInput'
       x-permission: capture.model.manage
       x-requires-recent-mfa: true
+  /admin/capture/prompt-catalogs:
+    get:
+      operationId: adminListCapturePromptCatalogs
+      summary: List prompt catalog versions
+      tags:
+      - operations
+      x-phase: C7
+      x-requirements:
+      - FR-C-93
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPromptCatalogPage'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-permission: capture.profile.manage
+      x-requires-recent-mfa: true
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+    post:
+      operationId: adminCreateCapturePromptCatalog
+      summary: Create a draft
+      tags:
+      - operations
+      x-phase: C7
+      x-requirements:
+      - FR-C-93
+      - FR-C-98
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPromptCatalog'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'Error codes: VALIDATION_ERROR'
+          x-error-codes:
+          - VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromptCatalogInput'
+      x-permission: capture.profile.manage
+      x-requires-recent-mfa: true
+      description: The id is catalog.catalog_version_id. An id or version that exists is a VALIDATION_ERROR.
+  /admin/capture/prompt-catalogs/{id}:
+    put:
+      operationId: adminUpdateCapturePromptCatalog
+      summary: Replace a draft
+      tags:
+      - operations
+      x-phase: C7
+      x-requirements:
+      - FR-C-93
+      - FR-C-98
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPromptCatalog'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Error codes: prompt_catalog_immutable'
+          x-error-codes:
+          - prompt_catalog_immutable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'Error codes: VALIDATION_ERROR'
+          x-error-codes:
+          - VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromptCatalogInput'
+      x-permission: capture.profile.manage
+      x-requires-recent-mfa: true
+      x-proposed: Not in CAPTURE_ENGINEERING_SPEC.md section 5; needed by the listed requirement.
+  /admin/capture/prompt-catalogs/{id}/publish:
+    post:
+      operationId: adminPublishCapturePromptCatalog
+      summary: Validate against the published schema, sign and freeze
+      tags:
+      - operations
+      x-phase: C7
+      x-requirements:
+      - FR-C-93
+      - FR-C-98
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPromptCatalog'
+        '401':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Error codes: prompt_catalog_immutable'
+          x-error-codes:
+          - prompt_catalog_immutable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 'Error codes: prompt_catalog_invalid'
+          x-error-codes:
+          - prompt_catalog_invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: 'Error codes: HTTP_ERROR'
+          x-error-codes:
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 'Error codes: signing_unavailable, HTTP_ERROR'
+          x-error-codes:
+          - signing_unavailable
+          - HTTP_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-permission: capture.profile.manage
+      x-requires-recent-mfa: true
+      description: 'Publishing approves the texts, so staff read them in both languages first. prompt_catalog_invalid carries details.issues:
+        the schema, the semantic codes and draft_changed. A published catalog never changes; a correction is a new version.'
 components:
   securitySchemes:
     supabaseJwt:
@@ -2947,8 +3214,9 @@ components:
             details:
               type: object
               description: 'task_not_eligible: reasons (IneligibleReason list). rights_gate_incomplete: missing (RightsGate item names).
-                profile_specification_mismatch: fields (specification field keys). owner_decision_unset, profile_invalid and model_bundle_invalid:
-                issues (path and rule). feature_not_available: fields (detection until C6, guidance until C7).'
+                profile_specification_mismatch: fields (specification field keys). owner_decision_unset, profile_invalid, model_bundle_invalid
+                and prompt_catalog_invalid: issues (path and rule). feature_not_available: fields (detection until OD-C1, voice guidance
+                until OD-C6).'
         request_id:
           anyOf:
           - type: string
@@ -3592,7 +3860,8 @@ components:
           - type: 'null'
           description: 'Until when the server accepts a recording that started in time (FR-C-17). HELD or EXPIRED: the earlier of expires_at
             and the end of the task, plus the grace period. ACTIVE: the end of the task plus the grace period. Null in every other state
-            and for a revoked task. Display only: the server decides, and a slot that is taken again is refused earlier. The app shows no deadline when it is null.'
+            and for a revoked task. Display only: the server decides, and a slot that is taken again is refused earlier. The app shows
+            no deadline when it is null.'
     Bundle:
       type: object
       additionalProperties: false
@@ -4778,6 +5047,61 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdminModelRevocation'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+    PromptCatalogInput:
+      type: object
+      additionalProperties: false
+      required:
+      - catalog
+      properties:
+        catalog:
+          $ref: ../../json-schemas/capture/prompt-catalog.schema.json
+    AdminPromptCatalog:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - status
+      - sha256
+      - key_id
+      - catalog
+      - published_at
+      properties:
+        id:
+          $ref: ../../json-schemas/capture/common.schema.json#/$defs/uuid
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+        sha256:
+          anyOf:
+          - $ref: ../../json-schemas/capture/common.schema.json#/$defs/sha256
+          - type: 'null'
+        key_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        catalog:
+          $ref: ../../json-schemas/capture/prompt-catalog.schema.json
+        published_at:
+          anyOf:
+          - $ref: ../../json-schemas/capture/common.schema.json#/$defs/utcTimestamp
+          - type: 'null'
+    AdminPromptCatalogPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminPromptCatalog'
         next_cursor:
           anyOf:
           - type: string

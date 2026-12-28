@@ -202,8 +202,8 @@ Existing endpoints that are reused: `/capture/spec-versions/{id}`, `/work-orders
 | POST/PUT | `/admin/capture/profiles`, `/admin/capture/profiles/{id}/publish` | C3 |
 | POST | `/admin/capture/tasks`, `/admin/capture/tasks/{id}/release`, `/admin/capture/tasks/{id}/revoke` | C3 |
 | GET/POST | `/admin/capture/devices`, `/admin/capture/devices/{id}/revoke` | C2 |
-| POST | `/admin/capture/prompt-catalogs`, `/publish` | C7 |
-| GET/POST | `/admin/capture/models`, `/admin/capture/models/{id}/transition` (AAL2 + recent TOTP) | C6 |
+| POST | `/admin/capture/prompt-catalogs`, `/admin/capture/prompt-catalogs/{id}/publish` | C7 |
+| GET/POST | `/admin/capture/model-files`, `/admin/capture/model-bundles`, `/admin/capture/model-revocations` (AAL2 + recent TOTP); canary later | C6 |
 | GET/POST | `/admin/capture/processing`, `/admin/capture/processing/jobs/{id}/requeue` | C5/C8 |
 | POST | `/admin/capture/qa-policies`, `/publish` | C10 |
 
