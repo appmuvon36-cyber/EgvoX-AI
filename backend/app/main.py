@@ -24,6 +24,7 @@ from domains.capture.api.devices import router as capture_devices_router
 from domains.capture.api.recordings import router as capture_recordings_router
 from domains.capture.api.uploads import router as capture_uploads_router
 from domains.capture.api.models import router as capture_models_router
+from domains.capture.api.prompts import router as capture_prompts_router
 from domains.capture.signing import announce_signing_key
 from domains.capture.api.tasks import router as capture_tasks_router
 from domains.capture.api.admin_tasks import router as capture_admin_tasks_router
@@ -320,6 +321,7 @@ app.include_router(capture_admin_tasks_router, prefix="/api/v1")
 app.include_router(capture_recordings_router, prefix="/api/v1")
 app.include_router(capture_uploads_router, prefix="/api/v1")
 app.include_router(capture_models_router, prefix="/api/v1")
+app.include_router(capture_prompts_router, prefix="/api/v1")
 app.include_router(qa_router, prefix="/api/v1")
 app.include_router(annotation_router, prefix="/api/v1")
 app.include_router(delivery_router, prefix="/api/v1")

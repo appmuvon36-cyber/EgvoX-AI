@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
 from domains.capture.api.devices import UTC_MS, RevokeInput, Strict, _utc, page_cursor, parse_cursor
+from domains.capture.api.prompts import profile_catalog_issues
 from domains.capture.contracts import ContractError, canonical_bytes, specification_conflicts
 from domains.capture.errors import CaptureError
 from domains.capture.schemas import document_issues
@@ -208,6 +209,9 @@ async def publish_profile(id: UUID, _rate=Depends(rate_limit("capture.admin.writ
         raise CaptureError(409, "profile_immutable", "This Capture Profile is already published")
     profile = _json(row["profile"])
     _check_publishable(profile)
+    issues = await profile_catalog_issues(db, profile)
+    if issues:
+        raise CaptureError(422, "profile_invalid", "The Capture Profile cannot be published", {"issues": issues})
     try:
         outcome = await db.fetchval("select public.publish_capture_profile($1::uuid,$2::jsonb)", id, json.dumps(sign_document(profile)))
     except asyncpg.InvalidParameterValueError as exc:

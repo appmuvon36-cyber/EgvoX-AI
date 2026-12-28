@@ -221,6 +221,10 @@ async def bundle(id: UUID, _rate=Depends(rate_limit("capture.task.bundle", 60, 3
     fields = json.dumps(_json(row["fields"]), sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     specification = _hashed(row["spec_version_id"], row["fields_sha256"], fields)
     sop = _hashed(binding["sop_version_id"], binding["sop_sha256"], binding["sop_body"].encode()) if binding["sop_version_id"] else None
+    catalog = await db.fetchrow("select catalog_id,envelope,key_id from public.capture_task_prompt_catalog($1::uuid)", id)
+    if catalog and key_revoked(catalog["key_id"]):
+        raise CaptureError(503, "signing_unavailable", "This task needs a newly signed Capture Profile")
+    prompts = _json(catalog["envelope"]) if catalog else None
     # Left out when revoked or signed with a revoked key; the app then records without detection.
     models = [r for r in await db.fetch("select bundle_id,envelope,key_id from public.capture_task_model_bundle($1::uuid,$2::uuid)", id, device)
               if not key_revoked(r["key_id"])]
@@ -230,9 +234,10 @@ async def bundle(id: UUID, _rate=Depends(rate_limit("capture.task.bundle", 60, 3
         "work_order_id": str(row["work_order_id"]), "binding_version": binding["binding_version"], "device_id": str(device),
         "issued_at": _utc(datetime.now(timezone.utc)), "expires_at": reservation["expires_at"],
         "specification": _ref(specification), "sop": _ref(sop) if sop else None,
-        "capture_profile": {"version_id": str(row["profile_version_id"]), "sha256": envelope["sha256"]}, "prompt_catalog": None,
+        "capture_profile": {"version_id": str(row["profile_version_id"]), "sha256": envelope["sha256"]},
+        "prompt_catalog": {"version_id": str(catalog["catalog_id"]), "sha256": prompts["sha256"]} if catalog else None,
         "models": [{"version_id": str(r["bundle_id"]), "sha256": e["sha256"]} for r, e in zip(models, envelopes)]})
-    return {"manifest": manifest, "capture_profile": envelope, "prompt_catalog": None, "specification": specification, "sop": sop, "models": envelopes}
+    return {"manifest": manifest, "capture_profile": envelope, "prompt_catalog": prompts, "specification": specification, "sop": sop, "models": envelopes}
 
 
 def _hashed(version_id, sha256: str, content: bytes) -> dict[str, str]:
