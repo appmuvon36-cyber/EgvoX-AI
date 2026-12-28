@@ -27,6 +27,8 @@
 - **One owner for the camera.** `Recorder` belongs to the account, not to a screen, and runs one command at a time.
 - **Segments.** Each part is a fragmented MP4 that is readable up to its last whole fragment. Finishing joins the parts
   without encoding again. The finished video is a fragmented MP4 too.
+- **What a killed app leaves.** The video is encrypted in chunks that carry their length and is written out after each fragment
+  of about a second (since 76414d4). Before that up to 64 KB could be lost.
 - **Continuing** is possible until the phone restarts, because the monotonic clock starts again. After that a recording can
   only be finished.
 - **Stopping** needs a one-second hold, measured in real time. Android's "remove animations" setting must not shorten it. A
@@ -77,4 +79,13 @@ warning.
 
 ## 8. CI
 
-Pending.
+Run 52259465511 (76414d4): build, unit tests, lint and release check passed. On the API 36 emulator all 7 phone tests passed,
+including the recovery of a recording after the app was killed. On API 29, 4 of 7 passed:
+
+- Two failed because the emulator's camera refused the stand-in for the screen when the recording was added. Its source
+  (`EmulatedFakeCamera3.cpp`, Android 10) turns an output that is not read by the GPU into a format that it does not accept again.
+  The real screen is read by the GPU; the stand-in now is too.
+- The recovery test kept 0 ms of 5 s. The likely cause, not confirmed, is a late key frame at a low frame rate. The encoder is now
+  asked for one every second.
+
+Both changes are in 3846370; its run is pending.

@@ -75,4 +75,5 @@ C6 Android, after the C5 backend can be reached: a first real upload, then the s
 
 ## 8. CI
 
-Pending.
+Run 52259465511 (76414d4): build, unit tests, lint and release check passed. The phone tests do not cover uploads; their results
+are in `CAPTURE_PHASE_C4_ANDROID.md` §8.

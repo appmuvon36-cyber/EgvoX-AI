@@ -26,7 +26,7 @@
 |---|---|
 | Live inference and its frame sampler (FR-C-40) | A model and a runtime. The app contains no runtime, so no model counts as usable and no file is requested |
 | Tracker, hand-object interaction | A chosen model. Their output has no contract yet |
-| Blur and exposure checks | Thresholds (OD-C1) and a contract for them |
+| Blur check | Reserved in the contract. Darkness, brightness and shaking were added in C7 (`CAPTURE_PHASE_C7_ANDROID.md`) and stay off (OD-C1) |
 | Switching detection on | OD-C1 and the evaluation report |
 
 In production the app therefore records without guidance and says so. Screens and logs of a working detector were seen only
@@ -44,7 +44,7 @@ with a scripted one that exists in the test sources.
 
 - **C4, a fault found by the phone tests:** a video with few bytes stayed in a 64 KB buffer, so a killed app could lose up to
   five seconds instead of about one. Encrypted chunks now carry their length and are written after each fragment. The fix has a
-  unit test; the phone test has not confirmed it yet (§9).
+  unit test and is confirmed on API 36 (§9).
 - **C5:** a registered recording is discarded on the server first and only then deleted here. Recordings that the server ended, or
   refuses as too late, can be thrown away. `recording_accept_until` is shown when the server sends it; the app never acts on it.
 
@@ -87,9 +87,8 @@ complete local run; CI does that.
 
 ## 9. CI
 
-Run 52255151700 (6d3ad9b, before the C6 code): build, unit tests, lint and release check passed. Phone tests: 6 of 7 passed on
-API 36 and 4 of 7 on API 29. The recovery test failed on both (fixed, see §4). On API 29 the emulator camera could not be opened
-again after the first recording; the cause is not known yet. A run with the C6 code is pending.
+Run 52259465511 (76414d4): build, unit tests, lint and release check passed. The recovery fix of §4 is confirmed on API 36. The
+phone tests do not cover detection; their results are in `CAPTURE_PHASE_C4_ANDROID.md` §8.
 
 ## 10. Next
 
