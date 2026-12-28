@@ -49,7 +49,7 @@ had refused the macOS job at 04:00 UTC ([run 52220699061](https://github.com/app
 | UI: reserve, consent, phone check, preparation; accessibility audit of sign-in, home, account, tasks, task, consent | same | Passed |
 | All other app and UI tests of C2 and C3 | [52215341245](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52215341245) on `984af05`, before C4 | Passed |
 | Full suite, on `efebe62` | [52254539099](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52254539099) | 30 of 31 app and UI tests passed, with large dark text on the camera screens. The new accessibility audit of the recording screen failed; release build and scan were skipped after it |
-| Accessibility audit of the camera screens after the fix | see C5 | **PENDING**, see `CAPTURE_PHASE_C5_IOS.md` |
+| Accessibility audit of the camera screens after the fix | [52306607474](https://github.com/appmuvon36-cyber/EgvoX-AI/actions/runs/52306607474) | Passed, with the C6 code (`6ae5809`) |
 
 The audit named two things. The two-finger double tap that asks to stop was given to every text of the recording screen, so each counted as a
 control that is too small; it now sits on their container, and the recording status has a larger touch area. The contrast finding on "Hold to stop" is a measuring error and is listed as
