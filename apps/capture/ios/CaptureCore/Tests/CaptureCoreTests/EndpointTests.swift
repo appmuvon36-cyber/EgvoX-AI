@@ -71,6 +71,42 @@ final class EndpointTests: XCTestCase {
         XCTAssertEqual(devices.map(\.id), [deviceID])
     }
 
+    private func phone(_ values: [String: Any] = [:]) -> [String: Any] {
+        ["id": "2c1f0c5e-6d0f-4a53-9a43-0d2f6f3b2c13", "platform": "android", "brand": "Brand", "name": "Phone 1 / Phone 2",
+         "recommendation": "recommended", "camera_note": ["en": "Wide", "id": "Lebar"], "verification": "published_specification"].merging(values) { $1 }
+    }
+
+    /// Without the field the server has no list yet; null means that this phone is not on it.
+    func testPhoneListIsOptional() async throws {
+        func registered(_ entry: Any?) async throws -> CaptureDevice {
+            var object = device(deviceID)
+            object["phone_model"] = entry
+            nonisolated(unsafe) let body = object
+            return try await api { _, _ in try json(200, body) }.0.register(registration)
+        }
+        let without = try await registered(nil)
+        XCTAssertEqual(without.listing, .unavailable)
+        XCTAssertEqual(without.name, without.model)
+        let unlisted = try await registered(NSNull())
+        XCTAssertEqual(unlisted.listing, .notListed)
+        let known = try await registered(phone(["recommendation": "known", "camera_note": NSNull(), "verification": "of_tomorrow", "name": "brand X"]))
+        XCTAssertEqual(known.name, "brand X", "The brand is not repeated")
+        XCTAssertEqual(known.listing.phone?.isRecommended, false)
+        XCTAssertEqual(known.listing.phone?.isTested, false)
+    }
+
+    func testRecommendedPhones() async throws {
+        nonisolated(unsafe) let body: [String: Any] = ["items": [phone(), phone(["platform": "ios", "verification": "team_tested"])]]
+        let (api, transport) = try await api { _, _ in try json(200, body) }
+        let phones = try await api.recommendedPhones(deviceID: deviceID)
+        XCTAssertEqual(phones.map(\.isIPhone), [false, true])
+        XCTAssertEqual(phones.map(\.isTested), [false, true])
+        XCTAssertEqual(phones[0].fullName, "Brand Phone 1 / Phone 2")
+        let requests = await transport.requests
+        XCTAssertEqual(requests.first?.url?.path, "/api/v1/capture/phone-models")
+        XCTAssertEqual(requests.first?.value(forHTTPHeaderField: "X-Egvox-Device-Id"), deviceID)
+    }
+
     func testRevokeAcceptsEmptyResponse() async throws {
         let (api, transport) = try await api { _, _ in HTTPResult(status: 204) }
         try await api.revokeDevice(deviceID)

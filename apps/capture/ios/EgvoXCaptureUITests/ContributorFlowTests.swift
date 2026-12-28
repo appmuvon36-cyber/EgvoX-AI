@@ -401,6 +401,39 @@ final class ContributorFlowTests: XCTestCase {
         return findings
     }
 
+    /// The names are made up. The list exists only on the server (FR-C-07).
+    func testRecommendedPhones() throws {
+        func phone(_ last: Int, _ platform: String, _ brand: String, _ name: String, _ source: String = "published_specification") -> String {
+            """
+            {"id":"00000000-0000-4000-8000-0000000000f\(last)","platform":"\(platform)","brand":"\(brand)","name":"\(name)","recommendation":"recommended",
+            "camera_note":{"en":"Synthetic note \(last)","id":"Catatan uji \(last)"},"verification":"\(source)"}
+            """
+        }
+        let mine = phone(1, "ios", "Test brand", "Test phone One", "team_tested")
+        let device = StubServer.device(StubServer.deviceID, "Test9,1", phone: ",\"phone_model\":" + mine)
+        server.reply("POST /api/v1/capture/devices", 200, device)
+        server.reply("GET /api/v1/capture/devices", 200, "{\"items\":[\(device)],\"next_cursor\":null}")
+        let phones = [phone(2, "android", "Robot brand", "Robot phone"), mine, phone(3, "ios", "Test brand", "Test phone Two")]
+        server.reply("GET /api/v1/capture/phone-models", 200, "{\"items\":[" + phones.joined(separator: ",") + "]}")
+        signIn()
+        see("Under review")
+        app.buttons["Open profile and settings"].tap()
+        see("Test brand Test phone One")
+        see("Tested by the EgvoX team")
+        tap("See recommended phones")
+        see("Test phone Two")
+        see("According to published specifications")
+        XCTAssertFalse(app.staticTexts["Robot phone"].exists)
+        capture("80-phones")
+        let findings = try audit("phones")
+        app.buttons["Android"].tap()
+        if !app.staticTexts["Robot brand"].waitForExistence(timeout: 5) { app.buttons["Android"].tap() }
+        see("Synthetic note 2")
+        app.buttons["Back"].tap()
+        see("Profile and settings")
+        XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
+    }
+
     func testAccessibilityAudit() throws {
         var findings = try audit("sign-in")
         signIn()
@@ -597,7 +630,7 @@ final class ContributorFlowTests: XCTestCase {
     func testRecordingGoesThroughQA() throws {
         server.reply(QAFixture.listRoute, 200, QAFixture.list(state: "SERVER_REGISTERED", canSubmit: true))
         server.reply(QAFixture.detailRoute, 200, QAFixture.detail(state: "SERVER_REGISTERED", canSubmit: true))
-        server.reply(QAFixture.workOrderRoute, 200, QAFixture.workOrder)
+        server.reply(QAFixture.workOrderRoute, 200, QAFixture.workOrder(basis: "milestone"))
         server.reply(QAFixture.reasonsRoute, 200, QAFixture.reasons)
         server.reply(QAFixture.submitRoute, 201, QAFixture.created)
         signIn()
@@ -611,6 +644,8 @@ final class ContributorFlowTests: XCTestCase {
         tap("Send to QA")
         if !app.staticTexts["Recordings to send"].waitForExistence(timeout: 5) { tap("Send to QA") }
         see("Work Order milestone")
+        see("Other test task")
+        XCTAssertTrue(app.switches.allElementsBoundByIndex.isEmpty, "Nothing to tick: all are sent together")
         XCTAssertFalse(app.buttons["Send to QA"].isEnabled, "Two milestones: the contributor chooses")
         findings += try audit("submit")
         tap("2. Second part")

@@ -16,12 +16,13 @@
 |---|---|---|
 | Status list | Task title, state in words, recordings that are ready for QA first. A saved copy without a network | `Features/ProductionView`, `CaptureCore`: `Review/ReviewRepository` |
 | Status of one recording | Four steps, with a time only where the server gives one. A recording that ended early shows only the steps that were done | `Review/RecordingDetail`, `Features/RecordingReviewView` |
-| Send to QA | All eligible recordings of this app from the same Work Order, ticked. One open milestone is used, several have to be chosen from. One batch per recording; one batch for all when `terms.unit_basis` is `milestone` | `Review/RecordingReview`, `Features/RecordingReviewView` |
+| Send to QA | The open recording alone. When `terms.unit_basis` is `milestone`: all eligible recordings of this app from the Work Order, in one batch. One open milestone is used, several have to be chosen from | `Review/RecordingReview`, `Features/RecordingReviewView` |
 | Withdraw | Until the review starts, after a question | same |
 | Reasons | The server's labels, also of inactive codes. An unknown code is never shown raw. Notes and evidence are plain text | same |
 | Record again | Only when the server names a deadline. The app first compares the open reservation with the one of the recording | same |
 | Dispute | Only on a final batch with a revision or rejection and no open dispute. The text survives a refusal | same |
 | Slot still in use | A recording that cannot be registered yet stays on the phone, with "retry" and "discard" | `Features/ProductionView` |
+| Phone list (FR-C-07, added to C2) | The known name of a phone, advice for this one, and a list of recommended phones. Hidden while the server sends no `phone_model` | `Devices`, `Features/PhonesView`, `Features/AccountView`, `Features/PreparationView` |
 | Home | At most three newest decisions, and only if there are any | `Features/HomeView` |
 
 ## 2. Decisions
@@ -29,7 +30,7 @@
 - **Sending and disputing are screens**, not sheets. Large text and the keyboard need the room.
 - **Commands wait for a fresh answer.** The saved copy is only for reading. Nothing is queued without a network.
 - **A lost answer** is repeated with the same Idempotency-Key. A refusal ends the attempt, so the next one gets a new key.
-- **One recording per batch** (FR-C-71), each with its own key. If a later one fails, the earlier ones stay sent and are not repeated.
+- **One recording per batch** (FR-C-71), so that each has its own ledger entry. Nothing is ticked: the price decides what goes together.
 - **After any 409** the status is loaded again. If the recording can still be sent, the app points to the Work Order; otherwise it says
   that the status has changed.
 - **Not read at all:** amounts (C11), results of automatic checks, and who reviews.
@@ -38,10 +39,10 @@
 
 | Check | Result |
 |---|---|
-| CaptureCore on Linux | 119 tests passed, 12 of them new (`ReviewTests`) |
+| CaptureCore on Linux | 121 tests passed, 14 of them new (`ReviewTests`, `EndpointTests`) |
 | Secret scan of `apps/capture/ios` | No leaks |
 | Generated files `--check` (C10) | Passed |
-| macOS: compilation, `testRecordingGoesThroughQA`, `testDarkModeAndLargeText`, release build and bundle scan | **PENDING** |
+| macOS: compilation, `testRecordingGoesThroughQA`, `testRecommendedPhones`, `testDarkModeAndLargeText`, release build and bundle scan | **PENDING** |
 | Complete suite with C10 | **PENDING** |
 
 Server, recordings, decisions and keys in the tests are synthetic and exist only in test sources.
@@ -58,14 +59,15 @@ Server, recordings, decisions and keys in the tests are synthetic and exist only
 |---|---|
 | The production API | UNVERIFIED with a signed-in account. The C10 server runs since 2026-12-28 17:01 UTC (reported by the backend thread) |
 | A whole round: send, revision, record again, accept | Tested only against stand-ins with the shapes of the contract |
+| Phone list | `/capture/phone-models` is in the contract, but the server does not have it yet. Tested only against a stand-in |
 | Answering a dispute | Not in the app, by design. The app points to the website |
 | News while the screen is open | Read when the screen opens, returns or is pulled down. There is no push message |
 | VoiceOver | UNVERIFIED on an iPhone |
 
 ## 6. Owner decisions
 
-None is needed for this part. OD-C2 (store) and OD-C3 (rates, for C11) stay open.
+None is needed for this part. OD-C2 (store) stays open. OD-C3 was decided on 2026-12-28: units follow each Work Order.
 
 ## 7. Next
 
-C11 (earnings) waits for OD-C3 and its contract.
+C11 (earnings and withdrawals): contract `034efe2`, screen rules `CAPTURE_SCREEN_STATES.md` §5.2 and §5.3.

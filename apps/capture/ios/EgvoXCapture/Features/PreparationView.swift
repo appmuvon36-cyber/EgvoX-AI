@@ -7,12 +7,17 @@ struct PhoneCheckView: View {
     let flow: TaskFlow
     let onChooseTask: () -> Void
     @AppStorage("headstrap-tutorial-seen") private var tutorialSeen = false
+    @State private var showsPhones = false
     @Environment(AppModel.self) private var model
     @Environment(LanguageSettings.self) private var text
 
     var body: some View {
+        if showsPhones { PhonesView { showsPhones = false } } else { check }
+    }
+
+    private var check: some View {
         let result = flow.bundle.map { Compatibility(profile: $0.profile, capabilities: DeviceProfile.capabilities) }
-        ActionScreen(title: .compatTitle, onBack: { flow.step = .detail }) {
+        return ActionScreen(title: .compatTitle, onBack: { flow.step = .detail }) {
             if let result, let profile = flow.bundle?.profile {
                 Card {
                     ForEach(result.results, id: \.item) { check in
@@ -22,6 +27,9 @@ struct PhoneCheckView: View {
                     }
                 }
                 if result.passes { Paragraph(text(.compatOk)) } else { Notice(kind: .warning, title: nil, message: text(.compatBlocked)) }
+                if !result.passes, model.listing != .unavailable {
+                    Button(text(.phonesAction)) { showsPhones = true }.buttonStyle(.secondary)
+                }
             } else if let error = flow.error {
                 ErrorNotice(message: error)
             } else {

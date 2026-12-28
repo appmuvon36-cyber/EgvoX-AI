@@ -75,16 +75,18 @@ public actor ReviewRepository {
         return page.items
     }
 
-    /// The recording itself comes first. Files of the Marketplace are left out, because this app did not record them.
+    /// The recording alone, or first among all of its Work Order when the price is for a milestone. Files of the Marketplace are left out, because this app did not record them.
     func batch(for detail: RecordingDetail) async throws(APIError) -> ReviewBatch {
         let work: WorkOrderQA = try await api.send(APIRequest(.get, "work-orders/\(detail.workOrderID.wire)/qa"))
         let recorded = Dictionary(try await recordings().compactMap { recording in recording.mediaFileID.map { ($0, recording) } }) { first, _ in first }
         let items = work.eligibleFiles.compactMap { file in
             recorded[file.mediaFileID].map { ReviewBatch.Item(id: file.mediaFileID, taskTitle: $0.taskTitle, recordedAt: $0.createdAt, durationMS: file.durationMS) }
         }
-        let ordered = items.filter { $0.id == detail.mediaFileID } + items.filter { $0.id != detail.mediaFileID }
+        let isSentTogether = work.terms.unitBasis == "milestone"
+        let own = items.filter { $0.id == detail.mediaFileID }
+        let ordered = isSentTogether ? own + items.filter { $0.id != detail.mediaFileID } : own
         return ReviewBatch(milestones: work.milestones.filter { $0.status == "pending" }.sorted { $0.sequence < $1.sequence },
-                           items: Array(ordered.prefix(ReviewBatch.limit)), isSentTogether: work.terms.unitBasis == "milestone")
+                           items: Array(ordered.prefix(ReviewBatch.limit)), isSentTogether: isSentTogether)
     }
 
     // MARK: Commands

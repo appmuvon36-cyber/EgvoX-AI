@@ -54,13 +54,54 @@ public struct DeviceRegistration: Encodable, Equatable, Sendable {
     }
 }
 
+/// An entry of the server's phone list (FR-C-07). It is advice: the check against the Capture Profile decides who may record.
+public struct PhoneModel: Decodable, Equatable, Identifiable, Sendable {
+    public let id: UUID
+    public let isIPhone: Bool
+    public let brand: String
+    public let name: String
+    /// False: the phone is recognised by name, nothing more.
+    public let isRecommended: Bool
+    public let cameraNote: LocalizedText?
+    /// Only these may be called tested.
+    public let isTested: Bool
+
+    public var fullName: String { name.lowercased().hasPrefix(brand.lowercased()) ? name : "\(brand) \(name)" }
+
+    private enum CodingKeys: String, CodingKey { case id, platform, brand, name, recommendation, cameraNote = "camera_note", verification }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        isIPhone = try values.decode(String.self, forKey: .platform) == "ios"
+        brand = try values.decode(String.self, forKey: .brand)
+        name = try values.decode(String.self, forKey: .name)
+        isRecommended = try values.decode(String.self, forKey: .recommendation) == "recommended"
+        cameraNote = try values.decodeIfPresent(LocalizedText.self, forKey: .cameraNote)
+        isTested = try values.decode(String.self, forKey: .verification) == "team_tested"
+    }
+}
+
 public struct CaptureDevice: Decodable, Equatable, Identifiable, Sendable {
     public let id: String
     public let model: String
     public let lastSeenAt: Date
     public let isRevoked: Bool
+    public let listing: Listing
 
-    private enum CodingKeys: String, CodingKey { case id, model, lastSeenAt = "last_seen_at", revokedAt = "revoked_at" }
+    public enum Listing: Equatable, Sendable {
+        /// The server has no phone list, so nothing about it is shown.
+        case unavailable
+        case notListed
+        case listed(PhoneModel)
+
+        public var phone: PhoneModel? { if case .listed(let phone) = self { phone } else { nil } }
+    }
+
+    /// The name that people know, or else the code that the phone reports.
+    public var name: String { listing.phone?.fullName ?? model }
+
+    private enum CodingKeys: String, CodingKey { case phoneModel = "phone_model", id, model, lastSeenAt = "last_seen_at", revokedAt = "revoked_at" }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -75,6 +116,9 @@ public struct CaptureDevice: Decodable, Equatable, Identifiable, Sendable {
         }
         lastSeenAt = seen
         isRevoked = try values.decodeIfPresent(String.self, forKey: .revokedAt) != nil
+        listing = if !values.contains(.phoneModel) { .unavailable } else {
+            try values.decodeIfPresent(PhoneModel.self, forKey: .phoneModel).map { .listed($0) } ?? .notListed
+        }
     }
 }
 
@@ -103,6 +147,13 @@ extension APIClient {
             cursor = page.nextCursor == cursor ? nil : page.nextCursor
         } while cursor != nil
         return devices.filter { !$0.isRevoked }
+    }
+
+    /// The recommended phones of both platforms, in the order of the server.
+    public func recommendedPhones(deviceID: String) async throws(APIError) -> [PhoneModel] {
+        struct List: Decodable { let items: [PhoneModel] }
+        let list: List = try await send(APIRequest(.get, "capture/phone-models", deviceID: deviceID))
+        return list.items
     }
 
     public func revokeDevice(_ id: String) async throws(APIError) {
