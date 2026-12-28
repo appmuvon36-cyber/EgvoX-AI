@@ -15,7 +15,9 @@ import ai.egvox.capture.ui.components.Notice
 import ai.egvox.capture.ui.components.ProgressRow
 import ai.egvox.capture.ui.components.ScreenWithActions
 import ai.egvox.capture.ui.components.SecondaryButton
+import ai.egvox.capture.ui.components.lowScreen
 import ai.egvox.capture.ui.prepare.Checklist
+import ai.egvox.capture.ui.prepare.blockedReason
 import ai.egvox.capture.ui.tasks.SecondaryText
 import ai.egvox.capture.ui.theme.EgvoxTokens
 import android.view.HapticFeedbackConstants
@@ -24,6 +26,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
@@ -42,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -49,6 +54,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
@@ -93,7 +99,10 @@ fun CameraSteps(
     }
     ScreenWithActions(
         modifier,
-        actions = { GradientButton(stringResource(R.string.preflight_start), { counting = true }, enabled = ready) },
+        actions = {
+            blockedReason(profile, phone, preflight)?.let { SecondaryText(it) }
+            GradientButton(stringResource(R.string.preflight_start), { counting = true }, enabled = ready)
+        },
     ) {
         BackHeader(stringResource(R.string.preflight_title), onBack)
         if (state.cameraLost) {
@@ -149,21 +158,14 @@ private fun Countdown(starting: Boolean, onStart: () -> Unit, onCancel: () -> Un
         over = true
         start()
     }
-    Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(modifier)
-            .verticalScroll(rememberScrollState()).padding(EgvoxTokens.Space.Xl),
-        verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Lg, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            stringResource(R.string.countdown_title),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
+    val number: @Composable () -> Unit = {
+        // Read at arm's length while the phone goes into the headstrap, so it is large and has one size for everybody.
+        val size = with(LocalDensity.current) { NUMBER_SIZE.toSp() }
         if (over) ProgressRow(stringResource(R.string.status_loading)) else Text(
             "$seconds",
-            style = MaterialTheme.typography.displayLarge,
+            style = MaterialTheme.typography.displayLarge.copy(fontSize = size, lineHeight = size),
+            maxLines = 1,
+            softWrap = false,
             // Every number would talk over itself; the start and the last three are what matters.
             modifier = if (seconds == COUNTDOWN_SECONDS || seconds <= HAPTIC_SECONDS) {
                 Modifier.semantics { liveRegion = LiveRegionMode.Assertive }
@@ -171,6 +173,16 @@ private fun Countdown(starting: Boolean, onStart: () -> Unit, onCancel: () -> Un
                 Modifier
             },
         )
+    }
+    val title: @Composable () -> Unit = {
+        Text(
+            stringResource(R.string.countdown_title),
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+    }
+    val rest: @Composable () -> Unit = {
         Text(stringResource(R.string.countdown_body), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
         if (!over) {
             SecondaryButton(stringResource(R.string.action_cancel), onCancel, Modifier.fillMaxWidth())
@@ -184,7 +196,32 @@ private fun Countdown(starting: Boolean, onStart: () -> Unit, onCancel: () -> Un
             )
         }
     }
+    val screen = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(modifier)
+    if (lowScreen()) {
+        Row(screen.padding(horizontal = EgvoxTokens.Space.Xl), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { number() }
+            CountdownColumn(Modifier.weight(1f)) {
+                title()
+                rest()
+            }
+        }
+    } else {
+        CountdownColumn(screen.padding(horizontal = EgvoxTokens.Space.Xl)) {
+            title()
+            number()
+            rest()
+        }
+    }
 }
 
+@Composable
+private fun CountdownColumn(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier.verticalScroll(rememberScrollState()).padding(vertical = EgvoxTokens.Space.Lg),
+    verticalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Lg, Alignment.CenterVertically),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    content = content,
+)
+
+private val NUMBER_SIZE = 144.dp
 private const val COUNTDOWN_SECONDS = 10
 private const val HAPTIC_SECONDS = 3

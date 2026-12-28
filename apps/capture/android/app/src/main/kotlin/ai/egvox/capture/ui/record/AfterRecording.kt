@@ -87,15 +87,22 @@ private fun Paused(log: RecordingLog, state: Recorder.State, recorder: Recorder,
 @Composable
 private fun Failed(log: RecordingLog, recorder: Recorder, onBack: () -> Unit, modifier: Modifier) {
     var discarding by remember { mutableStateOf(false) }
+    val empty = log.savedMs == 0L
     ScreenWithActions(
         modifier,
         actions = {
-            if (log.savedMs > 0) PrimaryButton(stringResource(R.string.record_finish), { recorder.finish(log.id) })
-            SecondaryButton(stringResource(R.string.review_retake), { discarding = true }, Modifier.fillMaxWidth())
+            if (!empty) PrimaryButton(stringResource(R.string.record_finish), { recorder.finish(log.id) })
+            SecondaryButton(stringResource(R.string.review_retake), { if (empty) recorder.discard(log.id) else discarding = true }, Modifier.fillMaxWidth())
         },
     ) {
         BackHeader(stringResource(R.string.record_failed_title), onBack)
-        Notice(stringResource(R.string.record_failed_body, formatLength(log.savedMs)))
+        Notice(
+            if (empty) {
+                stringResource(R.string.record_failed_empty_body)
+            } else {
+                stringResource(R.string.record_failed_body, formatLength(log.savedMs))
+            },
+        )
     }
     if (discarding) DiscardQuestion(log, { recorder.discard(log.id) }, { discarding = false })
 }

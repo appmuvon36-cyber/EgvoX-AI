@@ -39,7 +39,7 @@ fun Checklist(profile: CaptureProfile, phone: PhoneReadings, preflight: Prefligh
             R.string.preflight_storage,
             preflight.storage,
             if (needed == null) free else stringResource(R.string.preflight_storage_value, free, fileSize(needed)),
-            needed?.let { stringResource(R.string.preflight_blocked_storage, fileSize(it - phone.freeStorageBytes)) },
+            storageHelp(profile, phone),
         )
         Item(
             R.string.preflight_battery,
@@ -66,6 +66,20 @@ fun Checklist(profile: CaptureProfile, phone: PhoneReadings, preflight: Prefligh
         )
     }
 }
+
+/** Why recording cannot start: the first reason in the order of the list. */
+@Composable
+fun blockedReason(profile: CaptureProfile, phone: PhoneReadings, preflight: Preflight): String? = when {
+    preflight.storage == Preflight.Item.BLOCKED -> storageHelp(profile, phone)
+    preflight.battery == Preflight.Item.BLOCKED -> stringResource(R.string.preflight_blocked_battery)
+    preflight.temperature == Preflight.Item.BLOCKED -> stringResource(R.string.preflight_blocked_temperature)
+    !preflight.mountingConfirmed -> stringResource(R.string.preflight_blocked_mounting)
+    else -> null
+}
+
+@Composable
+private fun storageHelp(profile: CaptureProfile, phone: PhoneReadings): String? = profile.preflight.minFreeStorageBytes
+    ?.let { stringResource(R.string.preflight_blocked_storage, fileSize(it - phone.freeStorageBytes)) }
 
 @Composable
 private fun Item(

@@ -126,8 +126,8 @@ class FakePlatform : Platform {
         camera, finalizer, clock, ::readPhone, File(recordingRoot, "test-recording"), scope, io,
     )
 
-    /** A recording that was interrupted by a call after 42 seconds, stored by an earlier run of the app. */
-    fun interrupted(userId: String, taskId: String) {
+    /** A recording that was interrupted by a call after [savedMs], stored by an earlier run of the app. */
+    fun interrupted(userId: String, taskId: String, savedMs: Long = 42_000) {
         val terms = RecordingTerms(taskId, "earlier", "profile", "spec", true, minDurationMs = 60_000, maxDurationMs = 720_000)
         val log = RecordingLog(
             "00000000-0000-4000-8000-0000000000f1", terms,
@@ -135,8 +135,8 @@ class FakePlatform : Platform {
         val store = RecordingStore(recordingRoot, userId) { SecretKeySpec(ByteArray(32), "AES") }
         store.create(log)
         val running = log.begin(clock.elapsedUs(), clock)
-        clock.ms += 42_000
-        store.save(running.interrupt(Interruption.INCOMING_CALL, 42_000, clock))
+        clock.ms += savedMs
+        store.save(running.interrupt(Interruption.INCOMING_CALL, savedMs, clock))
     }
 
     override var mountingTutorialSeen = false

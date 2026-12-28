@@ -195,10 +195,10 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
     }
 
     /** Starts from a stored recording, as after the app was closed: the recording screens do not need the task. */
-    private fun openRecording() {
+    private fun openRecording(savedMs: Long = 42_000) {
         tasks.reserve()
         tasks.accepted = true
-        platform.interrupted("user-a", FakeTasks.ID)
+        platform.interrupted("user-a", FakeTasks.ID, savedMs)
         signIn()
         waitFor(R.string.record_interrupted_title)
     }
@@ -243,6 +243,17 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         draw("31-failed")
         reach(R.string.record_finish)
         reach(R.string.review_retake)
+    }
+
+    @Test
+    fun `recording that failed without any video starts again without a question`() {
+        platform.finalizer.broken = true
+        openRecording(savedMs = 0)
+        tap(R.string.record_finish)
+        waitFor(R.string.record_failed_empty_body)
+        draw("32-failed-empty")
+        tap(R.string.review_retake)
+        waitFor(R.string.compat_ok)
     }
 
     @Test

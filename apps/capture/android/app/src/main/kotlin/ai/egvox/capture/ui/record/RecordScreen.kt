@@ -125,6 +125,7 @@ private fun TopBar(log: RecordingLog, runningMs: Long) = Bar {
             Row(
                 Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                 horizontalArrangement = Arrangement.spacedBy(EgvoxTokens.Space.Xs),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 CameraIcon(CaptureIcons.Check)
                 CameraText(stringResource(R.string.record_minimum_reached))
