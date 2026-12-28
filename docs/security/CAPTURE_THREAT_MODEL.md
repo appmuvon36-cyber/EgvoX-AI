@@ -67,6 +67,27 @@ F0 was fixed by the owner on 2026-12-27. The owner also reports resetting the ol
 | F11 | Low | **Python dependencies are not locked.** With PyJWT 2.10.0, which our range allows, each forged token forces a blocking key download. The version resolved today has a cooldown | 20 forged tokens: 21 downloads on 2.10.0, 1 on 2.15.1 | C2 |
 | F12 | Low | `main` has no protection against force-push or deletion. Already recorded in ADR-0001 | GitHub API | Owner |
 
+### 3.1 Status after review, 2026-12-28
+
+The table above describes the code as first inspected. This one gives the state on `main` at `95fab26`. None of these fixes to the media worker is deployed yet.
+
+| ID | Status | What remains |
+|---|---|---|
+| F0 | Fixed | The API also refuses to start with a login that can bypass RLS (`5376da2`) |
+| F1 | **Open** | Scanning approach for large recordings is an owner decision |
+| F2 | **Partly fixed** | The tool gets an empty environment and limits, but runs as the same user as the API. In a local test a stub tool still read a dummy secret from the parent's `/proc/<pid>/environ`. Making the API process non-dumpable at startup (`prctl(PR_SET_DUMPABLE, 0)`) blocked it in the same test. Add that before C5; full separation stays in C8 |
+| F3 | Fixed in code | The retry resumes from `technical_validation` (`8edd051`) |
+| F4 | Fixed in code | Bounded attempts, lease check on every result, claim by known type (`8edd051`) |
+| F5 | **Open** | Duplicate content hash check |
+| F6 | **Partly fixed** | Common location tags are reported. A GPS value in an XMP block, coordinates in a comment tag and Apple timed-metadata tracks (`mebx`) were not. For Capture files, allow only the expected tracks and tags and reject the rest, instead of searching for known location names |
+| F7 | Fixed in code | A second purge runs 26 hours after the session ends |
+| F8 | Fixed in code | Infected files are refused for every purpose. Files not scanned yet, or that could not be scanned, can still be downloaded by reviewers and break-glass users; require `scan_result = 'clean'` for everyone except the uploader |
+| F9 | Open | C8, C11 |
+| F10 | Fixed | CI runs every file in `supabase/tests` |
+| F11, F12 | Not reviewed again | |
+
+Checked by reading the code and running `test_media_safety.py` and `test_media_queue.py` locally: 7 passed, 8 skipped because they need a database. CI had not finished for `95fab26`.
+
 Two corrections to `CAPTURE_ENGINEERING_SPEC.md`:
 
 - §4.4 says the ledger reference is unique. Only `idempotency_key` is unique. See SEC-DB-6.
