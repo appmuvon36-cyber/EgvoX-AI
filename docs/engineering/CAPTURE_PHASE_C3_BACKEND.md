@@ -91,7 +91,8 @@ GitHub Actions and production: see section 6.
   thread renamed in `5cc6da0`.
 - Run 52190536299 on `c996edc`, which holds the final migration and code: all six jobs passed.
 - Production database: applied by the owner on 2026-12-28. Functions, columns, constraints, indexes, policies, triggers and grants match the
-  repository, and the history has the version. `capture_minimum_age` is 18 for Indonesia only (owner decision). Railway: not deployed.
+  repository, and the history has the version. `capture_minimum_age` is 18 for Indonesia only (owner decision). Railway: deployed at 08:24 UTC on
+  commit `a8a5daa`.
 
 ## 7. Next
 

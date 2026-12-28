@@ -42,7 +42,7 @@ A Capture Profile with `detection.max_result_gap_ms` or `detection.hands` cannot
 | pgTAP, 45 files on PostgreSQL 16 | Passed (24 checks for C5, after correcting three faults in the new test file) |
 | Backend pytest, Python 3.13 and Python 3.12 as a non-root user | 609 passed on each (20 for C5); 613 on Python 3.13 after the grace period, the queue depth and the discard command were added |
 | ruff, static migration validation | Passed |
-| GitHub EgvoX CI | **Not run for C5.** GitHub refuses to start any job because of the billing state of the account. Last green run: 52220550592 on `4b60ad0` |
+| GitHub EgvoX CI, run 52255517353 on `a8a5daa` (final C4 and C5) | All jobs green |
 
 The tests use synthetic videos made by ffmpeg, storage in memory and a stand-in for the malware scanner.
 
@@ -58,7 +58,8 @@ The tests use synthetic videos made by ffmpeg, storage in memory and a stand-in 
 | Point | State |
 |---|---|
 | Upload to the real Supabase project, real scanner, real phone files | UNVERIFIED |
-| C5 migration on PostgreSQL 17 with the real Supabase schema | UNVERIFIED until CI can run |
+| C5 migration on the real Supabase database | Applied by the owner on 2026-12-28. Functions, columns, constraints, indexes, policies, triggers, grants, reason codes and the bucket match the repository; the history has C4 and C5 |
+| egvox-api on Railway | Live since 2026-12-28 08:24 UTC on commit `a8a5daa`: health is 200 and the routes refuse a request without a session (401). A signed-in request with a real account is UNVERIFIED. A body over the limit now gets 413 instead of 502 |
 | Free plan: 50 MB per file | Owner action: storage refuses larger videos although the API accepts them |
 | Malware scan above 100 MB (F1) | Open; such a video ends as a dead job, not as accepted |
 | How long an active slot without upload stays reserved | Owner decision; a separate additive migration |

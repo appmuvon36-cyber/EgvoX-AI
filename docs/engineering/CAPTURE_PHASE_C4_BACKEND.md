@@ -52,7 +52,7 @@ Contract changes: `POST /capture/recordings` can also return 409 `slot_already_r
 | Grace period (FR-C-17) | Decided by the owner on 2026-12-28: 24 hours after the end of the task or of the held reservation, for a recording that started before that end. A revoked task, or a slot taken by someone else, stays refused. Added to the C4 migration, which was not live yet; two more tests |
 | How long an active slot without an upload stays reserved | Owner decision, needed before C5 is released. Staff can revoke the task meanwhile |
 | Upload, checksum verification, later states | C5 |
-| Signed-in requests in production | UNVERIFIED: C4 is not applied to the production database and not deployed |
+| Signed-in requests in production | Live since 2026-12-28 08:24 UTC on commit `a8a5daa`: health is 200 and the routes refuse a request without a session (401). A signed-in request with a real account is UNVERIFIED |
 
 ## 6. Next
 
