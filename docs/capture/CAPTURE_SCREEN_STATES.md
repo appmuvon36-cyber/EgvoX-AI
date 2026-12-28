@@ -407,6 +407,8 @@ IDR ditulis tanpa desimal.
 | `release_waiting` | `earnings_status_waiting` | info | `net_minor` dengan `earnings_estimate_note` |
 | `not_payable` | `earnings_status_not_payable` | netral | Tidak ada |
 
+Warna netral: `textSecondary` di atas `surfaceMuted` dengan garis `borderSubtle`.
+
 **Rincian** (`earnings_detail_title`) dibuka dengan mengetuk entri:
 
 - `earnings_units` memakai `task_reward_basis` dan `units_milli`; tidak tampil bila `units_milli` = 0. `price_basis` yang tidak dikenal
