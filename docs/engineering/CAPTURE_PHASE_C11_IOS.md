@@ -41,8 +41,10 @@ Endpoints used: `GET /capture/earnings/summary`, `GET /capture/earnings`, `GET /
 |---|---|
 | CaptureCore on Linux | 135 tests passed, 12 of them new (`EarningsTests`) |
 | Secret scan of `apps/capture/ios` | No leaks |
-| `testEarningsAndWithdrawal`, `testDarkModeAndLargeText`, `testSignInNavigateAndSignOut` on macOS | **PENDING** |
-| Complete macOS suite, release build and bundle scan | **PENDING** |
+| `testDarkModeAndLargeText`, `testSignInNavigateAndSignOut` on macOS | Passed in run 52735367904 (51d9f81), before the last change below |
+| `testEarningsAndWithdrawal` on macOS, with accessibility audit | Passed in run 52757532722 (99e1500). Before it: 52732904150 failed because the password offer of iOS covered the app, 52735367904 on two text size findings. The history no longer uses a lazy list |
+| Release build and bundle scan | Passed in run 52757532722 |
+| Complete macOS suite (41 tests) | **NOT PASSED IN ONE RUN.** Run 52743074229 was stopped by the time limit of 40 minutes, without a result per test. The limit is now 70 minutes. In C10 38 of 40 tests passed in one run and the other two after a fix. The complete suite has to pass before the release (C12) |
 
 Balances, payouts and accounts in the tests are synthetic and exist only in test sources.
 
@@ -60,6 +62,7 @@ Balances, payouts and accounts in the tests are synthetic and exist only in test
 | The production API | The C11 routes and `/capture/phone-models` are deployed since 2026-12-30 12:26 UTC (backend thread) and answer 401 without a sign-in (checked). UNVERIFIED with an account. The phone list is empty until staff fill it |
 | A real balance and a real withdrawal | UNVERIFIED. Tested only against stand-ins with the shapes of the contract |
 | Biometrics before a withdrawal (FR-C-05, P1) | Optional and not part of this phase |
+| Older screens together with the changes of C11 | UNVERIFIED in one run, see the complete suite in section 3 |
 | VoiceOver | UNVERIFIED on an iPhone |
 
 ## 6. Owner decisions
