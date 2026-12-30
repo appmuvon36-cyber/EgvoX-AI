@@ -23,4 +23,4 @@ Contract: `packages/api-contracts/capture/openapi-c2-c5.draft.yaml` (ab71bab, 2c
 |---|---|
 | The API routes | Not built yet by the backend; the screen follows the contract only |
 | Use against the real API with a staff account | UNVERIFIED |
-| Deployment to the console | Needs the owner's approval |
+| Deployment | Live on adm.egvox.com since 2026-12-30 (ddb1397), approved by the owner; the tab stays hidden until the API has the routes |

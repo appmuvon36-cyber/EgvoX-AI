@@ -28,4 +28,4 @@ No migration and no new endpoint. Who: Data Operations and Super Admin (`qa.oper
 |---|---|
 | Use against the real API with a staff account | UNVERIFIED |
 | Values of a first policy | Owner decision, after the OD-C1 measurements |
-| Deployment of this version to the console | Needs the owner's approval |
+| Deployment | Live on adm.egvox.com since 2026-12-30 (ddb1397), approved by the owner |
