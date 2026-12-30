@@ -57,15 +57,15 @@ Balances, payouts and accounts in the tests are synthetic and exist only in test
 
 | Point | State |
 |---|---|
-| The production API | UNVERIFIED. The backend report says that the C11 routes and migrations wait for the owner's approval |
+| The production API | The C11 routes and `/capture/phone-models` are deployed since 2026-12-30 12:26 UTC (backend thread) and answer 401 without a sign-in (checked). UNVERIFIED with an account. The phone list is empty until staff fill it |
 | A real balance and a real withdrawal | UNVERIFIED. Tested only against stand-ins with the shapes of the contract |
 | Biometrics before a withdrawal (FR-C-05, P1) | Optional and not part of this phase |
 | VoiceOver | UNVERIFIED on an iPhone |
 
 ## 6. Owner decisions
 
-The C11 deployment waits for the owner (backend thread). OD-C2 (store account, app ID) is open. No amount, rate or minimum was assumed.
+The C11 server is deployed. OD-C2 (store account, app ID) is open. No amount, rate or minimum was assumed.
 
 ## 7. Next
 
-C12 (production readiness): it needs OD-C2, the server of C11 and an authorised test on a real iPhone.
+C12 (production readiness): it needs OD-C2 and an authorised test on a real iPhone.
