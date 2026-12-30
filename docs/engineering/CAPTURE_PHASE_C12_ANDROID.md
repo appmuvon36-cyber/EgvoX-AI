@@ -39,7 +39,7 @@ Local, 2026-12-30:
 | `:app:lintDebug`, `:app:assembleRelease`, `check-release-apk.sh`, `:app:bundleRelease` | Passed |
 | 16 KB alignment of the APK and of all 16 native libraries | Passed |
 | Generated files `--check` (C12) | Passed |
-| CI | **PENDING** |
+| CI run 52763007225 (8837ef5): complete unit suite, lint, release check, API 29, API 36 | Passed |
 
 ## 4. Gaps
 
