@@ -6,7 +6,7 @@ Scope: FR-C-70 to FR-C-75, and FR-C-07, which the owner asked for on 2026-12-28 
   (decided 2026-12-28: every recording is paid by the `price_basis` of its own Work Order).
 - Touched functions: `post_ledger_transaction`, `capture_review_evaluations`. New table: `capture_phone_models`; no earlier migration has a list of phones.
 - No second ledger: Phase 11 already posts a release when a QA batch is closed, also for a Capture recording.
-- Production: **not applied and not deployed yet.** Both migrations have to be live before this code is deployed.
+- Production: both migrations live since 2026-12-30 (applied by the owner; functions, columns, constraints, index, policy and grants equal the repository; history rows recorded). `egvox-api` runs `8abfe30` since 2026-12-30 12:26 UTC: `/health` 200, the new routes 401 without a session, no error in the start log.
 
 ## 1. Delivered
 
@@ -66,7 +66,7 @@ None of them happened in production: on 2026-12-28 it had no acceptance record, 
 
 - UNVERIFIED: use with a signed-in account in production; the payout to a real provider.
 - A failed or slow payment provider is not covered here; that is the existing payout workflow.
-- Owner: approval to deploy. The 50 MB limit of the Supabase Free plan is still open.
+- Owner: the 50 MB limit of the Supabase Free plan is still open.
 
 ## 7. Next
 
