@@ -55,7 +55,7 @@
 | Privacy manifest is a valid property list | Passed |
 | Syntax check of the app and its tests | Clean |
 | Secret scan of `apps/capture/ios` | No leaks |
-| `testAccessibilityAudit`, `testSignInNavigateAndSignOut` on macOS, release build and new bundle scan | **PENDING** |
+| `testAccessibilityAudit`, `testSignInNavigateAndSignOut` on macOS, release build and new bundle scan | Passed, macOS run 52793783231 on commit 5979d1a, which includes the ten-category privacy declaration. Three earlier runs the same day (52761688213, 52767019532, 52775249387) ended without starting because GitHub had no macOS runner |
 
 ## 5. Gaps
 
