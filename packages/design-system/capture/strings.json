@@ -96,6 +96,7 @@
     "phones_empty": {"phase": "C2", "en": "No phones are listed here yet.", "id": "Belum ada ponsel di daftar ini."},
     "phones_action": {"phase": "C2", "en": "See recommended phones", "id": "Lihat ponsel yang disarankan"},
     "settings_legal": {"phase": "C2", "en": "Legal documents", "id": "Dokumen legal"},
+    "settings_privacy": {"phase": "C12", "en": "Privacy and account deletion", "id": "Privasi dan hapus akun"},
     "settings_help": {"phase": "C2", "en": "Help", "id": "Bantuan"},
     "settings_version": {"phase": "C2", "en": "Version {version}", "id": "Versi {version}"},
     "signout_action": {"phase": "C2", "en": "Sign out", "id": "Keluar"},

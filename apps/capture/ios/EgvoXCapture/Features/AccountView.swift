@@ -37,6 +37,8 @@ struct AccountView: View {
                     DevicesCard { showsPhones = true }
                     Card {
                         WebLink(key: .settingsLegal, path: "legal")
+                        // App Store guideline 5.1.1(v): deletion has to be reachable from the app. The web page holds the request form.
+                        WebLink(key: .settingsPrivacy, path: "workspace", query: [URLQueryItem(name: "tab", value: "settings")])
                         WebLink(key: .settingsHelp, path: "resources")
                     }
                     Button(text(.signoutAction)) { confirmsSignOut = true }

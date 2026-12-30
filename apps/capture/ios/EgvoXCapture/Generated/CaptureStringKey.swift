@@ -94,6 +94,7 @@ enum CaptureStringKey: String, CaseIterable {
     case phonesEmpty = "phones_empty"
     case phonesAction = "phones_action"
     case settingsLegal = "settings_legal"
+    case settingsPrivacy = "settings_privacy"
     case settingsHelp = "settings_help"
     case settingsVersion = "settings_version"
     case signoutAction = "signout_action"

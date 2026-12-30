@@ -93,6 +93,7 @@
 "phones_empty" = "Belum ada ponsel di daftar ini.";
 "phones_action" = "Lihat ponsel yang disarankan";
 "settings_legal" = "Dokumen legal";
+"settings_privacy" = "Privasi dan hapus akun";
 "settings_help" = "Bantuan";
 "settings_version" = "Versi %1$@";
 "signout_action" = "Keluar";

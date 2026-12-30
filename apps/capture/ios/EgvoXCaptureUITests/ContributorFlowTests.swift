@@ -97,6 +97,7 @@ final class ContributorFlowTests: XCTestCase {
         app.buttons["Home"].firstMatch.tap()
         app.buttons["Open profile and settings"].tap()
         see("Other phone")
+        XCTAssertTrue(app.descendants(matching: .any)["Privacy and account deletion"].firstMatch.exists)
         capture("7-account")
 
         app.buttons["Remove access"].firstMatch.tap()
