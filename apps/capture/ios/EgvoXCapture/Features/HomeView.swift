@@ -12,6 +12,7 @@ struct HomeView: View {
     let onOpen: (TaskSummary) -> Void
     let onStatus: (ServerRecording) -> Void
     let onUploads: () -> Void
+    let onEarnings: () -> Void
 
     @State private var content = Content.loading
     @Environment(AppModel.self) private var model
@@ -22,6 +23,7 @@ struct HomeView: View {
         ScrollView {
             VStack(spacing: Space.md) {
                 ForEach(tasks.active(on: model.tasks?.deviceID)) { ActiveTaskCard(task: $0, onOpen: onOpen, onExpired: { await tasks.load(model) }) }
+                BalanceSummary(onOpen: onEarnings)
                 UploadsSummary(onOpen: onUploads)
                 LatestDecisions(onOpen: onStatus)
                 Card {
@@ -58,11 +60,14 @@ struct HomeView: View {
     private func reload() async {
         async let tasks: Void = tasks.load(model)
         async let history: Void = refreshHistory()
+        async let earnings: Void = refreshEarnings()
         await load()
-        _ = await (tasks, history)
+        _ = await (tasks, history, earnings)
     }
 
     private func refreshHistory() async { await model.uploads?.refreshHistory() }
+
+    private func refreshEarnings() async { await model.earnings?.refresh() }
 
     private func load() async {
         guard let api = model.services?.api else { return }

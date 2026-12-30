@@ -33,6 +33,8 @@ final class AppModel {
     private(set) var library: RecordingLibrary?
     private(set) var uploads: UploadQueue?
     private var reviews: ReviewRepository?
+    private(set) var earnings: EarningsList?
+    private var earningsRepository: EarningsRepository?
     private(set) var detection: Detection?
     /// Recordings that were already waiting when the contributor signed in again.
     private(set) var restored = 0
@@ -146,6 +148,8 @@ final class AppModel {
             tasks = nil
             await reviews?.close()
             reviews = nil
+            await earningsRepository?.close()
+            (earningsRepository, earnings) = (nil, nil)
             // The files stay, encrypted and locked to the account (SEC-APP-9).
             let uploads = uploads
             self.uploads = nil
@@ -214,6 +218,9 @@ final class AppModel {
         let uploader = RecordingUploader(api: api, project: services.configuration.supabaseURL, transport: services.transport, chunks: services.chunks)
         let reviews = ReviewRepository(capture: api, api: services.api, cache: services.database)
         self.reviews = reviews
+        let earnings = EarningsRepository(capture: api, api: services.api, cache: services.database)
+        earningsRepository = earnings
+        self.earnings = EarningsList(repository: earnings, onError: { [weak self] in self?.report($0) })
         let uploads = UploadQueue(store: library, uploader: uploader, reviews: reviews, allowsMobile: UserDefaults.standard.bool(forKey: Self.mobileDataKey)) { task in
             try? await tasks?.tasks().value.first { $0.id == task }?.usableReservation(on: device, at: Date())?.id
         }

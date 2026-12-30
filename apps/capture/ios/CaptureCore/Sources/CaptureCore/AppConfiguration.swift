@@ -35,8 +35,9 @@ public struct AppConfiguration: Equatable, Sendable {
     }
 
     /// A page of the EgvoX Web app in the user's language. English pages have no prefix.
-    public func webPage(_ path: String, language: String) -> URL {
-        webURL.appending(path: language == "en" ? path : "\(language)/\(path)")
+    public func webPage(_ path: String, query: [URLQueryItem] = [], language: String) -> URL {
+        let page = webURL.appending(path: language == "en" ? path : "\(language)/\(path)")
+        return query.isEmpty ? page : page.appending(queryItems: query)
     }
 
     private static func string(_ key: Key, in values: [String: Any]) throws(Failure) -> String {

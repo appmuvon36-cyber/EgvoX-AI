@@ -163,7 +163,7 @@ public final class RecordingReview: Identifiable {
             failure = error
             onError(error)
         }
-        let isConflict = !isAllowed || failure?.isConflict == true
+        let isConflict = !isAllowed || failure?.status == 409
         let writes = work != .choosing && work != .recordingAgain
         if isConflict {
             if await load() {
@@ -195,10 +195,4 @@ public final class RecordingReview: Identifiable {
     }
 
     private static func byCode(_ codes: [ReasonCode]) -> [String: LocalizedText] { Dictionary(codes.map { ($0.code, $0.label) }) { first, _ in first } }
-}
-
-private extension APIError {
-    var isConflict: Bool { if case .rejected(status: 409, _, _, _, _) = self { true } else { false } }
-    /// The server has decided and did not carry it out.
-    var isDefinite: Bool { if case .rejected(status: 400..<500, _, _, _, _) = self { true } else { false } }
 }

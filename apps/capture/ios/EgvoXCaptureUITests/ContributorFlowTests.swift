@@ -78,6 +78,7 @@ final class ContributorFlowTests: XCTestCase {
         app.buttons["Production"].firstMatch.tap()
         see("No recordings yet")
         capture("5-production")
+        server.reply(EarningsFixture.summaryRoute, 404, "{}")
         app.buttons["Earnings"].firstMatch.tap()
         see("Not available in this version")
         capture("6-earnings")
@@ -724,6 +725,89 @@ final class ContributorFlowTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
     }
 
+    private func serveEarnings() {
+        server.reply(EarningsFixture.summaryRoute, 200, EarningsFixture.summary())
+        server.reply(EarningsFixture.historyRoute, 200, EarningsFixture.history)
+        server.reply(EarningsFixture.eligibilityRoute, 200, EarningsFixture.eligibility())
+        server.reply(EarningsFixture.accountsRoute, 200, EarningsFixture.accounts)
+        server.reply(EarningsFixture.payoutsRoute, 200, EarningsFixture.payouts(nil))
+    }
+
+    /// From the balance on Home through an entry and its decision to a withdrawal that is taken back.
+    func testEarningsAndWithdrawal() throws {
+        serveEarnings()
+        server.reply(QAFixture.detailRoute, 200, QAFixture.detail(state: "ACCEPTED", review: "finalized", decision: "accepted"))
+        server.reply(QAFixture.reasonsRoute, 200, QAFixture.reasons)
+        signIn()
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Available balance")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), String(app.debugDescription.prefix(6000)))
+        capture("80-home-balance")
+        card.tap()
+        see("77,000")
+        see("Recordings without a calculated amount: 1")
+        XCTAssertFalse(app.debugDescription.contains("5,500"), "An amount that leaves recordings out is not shown")
+        capture("81-earnings")
+        var findings = try audit("earnings")
+
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", TaskFixture.title)).firstMatch
+        for _ in 0..<12 where !entry.isHittable { app.swipeUp() }
+        entry.tap()
+        see("Earnings details")
+        see("Before deductions")
+        capture("82-earning")
+        findings += try audit("earning")
+        tap("View QA decision")
+        see("Recording status")
+        app.buttons["Back"].tap()
+        see("Earnings details")
+        app.buttons["Back"].tap()
+
+        tap("Withdraw funds")
+        see("To TEST ••••0000")
+        findings += try audit("withdraw")
+        let amount = app.descendants(matching: .any)["withdraw.amount"].firstMatch
+        type("5000", into: amount)
+        tap("Withdraw funds")
+        see("Enter at least")
+        capture("83-withdraw-low")
+        type(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "22000", into: amount)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Enter at least")).firstMatch.waitForNonExistence(timeout: 5))
+        tap("Withdraw funds")
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.alerts.firstMatch.label.contains("22,000"), app.alerts.firstMatch.label)
+        capture("84-withdraw-confirm")
+        server.reply(EarningsFixture.requestRoute, 201, "{}")
+        server.reply(EarningsFixture.eligibilityRoute, 200, EarningsFixture.eligibility(reason: "payout_open"))
+        server.reply(EarningsFixture.payoutsRoute, 200, EarningsFixture.payouts("queued"))
+        app.alerts.buttons["Withdraw funds"].tap()
+        see("Withdrawal requested")
+        see("Your last withdrawal is still in progress.")
+        see("Waiting for review")
+        capture("85-withdraw-requested")
+        findings += try audit("withdrawal requested")
+
+        tap("Cancel withdrawal")
+        see("Cancel this withdrawal?")
+        server.reply(EarningsFixture.cancelRoute, 200, "{}")
+        server.reply(EarningsFixture.eligibilityRoute, 200, EarningsFixture.eligibility())
+        server.reply(EarningsFixture.payoutsRoute, 200, EarningsFixture.payouts("cancelled"))
+        app.alerts.buttons["Cancel withdrawal"].tap()
+        see("The amount is back in your balance.")
+        app.buttons["Back"].tap()
+
+        // The last balance stays readable, but nothing can be asked for without the server.
+        server.setOffline(true)
+        app.buttons["Home"].firstMatch.tap()
+        app.buttons["Earnings"].firstMatch.tap()
+        see("You are offline")
+        see("77,000")
+        XCTAssertFalse(app.buttons["Withdraw funds"].firstMatch.isEnabled)
+        capture("86-earnings-offline")
+        server.setOffline(false)
+        signOut()
+        XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
+    }
+
     func testCameraScreensDarkModeAndLargeText() throws {
         XCUIDevice.shared.appearance = .dark
         defer { XCUIDevice.shared.appearance = .light }
@@ -776,6 +860,17 @@ final class ContributorFlowTests: XCTestCase {
         for _ in 0..<12 where !again.isHittable { app.swipeUp() }
         XCTAssertTrue(again.isHittable)
         capture("17-status-end-dark-large")
+        app.buttons["Back"].tap()
+        serveEarnings()
+        app.buttons["Earnings"].firstMatch.tap()
+        see("EgvoX account balance")
+        capture("18-earnings-dark-large")
+        tap("Withdraw funds")
+        see("To TEST")
+        capture("19-withdraw-dark-large")
+        let withdraw = app.buttons["Withdraw funds"]
+        for _ in 0..<12 where !withdraw.isHittable { app.swipeUp() }
+        XCTAssertTrue(withdraw.isHittable)
         app.buttons["Back"].tap()
         signOut()
     }

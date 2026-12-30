@@ -2,7 +2,7 @@ import Foundation
 
 /// Synthetic QA of one recording, with a second recording and a Marketplace file in the same Work Order.
 enum QAFixture {
-    private static let id = "00000000-0000-4000-8000-0000000000b1", other = "00000000-0000-4000-8000-0000000000b2"
+    static let id = "00000000-0000-4000-8000-0000000000b1", other = "00000000-0000-4000-8000-0000000000b2"
     private static let file = "00000000-0000-4000-8000-0000000000c1", otherFile = "00000000-0000-4000-8000-0000000000c2"
     private static let review = "00000000-0000-4000-8000-0000000000d1"
 

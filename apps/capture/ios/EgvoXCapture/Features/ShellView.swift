@@ -31,6 +31,8 @@ struct ShellView: View {
     @State private var openTask: TaskFlow?
     @State private var openRecording: RecordingRecord?
     @State private var openReview: RecordingReview?
+    @State private var openEarning: Earning?
+    @State private var openWithdrawal: Withdrawal?
     @State private var segment = ProductionView.Segment.upload
     @State private var tasks = TaskList()
     @Environment(AppModel.self) private var model
@@ -61,7 +63,12 @@ struct ShellView: View {
                 RecordingReviewView(review: openReview, onClose: { self.openReview = nil }, onPrepare: { task in
                     openTask = TaskFlow(preparing: task, on: model.tasks?.deviceID)
                     self.openReview = nil
+                    openEarning = nil
                 })
+            } else if let openEarning {
+                EarningView(earning: openEarning, onClose: { self.openEarning = nil }, onDecision: { openReview = model.review(of: $0) })
+            } else if let openWithdrawal {
+                WithdrawView(withdrawal: openWithdrawal) { self.openWithdrawal = nil }
             } else {
                 sections
             }
@@ -69,6 +76,8 @@ struct ShellView: View {
         .onChange(of: showsAccount) { AccessibilityNotification.ScreenChanged().post() }
         .onChange(of: openRecording?.id) { AccessibilityNotification.ScreenChanged().post() }
         .onChange(of: openReview?.id) { AccessibilityNotification.ScreenChanged().post() }
+        .onChange(of: openEarning?.id) { AccessibilityNotification.ScreenChanged().post() }
+        .onChange(of: openWithdrawal?.id) { AccessibilityNotification.ScreenChanged().post() }
         .onChange(of: openTask?.id) { AccessibilityNotification.ScreenChanged().post() }
     }
 
@@ -87,27 +96,18 @@ struct ShellView: View {
             }
             Group {
                 switch tab {
-                case .home: HomeView(tasks: tasks, onOpen: open, onStatus: openStatus, onUploads: showUploads)
+                case .home: HomeView(tasks: tasks, onOpen: open, onStatus: openStatus, onUploads: showUploads) { tab = .earnings }
                 case .tasks: TasksView(tasks: tasks, onOpen: open)
                 case .record: RecordView(tasks: tasks, onOpen: open, onReview: { openRecording = $0 }) { tab = .tasks }
                 case .production: ProductionView(segment: $segment, onReview: { openRecording = $0 }, onStatus: openStatus)
-                case .earnings: UnavailableView(icon: tab.icon)
+                case .earnings:
+                    if let earnings = model.earnings { EarningsView(earnings: earnings, onOpen: { openEarning = $0 }, onWithdraw: { openWithdrawal = $0 }) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             TabBar(selection: $tab)
         }
         .background(palette.surfaceBase)
-    }
-}
-
-/// Sections whose API belongs to a later phase. The app does not know their data yet, so it does not claim they are empty.
-private struct UnavailableView: View {
-    let icon: Icon.Name
-    @Environment(LanguageSettings.self) private var text
-
-    var body: some View {
-        StatusScreen(icon: icon, title: text(.featureUnavailableTitle), message: text(.featureUnavailableBody)) {}
     }
 }
 

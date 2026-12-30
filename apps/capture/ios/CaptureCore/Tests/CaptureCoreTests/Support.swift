@@ -21,6 +21,29 @@ actor StubTransport: HTTPTransport {
     func count(pathSuffix: String) -> Int { requests.filter { $0.url?.path.hasSuffix(pathSuffix) == true }.count }
 }
 
+/// Answers by "METHOD path" below /api/v1. Each list is used up to its last answer, which then stays.
+actor StubServer: HTTPTransport {
+    struct Call { let route: String, query: String?, key: String?, body: String }
+
+    private var answers: [String: [HTTPResult?]] = [:]
+    private(set) var calls: [Call] = []
+
+    /// Nil is a lost connection.
+    func answer(_ route: String, _ results: HTTPResult?...) { answers[route] = results }
+    func set(_ route: String, _ results: [HTTPResult?]) { answers[route] = results }
+    func calls(_ route: String) -> [Call] { calls.filter { $0.route == route } }
+
+    func send(_ request: URLRequest) async throws -> HTTPResult {
+        let route = (request.httpMethod ?? "") + " " + request.url!.path.replacingOccurrences(of: "/api/v1/", with: "")
+        calls.append(Call(route: route, query: request.url!.query(), key: request.value(forHTTPHeaderField: "Idempotency-Key"),
+                          body: String(decoding: request.httpBody ?? Data(), as: UTF8.self)))
+        guard let left = answers[route], let next = left.first else { return HTTPResult(status: 404) }
+        if left.count > 1 { answers[route] = Array(left.dropFirst()) }
+        guard let next else { throw URLError(.notConnectedToInternet) }
+        return next
+    }
+}
+
 final class MemoryStore: SessionStore, @unchecked Sendable {
     private let lock = NSLock()
     private var value: Session?

@@ -42,6 +42,8 @@ final class AppConfigurationTests: XCTestCase {
         let configuration = try AppConfiguration(values: valid)
         XCTAssertEqual(configuration.webPage("register", language: "en").absoluteString, "https://web.example.invalid/register")
         XCTAssertEqual(configuration.webPage("register", language: "id").absoluteString, "https://web.example.invalid/id/register")
+        XCTAssertEqual(configuration.webPage("workspace", query: [URLQueryItem(name: "tab", value: "referral")], language: "id").absoluteString,
+                       "https://web.example.invalid/id/workspace?tab=referral")
     }
 
     func testRejectsPrivilegedKeys() {

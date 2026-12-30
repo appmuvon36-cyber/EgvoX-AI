@@ -63,6 +63,10 @@ extension APIError {
         guard case .rejected(_, let code?, _, _, _) = self else { return nil }
         return CaptureRefusal(rawValue: code)
     }
+
+    var status: Int? { if case .rejected(let status, _, _, _, _) = self { status } else { nil } }
+    /// The server has decided and did not carry it out.
+    var isDefinite: Bool { (400..<500).contains(status ?? 0) }
 }
 
 extension UUID {

@@ -10,15 +10,20 @@ extension LanguageSettings {
     }
 
     /// The platform stores every currency in hundredths. Rupiah has no visible fraction.
-    func money(_ reward: Reward) -> String {
-        let digits = reward.currency == "IDR" ? 0 : 2
-        return (Decimal(reward.grossMinor) / 100).formatted(.currency(code: reward.currency).precision(.fractionLength(digits)).locale(current.locale))
+    func money(_ minor: Int64, _ currency: String) -> String {
+        let digits = currency == "IDR" ? 0 : 2
+        return (Decimal(minor) / 100).formatted(.currency(code: currency).precision(.fractionLength(digits)).locale(current.locale))
     }
 
-    func volume(_ reward: Reward) -> String {
-        let volume = number(Decimal(reward.volumeMilli) / 1000, digits: 3)
-        return reward.basis.map { callAsFunction(.taskRewardBasis, callAsFunction($0.label), volume) } ?? volume
+    func money(_ reward: Reward) -> String { money(reward.grossMinor, reward.currency) }
+
+    /// A basis that this version does not know is left out.
+    func volume(_ milli: Int64, _ basis: Reward.Basis?) -> String {
+        let volume = number(Decimal(milli) / 1000, digits: 3)
+        return basis.map { callAsFunction(.taskRewardBasis, callAsFunction($0.label), volume) } ?? volume
     }
+
+    func volume(_ reward: Reward) -> String { volume(reward.volumeMilli, reward.basis) }
 
     func duration(of task: TaskSummary) -> String {
         let minimum = number(Decimal(task.minDurationMS) / 60_000), maximum = number(Decimal(task.maxDurationMS) / 60_000)

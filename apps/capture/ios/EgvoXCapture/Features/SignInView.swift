@@ -237,13 +237,14 @@ struct LabelledField<Content: View>: View {
 struct WebLink: View {
     let key: CaptureStringKey
     let path: String
+    var query: [URLQueryItem] = []
     @Environment(AppModel.self) private var model
     @Environment(LanguageSettings.self) private var text
     @Environment(\.palette) private var palette
 
     var body: some View {
         if let configuration = model.services?.configuration {
-            Link(destination: configuration.webPage(path, language: text.current.rawValue)) {
+            Link(destination: configuration.webPage(path, query: query, language: text.current.rawValue)) {
                 HStack(spacing: Space.sm) {
                     Text(text(key)).textStyle(.label)
                     Icon(.external)
