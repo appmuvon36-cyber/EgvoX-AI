@@ -13,8 +13,8 @@ No migration and no new endpoint. Who: Data Operations and Super Admin (`qa.oper
   deadline or share is left out.
 - "Required check" is a hard gate. The outcome that staff choose decides hard or soft, so an invalid pair cannot be entered.
 - While the server hides the evidence, the review says so and shows no class. A failed required check asks for a tolerance before accepting.
-- A recording sent before its checks finished says so and asks for a review of the whole recording. The server does not send this state yet.
-- An "at most" limit may be 0; the deployed server refuses 0 until its next release.
+- A recording sent before its checks finished says so and asks for a review of the whole recording.
+- An "at most" limit may be 0.
 - The review of a Marketplace file has no `capture_evaluation` and looks the same as before.
 
 | Check | Result |

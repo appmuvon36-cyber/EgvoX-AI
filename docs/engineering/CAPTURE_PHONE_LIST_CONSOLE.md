@@ -21,6 +21,6 @@ Contract: `packages/api-contracts/capture/openapi-c2-c5.draft.yaml` (ab71bab, 2c
 
 | Gap | State |
 |---|---|
-| The API routes | Not built yet by the backend; the screen follows the contract only |
+| The API routes | Live since 2026-12-30 12:26 UTC (8abfe30); they answer 401 without a session |
 | Use against the real API with a staff account | UNVERIFIED |
-| Deployment | Live on adm.egvox.com since 2026-12-30 (ddb1397), approved by the owner; the tab stays hidden until the API has the routes |
+| Deployment | Live on adm.egvox.com since 2026-12-30 (ddb1397), approved by the owner |
