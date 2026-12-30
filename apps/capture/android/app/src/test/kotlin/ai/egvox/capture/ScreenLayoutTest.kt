@@ -829,6 +829,7 @@ class ScreenLayoutTest(private val name: String, private val qualifiers: String,
         openTab(R.string.nav_home)
         compose.onNodeWithContentDescription(text(R.string.nav_account)).performClick()
         waitFor(R.string.profile_title)
+        reach(R.string.settings_privacy)
         draw("4-account")
         compose.onNodeWithText(text(R.string.signout_action)).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.signout_title)).assertIsDisplayed()

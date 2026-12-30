@@ -9,5 +9,8 @@ object WebLinks {
     const val PAYOUTS = "$ORIGIN/earnings"
     const val REFERRAL = "$ORIGIN/workspace?tab=referral"
     const val HELP = "$ORIGIN/resources"
+
+    /** Holds the form that asks for the deletion of the account and its data. */
+    const val PRIVACY = "$ORIGIN/workspace?tab=settings"
     const val LEGAL = "$ORIGIN/legal"
 }

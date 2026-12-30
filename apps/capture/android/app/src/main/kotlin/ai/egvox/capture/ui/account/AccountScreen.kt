@@ -83,6 +83,7 @@ fun AccountScreen(
             LinkRow(stringResource(R.string.settings_devices), onDevices)
             LinkRow(stringResource(R.string.headstrap_title), onMountingTutorial)
             LinkRow(stringResource(R.string.settings_legal)) { links.openUri(WebLinks.LEGAL) }
+            LinkRow(stringResource(R.string.settings_privacy)) { links.openUri(WebLinks.PRIVACY) }
             LinkRow(stringResource(R.string.settings_help)) { links.openUri(WebLinks.HELP) }
         }
         VoiceCard(voice)

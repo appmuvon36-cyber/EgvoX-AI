@@ -32,7 +32,7 @@ Without these values the app shows a configuration screen. It refuses a secret o
 them; from the repository root run:
 
 ```sh
-node packages/design-system/capture/generate.mjs --phase C11 --platform android
+node packages/design-system/capture/generate.mjs --phase C12 --platform android
 ```
 
 Icons and `capture_brand_mark` are copies of `packages/design-system/capture/assets/android/res`, with

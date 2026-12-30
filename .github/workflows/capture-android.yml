@@ -39,7 +39,7 @@ jobs:
           java-version: "21"
           cache: gradle
       - name: Generated tokens and strings are current
-        run: node ../../../packages/design-system/capture/generate.mjs --phase C11 --platform android --check
+        run: node ../../../packages/design-system/capture/generate.mjs --phase C12 --platform android --check
       - name: Unit tests, including the shared signature vectors
         run: ./ci-gradle.sh :core:test :app:testDebugUnitTest
       - uses: actions/upload-artifact@v4

@@ -95,6 +95,7 @@
     <string name="phones_empty">Belum ada ponsel di daftar ini.</string>
     <string name="phones_action">Lihat ponsel yang disarankan</string>
     <string name="settings_legal">Dokumen legal</string>
+    <string name="settings_privacy">Privasi dan hapus akun</string>
     <string name="settings_help">Bantuan</string>
     <string name="settings_version">Versi %1$s</string>
     <string name="signout_action">Keluar</string>

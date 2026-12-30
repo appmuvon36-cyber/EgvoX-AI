@@ -95,6 +95,7 @@
     <string name="phones_empty">No phones are listed here yet.</string>
     <string name="phones_action">See recommended phones</string>
     <string name="settings_legal">Legal documents</string>
+    <string name="settings_privacy">Privacy and account deletion</string>
     <string name="settings_help">Help</string>
     <string name="settings_version">Version %1$s</string>
     <string name="signout_action">Sign out</string>
