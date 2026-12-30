@@ -31,13 +31,15 @@ It has to match `EgvoXCapture/Resources/PrivacyInfo.xcprivacy`. All of it is lin
 | User ID | Account of every request | App functionality |
 | Device ID | Install ID made by the app, phone model, iOS and app version | App functionality |
 | Photos or videos | The recorded task video | App functionality; other purposes: licensed datasets under the terms of the Work Order |
+| Head movement | Accelerometer and gyroscope samples taken while recording, when the task asks for them. The phone is worn on the head. They go into the file that is uploaded with the video | App functionality; other purposes: as for the video |
+| Other data types | Difference to UTC when a recording starts. It hints at a time zone, not at a place | App functionality; other purposes: as for the video |
 | Other user content | Text of a dispute or a note to QA | App functionality |
 | Other financial info | Amount of a requested withdrawal, reference to a saved payout account | App functionality |
 | Other usage data | Events of a recording (start, interruption, guidance), consent given | App functionality |
 | Performance data | Camera start time, dropped frames, model speed, upload recoveries, heat level | App functionality, analytics |
 
-Not collected: location, contacts, photo library, advertising ID, browsing or search history, crash reports. Motion sensors are used on
-the phone only. **Audio data** has to be added if OD-C6 allows sound. Identity documents are handled on the website, not in the app.
+Not collected: location, contacts, photo library, advertising ID, browsing or search history, crash reports.
+**Audio data** has to be added if OD-C6 allows sound. Identity documents are handled on the website, not in the app.
 
 ## 3. Listing text (draft, the owner approves the wording)
 
@@ -67,5 +69,6 @@ Apple asks apps with account creation to let people start the deletion in the ap
 ([guideline 5.1.1(v)](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion)). The profile screen
 links to the existing request form (`/workspace?tab=settings`, `POST /privacy/requests`, type `deletion`).
 
-Open on the server: `dsr_apply_erasure` (migration 20261206000100) is older than Capture. It does not name Capture recordings, reservations or
-registered phones. What has to be deleted and what has to be kept is for the backend and security threads and the lawyer.
+Open on the server (`docs/engineering/CAPTURE_PHASE_C12_BACKEND.md`): migration 20261230000100 extends the erasure to Capture data but
+is not applied yet, and a contributor who ever had a Work Order cannot be erased, because a Work Order never ends. Both wait for the
+owner. Until then Apple's requirement is met in the app only, not on the server.

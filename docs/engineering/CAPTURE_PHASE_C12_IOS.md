@@ -11,10 +11,10 @@
 
 | Finding | Action |
 |---|---|
-| The privacy manifest declared no collected data, although the app sends email, videos and device data | Fixed: eight categories declared, none for tracking |
+| The privacy manifest declared no collected data, although the app sends email, videos and device data | Fixed: ten categories declared, none for tracking. They include motion samples and the time zone difference, which the Android thread pointed out |
 | No way to start an account deletion from the app (App Store guideline 5.1.1(v)) | Fixed: "Privacy and account deletion" in the profile opens the existing request form |
 | CI did not check the manifest | Fixed: the scan of the release bundle fails without the declaration, or when a location, contacts, tracking or photo library permission appears |
-| The erasure function of the server does not name Capture data | Open, reported to the backend thread |
+| The erasure function of the server did not cover all Capture data | Open. Migration 20261230000100 is written, not applied; Work Orders that never end still block an erasure (`CAPTURE_PHASE_C12_BACKEND.md`) |
 | The complete suite has not passed in one run | Open. The time limit was too short and is now 70 minutes |
 
 ## 2. Security requirements in the app
