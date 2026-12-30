@@ -26,12 +26,24 @@ final class ContributorFlowTests: XCTestCase {
     private func signIn(password: String = "correct") {
         type(Self.email, into: app.textFields["signin.email"])
         type(password + "\n", into: app.secureTextFields["signin.password"])
-        // iOS may offer to save the password on top of the app.
-        for owner in [app!, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
-            let later = owner.buttons["Not Now"]
-            if later.waitForExistence(timeout: 3) { return later.tap() }
+        // After the sign-in, iOS may offer to save the password on top of the app, and takes its time on a slow machine.
+        _ = app.buttons["Open profile and settings"].waitForExistence(timeout: 10)
+        for _ in 0..<5 {
+            for owner in [app!, Self.system] {
+                let later = owner.buttons["Not Now"]
+                guard later.exists else { continue }
+                later.tap()
+                _ = later.waitForNonExistence(timeout: 5)
+                return
+            }
+            Thread.sleep(forTimeInterval: 1)
         }
     }
+
+    private static let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    /// What is on the screen, with anything that iOS shows above the app.
+    private var screen: String { "\(app.debugDescription.prefix(6000))\nSYSTEM \(Self.system.debugDescription.prefix(4000))" }
 
     /// On a slow machine a tap can come before the field is ready for the keyboard.
     private func type(_ text: String, into field: XCUIElement) {
@@ -59,7 +71,7 @@ final class ContributorFlowTests: XCTestCase {
 
     private func see(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let element = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "Not shown: \(text)\n\(app.debugDescription.prefix(6000))", file: file, line: line)
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "Not shown: \(text)\n\(screen)", file: file, line: line)
     }
 
     private func capture(_ name: String) {
@@ -118,7 +130,7 @@ final class ContributorFlowTests: XCTestCase {
 
     private func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons[label].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "No button: \(label)\n\(app.debugDescription.prefix(6000))", file: file, line: line)
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "No button: \(label)\n\(screen)", file: file, line: line)
         for _ in 0..<12 where !button.isHittable { app.swipeUp() }
         button.tap()
     }
@@ -127,7 +139,7 @@ final class ContributorFlowTests: XCTestCase {
     private func check(_ label: String) {
         let box = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND (elementType == %d OR elementType == %d)", label,
                                                                         XCUIElement.ElementType.switch.rawValue, XCUIElement.ElementType.button.rawValue)).firstMatch
-        XCTAssertTrue(box.waitForExistence(timeout: 10), "No box: \(label)\n\(app.debugDescription.prefix(6000))")
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "No box: \(label)\n\(screen)")
         for _ in 0..<12 where !box.isHittable { app.swipeUp() }
         box.tap()
     }
@@ -246,7 +258,7 @@ final class ContributorFlowTests: XCTestCase {
         capture("40-preflight-ready")
 
         tap("Record a 5-second test")
-        XCTAssertTrue(app.buttons["Play video"].waitForExistence(timeout: 30), String(app.debugDescription.prefix(6000)))
+        XCTAssertTrue(app.buttons["Play video"].waitForExistence(timeout: 30), screen)
         capture("41-test")
 
         tap("Start recording")
@@ -257,7 +269,7 @@ final class ContributorFlowTests: XCTestCase {
         tap("Start recording")
         see("Recording starts in")
         let stop = app.buttons["record.stop"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 20), String(app.debugDescription.prefix(6000)))
+        XCTAssertTrue(stop.waitForExistence(timeout: 20), screen)
         sleep(4)
         capture("43-recording")
 
@@ -276,10 +288,10 @@ final class ContributorFlowTests: XCTestCase {
         XCTAssertTrue(stop.waitForExistence(timeout: 10))
         sleep(3)
         stop.press(forDuration: 1.5)
-        XCTAssertTrue(app.staticTexts["Video file is complete"].waitForExistence(timeout: 30), String(app.debugDescription.prefix(6000)))
+        XCTAssertTrue(app.staticTexts["Video file is complete"].waitForExistence(timeout: 30), screen)
         capture("46-review")
         tap("Play video")
-        XCTAssertTrue(app.buttons["Pause video"].waitForExistence(timeout: 10), String(app.debugDescription.prefix(6000)))
+        XCTAssertTrue(app.buttons["Pause video"].waitForExistence(timeout: 10), screen)
 
         // Another recording, during which the app is closed.
         tap("Record again")
@@ -497,7 +509,7 @@ final class ContributorFlowTests: XCTestCase {
         check("Both hands are in view")
         tap("Start recording")
         see("Recording starts in")
-        XCTAssertTrue(app.buttons["record.stop"].waitForExistence(timeout: 20), String(app.debugDescription.prefix(6000)))
+        XCTAssertTrue(app.buttons["record.stop"].waitForExistence(timeout: 20), screen)
     }
 
     private func discardReviewed() {
@@ -648,7 +660,7 @@ final class ContributorFlowTests: XCTestCase {
         app.buttons["Production"].firstMatch.tap()
         app.buttons["Status"].tap()
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", TaskFixture.title)).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 10), String(app.debugDescription.prefix(6000)))
+        XCTAssertTrue(card.waitForExistence(timeout: 10), screen)
         card.tap()
         see("Recording status")
     }
@@ -740,8 +752,9 @@ final class ContributorFlowTests: XCTestCase {
         server.reply(QAFixture.reasonsRoute, 200, QAFixture.reasons)
         signIn()
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Available balance")).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 10), String(app.debugDescription.prefix(6000)))
+        XCTAssertTrue(card.waitForExistence(timeout: 10), screen)
         capture("80-home-balance")
+        XCTAssertTrue(card.isHittable, screen)
         card.tap()
         see("77,000")
         see("Recordings without a calculated amount: 1")
@@ -826,7 +839,7 @@ final class ContributorFlowTests: XCTestCase {
         XCTAssertTrue(app.windows.firstMatch.frame.contains(app.buttons["record.stop"].frame), "\(app.buttons["record.stop"].frame)")
         app.buttons["record.stop"].tap()
         app.alerts.buttons["Stop now"].tap()
-        XCTAssertTrue(app.staticTexts["Video file is complete"].waitForExistence(timeout: 30), String(app.debugDescription.prefix(6000)))
+        XCTAssertTrue(app.staticTexts["Video file is complete"].waitForExistence(timeout: 30), screen)
         capture("52-review-dark-large")
         discardReviewed()
     }
