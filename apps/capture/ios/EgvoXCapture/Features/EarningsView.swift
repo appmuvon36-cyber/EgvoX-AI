@@ -15,7 +15,8 @@ struct EarningsView: View {
                 .task { await earnings.refresh() }
         } else {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Space.md) {
+                // Not lazy: the accessibility audit cannot measure entries that larger text moves off the screen.
+                VStack(alignment: .leading, spacing: Space.md) {
                     problem
                     if let balances = earnings.balances {
                         ForEach(balances) { balance in
